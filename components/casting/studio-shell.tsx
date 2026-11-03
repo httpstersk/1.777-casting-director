@@ -5,12 +5,19 @@ import {
   Camera,
   Check,
   FilmSlate,
+  Plus,
   Stack,
   UserFocus,
   VideoCamera,
 } from "@phosphor-icons/react"
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 
+import { Separator } from "@/components/ui/separator"
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar"
 import type { CharacterSheetsProgress } from "@/lib/atoms"
 import type { WorkflowStage } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
@@ -27,7 +34,9 @@ export interface StudioShellHeaderProps {
   selectedCount: number
   /** Current active stage in the studio workflow. */
   stage: WorkflowStage
-  /** Callback to reset the entire studio session. */
+  /** Callback to create a new casting thread. */
+  onCreateThread: () => void
+  /** Callback to reset the active studio thread. */
   onReset: () => void
   /** Callback to switch between unlocked workflow stages. */
   onSelectStage: (stage: WorkflowStage) => void
@@ -43,6 +52,8 @@ export interface StudioShellMainProps {
 export interface StudioShellRootProps {
   /** Studio shell sub-components (Header, Main, StatusFooter). */
   children: ReactNode
+  /** Collapsible shadcn thread history sidebar rendered beside the main inset. */
+  sidebar?: ReactNode
 }
 
 /** Props for {@link StudioShellStageIndicator}. */
@@ -94,14 +105,19 @@ const STAGE_STEPS: ReadonlyArray<{
   },
 ]
 
+const SIDEBAR_STYLE: CSSProperties = {
+  "--sidebar-width": "18.5rem",
+} as CSSProperties
+
 /**
- * Top studio navigation bar with brand mark, 4-stage pipeline switcher,
- * live background character-sheet status pill, and session reset control.
+ * Top studio navigation bar with sidebar trigger, brand mark, 4-stage pipeline
+ * switcher, live background character-sheet status pill, and thread controls.
  */
 export function StudioShellHeader({
   characterSheetsProgress,
   hasBurstResult,
   hasCastingResult,
+  onCreateThread,
   onReset,
   onSelectStage,
   selectedCount,
@@ -110,23 +126,35 @@ export function StudioShellHeader({
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-        <div className="flex items-center gap-3.5">
-          <div className="flex size-8 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
-            <FilmSlate aria-hidden="true" className="size-4" weight="duotone" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] tracking-[0.22em] text-muted-foreground uppercase">
-                1.777 STUDIO
-              </span>
-              <span className="h-1 w-1 rounded-full bg-amber-500/80" />
-              <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-                AI SDK v7 · FAL
-              </span>
+        <div className="flex items-center gap-3">
+          <SidebarTrigger
+            aria-label="Toggle thread history sidebar"
+            className="-ml-1 text-muted-foreground hover:text-foreground"
+          />
+          <Separator className="h-5" orientation="vertical" />
+
+          <div className="flex items-center gap-3">
+            <div className="flex size-8 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
+              <FilmSlate
+                aria-hidden="true"
+                className="size-4"
+                weight="duotone"
+              />
             </div>
-            <h1 className="text-sm font-medium tracking-tight text-foreground">
-              Casting &amp; Burst Shooting Director
-            </h1>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[10px] tracking-[0.22em] text-muted-foreground uppercase">
+                  1.777 STUDIO
+                </span>
+                <span className="h-1 w-1 rounded-full bg-amber-500/80" />
+                <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
+                  AI SDK v7 · FAL
+                </span>
+              </div>
+              <h1 className="text-sm font-medium tracking-tight text-foreground">
+                Casting &amp; Burst Shooting Director
+              </h1>
+            </div>
           </div>
         </div>
 
@@ -138,12 +166,12 @@ export function StudioShellHeader({
           stage={stage}
         />
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {characterSheetsProgress.total > 0 && (
             <div
               aria-live="polite"
               className={cn(
-                "hidden items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] sm:flex",
+                "hidden items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] tabular-nums sm:flex",
                 characterSheetsProgress.isAllReady
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                   : characterSheetsProgress.errored > 0
@@ -167,7 +195,17 @@ export function StudioShellHeader({
           )}
 
           <button
-            aria-label="Reset casting studio session"
+            aria-label="Start new casting thread"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-muted/35 px-2.5 py-1.5 font-mono text-[11px] text-foreground transition-colors hover:border-foreground/30 hover:bg-muted/70"
+            onClick={onCreateThread}
+            type="button"
+          >
+            <Plus aria-hidden="true" className="size-3.5" weight="bold" />
+            <span>New Thread</span>
+          </button>
+
+          <button
+            aria-label="Reset current thread"
             className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
             onClick={onReset}
             type="button"
@@ -193,13 +231,21 @@ export function StudioShellMain({ children }: StudioShellMainProps) {
 }
 
 /**
- * Root full-viewport studio shell using dynamic viewport height (`min-h-dvh`).
+ * Root full-viewport studio shell wrapping the shadcn `SidebarProvider`,
+ * thread history sidebar, and `SidebarInset` workspace.
  */
-export function StudioShellRoot({ children }: StudioShellRootProps) {
+export function StudioShellRoot({ children, sidebar }: StudioShellRootProps) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground selection:bg-foreground selection:text-background">
-      {children}
-    </div>
+    <SidebarProvider
+      className="bg-background text-foreground selection:bg-foreground selection:text-background"
+      defaultOpen={true}
+      style={SIDEBAR_STYLE}
+    >
+      {sidebar}
+      <SidebarInset className="flex min-h-dvh flex-col">
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
 
@@ -239,7 +285,7 @@ export function StudioShellStageIndicator({
               <button
                 aria-current={isActive ? "step" : undefined}
                 className={cn(
-                  "group flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-all",
+                  "group flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors",
                   isActive
                     ? "border-foreground/40 bg-foreground text-background shadow-xs"
                     : unlocked
@@ -311,7 +357,7 @@ export function StudioShellStatusFooter({
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 tabular-nums">
           <span className="inline-flex items-center gap-1.5">
             <Camera aria-hidden="true" className="size-3.5" />
             <span>
@@ -320,7 +366,7 @@ export function StudioShellStatusFooter({
               {characterSheetsProgress.total}
             </span>
           </span>
-          <span className="hidden md:inline">Press [D] to toggle theme</span>
+          <span className="hidden md:inline">[⌘B] Sidebar · [D] Theme</span>
         </div>
       </div>
     </footer>

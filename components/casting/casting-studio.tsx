@@ -37,6 +37,7 @@ import {
   StudioShellRoot,
   StudioShellStatusFooter,
 } from "./studio-shell"
+import { StudioThreadsSidebar } from "./studio-threads-sidebar"
 import {
   VariantGridStageActionFooter,
   VariantGridStageCard,
@@ -47,10 +48,12 @@ import {
 
 /**
  * Main interactive studio workspace orchestrating all 6 steps of the
- * Face Variation Casting Director and Burst Shooting Director pipeline.
+ * Face Variation Casting Director and Burst Shooting Director pipeline,
+ * with IndexedDB multi-thread history in the shadcn sidebar.
  */
 export function CastingStudioRoot() {
   const {
+    activeThreadId,
     burstError,
     burstResult,
     burstStatusMessage,
@@ -59,11 +62,15 @@ export function CastingStudioRoot() {
     characterSheetsMap,
     characterSheetsProgress,
     confirmCastAndProceedToScene,
+    createNewThread,
+    deleteThread,
     handleSceneStillUpload,
     handleSelfieUpload,
     isBurstLoading,
     isCastingLoading,
+    isThreadsHydrated,
     openLightbox,
+    renameThread,
     resetWorkflow,
     retryCharacterSheet,
     runBurstShooting,
@@ -74,12 +81,14 @@ export function CastingStudioRoot() {
     selectedCharacterSheets,
     selectedVariantNumbers,
     selectedVariants,
+    selectThread,
     selfieFileName,
     selfieImage,
     setSceneBrief,
     setSteeringNotes,
     setWorkflowStage,
     steeringNotes,
+    threads,
     toggleVariantSelection,
     workflowStage,
   } = useCastingWorkflow()
@@ -110,11 +119,24 @@ export function CastingStudioRoot() {
   }
 
   return (
-    <StudioShellRoot>
+    <StudioShellRoot
+      sidebar={
+        <StudioThreadsSidebar
+          activeThreadId={activeThreadId}
+          isHydrated={isThreadsHydrated}
+          onCreateThread={createNewThread}
+          onDeleteThread={deleteThread}
+          onRenameThread={renameThread}
+          onSelectThread={selectThread}
+          threads={threads}
+        />
+      }
+    >
       <StudioShellHeader
         characterSheetsProgress={characterSheetsProgress}
         hasBurstResult={Boolean(burstResult)}
         hasCastingResult={Boolean(castingResult)}
+        onCreateThread={createNewThread}
         onReset={resetWorkflow}
         onSelectStage={setWorkflowStage}
         selectedCount={selectedVariants.length}

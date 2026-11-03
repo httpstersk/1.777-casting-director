@@ -1,4 +1,6 @@
 export {
+  type BuildCharacterSheetEntryInput,
+  buildCharacterSheetStateEntry,
   computeCharacterSheetsProgress,
   selectActiveVariants,
 } from "./cast-selectors"

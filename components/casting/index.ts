@@ -58,6 +58,10 @@ import {
   type StudioShellStatusFooterProps,
 } from "./studio-shell"
 import {
+  StudioThreadsSidebar,
+  type StudioThreadsSidebarProps,
+} from "./studio-threads-sidebar"
+import {
   UploadEmptyTrigger,
   type UploadEmptyTriggerProps,
 } from "./upload-empty-trigger"
@@ -117,13 +121,14 @@ export const SelfieStage = {
   SteerInput: SelfieStageSteerInput,
 }
 
-/** Compound component namespace for the 1.777 Studio outer frame, navigation bar, and status footer. */
+/** Compound component namespace for the 1.777 Studio outer frame, navigation bar, sidebar, and status footer. */
 export const StudioShell = {
   Header: StudioShellHeader,
   Main: StudioShellMain,
   Root: StudioShellRoot,
   StageIndicator: StudioShellStageIndicator,
   StatusFooter: StudioShellStatusFooter,
+  ThreadsSidebar: StudioThreadsSidebar,
 }
 
 /** Compound component namespace for Steps 2 & 3 (10-Variant Casting Grid & Cast Selection). */
@@ -183,6 +188,8 @@ export {
   type StudioShellStageIndicatorProps,
   StudioShellStatusFooter,
   type StudioShellStatusFooterProps,
+  StudioThreadsSidebar,
+  type StudioThreadsSidebarProps,
   UploadEmptyTrigger,
   type UploadEmptyTriggerProps,
   VariantGridStageActionFooter,

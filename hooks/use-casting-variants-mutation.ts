@@ -1,17 +1,20 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useAtom, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 
 import {
   castingMutationKeys,
   castingQueryKeys,
   fetchCastingVariants,
   type FetchCastingVariantsInput,
+  persistUploadedMedia,
 } from "@/lib/api"
 import {
+  activeThreadIdAtom,
   burstResultAtom,
   castingResultAtom,
+  characterSheetsRecordAtom,
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
   selfieImageAtom,
@@ -23,13 +26,16 @@ import { readFileAsDataUri } from "@/lib/utils"
 /**
  * Custom hook managing Step 1 (Selfie upload + optional steering notes) and
  * Step 2 (Face Variation Casting Director mutation via TanStack Query).
+ * Persists uploaded selfie references to `public/generated/uploads/` on disk.
  */
 export function useCastingVariantsMutation() {
   const queryClient = useQueryClient()
+  const activeThreadId = useAtomValue(activeThreadIdAtom)
   const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const [castingResult, setCastingResult] = useAtom(castingResultAtom)
+  const setCharacterSheetsRecord = useSetAtom(characterSheetsRecordAtom)
   const setSelectedVariantNumbers = useSetAtom(selectedVariantNumbersAtom)
   const setBurstResult = useSetAtom(burstResultAtom)
   const setWorkflowStage = useSetAtom(workflowStageAtom)
@@ -40,8 +46,9 @@ export function useCastingVariantsMutation() {
     mutationKey: castingMutationKeys.castingVariants,
     onSuccess: (payload) => {
       queryClient.removeQueries({
-        queryKey: castingQueryKeys.characterSheets(),
+        queryKey: castingQueryKeys.characterSheets(activeThreadId),
       })
+      setCharacterSheetsRecord({})
       setSelectedVariantNumbers([])
       setBurstResult(null)
       setCastingResult(payload)
@@ -50,13 +57,25 @@ export function useCastingVariantsMutation() {
   })
 
   /**
-   * Step 1: Reads the uploaded user selfie file into a base64 data URI.
+   * Step 1: Reads the uploaded user selfie file and persists it to the local
+   * filesystem under `public/generated/uploads/`.
    */
   async function handleSelfieUpload(file: File): Promise<void> {
     const dataUri = await readFileAsDataUri(file)
-    setSelfieImage(dataUri)
     setSelfieFileName(file.name)
+    setSelfieImage(dataUri)
     mutation.reset()
+
+    try {
+      const { url } = await persistUploadedMedia({
+        category: "uploads",
+        dataUri,
+        prefix: "selfie",
+      })
+      setSelfieImage(url)
+    } catch {
+      // Retain dataUri in memory if local upload persistence fails
+    }
   }
 
   /**

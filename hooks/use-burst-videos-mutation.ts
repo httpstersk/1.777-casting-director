@@ -3,7 +3,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useAtom, useSetAtom } from "jotai"
 
-import { castingMutationKeys, fetchBurstVideos } from "@/lib/api"
+import {
+  castingMutationKeys,
+  fetchBurstVideos,
+  persistUploadedMedia,
+} from "@/lib/api"
 import {
   burstResultAtom,
   burstStatusMessageAtom,
@@ -29,6 +33,7 @@ export interface UseBurstVideosMutationOptions {
 /**
  * Custom hook managing Step 4 (Scene Visual Still upload + optional brief) and
  * Step 6 (Burst Shooting Director mutation via TanStack Query).
+ * Persists uploaded 16:9 scene stills to `public/generated/uploads/` on disk.
  */
 export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
@@ -90,13 +95,25 @@ export function useBurstVideosMutation({
   })
 
   /**
-   * Step 4: Reads the uploaded 16:9 Scene Visual Still file into a base64 data URI.
+   * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
+   * to `public/generated/uploads/` on the local filesystem.
    */
   async function handleSceneStillUpload(file: File): Promise<void> {
     const dataUri = await readFileAsDataUri(file)
-    setSceneStillImage(dataUri)
     setSceneStillFileName(file.name)
+    setSceneStillImage(dataUri)
     mutation.reset()
+
+    try {
+      const { url } = await persistUploadedMedia({
+        category: "uploads",
+        dataUri,
+        prefix: "scene-still",
+      })
+      setSceneStillImage(url)
+    } catch {
+      // Retain dataUri in memory if local upload persistence fails
+    }
   }
 
   /**

@@ -107,8 +107,10 @@ export const generateFaceVariantsInputSchema = z.object({
 export const castingVariantsRequestSchema = z.object({
   selfieDataUri: z
     .string()
-    .min(20)
-    .describe("Base64 data URI or URL of the uploaded user selfie."),
+    .min(5)
+    .describe(
+      "Base64 data URI or local /generated/ URL of the uploaded user selfie."
+    ),
   steeringNotes: z
     .string()
     .max(500)
@@ -160,10 +162,36 @@ export const burstVideosRequestSchema = z.object({
     .describe("Optional scene description or dramatic action brief."),
   sceneStillDataUri: z
     .string()
-    .min(20)
+    .min(5)
     .describe(
-      "Base64 data URI or URL of the uploaded 16:9 scene visual still."
+      "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
     ),
+})
+
+/** Schema for `POST /api/media` request body (persisting uploaded reference media to local filesystem). */
+export const persistMediaRequestSchema = z.object({
+  category: z
+    .enum(["bursts", "sheets", "uploads", "variants"])
+    .default("uploads")
+    .describe("Target subdirectory under public/generated/."),
+  dataUri: z
+    .string()
+    .min(10)
+    .describe("Base64 data URI or existing /generated/ path."),
+  prefix: z
+    .string()
+    .min(1)
+    .max(80)
+    .default("upload")
+    .describe("Descriptive filename prefix."),
+})
+
+/** Schema for `DELETE /api/media` request body (cleaning up local filesystem media for a deleted thread). */
+export const deleteMediaRequestSchema = z.object({
+  urls: z
+    .array(z.string().min(1))
+    .max(100)
+    .describe("Public /generated/... media paths to remove from disk."),
 })
 
 /** Inferred TypeScript type for `generateBurstVideosInputSchema`. */

@@ -7,6 +7,7 @@ import type {
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
 } from "@/lib/pipeline/types"
+import { readErrorMessageFromResponse } from "@/lib/utils"
 
 import { postJson } from "./http-client"
 import { castingQueryKeys } from "./query-keys"
@@ -21,35 +22,54 @@ export interface FetchBurstVideosInput {
   }[]
   /** Optional dramatic brief or dialogue direction for the scene. */
   sceneBrief?: string
-  /** Base64 data URI of the 16:9 Scene Visual Still (`@Image 1`). */
+  /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
 }
 
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
 export interface FetchCastingVariantsInput {
-  /** Base64 data URI of the uploaded user selfie (`Image 1`). */
+  /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional creative steering notes (world, era, or tonal direction). */
   steeringNotes?: string
 }
 
+/** Request payload for persisting uploaded reference media (`POST /api/media`). */
+export interface PersistUploadedMediaInput {
+  /** Subdirectory under `public/generated/`. Defaults to `"uploads"`. */
+  category?: "bursts" | "sheets" | "uploads" | "variants"
+  /** Base64 `data:` URI of the uploaded file. */
+  dataUri: string
+  /** Descriptive filename prefix. */
+  prefix?: string
+}
+
 /**
  * Builds reusable TanStack Query `queryOptions` for generating or reading a
- * variant's 16:9 Three-Panel Body Composite character sheet (Step 5).
+ * variant's 16:9 Three-Panel Body Composite character sheet (Step 5), scoped to `threadId`.
  *
  * Configured with `staleTime: Infinity` and `gcTime: Infinity` so that sheets
- * prefetched in Step 3 remain cached and deduplicated when Step 6 (`runBurstShooting`)
- * calls `queryClient.ensureQueryData(...)`.
+ * prefetched in Step 3 or hydrated from IndexedDB remain cached and deduplicated
+ * when Step 6 (`runBurstShooting`) calls `queryClient.ensureQueryData(...)`.
  *
+ * @param threadId - Active generation thread ID.
  * @param variant - Selected face variant item from Step 2.
+ * @param initialSheet - Optional previously persisted character sheet from IndexedDB.
+ * @param onSheetResolved - Optional callback invoked when a sheet finishes generating.
  * @returns Strongly-typed TanStack Query options for the variant's character sheet.
  */
-export function characterSheetQueryOptions(variant: FaceVariantResultItem) {
+export function characterSheetQueryOptions(
+  threadId: string,
+  variant: FaceVariantResultItem,
+  initialSheet?: CharacterSheetResult,
+  onSheetResolved?: (sheet: CharacterSheetResult) => void
+) {
   return queryOptions({
     enabled: Boolean(variant.success && variant.imageUrl),
     gcTime: Infinity,
-    queryFn: ({ signal }) =>
-      fetchCharacterSheet(
+    initialData: initialSheet,
+    queryFn: async ({ signal }) => {
+      const result = await fetchCharacterSheet(
         {
           label: variant.label,
           transformation: variant.transformation,
@@ -58,18 +78,50 @@ export function characterSheetQueryOptions(variant: FaceVariantResultItem) {
           wardrobe: variant.wardrobe,
         },
         signal
-      ),
-    queryKey: castingQueryKeys.characterSheet(variant.variantNumber),
+      )
+      onSheetResolved?.(result)
+      return result
+    },
+    queryKey: castingQueryKeys.characterSheet(threadId, variant.variantNumber),
     retry: 1,
     staleTime: Infinity,
   })
 }
 
 /**
+ * Calls `DELETE /api/media` to remove orphaned `/generated/...` files from the
+ * local filesystem when a thread is deleted.
+ */
+export async function deleteUploadedAndGeneratedMedia(
+  urls: readonly string[]
+): Promise<{ deletedCount: number }> {
+  if (urls.length === 0) {
+    return { deletedCount: 0 }
+  }
+
+  const response = await fetch("/api/media", {
+    body: JSON.stringify({ urls }),
+    headers: { "Content-Type": "application/json" },
+    method: "DELETE",
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessageFromResponse(
+        response,
+        "Failed to delete media files"
+      )
+    )
+  }
+
+  return (await response.json()) as { deletedCount: number }
+}
+
+/**
  * Calls `POST /api/burst-videos` to run the Burst Shooting Director agent and
  * generate six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
  *
- * @param payload - Scene still data URI, resolved character sheets, and optional brief.
+ * @param payload - Scene still URL/data URI, resolved character sheets, and optional brief.
  * @param signal - Optional `AbortSignal`.
  * @returns Complete burst video batch output.
  */
@@ -89,7 +141,7 @@ export function fetchBurstVideos(
  * Calls `POST /api/casting-variants` to run the Face Variation Casting Director
  * agent and generate 10 Nano Banana Pro character variants.
  *
- * @param payload - Selfie data URI and optional steering notes.
+ * @param payload - Selfie URL/data URI and optional steering notes.
  * @param signal - Optional `AbortSignal`.
  * @returns Complete face variants batch output.
  */
@@ -121,6 +173,22 @@ export function fetchCharacterSheet(
     "/api/character-sheets",
     payload,
     "Character sheet failed",
+    signal
+  )
+}
+
+/**
+ * Calls `POST /api/media` to persist an uploaded reference image (`data:` URI)
+ * to `public/generated/uploads/` on the local filesystem.
+ */
+export function persistUploadedMedia(
+  payload: PersistUploadedMediaInput,
+  signal?: AbortSignal
+): Promise<{ url: string }> {
+  return postJson<PersistUploadedMediaInput, { url: string }>(
+    "/api/media",
+    payload,
+    "Failed to save uploaded media to local filesystem",
     signal
   )
 }

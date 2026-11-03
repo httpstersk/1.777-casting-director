@@ -14,9 +14,12 @@ export const castingMutationKeys = {
 export const castingQueryKeys = {
   /** Root namespace key for all casting queries. */
   all: ["casting"] as const,
-  /** Query key for a single variant's GPT Image 2.5 Sunburst character sheet. */
-  characterSheet: (variantNumber: number) =>
-    ["casting", "character-sheet", variantNumber] as const,
-  /** Prefix key matching all background character sheet queries. */
-  characterSheets: () => ["casting", "character-sheet"] as const,
+  /** Query key for a single variant's GPT Image 2.5 Sunburst character sheet scoped to a thread. */
+  characterSheet: (threadId: string, variantNumber: number) =>
+    ["casting", "character-sheet", threadId, variantNumber] as const,
+  /** Prefix key matching all background character sheet queries (optionally scoped to a thread). */
+  characterSheets: (threadId?: string) =>
+    threadId
+      ? (["casting", "character-sheet", threadId] as const)
+      : (["casting", "character-sheet"] as const),
 } as const

@@ -1,9 +1,83 @@
 import type { CharacterSheetsProgress } from "@/lib/atoms"
 import type {
+  CharacterSheetResult,
   CharacterSheetStateEntry,
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
 } from "@/lib/pipeline/types"
+
+/** Input snapshot for deriving a single variant's character sheet state entry. */
+export interface BuildCharacterSheetEntryInput {
+  /** Persisted character sheet from IndexedDB/Jotai, if available. */
+  cachedSheet?: CharacterSheetResult
+  /** Query error object when `isError` is true. */
+  error?: unknown
+  /** Whether the TanStack Query is in an error state. */
+  isError: boolean
+  /** Whether the TanStack Query is actively fetching. */
+  isFetching: boolean
+  /** Whether this variant is selected by the user. */
+  isSelected: boolean
+  /** Resolved query data from TanStack Query, if available. */
+  queryData?: CharacterSheetResult
+  /** Query lifecycle status. */
+  status: "error" | "pending" | "success"
+  /** Source variant item. */
+  variant: FaceVariantResultItem
+}
+
+/**
+ * Derives a `CharacterSheetStateEntry` for a single variant from its TanStack Query
+ * status and persisted IndexedDB sheet record.
+ */
+export function buildCharacterSheetStateEntry({
+  cachedSheet,
+  error,
+  isError,
+  isFetching,
+  isSelected,
+  queryData,
+  status,
+  variant,
+}: BuildCharacterSheetEntryInput): CharacterSheetStateEntry {
+  const resolvedSheet = queryData ?? cachedSheet
+
+  if (resolvedSheet) {
+    return {
+      label: resolvedSheet.label,
+      prompt: resolvedSheet.prompt,
+      sheetImageUrl: resolvedSheet.sheetImageUrl,
+      status: "ready",
+      variantNumber: variant.variantNumber,
+    }
+  }
+
+  if (isError) {
+    return {
+      error:
+        error instanceof Error
+          ? error.message
+          : "Character sheet generation failed.",
+      label: variant.label,
+      status: "error",
+      variantNumber: variant.variantNumber,
+    }
+  }
+
+  if (isFetching || (isSelected && status === "pending")) {
+    return {
+      label: variant.label,
+      status: "pending",
+      variantNumber: variant.variantNumber,
+    }
+  }
+
+  return {
+    label: variant.label,
+    status: "idle",
+    variantNumber: variant.variantNumber,
+  }
+}
 
 /**
  * Computes aggregate progress metrics across all currently selected character sheets.

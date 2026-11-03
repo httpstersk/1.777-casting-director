@@ -33,6 +33,11 @@ export {
 } from "./constants"
 export { falClient, falQueueAwareFetch } from "./fal-client"
 export {
+  deleteGeneratedMediaFiles,
+  type GeneratedMediaCategory,
+  type GeneratedMediaExtension,
+  persistDataUriMedia,
+  type PersistDataUriMediaOptions,
   persistGeneratedMedia,
   type PersistGeneratedMediaOptions,
   resolveMediaToDataUri,
@@ -51,11 +56,13 @@ export {
   burstVideosRequestSchema,
   castingVariantsRequestSchema,
   characterSheetRequestSchema,
+  deleteMediaRequestSchema,
   faceVariantItemSchema,
   generateBurstVideosInputSchema,
   type GenerateBurstVideosInput,
   generateFaceVariantsInputSchema,
   type GenerateFaceVariantsInput,
+  persistMediaRequestSchema,
 } from "./schemas"
 export {
   createGenerateBurstVideosTool,
