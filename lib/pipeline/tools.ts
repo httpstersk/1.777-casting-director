@@ -6,6 +6,12 @@ import {
 } from "ai"
 
 import {
+  isNotFoundEndpointError,
+  normalizeSeedanceImageReferences,
+  runWithConcurrency,
+} from "@/lib/utils"
+
+import {
   BURST_VIDEO_ASPECT_RATIO,
   BURST_VIDEO_CONCURRENCY,
   BURST_VIDEO_DURATION_SECONDS,
@@ -23,12 +29,8 @@ import {
   FACE_VARIANT_RESOLUTION,
   MAX_VIDEO_DOWNLOAD_BYTES,
 } from "./constants"
-import {
-  falClient,
-  persistGeneratedMedia,
-  resolveMediaToDataUri,
-  runWithConcurrency,
-} from "./media-storage"
+import { falClient } from "./fal-client"
+import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import { buildThreePanelCharacterSheetPrompt } from "./prompts"
 import {
   generateBurstVideosInputSchema,
@@ -65,31 +67,6 @@ export interface CreateGenerateFaceVariantsToolOptions {
 export interface GenerateCharacterSheetOptions extends CharacterSheetInput {
   /** Optional abort signal to cancel the generation request. */
   abortSignal?: AbortSignal
-}
-
-/**
- * Normalizes `@Image N` / `@ImageN` tags in a Seedance 2.5 prompt so that
- * indices never exceed the number of attached reference images.
- */
-function normalizeSeedanceImageReferences(
-  prompt: string,
-  availableImages: number
-): string {
-  return prompt.replace(/@Image\s*(\d+)/gi, (_match, rawIndex: string) => {
-    const parsed = Number.parseInt(rawIndex, 10)
-    if (!Number.isFinite(parsed) || parsed <= 1) {
-      return "@Image1"
-    }
-    const clamped = Math.min(parsed, Math.max(1, availableImages))
-    return `@Image${clamped}`
-  })
-}
-
-/**
- * Returns true when an API error indicates a missing/unknown fal model endpoint.
- */
-function isNotFoundEndpointError(error: unknown): boolean {
-  return /\bnot found\b|\b404\b/i.test(String(error))
 }
 
 /**

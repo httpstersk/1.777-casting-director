@@ -2,7 +2,6 @@ import { atom } from "jotai"
 
 import type {
   BurstVideosBatchOutput,
-  CharacterSheetStateEntry,
   FaceVariantsBatchOutput,
   WorkflowStage,
 } from "@/lib/pipeline/types"
@@ -35,34 +34,17 @@ export interface InspectedMediaItem {
   title: string
 }
 
-/** Error message from the Burst Shooting Director step, if any. */
-export const burstErrorAtom = atom<string | null>(null)
-
 /** Completed output from the Burst Shooting Director agent (`Burst A`–`Burst F`). */
 export const burstResultAtom = atom<BurstVideosBatchOutput | null>(null)
 
 /** Live progress label while waiting for character sheets or Seedance 2.5 bursts. */
 export const burstStatusMessageAtom = atom<string | null>(null)
 
-/** Error message from the Face Variation Casting Director step, if any. */
-export const castingErrorAtom = atom<string | null>(null)
-
 /** Completed output from the Face Variation Casting Director agent (10 variants). */
 export const castingResultAtom = atom<FaceVariantsBatchOutput | null>(null)
 
-/** Map of variantNumber (1–10) to its background GPT Image 2.5 Sunburst sheet state. */
-export const characterSheetsMapAtom = atom<
-  Record<number, CharacterSheetStateEntry>
->({})
-
 /** Media item currently inspected in the full-screen modal lightbox. */
 export const inspectedMediaAtom = atom<InspectedMediaItem | null>(null)
-
-/** True while the Burst Shooting Director agent and Seedance 2.5 videos are running. */
-export const isBurstLoadingAtom = atom<boolean>(false)
-
-/** True while the Face Variation Casting Director agent and Nano Banana Pro are running. */
-export const isCastingLoadingAtom = atom<boolean>(false)
 
 /** Optional user-provided scene description / dramatic brief for Step 4. */
 export const sceneBriefAtom = atom<string>("")

@@ -31,12 +31,11 @@ export {
   SkillName,
   type SkillNameValue,
 } from "./constants"
+export { falClient, falQueueAwareFetch } from "./fal-client"
 export {
-  falClient,
   persistGeneratedMedia,
   type PersistGeneratedMediaOptions,
   resolveMediaToDataUri,
-  runWithConcurrency,
 } from "./media-storage"
 export {
   buildBurstShootingSystemPrompt,

@@ -1,46 +1,7 @@
-import { createFal } from "@ai-sdk/fal"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 
 const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
-
-/**
- * Custom fetch wrapper for `@ai-sdk/fal` that handles top-level namespace
- * differences on `queue.fal.run`.
- *
- * `@ai-sdk/fal`'s `FalVideoModel` always prefixes queue URLs with `/fal-ai/`.
- * Partner endpoints such as `bytedance/seedance-2.5/reference-to-video` may be
- * mounted directly under `https://queue.fal.run/bytedance/...`. When the
- * `/fal-ai/bytedance/...` route returns 404, this wrapper transparently retries
- * against the root `/bytedance/...` queue route.
- */
-const falQueueAwareFetch: typeof fetch = async (input, init) => {
-  const response = await fetch(input, init)
-  const url =
-    typeof input === "string"
-      ? input
-      : input instanceof URL
-        ? input.toString()
-        : input.url
-
-  if (
-    response.status === 404 &&
-    url.startsWith("https://queue.fal.run/fal-ai/bytedance/")
-  ) {
-    const fallbackUrl = url.replace(
-      "https://queue.fal.run/fal-ai/bytedance/",
-      "https://queue.fal.run/bytedance/"
-    )
-    return fetch(fallbackUrl, init)
-  }
-
-  return response
-}
-
-/** Configured `@ai-sdk/fal` provider instance used across all image and video tools. */
-export const falClient = createFal({
-  fetch: falQueueAwareFetch,
-})
 
 /** Options for persisting generated binary media to `public/generated/`. */
 export interface PersistGeneratedMediaOptions {
@@ -128,34 +89,4 @@ export async function resolveMediaToDataUri(
           : "image/jpeg"
 
   return `data:${mimeType};base64,${fileBytes.toString("base64")}`
-}
-
-/**
- * Executes an asynchronous mapper over `items` with bounded concurrency,
- * preserving the original input order in the returned array.
- *
- * @param items - Ordered collection of items to process.
- * @param concurrency - Maximum number of promises in flight simultaneously.
- * @param worker - Async callback invoked for each item and its 0-based index.
- * @returns Ordered array of resolved results.
- */
-export async function runWithConcurrency<TInput, TOutput>(
-  items: readonly TInput[],
-  concurrency: number,
-  worker: (item: TInput, index: number) => Promise<TOutput>
-): Promise<TOutput[]> {
-  const results = new Array<TOutput>(items.length)
-  let nextIndex = 0
-
-  async function runWorker(): Promise<void> {
-    while (nextIndex < items.length) {
-      const currentIndex = nextIndex
-      nextIndex += 1
-      results[currentIndex] = await worker(items[currentIndex], currentIndex)
-    }
-  }
-
-  const workerCount = Math.max(1, Math.min(concurrency, items.length))
-  await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
-  return results
 }
