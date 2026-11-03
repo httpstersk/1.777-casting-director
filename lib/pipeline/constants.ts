@@ -58,13 +58,14 @@ export const BURST_VIDEO_DURATION_SECONDS = 5
 
 /** Ordered fal.ai video model identifiers to try for Seedance 2.5 Draft generation. */
 export const BURST_VIDEO_FALLBACK_MODEL_IDS = [
+  "bytedance/seedance-2.5/us/reference-to-video",
   "bytedance/seedance-2.5/reference-to-video",
   "bytedance/seedance-2.0/fast/reference-to-video",
 ] as const
 
 /** Primary fal.ai model identifier for Seedance 2.5 Draft reference-to-video generation. */
 export const BURST_VIDEO_MODEL_ID =
-  "bytedance/seedance-2.5/reference-to-video" as const
+  "bytedance/seedance-2.5/us/reference-to-video" as const
 
 /** Polling interval in milliseconds while awaiting fal.ai video queue completion. */
 export const BURST_VIDEO_POLL_INTERVAL_MS = 5_000

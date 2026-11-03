@@ -25,13 +25,13 @@ export function UploadEmptyTrigger({
 }: UploadEmptyTriggerProps) {
   return (
     <button
-      className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
+      className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center transition-colors hover:bg-secondary/40"
       disabled={isDisabled}
       onClick={onTriggerClick}
       type="button"
     >
-      <div className="flex size-12 items-center justify-center rounded-full border border-border bg-background/80 text-foreground transition-transform group-hover:scale-105">
-        <UploadSimple aria-hidden="true" className="size-5" />
+      <div className="flex size-10 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
+        <UploadSimple aria-hidden="true" className="size-4" />
       </div>
       <div className="space-y-1">
         <p className="text-sm font-medium text-foreground">{title}</p>

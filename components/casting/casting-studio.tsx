@@ -29,7 +29,6 @@ import {
   SelfieStageDropzone,
   SelfieStageForm,
   SelfieStageRoot,
-  SelfieStageSteerInput,
 } from "./selfie-stage"
 import {
   StudioShellHeader,
@@ -85,9 +84,7 @@ export function CastingStudioRoot() {
     selfieFileName,
     selfieImage,
     setSceneBrief,
-    setSteeringNotes,
     setWorkflowStage,
-    steeringNotes,
     threads,
     toggleVariantSelection,
     workflowStage,
@@ -157,12 +154,6 @@ export function CastingStudioRoot() {
                 isLoading={isCastingLoading}
                 onUploadFile={handleSelfieUpload}
                 selfieImage={selfieImage}
-              />
-
-              <SelfieStageSteerInput
-                isLoading={isCastingLoading}
-                onChange={setSteeringNotes}
-                value={steeringNotes}
               />
             </SelfieStageForm>
           </SelfieStageRoot>

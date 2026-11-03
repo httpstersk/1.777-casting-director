@@ -1,6 +1,6 @@
 "use client"
 
-import { Sparkle, UserFocus, WarningCircle } from "@phosphor-icons/react"
+import { WarningCircle } from "@phosphor-icons/react"
 import Image from "next/image"
 import {
   type ChangeEvent,
@@ -20,7 +20,7 @@ export interface SelfieStageDropzoneProps {
   fileName: string | null
   /** Whether the Casting Director agent is currently running. */
   isLoading: boolean
-  /** Base64 data URI of the uploaded selfie preview. */
+  /** Base64 data URI or URL of the uploaded selfie preview. */
   selfieImage: string | null
   /** Callback invoked when the user selects or drops a valid image file. */
   onUploadFile: (file: File) => Promise<void>
@@ -28,7 +28,7 @@ export interface SelfieStageDropzoneProps {
 
 /** Props for {@link SelfieStageForm}. */
 export interface SelfieStageFormProps {
-  /** Child inputs and dropzone inside the form. */
+  /** Child dropzone inside the form. */
   children: ReactNode
   /** Error message returned by the Casting Director endpoint, if any. */
   error: string | null
@@ -46,25 +46,8 @@ export interface SelfieStageRootProps {
   children: ReactNode
 }
 
-/** Props for {@link SelfieStageSteerInput}. */
-export interface SelfieStageSteerInputProps {
-  /** Whether the input is disabled during agent execution. */
-  isLoading: boolean
-  /** Current optional 1-line creative direction value. */
-  value: string
-  /** Callback invoked when the steering note changes. */
-  onChange: (value: string) => void
-}
-
-const PRESET_STEERING_NOTES: readonly string[] = [
-  "1970s New Hollywood gritty neo-noir, Kodak 5254 35mm grain",
-  "Near-future orbital mining colony crew, weathered utilitarian realism",
-  "1960s French New Wave monochrome street cinema, Ilford HP5",
-  "Late-Medieval Northern European court intrigue, painterly natural candlelight",
-]
-
 /**
- * 3:4 portrait dropzone and contact-frame preview for the user's reference selfie.
+ * 3:4 portrait dropzone and preview for the user's reference portrait.
  */
 export function SelfieStageDropzone({
   fileName,
@@ -94,25 +77,9 @@ export function SelfieStageDropzone({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
-          IMAGE 1 · REFERENCE SELFIE (3:4)
-        </span>
-        {fileName && (
-          <span className="max-w-[200px] truncate font-mono text-[11px] text-muted-foreground">
-            {fileName}
-          </span>
-        )}
-      </div>
-
+    <div className="space-y-2">
       <div
-        className={cn(
-          "group relative mx-auto aspect-[3/4] w-full max-w-[360px] overflow-hidden rounded-lg border transition-colors",
-          selfieImage
-            ? "border-border bg-card"
-            : "border-dashed border-border/80 bg-muted/20 hover:border-foreground/40 hover:bg-muted/35"
-        )}
+        className="group relative aspect-[3/4] w-full overflow-hidden rounded-md border border-border bg-card transition-colors"
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
@@ -127,38 +94,40 @@ export function SelfieStageDropzone({
         />
 
         {selfieImage ? (
-          <figure className="relative h-full w-full">
-            <Image
-              alt="Uploaded user selfie reference for identity lock"
-              className="h-full w-full object-cover"
-              height={1200}
-              priority
-              src={selfieImage}
-              unoptimized
-              width={900}
-            />
-            <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3.5 py-3 font-mono text-[11px] text-white/90">
-              <span>IDENTITY ANCHOR SOURCE</span>
-              <span>3:4 PORTRAIT</span>
-            </figcaption>
-            <button
-              className="absolute top-3 right-3 rounded-md border border-white/20 bg-black/70 px-2.5 py-1 font-mono text-[11px] text-white backdrop-blur-xs transition-colors hover:bg-black/90 disabled:opacity-50"
-              disabled={isLoading}
-              onClick={() => fileInputRef.current?.click()}
-              type="button"
-            >
-              Replace Photo
-            </button>
-          </figure>
+          <Image
+            alt="Uploaded reference portrait"
+            className="h-full w-full object-cover"
+            height={1200}
+            priority
+            src={selfieImage}
+            unoptimized
+            width={900}
+          />
         ) : (
           <UploadEmptyTrigger
-            description="JPEG, PNG, or WebP · Locks skull, eye, and jaw geometry"
+            description="JPEG, PNG, or WebP · 3:4"
             isDisabled={isLoading}
             onTriggerClick={() => fileInputRef.current?.click()}
-            title="Drop a selfie or click to browse"
+            title="Drop portrait or click to browse"
           />
         )}
       </div>
+
+      {selfieImage && (
+        <div className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-xs">
+          <span className="truncate font-mono text-muted-foreground">
+            {fileName ?? "Reference portrait"}
+          </span>
+          <button
+            className="shrink-0 font-medium text-foreground transition-colors hover:text-muted-foreground disabled:opacity-50"
+            disabled={isLoading}
+            onClick={() => fileInputRef.current?.click()}
+            type="button"
+          >
+            Replace
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -179,156 +148,67 @@ export function SelfieStageForm({
   }
 
   return (
-    <form
-      className="mx-auto grid max-w-4xl gap-8 lg:grid-cols-[360px_1fr] lg:items-start"
-      onSubmit={handleSubmit}
-    >
+    <form className="space-y-4" onSubmit={handleSubmit}>
       {children}
 
-      <div className="flex flex-col gap-5 lg:col-start-2">
-        {error && (
-          <div
-            className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive"
-            role="alert"
-          >
-            <WarningCircle
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0"
-            />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div className="rounded-lg border border-border/70 bg-muted/20 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
-              AGENT SKILL PIPELINE
-            </span>
-            <span className="font-mono text-[11px] text-muted-foreground">
-              .skills/face-variation-casting-director/SKILL.md
-            </span>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            The{" "}
-            <strong className="font-medium text-foreground">
-              Face Variation Casting Director
-            </strong>{" "}
-            loads its Markdown skill inside a{" "}
-            <code className="font-mono text-[11px]">just-bash</code> sandbox,
-            extracts a forensic anatomical Identity Anchor from your selfie, and
-            dispatches 10 parallel 2K portrait edits via{" "}
-            <code className="font-mono text-[11px]">
-              fal-ai/nano-banana-pro/edit
-            </code>
-            .
-          </p>
-        </div>
-
-        <button
-          className={cn(
-            "inline-flex h-11 items-center justify-center gap-2.5 rounded-md px-5 text-sm font-medium transition-all",
-            isDisabled || isLoading
-              ? "cursor-not-allowed bg-muted text-muted-foreground"
-              : "bg-foreground text-background shadow-xs hover:opacity-90"
-          )}
-          disabled={isDisabled || isLoading}
-          type="submit"
+      {error && (
+        <div
+          className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+          role="alert"
         >
-          <Sparkle
+          <WarningCircle
             aria-hidden="true"
-            className={cn("size-4", isLoading && "animate-spin")}
-            weight="fill"
+            className="mt-0.5 size-4 shrink-0"
           />
-          <span>
-            {isLoading
-              ? "Casting Director Agent Generating 10 Nano Banana Pro Variants..."
-              : "Run Face Variation Casting Director (10 Variants)"}
-          </span>
-        </button>
-      </div>
+          <span>{error}</span>
+        </div>
+      )}
+
+      <button
+        className={cn(
+          "inline-flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors",
+          isDisabled || isLoading
+            ? "cursor-not-allowed border border-border bg-secondary text-muted-foreground"
+            : "bg-foreground text-background hover:bg-foreground/85"
+        )}
+        disabled={isDisabled || isLoading}
+        type="submit"
+      >
+        {isLoading && (
+          <span
+            aria-hidden="true"
+            className="size-2 animate-pulse rounded-full bg-signal"
+          />
+        )}
+        <span>
+          {isLoading ? "Generating 10 variants..." : "Generate 10 variants"}
+        </span>
+      </button>
     </form>
   )
 }
 
 /**
- * Root section for Step 1 (Selfie Upload & Face Variation Casting Director).
+ * Root section for Step 1 (Portrait Upload & Casting Generation).
  */
 export function SelfieStageRoot({ children }: SelfieStageRootProps) {
   return (
-    <section aria-labelledby="selfie-stage-heading" className="space-y-8">
-      <div className="mx-auto max-w-4xl space-y-2 border-b border-border/60 pb-6">
-        <div className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-muted-foreground uppercase">
-          <UserFocus aria-hidden="true" className="size-4" />
-          <span>STEP 01 — IDENTITY LOCK &amp; CASTING EXPLORATION</span>
-        </div>
-        <h2
-          className="text-[clamp(1.35rem,1.1rem+1.1vw,2rem)] font-medium tracking-tight text-foreground"
+    <section
+      aria-labelledby="selfie-stage-heading"
+      className="mx-auto max-w-sm space-y-5 py-4"
+    >
+      <div className="space-y-1">
+        <h1
+          className="text-base font-medium text-foreground"
           id="selfie-stage-heading"
         >
-          Upload a selfie to cast 10 coherent character archetypes
-        </h2>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Your facial bone structure, eye spacing, and nose bridge are locked
-          into a verbatim Identity Anchor while hair, grooming, age impression,
-          and wardrobe transform across ten 3:4 portraits.
+          Reference portrait
+        </h1>
+        <p className="text-xs text-muted-foreground">
+          Upload a portrait to generate 10 character variations.
         </p>
       </div>
       {children}
     </section>
-  )
-}
-
-/**
- * Optional world/era creative direction input with 1-click preset pills.
- */
-export function SelfieStageSteerInput({
-  isLoading,
-  onChange,
-  value,
-}: SelfieStageSteerInputProps) {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <label
-          className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase"
-          htmlFor="casting-steer-input"
-        >
-          OPTIONAL CREATIVE STEERING (WORLD · ERA · FILM LOOK)
-        </label>
-        <span className="font-mono text-[11px] text-muted-foreground">
-          Optional
-        </span>
-      </div>
-
-      <textarea
-        className="min-h-[96px] w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-foreground/50 focus:outline-none disabled:opacity-50"
-        disabled={isLoading}
-        id="casting-steer-input"
-        maxLength={500}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="e.g., 1970s espionage thriller set in West Berlin, Kodak 5254 35mm grain, muted tungsten & overcast daylight..."
-        rows={3}
-        value={value}
-      />
-
-      <div className="space-y-1.5">
-        <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-          Preset World Directions
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {PRESET_STEERING_NOTES.map((preset) => (
-            <button
-              className="rounded-full border border-border/80 bg-muted/30 px-2.5 py-1 text-left font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
-              disabled={isLoading}
-              key={preset}
-              onClick={() => onChange(preset)}
-              type="button"
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
   )
 }

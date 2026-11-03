@@ -1,11 +1,6 @@
 "use client"
 
-import {
-  Camera,
-  Sparkle,
-  VideoCamera,
-  WarningCircle,
-} from "@phosphor-icons/react"
+import { WarningCircle } from "@phosphor-icons/react"
 import Image from "next/image"
 import { type ChangeEvent, type DragEvent, type ReactNode, useRef } from "react"
 
@@ -30,7 +25,7 @@ export interface SceneSetupStageDropzoneProps {
   fileName: string | null
   /** Whether burst shooting is currently running. */
   isLoading: boolean
-  /** Base64 data URI of the uploaded 16:9 scene still. */
+  /** Base64 data URI or URL of the uploaded 16:9 scene still. */
   sceneStillImage: string | null
   /** Callback invoked when the user uploads or drops a scene still file. */
   onUploadFile: (file: File) => Promise<void>
@@ -75,38 +70,36 @@ export function SceneSetupStageBriefInput({
   value,
 }: SceneSetupStageBriefInputProps) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <div className="flex items-center justify-between">
         <label
-          className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase"
+          className="text-xs font-medium text-foreground"
           htmlFor="scene-brief-input"
         >
-          OPTIONAL SCENE BRIEF (ACTION · STAGING · MOOD)
+          Scene brief
         </label>
-        <span className="font-mono text-[11px] text-muted-foreground">
+        <span className="font-mono text-xs text-muted-foreground">
           Optional
         </span>
       </div>
 
       <textarea
-        className="min-h-[110px] w-full rounded-md border border-border bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-foreground/50 focus:outline-none disabled:opacity-50"
+        className="min-h-[108px] w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground focus:outline-none disabled:opacity-50"
         disabled={isLoading}
         id="scene-brief-input"
         maxLength={1000}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Describe what happens in the 5-second beat, or leave blank to let the Burst Shooting Director infer the action from the scene still..."
+        placeholder="Describe what happens in the 5-second beat, or leave blank to infer the action from the scene still..."
         rows={4}
         value={value}
       />
 
       <div className="space-y-1.5">
-        <span className="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
-          Quick Dramatic Beats
-        </span>
+        <span className="font-mono text-xs text-muted-foreground">Presets</span>
         <div className="flex flex-col gap-1.5">
           {PRESET_SCENE_BRIEFS.map((preset) => (
             <button
-              className="rounded-md border border-border/70 bg-muted/25 px-3 py-1.5 text-left font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
+              className="rounded-md border border-border bg-card px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
               disabled={isLoading}
               key={preset}
               onClick={() => onChange(preset)}
@@ -154,23 +147,14 @@ export function SceneSetupStageDropzone({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
-          @IMAGE 1 · SCENE VISUAL STILL (16:9 ENVIRONMENT ANCHOR)
+        <span className="text-xs font-medium text-foreground">Scene still</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          @Image 1 · 16:9
         </span>
-        {fileName && (
-          <span className="max-w-[220px] truncate font-mono text-[11px] text-muted-foreground">
-            {fileName}
-          </span>
-        )}
       </div>
 
       <div
-        className={cn(
-          "group relative aspect-video w-full overflow-hidden rounded-lg border transition-colors",
-          sceneStillImage
-            ? "border-border bg-card"
-            : "border-dashed border-border/80 bg-muted/20 hover:border-foreground/40 hover:bg-muted/35"
-        )}
+        className="group relative aspect-video w-full overflow-hidden rounded-md border border-border bg-card transition-colors"
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
@@ -185,37 +169,39 @@ export function SceneSetupStageDropzone({
         />
 
         {sceneStillImage ? (
-          <figure className="relative h-full w-full">
-            <Image
-              alt="Uploaded visual still of the scene environment"
-              className="h-full w-full object-cover"
-              height={720}
-              src={sceneStillImage}
-              unoptimized
-              width={1280}
-            />
-            <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/35 to-transparent px-4 py-2.5 font-mono text-[11px] text-white/90">
-              <span>@IMAGE 1 · SCENE LOCK SOURCE</span>
-              <span>16:9 WIDESCREEN</span>
-            </figcaption>
-            <button
-              className="absolute top-3 right-3 rounded-md border border-white/20 bg-black/70 px-2.5 py-1 font-mono text-[11px] text-white backdrop-blur-xs transition-colors hover:bg-black/90 disabled:opacity-50"
-              disabled={isLoading}
-              onClick={() => fileInputRef.current?.click()}
-              type="button"
-            >
-              Replace Scene Still
-            </button>
-          </figure>
+          <Image
+            alt="Uploaded visual still of the scene environment"
+            className="h-full w-full object-cover"
+            height={720}
+            src={sceneStillImage}
+            unoptimized
+            width={1280}
+          />
         ) : (
           <UploadEmptyTrigger
-            description="Bound as @Image 1 alongside @Image 2+ Character Sheets in Seedance 2.5"
+            description="JPEG, PNG, or WebP · 16:9 environment reference"
             isDisabled={isLoading}
             onTriggerClick={() => fileInputRef.current?.click()}
-            title="Drop a visual still of the scene or click to browse"
+            title="Drop scene still or click to browse"
           />
         )}
       </div>
+
+      {sceneStillImage && (
+        <div className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-xs">
+          <span className="truncate font-mono text-muted-foreground">
+            {fileName ?? "Scene still"}
+          </span>
+          <button
+            className="shrink-0 font-medium text-foreground transition-colors hover:text-muted-foreground disabled:opacity-50"
+            disabled={isLoading}
+            onClick={() => fileInputRef.current?.click()}
+            type="button"
+          >
+            Replace
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -229,28 +215,25 @@ export function SceneSetupStageRoot({
 }: SceneSetupStageRootProps) {
   return (
     <section aria-labelledby="scene-stage-heading" className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-5">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-muted-foreground uppercase">
-            <Camera aria-hidden="true" className="size-4" />
-            <span>
-              STEP 04 &amp; 05 — SCENE VISUAL STILL &amp; SUNBURST SHEETS
-            </span>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+        <div className="space-y-1">
           <h2
-            className="text-[clamp(1.25rem,1rem+1vw,1.75rem)] font-medium tracking-tight text-foreground"
+            className="text-base font-medium text-foreground"
             id="scene-stage-heading"
           >
-            Stage the scene environment while character sheets complete
+            Scene setup
           </h2>
+          <p className="text-xs text-muted-foreground">
+            Upload a 16:9 scene still and optional action brief.
+          </p>
         </div>
 
         <button
-          className="rounded-md border border-border px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+          className="h-8 rounded-md border border-border bg-card px-3 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           onClick={onBackToVariants}
           type="button"
         >
-          ← Adjust Selected Cast
+          Back to cast
         </button>
       </div>
 
@@ -271,10 +254,10 @@ export function SceneSetupStageSubmitBar({
   statusMessage,
 }: SceneSetupStageSubmitBarProps) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {error && (
         <div
-          className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 p-3.5 text-xs text-destructive"
+          className="flex items-start gap-2.5 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
           role="alert"
         >
           <WarningCircle
@@ -285,40 +268,14 @@ export function SceneSetupStageSubmitBar({
         </div>
       )}
 
-      <div className="rounded-lg border border-border/70 bg-muted/20 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
-            BURST SHOOTING DIRECTOR · BLOCKING OFF
-          </span>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            .skills/burst-shooting-director/SKILL.md
-          </span>
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Passes <code className="font-mono text-[11px]">@Image 1</code> (Scene
-          Still), <code className="font-mono text-[11px]">@Image 2+</code> (16:9
-          Three-Panel Character Sheets), and your brief to the{" "}
-          <strong className="font-medium text-foreground">
-            Burst Shooting Director
-          </strong>{" "}
-          agent, which generates six 5-second multi-camera burst videos
-          (Framing, Focal length, 3D Orbit, Occlusion, Camera, Angle) using{" "}
-          <code className="font-mono text-[11px]">
-            bytedance/seedance-2.5/reference-to-video
-          </code>{" "}
-          in Draft mode.
-        </p>
-      </div>
-
       {statusMessage && (
         <div
           aria-live="polite"
-          className="flex items-center gap-2.5 rounded-md border border-amber-500/35 bg-amber-500/10 px-4 py-3 font-mono text-xs text-amber-300"
+          className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 font-mono text-xs text-foreground"
         >
-          <Sparkle
+          <span
             aria-hidden="true"
-            className="size-4 shrink-0 animate-spin"
-            weight="fill"
+            className="size-2 shrink-0 animate-pulse rounded-full bg-signal"
           />
           <span>{statusMessage}</span>
         </div>
@@ -326,26 +283,27 @@ export function SceneSetupStageSubmitBar({
 
       <button
         className={cn(
-          "inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-md px-5 text-sm font-medium transition-all",
+          "inline-flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors",
           isDisabled || isLoading
-            ? "cursor-not-allowed bg-muted text-muted-foreground"
-            : "bg-foreground text-background shadow-xs hover:opacity-90"
+            ? "cursor-not-allowed border border-border bg-secondary text-muted-foreground"
+            : "bg-foreground text-background hover:bg-foreground/85"
         )}
         disabled={isDisabled || isLoading}
         onClick={() => void onSubmit()}
         type="button"
       >
-        <VideoCamera
-          aria-hidden="true"
-          className={cn("size-4", isLoading && "animate-pulse")}
-          weight="fill"
-        />
+        {isLoading && (
+          <span
+            aria-hidden="true"
+            className="size-2 animate-pulse rounded-full bg-signal"
+          />
+        )}
         <span>
           {isLoading
-            ? "Burst Shooting Director Rendering 6 × 5s Seedance 2.5 Videos..."
+            ? "Generating 6 burst videos..."
             : characterSheetsProgress.isAllReady
-              ? "Run Burst Shooting Director (6 × 5s Seedance 2.5 Draft Videos)"
-              : `Await Sheets (${characterSheetsProgress.completed}/${characterSheetsProgress.total}) & Run Burst Shooting Director`}
+              ? "Generate 6 burst videos"
+              : `Await sheets (${characterSheetsProgress.completed}/${characterSheetsProgress.total}) & generate bursts`}
         </span>
       </button>
     </div>

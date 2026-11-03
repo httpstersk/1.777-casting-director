@@ -42,8 +42,6 @@ import {
   type SelfieStageFormProps,
   SelfieStageRoot,
   type SelfieStageRootProps,
-  SelfieStageSteerInput,
-  type SelfieStageSteerInputProps,
 } from "./selfie-stage"
 import {
   StudioShellHeader,
@@ -118,10 +116,9 @@ export const SelfieStage = {
   Dropzone: SelfieStageDropzone,
   Form: SelfieStageForm,
   Root: SelfieStageRoot,
-  SteerInput: SelfieStageSteerInput,
 }
 
-/** Compound component namespace for the 1.777 Studio outer frame, navigation bar, sidebar, and status footer. */
+/** Compound component namespace for the Studio outer frame, navigation bar, sidebar, and status footer. */
 export const StudioShell = {
   Header: StudioShellHeader,
   Main: StudioShellMain,
@@ -176,8 +173,6 @@ export {
   type SelfieStageFormProps,
   SelfieStageRoot,
   type SelfieStageRootProps,
-  SelfieStageSteerInput,
-  type SelfieStageSteerInputProps,
   StudioShellHeader,
   type StudioShellHeaderProps,
   StudioShellMain,

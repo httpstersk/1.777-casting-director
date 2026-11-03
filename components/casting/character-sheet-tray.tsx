@@ -3,9 +3,6 @@
 import {
   ArrowsCounterClockwise,
   ArrowsOutSimple,
-  Check,
-  Sparkle,
-  Stack,
   WarningCircle,
 } from "@phosphor-icons/react"
 import Image from "next/image"
@@ -55,10 +52,10 @@ export function CharacterSheetTrayCard({
   const imageSlotTag = `@Image ${castIndex + 2}`
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-lg border border-border/80 bg-card/60">
-      <div className="flex items-center justify-between border-b border-border/60 px-3 py-2">
+    <article className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-2 truncate">
-          <span className="rounded-xs bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground">
+          <span className="font-mono text-xs text-muted-foreground">
             {imageSlotTag}
           </span>
           <span className="truncate text-xs font-medium text-foreground">
@@ -66,62 +63,57 @@ export function CharacterSheetTrayCard({
           </span>
         </div>
 
-        <span className="font-mono text-[10px] text-muted-foreground">
-          Var #{paddedVariant}
-        </span>
-      </div>
-
-      <div className="relative aspect-video w-full overflow-hidden bg-muted/25">
-        {entry.status === "ready" && entry.sheetImageUrl ? (
-          <>
-            <Image
-              alt={`16:9 Three-Panel Body Composite character sheet for ${entry.label}`}
-              className="h-full w-full object-cover"
-              height={1152}
-              src={entry.sheetImageUrl}
-              unoptimized
-              width={2048}
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/35 to-transparent px-3 py-2 font-mono text-[10px] text-white/90">
-              <span>BODY FRONT · REAR · PORTRAIT</span>
-              <span className="inline-flex items-center gap-1 text-emerald-300">
-                <Check aria-hidden="true" className="size-3" weight="bold" />
-                <span>16:9 Ready</span>
-              </span>
-            </div>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
+            #{paddedVariant}
+          </span>
+          {entry.status === "ready" && entry.sheetImageUrl && (
             <button
               aria-label={`Inspect 16:9 character sheet for ${entry.label}`}
-              className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-md border border-white/20 bg-black/70 text-white backdrop-blur-xs transition-colors hover:bg-black/90"
+              className="flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               onClick={() =>
                 onInspect({
                   aspectRatio: "16:9",
-                  caption: `${imageSlotTag} · Three-Panel Body Composite (Body Front headless · Rear · Portrait)`,
+                  caption: `${imageSlotTag} · Three-panel body composite (front, rear, portrait)`,
                   prompt: entry.prompt,
                   src: entry.sheetImageUrl!,
-                  title: `Character Sheet — ${entry.label} (Variant #${paddedVariant})`,
+                  title: `Character sheet — ${entry.label} (Variant ${paddedVariant})`,
                 })
               }
               type="button"
             >
               <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
             </button>
-          </>
+          )}
+        </div>
+      </div>
+
+      <div className="relative aspect-video w-full overflow-hidden bg-secondary/40">
+        {entry.status === "ready" && entry.sheetImageUrl ? (
+          <Image
+            alt={`16:9 three-panel composite character sheet for ${entry.label}`}
+            className="h-full w-full object-cover"
+            height={1152}
+            src={entry.sheetImageUrl}
+            unoptimized
+            width={2048}
+          />
         ) : entry.status === "error" ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
             <WarningCircle
               aria-hidden="true"
-              className="size-5 text-destructive"
+              className="size-4 text-destructive"
             />
-            <p className="line-clamp-2 font-mono text-[11px] text-destructive">
-              {entry.error ?? "Sunburst sheet failed"}
+            <p className="line-clamp-2 font-mono text-xs text-destructive">
+              {entry.error ?? "Character sheet failed"}
             </p>
             <button
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 font-mono text-[11px] text-foreground hover:bg-muted"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs text-foreground transition-colors hover:bg-secondary"
               onClick={() => onRetry(entry.variantNumber)}
               type="button"
             >
               <ArrowsCounterClockwise aria-hidden="true" className="size-3" />
-              <span>Retry Sheet</span>
+              <span>Retry</span>
             </button>
           </div>
         ) : (
@@ -129,24 +121,23 @@ export function CharacterSheetTrayCard({
             {portraitUrl && (
               <Image
                 alt=""
-                className="absolute inset-0 h-full w-full object-cover opacity-15 blur-xs"
+                className="absolute inset-0 h-full w-full object-cover opacity-10"
                 height={400}
                 src={portraitUrl}
                 unoptimized
                 width={300}
               />
             )}
-            <div className="relative z-10 flex flex-col items-center gap-2 text-center">
-              <Sparkle
+            <div className="relative z-10 flex flex-col items-center gap-1.5 text-center">
+              <span
                 aria-hidden="true"
-                className="size-5 animate-spin text-amber-400"
-                weight="fill"
+                className="size-2 animate-pulse rounded-full bg-signal"
               />
-              <p className="font-mono text-[11px] font-medium text-foreground">
-                GPT Image 2.5 Sunburst Generating...
+              <p className="text-xs font-medium text-foreground">
+                Generating composite sheet...
               </p>
-              <p className="font-mono text-[10px] text-muted-foreground">
-                16:9 Three-Panel Composite (Body Front · Rear · Portrait)
+              <p className="font-mono text-[11px] text-muted-foreground">
+                16:9 front, rear, and portrait
               </p>
             </div>
           </div>
@@ -165,26 +156,30 @@ export function CharacterSheetTrayHeader({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2">
-        <Stack aria-hidden="true" className="size-4 text-muted-foreground" />
-        <h3 className="font-mono text-xs font-medium tracking-[0.14em] text-foreground uppercase">
-          STEP 05 (BACKGROUND) — THREE-PANEL CHARACTER SHEETS (GPT IMAGE 2.5
-          SUNBURST)
+        <h3 className="text-xs font-medium text-foreground">
+          Character sheets
         </h3>
+        <span className="font-mono text-xs text-muted-foreground">
+          16:9 composite
+        </span>
       </div>
 
-      <span
-        className={cn(
-          "rounded-full border px-2.5 py-0.5 font-mono text-[11px]",
-          progress.isAllReady
-            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
-            : progress.errored > 0
-              ? "border-destructive/40 bg-destructive/10 text-destructive"
-              : "border-amber-500/35 bg-amber-500/10 text-amber-300"
-        )}
-      >
-        {progress.isAllReady
-          ? `All ${progress.total} Character Sheet${progress.total === 1 ? "" : "s"} Locked`
-          : `${progress.completed}/${progress.total} Sheets Ready in Background`}
+      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+        <span
+          className={cn(
+            "size-1.5 rounded-full",
+            progress.isAllReady
+              ? "bg-foreground"
+              : progress.errored > 0
+                ? "bg-destructive"
+                : "animate-pulse bg-signal"
+          )}
+        />
+        <span>
+          {progress.isAllReady
+            ? `${progress.total} ready`
+            : `${progress.completed}/${progress.total} ready`}
+        </span>
       </span>
     </div>
   )
@@ -199,7 +194,7 @@ export function CharacterSheetTrayRoot({
   return (
     <aside
       aria-label="Background character reference sheets"
-      className="space-y-3.5 rounded-xl border border-border/80 bg-muted/15 p-4"
+      className="space-y-3 rounded-md border border-border bg-card p-4"
     >
       {children}
     </aside>

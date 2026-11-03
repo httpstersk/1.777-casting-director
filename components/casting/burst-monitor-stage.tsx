@@ -4,7 +4,6 @@ import {
   DownloadSimple,
   Pause,
   Play,
-  VideoCamera,
   WarningCircle,
 } from "@phosphor-icons/react"
 import { type ReactNode, type RefObject } from "react"
@@ -67,26 +66,26 @@ export function BurstMonitorStageCard({
   posterUrl,
 }: BurstMonitorStageCardProps) {
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card/70">
-      <div className="flex items-center justify-between border-b border-border/60 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="rounded-xs bg-foreground px-1.5 py-0.5 font-mono text-[10px] font-semibold text-background">
-            BURST {burst.burstId}
+    <article className="flex flex-col overflow-hidden rounded-md border border-border bg-card">
+      <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
+        <div className="flex items-center gap-2 truncate">
+          <span className="font-mono text-xs text-muted-foreground">
+            Burst {burst.burstId}
           </span>
-          <h3 className="text-xs font-semibold tracking-tight text-foreground">
+          <h3 className="truncate text-xs font-medium text-foreground">
             {burst.title}
           </h3>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-border/80 bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {burst.grammar} · {burst.durationSeconds}s
           </span>
 
           {burst.success && burst.videoUrl && (
             <a
               aria-label={`Download ${burst.title} MP4`}
-              className="inline-flex size-6 items-center justify-center rounded-md border border-border/80 bg-background text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+              className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
               download={`seedance-2.5-burst-${burst.burstId.toLowerCase()}.mp4`}
               href={burst.videoUrl}
             >
@@ -110,16 +109,16 @@ export function BurstMonitorStageCard({
             width={1280}
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-5 text-center">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-5 text-center">
             <WarningCircle
               aria-hidden="true"
-              className="size-6 text-destructive"
+              className="size-5 text-destructive"
             />
             <span className="font-mono text-xs text-destructive">
-              Burst {burst.burstId} Generation Failed
+              Burst {burst.burstId} failed
             </span>
             {burst.error && (
-              <p className="line-clamp-3 font-mono text-[10px] text-muted-foreground">
+              <p className="line-clamp-3 font-mono text-[11px] text-muted-foreground">
                 {burst.error}
               </p>
             )}
@@ -127,7 +126,7 @@ export function BurstMonitorStageCard({
         )}
       </div>
 
-      <div className="p-3.5">
+      <div className="border-t border-border p-3">
         <BurstMonitorStagePromptDrawer prompt={burst.prompt} />
       </div>
     </article>
@@ -143,7 +142,7 @@ export function BurstMonitorStageGrid({
 }: BurstMonitorStageGridProps) {
   return (
     <div
-      className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+      className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
       ref={gridRef}
     >
       {children}
@@ -158,12 +157,12 @@ export function BurstMonitorStagePromptDrawer({
   prompt,
 }: BurstMonitorStagePromptDrawerProps) {
   return (
-    <details className="group text-xs text-muted-foreground">
-      <summary className="cursor-pointer font-mono text-[10px] tracking-[0.14em] uppercase select-none hover:text-foreground">
-        Seedance 2.5 Prompt (0–1s · 1–2.5s · 2.5–4s · 4–5s + Audio)
+    <details className="text-xs text-muted-foreground">
+      <summary className="cursor-pointer font-mono text-[11px] select-none hover:text-foreground">
+        Prompt
       </summary>
       <pre
-        className="mt-2.5 max-h-48 overflow-y-auto rounded-md border border-border/60 bg-muted/30 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground/90"
+        className="mt-2 max-h-48 overflow-y-auto rounded-sm border border-border bg-secondary/40 p-2.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground"
         tabIndex={0}
       >
         <code>{prompt}</code>
@@ -194,28 +193,26 @@ export function BurstMonitorStageSceneLockBanner({
   sceneLock,
 }: BurstMonitorStageSceneLockBannerProps) {
   return (
-    <div className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-4 lg:grid-cols-[2fr_1fr_1fr]">
-      <div className="space-y-1">
-        <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          SCENE LOCK (SHARED ACROSS ALL 6 BURSTS)
+    <div className="grid gap-px overflow-hidden rounded-md border border-border bg-border lg:grid-cols-[2fr_1fr_1fr]">
+      <div className="space-y-1 bg-card p-4">
+        <span className="font-mono text-xs text-muted-foreground">
+          Scene lock
         </span>
-        <p className="text-xs leading-relaxed text-foreground/90">
-          {sceneLock}
-        </p>
+        <p className="text-xs leading-relaxed text-foreground">{sceneLock}</p>
       </div>
 
-      <div className="space-y-1 border-t border-border/60 pt-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
-        <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          PRIORITY RUN ORDER
+      <div className="space-y-1 bg-card p-4">
+        <span className="font-mono text-xs text-muted-foreground">
+          Run order
         </span>
-        <p className="font-mono text-xs leading-relaxed text-foreground/90">
+        <p className="font-mono text-xs leading-relaxed text-foreground">
           {runOrder}
         </p>
       </div>
 
-      <div className="space-y-1 border-t border-border/60 pt-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
-        <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          BLOCKING MODE
+      <div className="space-y-1 bg-card p-4">
+        <span className="font-mono text-xs text-muted-foreground">
+          Blocking
         </span>
         <p className="font-mono text-xs leading-relaxed text-muted-foreground">
           {blockingDiagram}
@@ -234,45 +231,44 @@ export function BurstMonitorStageToolbar({
   onPlayAll,
 }: BurstMonitorStageToolbarProps) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-5">
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-muted-foreground uppercase">
-          <VideoCamera aria-hidden="true" className="size-4" />
-          <span>STEP 06 — BURST SHOOTING DIRECTOR · SEEDANCE 2.5 DRAFT</span>
-        </div>
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+      <div className="space-y-1">
         <h2
-          className="text-[clamp(1.25rem,1rem+1vw,1.75rem)] font-medium tracking-tight text-foreground"
+          className="text-base font-medium text-foreground"
           id="burst-stage-heading"
         >
-          6 × 5-Second Multi-Camera Burst Monitor Wall
+          Burst monitors
         </h2>
+        <p className="text-xs text-muted-foreground">
+          Six 5-second multi-camera variations · Seedance 2.5
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <button
-          className="rounded-md border border-border px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+          className="h-8 rounded-md border border-border bg-card px-3 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           onClick={onBackToScene}
           type="button"
         >
-          ← Edit Scene / Brief
+          Back to scene
         </button>
 
         <button
-          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-3 py-1.5 font-mono text-xs text-foreground transition-colors hover:bg-muted"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs text-foreground transition-colors hover:bg-secondary"
           onClick={onPauseAll}
           type="button"
         >
           <Pause aria-hidden="true" className="size-3.5" weight="fill" />
-          <span>Pause All</span>
+          <span>Pause all</span>
         </button>
 
         <button
-          className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3.5 py-1.5 font-mono text-xs font-medium text-background transition-opacity hover:opacity-90"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-foreground px-3.5 text-xs font-medium text-background transition-colors hover:bg-foreground/85"
           onClick={onPlayAll}
           type="button"
         >
           <Play aria-hidden="true" className="size-3.5" weight="fill" />
-          <span>Sync Play All 6 Monitors</span>
+          <span>Play all</span>
         </button>
       </div>
     </div>

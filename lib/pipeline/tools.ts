@@ -72,7 +72,7 @@ export interface GenerateCharacterSheetOptions extends CharacterSheetInput {
 /**
  * Creates the `generateBurstVideos` AI SDK tool for the Burst Shooting Director agent.
  *
- * Calls `experimental_generateVideo` with `@ai-sdk/fal` (`bytedance/seedance-2.5/reference-to-video`)
+ * Calls `experimental_generateVideo` with `@ai-sdk/fal` (`bytedance/seedance-2.5/us/reference-to-video`)
  * across all six 5-second burst prompts (`Burst A` through `Burst F`).
  *
  * @param options - Scene still data URI (`@Image 1`) and character sheet data URIs (`@Image 2..N`).
@@ -106,29 +106,21 @@ export function createGenerateBurstVideosTool(
           abortSignal,
           aspectRatio: BURST_VIDEO_ASPECT_RATIO,
           download: downloadVideo,
-          duration: BURST_VIDEO_DURATION_SECONDS,
-          generateAudio: true,
-          inputReferences: orderedReferenceImages,
           model: falClient.video(modelId),
           poll: {
             intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
             timeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
           },
-          prompt: {
-            image: sceneStillDataUri,
-            text: normalizedPrompt,
-          },
+          prompt: normalizedPrompt,
           providerOptions: {
             fal: {
               aspect_ratio: BURST_VIDEO_ASPECT_RATIO,
               draft: true,
-              duration: BURST_VIDEO_DURATION_SECONDS,
+              duration: String(BURST_VIDEO_DURATION_SECONDS),
               generate_audio: true,
-              image_url: sceneStillDataUri,
               image_urls: orderedReferenceImages,
-              pollIntervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
-              pollTimeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
               resolution: BURST_VIDEO_RESOLUTION,
+              task: "reference",
             },
           },
         })

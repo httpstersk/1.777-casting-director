@@ -2,9 +2,6 @@
 
 import {
   Check,
-  Database,
-  FilmSlate,
-  FolderOpen,
   MagnifyingGlass,
   PencilSimple,
   Plus,
@@ -20,7 +17,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInput,
   SidebarMenu,
@@ -66,15 +62,15 @@ interface StudioThreadsSidebarItemProps {
 
 function formatRelativeTime(timestamp: number): string {
   const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
-  if (diffSeconds < 45) return "Just now"
+  if (diffSeconds < 45) return "Now"
   const diffMinutes = Math.floor(diffSeconds / 60)
-  if (diffMinutes < 60) return `${diffMinutes}m ago`
+  if (diffMinutes < 60) return `${diffMinutes}m`
   const diffHours = Math.floor(diffMinutes / 60)
-  if (diffHours < 24) return `${diffHours}h ago`
+  if (diffHours < 24) return `${diffHours}h`
   const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 30) return `${diffDays}d ago`
+  if (diffDays < 30) return `${diffDays}d`
   const diffMonths = Math.floor(diffDays / 30)
-  return `${diffMonths}mo ago`
+  return `${diffMonths}mo`
 }
 
 function getThreadPreviewThumbnail(thread: CastingThread): string | null {
@@ -109,8 +105,8 @@ function getThreadStageSummary(thread: CastingThread): {
 
   if (completedBursts > 0) {
     return {
-      dotClass: "bg-emerald-400",
-      label: `04 · ${completedBursts} Burst${completedBursts === 1 ? "" : "s"}`,
+      dotClass: "bg-foreground",
+      label: `04 · ${completedBursts} burst${completedBursts === 1 ? "" : "s"}`,
     }
   }
 
@@ -119,8 +115,8 @@ function getThreadStageSummary(thread: CastingThread): {
 
   if (thread.workflowStage === "scene" || sheetCount > 0 || selectedCount > 0) {
     return {
-      dotClass: "bg-amber-400",
-      label: `03 · ${selectedCount} Cast${sheetCount > 0 ? ` · ${sheetCount} Sheet${sheetCount === 1 ? "" : "s"}` : ""}`,
+      dotClass: "bg-signal",
+      label: `03 · ${selectedCount} cast${sheetCount > 0 ? ` · ${sheetCount} sheet${sheetCount === 1 ? "" : "s"}` : ""}`,
     }
   }
 
@@ -131,21 +127,21 @@ function getThreadStageSummary(thread: CastingThread): {
 
   if (variantCount > 0) {
     return {
-      dotClass: "bg-sky-400",
-      label: `02 · ${variantCount} Variants`,
+      dotClass: "bg-signal",
+      label: `02 · ${variantCount} variants`,
     }
   }
 
   if (thread.selfieImage) {
     return {
       dotClass: "bg-muted-foreground",
-      label: "01 · Selfie Ready",
+      label: "01 · Portrait",
     }
   }
 
   return {
-    dotClass: "bg-muted-foreground/40",
-    label: "01 · Draft",
+    dotClass: "bg-muted-foreground/35",
+    label: "01 · Empty",
   }
 }
 
@@ -167,19 +163,19 @@ function matchesSearchQuery(thread: CastingThread, query: string): boolean {
 
 function ThreadThumbnail({ thumbnail }: { thumbnail: string | null }) {
   return (
-    <div className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-muted/50 outline-1 -outline-offset-1 outline-white/10">
+    <div className="relative size-9 shrink-0 overflow-hidden rounded-sm border border-border bg-secondary">
       {thumbnail ? (
         <Image
           alt=""
           className="size-full object-cover"
-          height={80}
+          height={72}
           src={thumbnail}
           unoptimized
-          width={60}
+          width={54}
         />
       ) : (
-        <div className="flex size-full items-center justify-center text-muted-foreground">
-          <FilmSlate aria-hidden="true" className="size-4" />
+        <div className="flex size-full items-center justify-center font-mono text-[10px] text-muted-foreground">
+          —
         </div>
       )}
     </div>
@@ -215,10 +211,10 @@ function StudioThreadsSidebarItem({
     <SidebarMenuItem>
       <div
         className={cn(
-          "group/thread relative flex items-center gap-2.5 rounded-xl border p-2 transition-colors",
+          "group/thread relative flex items-center gap-2.5 rounded-md border p-2 transition-colors",
           isActive
-            ? "border-sidebar-ring/40 bg-sidebar-accent text-sidebar-accent-foreground shadow-2xs"
-            : "border-transparent bg-transparent text-sidebar-foreground/85 hover:border-sidebar-border/70 hover:bg-sidebar-accent/50"
+            ? "border-border bg-card text-foreground"
+            : "border-transparent bg-transparent text-sidebar-foreground/85 hover:bg-secondary/60"
         )}
       >
         {isEditing ? (
@@ -230,7 +226,7 @@ function StudioThreadsSidebarItem({
               </label>
               <input
                 autoFocus
-                className="h-6 w-full rounded-md border border-sidebar-ring bg-background px-1.5 text-xs text-foreground outline-none"
+                className="h-6 w-full rounded-sm border border-foreground bg-background px-1.5 text-xs text-foreground outline-none"
                 id={`rename-thread-${thread.id}`}
                 maxLength={80}
                 onBlur={() => onCommitEditing(thread.id)}
@@ -239,7 +235,7 @@ function StudioThreadsSidebarItem({
                 type="text"
                 value={editingTitle}
               />
-              <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                 <span
                   className={cn(
                     "size-1.5 shrink-0 rounded-full",
@@ -258,11 +254,11 @@ function StudioThreadsSidebarItem({
             type="button"
           >
             <ThreadThumbnail thumbnail={thumbnail} />
-            <div className="min-w-0 flex-1 space-y-1 pr-10">
-              <p className="truncate text-xs font-medium tracking-tight text-sidebar-foreground">
+            <div className="min-w-0 flex-1 space-y-0.5 pr-10">
+              <p className="truncate text-xs font-medium text-sidebar-foreground">
                 {thread.title}
               </p>
-              <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                 <span
                   className={cn(
                     "size-1.5 shrink-0 rounded-full",
@@ -291,7 +287,7 @@ function StudioThreadsSidebarItem({
             <>
               <button
                 aria-label={`Save title for ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-md text-emerald-400 hover:bg-background/80"
+                className="flex size-6 items-center justify-center rounded-sm text-foreground hover:bg-secondary"
                 onMouseDown={(event) => {
                   event.preventDefault()
                   onCommitEditing(thread.id)
@@ -302,7 +298,7 @@ function StudioThreadsSidebarItem({
               </button>
               <button
                 aria-label={`Cancel renaming ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                 onMouseDown={(event) => {
                   event.preventDefault()
                   onCancelEditing()
@@ -316,7 +312,7 @@ function StudioThreadsSidebarItem({
             <>
               <button
                 aria-label={`Rename thread ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground"
+                className="flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 onClick={() => onStartEditing(thread)}
                 type="button"
               >
@@ -324,7 +320,7 @@ function StudioThreadsSidebarItem({
               </button>
               <button
                 aria-label={`Delete thread ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                className="flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                 onClick={() => onDeleteThread(thread.id)}
                 type="button"
               >
@@ -403,34 +399,27 @@ export function StudioThreadsSidebar({
   return (
     <Sidebar
       aria-label="Generation history threads"
-      className="border-r border-sidebar-border/80"
+      className="border-r border-sidebar-border"
       collapsible="offcanvas"
       variant="sidebar"
     >
       <SidebarHeader className="gap-2.5 p-3">
         <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
-            <FilmSlate
-              aria-hidden="true"
-              className="size-4 text-sidebar-foreground/80"
-              weight="duotone"
-            />
-            <span className="font-mono text-[11px] font-medium tracking-[0.16em] text-sidebar-foreground uppercase">
-              Threads
-            </span>
-          </div>
-          <span className="rounded-full border border-sidebar-border bg-sidebar-accent/60 px-2 py-0.5 font-mono text-[10px] text-sidebar-foreground/80 tabular-nums">
+          <span className="text-xs font-medium text-sidebar-foreground">
+            Threads
+          </span>
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {threads.length}
           </span>
         </div>
 
         <button
-          className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-3 font-mono text-xs font-medium text-background shadow-xs transition-opacity hover:opacity-90 active:scale-[0.99]"
+          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-foreground px-3 text-xs font-medium text-background transition-colors hover:bg-foreground/85"
           onClick={handleCreateThreadClick}
           type="button"
         >
-          <Plus aria-hidden="true" className="size-3.5" weight="bold" />
-          <span>New Casting Thread</span>
+          <Plus aria-hidden="true" className="size-3.5" />
+          <span>New thread</span>
         </button>
 
         <div className="relative">
@@ -442,10 +431,10 @@ export function StudioThreadsSidebar({
             className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
           />
           <SidebarInput
-            className="h-8 rounded-lg pl-8 font-mono text-xs"
+            className="h-8 rounded-md border-border bg-card pl-8 text-xs"
             id="sidebar-thread-search"
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Filter threads or archetypes..."
+            placeholder="Filter threads..."
             type="search"
             value={searchQuery}
           />
@@ -455,11 +444,7 @@ export function StudioThreadsSidebar({
       <SidebarSeparator />
 
       <SidebarContent className="px-1.5 py-2">
-        <SidebarGroup className="p-1.5">
-          <SidebarGroupLabel className="px-2 font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-            Generation History
-          </SidebarGroupLabel>
-
+        <SidebarGroup className="p-1">
           <SidebarGroupContent>
             {!isHydrated ? (
               <div className="space-y-1.5 px-1 py-1">
@@ -468,9 +453,9 @@ export function StudioThreadsSidebar({
                 <SidebarMenuSkeleton showIcon />
               </div>
             ) : filteredThreads.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-sidebar-border/70 px-3 py-6 text-center">
-                <p className="font-mono text-xs text-muted-foreground">
-                  No matching threads found.
+              <div className="rounded-md border border-dashed border-sidebar-border px-3 py-6 text-center">
+                <p className="text-xs text-muted-foreground">
+                  No matching threads.
                 </p>
               </div>
             ) : (
@@ -498,22 +483,10 @@ export function StudioThreadsSidebar({
 
       <SidebarSeparator />
 
-      <SidebarFooter className="p-3">
-        <div className="space-y-1.5 rounded-xl border border-sidebar-border/80 bg-sidebar-accent/35 p-2.5 font-mono text-[10px] text-muted-foreground">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sidebar-foreground/90">
-              <Database aria-hidden="true" className="size-3.5" />
-              <span>IndexedDB Threads</span>
-            </span>
-            <span className="tabular-nums">{threads.length} saved</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sidebar-foreground/90">
-              <FolderOpen aria-hidden="true" className="size-3.5" />
-              <span>public/generated/</span>
-            </span>
-            <span className="tabular-nums">{totalLocalMediaCount} files</span>
-          </div>
+      <SidebarFooter className="px-4 py-3">
+        <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+          <span>{threads.length} saved</span>
+          <span>{totalLocalMediaCount} files</span>
         </div>
       </SidebarFooter>
 

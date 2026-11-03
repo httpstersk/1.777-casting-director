@@ -14,15 +14,15 @@ const fontMono = Geist_Mono({
   variable: "--font-mono",
 })
 
-/** Application metadata for the 1.777 Casting & Burst Shooting Studio. */
+/** Application metadata for the Casting & Burst Shooting Studio. */
 export const metadata: Metadata = {
   description:
-    "Agentic casting and burst shooting studio built with Next.js 16, AI SDK v7, @ai-sdk/fal, Nano Banana Pro, GPT Image 2.5 Sunburst, and Seedance 2.5 Draft.",
-  title: "1.777 Casting Director · AI SDK v7 Studio",
+    "Casting and burst shooting studio built with Next.js 16, AI SDK v7, @ai-sdk/fal, Nano Banana Pro, GPT Image 2.5 Sunburst, and Seedance 2.5.",
+  title: "Casting Director",
 }
 
 /**
- * Root HTML layout with dark-first studio theme and Geist typography.
+ * Root HTML layout with light-first studio theme and Geist typography.
  */
 export default function RootLayout({
   children,
@@ -41,7 +41,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body>
-        <ThemeProvider defaultTheme="dark">
+        <ThemeProvider defaultTheme="light">
           <QueryProvider>
             <TooltipProvider>{children}</TooltipProvider>
           </QueryProvider>

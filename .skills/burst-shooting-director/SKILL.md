@@ -74,6 +74,6 @@ When invoked:
 3. Construct all **six** Seedance 2.5 generate prompts (`Burst A: Framing`, `Burst B: Focal length`, `Burst C: 3D Orbit`, `Burst D: Occlusion`, `Burst E: Camera`, `Burst F: Angle`), ensuring zero duplicate crop tuples (`mm + shot size + subject/object + placement`) within or across bursts and no em dashes (`—`).
 4. **Call `generateBurstVideos` immediately.** Do not ask for confirmation. Pass:
    - `blockingDiagram`: `"Blocking Diagram: skipped."`
-   - `bursts`: Exactly 6 entries in grammar order (`A`, `B`, `C`, `D`, `E`, `F`), each with `code` (`"A"`..`"F"`), `grammar` (`"Framing"`, `"Focal length"`, `"3D Orbit"`, `"Occlusion"`, `"Camera"`, `"Angle"`), `label` (`"Burst A: Framing"`, etc.), `prompt` (the full paste-ready Seedance 2.5 prompt), and `summary` (1–2 sentence description of this burst's coverage walk).
+   - `bursts`: Exactly 6 entries in grammar order (`A`, `B`, `C`, `D`, `E`, `F`), each with `burstId` (`"A"`..`"F"`), `grammar` (`"Framing"`, `"Focal length"`, `"3D Orbit"`, `"Occlusion"`, `"Camera"`, `"Angle"`), `title` (`"Burst A — Framing"`, etc.), and `prompt` (the full paste-ready Seedance 2.5 prompt).
    - `runOrder`: Two-sentence run order summary for Blocking Off mode.
    - `sceneLock`: The 60–100 word Scene Lock.

@@ -1,15 +1,6 @@
 "use client"
 
-import {
-  ArrowsCounterClockwise,
-  Camera,
-  Check,
-  FilmSlate,
-  Plus,
-  Stack,
-  UserFocus,
-  VideoCamera,
-} from "@phosphor-icons/react"
+import { ArrowsCounterClockwise, Check, Plus } from "@phosphor-icons/react"
 import type { CSSProperties, ReactNode } from "react"
 
 import { Separator } from "@/components/ui/separator"
@@ -86,32 +77,32 @@ const STAGE_STEPS: ReadonlyArray<{
   {
     code: "01",
     id: "selfie",
-    label: "Selfie & Identity Read",
+    label: "Portrait",
   },
   {
     code: "02",
     id: "variants",
-    label: "10-Variant Casting Grid",
+    label: "Cast",
   },
   {
     code: "03",
     id: "scene",
-    label: "Scene Still & Sunburst Sheets",
+    label: "Scene",
   },
   {
     code: "04",
     id: "burst",
-    label: "6× 5s Burst Monitors",
+    label: "Bursts",
   },
 ]
 
 const SIDEBAR_STYLE: CSSProperties = {
-  "--sidebar-width": "18.5rem",
+  "--sidebar-width": "17.5rem",
 } as CSSProperties
 
 /**
- * Top studio navigation bar with sidebar trigger, brand mark, 4-stage pipeline
- * switcher, live background character-sheet status pill, and thread controls.
+ * Top studio navigation bar with sidebar trigger, 4-stage pipeline switcher,
+ * live background character-sheet status indicator, and thread controls.
  */
 export function StudioShellHeader({
   characterSheetsProgress,
@@ -124,67 +115,37 @@ export function StudioShellHeader({
   stage,
 }: StudioShellHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+    <header className="sticky top-0 z-30 border-b border-border bg-background">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-5 py-2.5 sm:px-8">
         <div className="flex items-center gap-3">
           <SidebarTrigger
             aria-label="Toggle thread history sidebar"
             className="-ml-1 text-muted-foreground hover:text-foreground"
           />
-          <Separator className="h-5" orientation="vertical" />
-
-          <div className="flex items-center gap-3">
-            <div className="flex size-8 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
-              <FilmSlate
-                aria-hidden="true"
-                className="size-4"
-                weight="duotone"
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] tracking-[0.22em] text-muted-foreground uppercase">
-                  1.777 STUDIO
-                </span>
-                <span className="h-1 w-1 rounded-full bg-amber-500/80" />
-                <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-                  AI SDK v7 · FAL
-                </span>
-              </div>
-              <h1 className="text-sm font-medium tracking-tight text-foreground">
-                Casting &amp; Burst Shooting Director
-              </h1>
-            </div>
-          </div>
+          <Separator className="h-4" orientation="vertical" />
+          <StudioShellStageIndicator
+            hasBurstResult={hasBurstResult}
+            hasCastingResult={hasCastingResult}
+            onSelectStage={onSelectStage}
+            selectedCount={selectedCount}
+            stage={stage}
+          />
         </div>
-
-        <StudioShellStageIndicator
-          hasBurstResult={hasBurstResult}
-          hasCastingResult={hasCastingResult}
-          onSelectStage={onSelectStage}
-          selectedCount={selectedCount}
-          stage={stage}
-        />
 
         <div className="flex items-center gap-2">
           {characterSheetsProgress.total > 0 && (
             <div
               aria-live="polite"
-              className={cn(
-                "hidden items-center gap-2 rounded-full border px-3 py-1 font-mono text-[11px] tabular-nums sm:flex",
-                characterSheetsProgress.isAllReady
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                  : characterSheetsProgress.errored > 0
-                    ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                    : "border-border bg-muted/50 text-muted-foreground"
-              )}
+              className="hidden items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1 font-mono text-xs text-foreground tabular-nums sm:flex"
             >
               <span
                 className={cn(
                   "size-1.5 rounded-full",
                   characterSheetsProgress.isAllReady
-                    ? "bg-emerald-400"
-                    : "animate-pulse bg-amber-400"
+                    ? "bg-foreground"
+                    : characterSheetsProgress.errored > 0
+                      ? "bg-destructive"
+                      : "animate-pulse bg-signal"
                 )}
               />
               <span>
@@ -196,17 +157,17 @@ export function StudioShellHeader({
 
           <button
             aria-label="Start new casting thread"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-muted/35 px-2.5 py-1.5 font-mono text-[11px] text-foreground transition-colors hover:border-foreground/30 hover:bg-muted/70"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs text-foreground transition-colors hover:bg-secondary"
             onClick={onCreateThread}
             type="button"
           >
-            <Plus aria-hidden="true" className="size-3.5" weight="bold" />
-            <span>New Thread</span>
+            <Plus aria-hidden="true" className="size-3.5" />
+            <span>New</span>
           </button>
 
           <button
             aria-label="Reset current thread"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-background px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             onClick={onReset}
             type="button"
           >
@@ -274,7 +235,7 @@ export function StudioShellStageIndicator({
 
   return (
     <nav aria-label="Production pipeline stages">
-      <ol className="flex flex-wrap items-center gap-1.5">
+      <ol className="flex flex-wrap items-center gap-1">
         {STAGE_STEPS.map((step) => {
           const isActive = stage === step.id
           const unlocked = isStageUnlocked(step.id)
@@ -285,12 +246,12 @@ export function StudioShellStageIndicator({
               <button
                 aria-current={isActive ? "step" : undefined}
                 className={cn(
-                  "group flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors",
+                  "flex h-8 items-center gap-2 rounded-md border px-2.5 text-left text-xs transition-colors",
                   isActive
-                    ? "border-foreground/40 bg-foreground text-background shadow-xs"
+                    ? "border-foreground bg-foreground text-background"
                     : unlocked
-                      ? "border-border/70 bg-muted/30 text-foreground/85 hover:border-foreground/30 hover:bg-muted/60"
-                      : "cursor-not-allowed border-border/40 bg-transparent text-muted-foreground/45"
+                      ? "border-transparent bg-transparent text-foreground hover:bg-secondary"
+                      : "cursor-not-allowed border-transparent bg-transparent text-muted-foreground/45"
                 )}
                 disabled={!unlocked}
                 onClick={() => onSelectStage(step.id)}
@@ -298,27 +259,25 @@ export function StudioShellStageIndicator({
               >
                 <span
                   className={cn(
-                    "flex size-4 items-center justify-center rounded-xs font-mono text-[10px]",
+                    "flex items-center justify-center font-mono text-[11px] tabular-nums",
                     isActive
-                      ? "bg-background/15 text-background"
+                      ? "text-background/75"
                       : completed
-                        ? "bg-emerald-500/20 text-emerald-400"
-                        : "bg-muted text-muted-foreground"
+                        ? "text-signal"
+                        : "text-muted-foreground"
                   )}
                 >
                   {completed && !isActive ? (
                     <Check
                       aria-hidden="true"
-                      className="size-2.5"
+                      className="size-3"
                       weight="bold"
                     />
                   ) : (
                     step.code
                   )}
                 </span>
-                <span className="text-xs font-medium tracking-tight">
-                  {step.label}
-                </span>
+                <span className="font-medium">{step.label}</span>
               </button>
             </li>
           )
@@ -329,44 +288,32 @@ export function StudioShellStageIndicator({
 }
 
 /**
- * Minimalist studio telemetry footer showing active model stack and hotkey hints.
+ * Minimal studio status footer showing active model pipeline and keyboard shortcuts.
  */
 export function StudioShellStatusFooter({
   characterSheetsProgress,
   selectedCount,
 }: StudioShellStatusFooterProps) {
   return (
-    <footer className="border-t border-border/60 bg-background/60 px-5 py-3 sm:px-8">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="inline-flex items-center gap-1.5">
-            <UserFocus aria-hidden="true" className="size-3.5" />
-            <span>Step 2: fal-ai/nano-banana-pro/edit</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Stack aria-hidden="true" className="size-3.5" />
-            <span>
-              Step 5: openai/gpt-image-2.5/sunburst/edit (16:9 Triptych)
-            </span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <VideoCamera aria-hidden="true" className="size-3.5" />
-            <span>
-              Step 6: bytedance/seedance-2.5/reference-to-video (Draft)
-            </span>
-          </span>
+    <footer className="border-t border-border bg-background px-5 py-2.5 sm:px-8">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 font-mono text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Nano Banana Pro</span>
+          <span aria-hidden="true">·</span>
+          <span>GPT Image 2.5 Sunburst</span>
+          <span aria-hidden="true">·</span>
+          <span>Seedance 2.5</span>
         </div>
 
-        <div className="flex items-center gap-4 tabular-nums">
-          <span className="inline-flex items-center gap-1.5">
-            <Camera aria-hidden="true" className="size-3.5" />
-            <span>
-              Selected Cast: {selectedCount} · Sheets Ready:{" "}
-              {characterSheetsProgress.completed}/
-              {characterSheetsProgress.total}
-            </span>
+        <div className="flex items-center gap-3 tabular-nums">
+          <span>
+            Cast {selectedCount} · Sheets {characterSheetsProgress.completed}/
+            {characterSheetsProgress.total}
           </span>
-          <span className="hidden md:inline">[⌘B] Sidebar · [D] Theme</span>
+          <span aria-hidden="true" className="hidden md:inline">
+            ·
+          </span>
+          <span className="hidden md:inline">⌘B Sidebar · D Theme</span>
         </div>
       </div>
     </footer>

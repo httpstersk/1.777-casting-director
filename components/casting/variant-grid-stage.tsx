@@ -1,12 +1,6 @@
 "use client"
 
-import {
-  ArrowsOutSimple,
-  Check,
-  Sparkle,
-  Stack,
-  UserFocus,
-} from "@phosphor-icons/react"
+import { ArrowsOutSimple, Check } from "@phosphor-icons/react"
 import Image from "next/image"
 import type { ReactNode } from "react"
 
@@ -74,98 +68,25 @@ function VariantSheetStatusBadge({
     return null
   }
 
-  const badgeClass =
+  const dotClass =
     sheetEntry.status === "ready"
-      ? "border-emerald-400/50 bg-emerald-950/85 text-emerald-300"
+      ? "bg-foreground"
       : sheetEntry.status === "error"
-        ? "border-red-400/50 bg-red-950/85 text-red-300"
-        : "border-amber-400/50 bg-amber-950/85 text-amber-200"
+        ? "bg-destructive"
+        : "animate-pulse bg-signal"
 
   const badgeText =
     sheetEntry.status === "ready"
-      ? "Sheet Ready"
+      ? "Sheet ready"
       : sheetEntry.status === "error"
-        ? "Sheet Error"
-        : "Sunburst Sheet..."
+        ? "Sheet error"
+        : "Generating sheet"
 
   return (
-    <span
-      className={cn(
-        "rounded-full border px-2 py-0.5 font-mono text-[10px]",
-        badgeClass
-      )}
-    >
-      {badgeText}
+    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+      <span className={cn("size-1.5 rounded-full", dotClass)} />
+      <span>{badgeText}</span>
     </span>
-  )
-}
-
-function VariantCardMedia({
-  onInspect,
-  paddedNumber,
-  sheetEntry,
-  variant,
-}: {
-  onInspect: (media: InspectedMediaItem) => void
-  paddedNumber: string
-  sheetEntry?: CharacterSheetStateEntry
-  variant: FaceVariantResultItem
-}) {
-  if (!variant.success || !variant.imageUrl) {
-    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center">
-        <span className="font-mono text-xs text-destructive">
-          Variant #{paddedNumber} Failed
-        </span>
-        {variant.error && (
-          <p className="line-clamp-3 font-mono text-[10px] text-muted-foreground">
-            {variant.error}
-          </p>
-        )}
-      </div>
-    )
-  }
-
-  const imageUrl = variant.imageUrl
-
-  return (
-    <>
-      <Image
-        alt={`Variant ${paddedNumber}: ${variant.label}`}
-        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-        height={1024}
-        loading={variant.variantNumber <= 5 ? "eager" : "lazy"}
-        src={imageUrl}
-        unoptimized
-        width={768}
-      />
-
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/25 to-transparent p-2.5">
-        <span className="rounded-xs bg-black/70 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white">
-          #{paddedNumber}
-        </span>
-        <VariantSheetStatusBadge sheetEntry={sheetEntry} />
-      </div>
-
-      <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
-        <button
-          aria-label={`Inspect Variant ${paddedNumber}: ${variant.label} at full resolution`}
-          className="flex size-7 items-center justify-center rounded-md border border-white/20 bg-black/70 text-white backdrop-blur-xs transition-colors hover:bg-black/90"
-          onClick={() =>
-            onInspect({
-              aspectRatio: "3:4",
-              caption: `${variant.transformation} · Wardrobe: ${variant.wardrobe}`,
-              prompt: variant.prompt,
-              src: imageUrl,
-              title: `Variant #${paddedNumber} — ${variant.label}`,
-            })
-          }
-          type="button"
-        >
-          <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-        </button>
-      </div>
-    </>
   )
 }
 
@@ -179,43 +100,42 @@ export function VariantGridStageActionFooter({
   selectedCount,
 }: VariantGridStageActionFooterProps) {
   return (
-    <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card/95 px-5 py-3.5 shadow-lg backdrop-blur-md">
-      <div className="flex flex-wrap items-center gap-4">
+    <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
-          className="rounded-md border border-border px-3 py-1.5 font-mono text-xs text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+          className="h-8 rounded-md border border-border bg-background px-3 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           onClick={onBackToSelfie}
           type="button"
         >
-          ← Re-cast Selfie
+          Back
         </button>
 
         <div className="space-y-0.5">
           <p className="text-xs font-medium text-foreground">
             {selectedCount === 0
-              ? "Select one or more character variants you like best"
-              : `${selectedCount} character variant${selectedCount === 1 ? "" : "s"} selected for the scene`}
+              ? "Select one or more character variants"
+              : `${selectedCount} variant${selectedCount === 1 ? "" : "s"} selected`}
           </p>
-          <p className="font-mono text-[11px] text-muted-foreground">
+          <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
             {selectedCount > 0
-              ? `GPT Image 2.5 Sunburst 16:9 character sheets generating in background (${characterSheetsProgress.completed}/${characterSheetsProgress.total} ready)`
-              : "Selecting a variant immediately starts its 16:9 Three-Panel Body Composite sheet in the background"}
+              ? `16:9 character sheets: ${characterSheetsProgress.completed}/${characterSheetsProgress.total} ready`
+              : "Selecting a variant starts its 16:9 three-panel composite sheet"}
           </p>
         </div>
       </div>
 
       <button
         className={cn(
-          "inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-medium transition-all",
+          "inline-flex h-8 items-center gap-2 rounded-md px-4 text-xs font-medium transition-colors",
           selectedCount > 0
-            ? "bg-foreground text-background shadow-xs hover:opacity-90"
-            : "cursor-not-allowed bg-muted text-muted-foreground"
+            ? "bg-foreground text-background hover:bg-foreground/85"
+            : "cursor-not-allowed border border-border bg-secondary text-muted-foreground"
         )}
         disabled={selectedCount === 0}
         onClick={onConfirmCast}
         type="button"
       >
-        <Stack aria-hidden="true" className="size-4" />
-        <span>Confirm Cast &amp; Upload Scene Still →</span>
+        <span>Continue to scene</span>
       </button>
     </div>
   )
@@ -237,31 +157,75 @@ export function VariantGridStageCard({
   return (
     <article
       className={cn(
-        "group flex flex-col overflow-hidden rounded-lg border transition-all",
+        "flex flex-col overflow-hidden rounded-md border bg-card transition-colors",
         isSelected
-          ? "border-foreground bg-card ring-2 ring-foreground/20"
-          : "border-border/70 bg-card/50 hover:border-foreground/35"
+          ? "border-foreground"
+          : "border-border hover:border-foreground/30"
       )}
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-muted/30">
-        <VariantCardMedia
-          onInspect={onInspect}
-          paddedNumber={paddedNumber}
-          sheetEntry={sheetEntry}
-          variant={variant}
-        />
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-xs font-medium text-foreground tabular-nums">
+            {paddedNumber}
+          </span>
+          <VariantSheetStatusBadge sheetEntry={sheetEntry} />
+        </div>
+
+        {isAvailable && variant.imageUrl && (
+          <button
+            aria-label={`Inspect Variant ${paddedNumber}: ${variant.label} at full resolution`}
+            className="flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            onClick={() =>
+              onInspect({
+                aspectRatio: "3:4",
+                caption: `${variant.transformation} · Wardrobe: ${variant.wardrobe}`,
+                prompt: variant.prompt,
+                src: variant.imageUrl!,
+                title: `Variant ${paddedNumber} — ${variant.label}`,
+              })
+            }
+            type="button"
+          >
+            <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
+          </button>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
-        <div className="space-y-1.5">
-          <h3 className="text-xs font-semibold tracking-tight text-foreground">
+      <div className="relative aspect-[3/4] w-full overflow-hidden bg-secondary/40">
+        {isAvailable && variant.imageUrl ? (
+          <Image
+            alt={`Variant ${paddedNumber}: ${variant.label}`}
+            className="h-full w-full object-cover"
+            height={1024}
+            loading={variant.variantNumber <= 5 ? "eager" : "lazy"}
+            src={variant.imageUrl}
+            unoptimized
+            width={768}
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4 text-center">
+            <span className="font-mono text-xs text-destructive">
+              Variant {paddedNumber} failed
+            </span>
+            {variant.error && (
+              <p className="line-clamp-3 font-mono text-[11px] text-muted-foreground">
+                {variant.error}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col justify-between gap-3 border-t border-border p-3">
+        <div className="space-y-1">
+          <h3 className="text-xs font-medium text-foreground">
             {variant.label}
           </h3>
-          <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="line-clamp-2 text-xs text-muted-foreground">
             {variant.transformation}
           </p>
-          <p className="line-clamp-1 font-mono text-[10px] text-muted-foreground/80">
-            Wardrobe: {variant.wardrobe}
+          <p className="line-clamp-1 font-mono text-[11px] text-muted-foreground">
+            {variant.wardrobe}
           </p>
         </div>
 
@@ -269,10 +233,10 @@ export function VariantGridStageCard({
           <button
             aria-pressed={isSelected}
             className={cn(
-              "inline-flex w-full items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 font-mono text-xs font-medium transition-colors",
+              "inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors",
               isSelected
                 ? "border-foreground bg-foreground text-background"
-                : "border-border bg-background text-foreground hover:border-foreground/40 hover:bg-muted/40"
+                : "border-border bg-background text-foreground hover:bg-secondary"
             )}
             disabled={!isAvailable}
             onClick={() => onToggleSelect(variant)}
@@ -281,19 +245,19 @@ export function VariantGridStageCard({
             {isSelected ? (
               <>
                 <Check aria-hidden="true" className="size-3.5" weight="bold" />
-                <span>Selected for Cast</span>
+                <span>Selected</span>
               </>
             ) : (
-              <span>Select Variant #{paddedNumber}</span>
+              <span>Select</span>
             )}
           </button>
 
-          <details className="group/details text-[11px] text-muted-foreground">
-            <summary className="cursor-pointer font-mono text-[10px] tracking-wider uppercase select-none hover:text-foreground">
-              Nano Banana Pro Prompt
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer font-mono text-[11px] select-none hover:text-foreground">
+              Prompt
             </summary>
             <pre
-              className="mt-2 max-h-36 overflow-y-auto rounded-xs border border-border/60 bg-muted/30 p-2 font-mono text-[10px] leading-relaxed whitespace-pre-wrap text-foreground/85"
+              className="mt-2 max-h-36 overflow-y-auto rounded-sm border border-border bg-secondary/40 p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground"
               tabIndex={0}
             >
               <code>{variant.prompt}</code>
@@ -325,30 +289,30 @@ export function VariantGridStageIdentityBanner({
   referenceRead,
 }: VariantGridStageIdentityBannerProps) {
   return (
-    <div className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-4 lg:grid-cols-3">
-      <div className="space-y-1">
-        <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          1. FORENSIC REFERENCE READ
+    <div className="grid gap-px overflow-hidden rounded-md border border-border bg-border lg:grid-cols-3">
+      <div className="space-y-1 bg-card p-4">
+        <span className="font-mono text-xs text-muted-foreground">
+          Reference read
         </span>
-        <p className="text-xs leading-relaxed text-foreground/90">
+        <p className="text-xs leading-relaxed text-foreground">
           {referenceRead}
         </p>
       </div>
 
-      <div className="space-y-1 border-t border-border/60 pt-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
-        <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          2. VERBATIM IDENTITY ANCHOR (LOCKED)
+      <div className="space-y-1 bg-card p-4">
+        <span className="font-mono text-xs text-muted-foreground">
+          Identity anchor
         </span>
-        <p className="text-xs leading-relaxed text-foreground/90">
+        <p className="text-xs leading-relaxed text-foreground">
           {identityAnchor}
         </p>
       </div>
 
-      <div className="space-y-1 border-t border-border/60 pt-3 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
-        <span className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-          3. SHARED COHERENCE &amp; FILM LOOK
+      <div className="space-y-1 bg-card p-4">
+        <span className="font-mono text-xs text-muted-foreground">
+          Visual coherence
         </span>
-        <p className="text-xs leading-relaxed text-foreground/90">
+        <p className="text-xs leading-relaxed text-foreground">
           {coherenceNote}
         </p>
       </div>
@@ -362,24 +326,22 @@ export function VariantGridStageIdentityBanner({
 export function VariantGridStageRoot({ children }: VariantGridStageRootProps) {
   return (
     <section aria-labelledby="variants-stage-heading" className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-5">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-muted-foreground uppercase">
-            <UserFocus aria-hidden="true" className="size-4" />
-            <span>STEP 02 &amp; 03 — FACE VARIATION CASTING DIRECTOR</span>
-          </div>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+        <div className="space-y-1">
           <h2
-            className="text-[clamp(1.25rem,1rem+1vw,1.75rem)] font-medium tracking-tight text-foreground"
+            className="text-base font-medium text-foreground"
             id="variants-stage-heading"
           >
-            Select the character variants for your scene
+            Select cast
           </h2>
+          <p className="text-xs text-muted-foreground">
+            Choose one or more character variations for your scene.
+          </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-md border border-border/70 bg-muted/30 px-3 py-1.5 font-mono text-[11px] text-muted-foreground">
-          <Sparkle aria-hidden="true" className="size-3.5" />
-          <span>10 × Nano Banana Pro (3:4 · 2K)</span>
-        </div>
+        <span className="font-mono text-xs text-muted-foreground">
+          10 variants · 3:4
+        </span>
       </div>
 
       {children}
