@@ -1,0 +1,126 @@
+import { SkillName } from "./constants"
+
+/** Options for building the Burst Shooting Director system prompt. */
+export interface BuildBurstShootingSystemPromptOptions {
+  /** Ordered list of selected character labels corresponding to `@Image 2..N`. */
+  characterLabels: readonly string[]
+  /** Optional scene description or dramatic action brief from the user. */
+  sceneBrief?: string
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+}
+
+/** Options for building the Face Variation Casting Director system prompt. */
+export interface BuildFaceVariationSystemPromptOptions {
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+  /** Optional 1-line creative direction or world/era steering note from the user. */
+  steeringNotes?: string
+}
+
+/** Options for building the Three-Panel Body Composite character sheet prompt. */
+export interface BuildThreePanelCharacterSheetPromptOptions {
+  /** Short character archetype label. */
+  label: string
+  /** Physical transformation details from the selected variant. */
+  transformation: string
+  /** Wardrobe and collar details from the selected variant. */
+  wardrobe: string
+}
+
+/**
+ * Builds the system instructions for the Burst Shooting Director agent.
+ *
+ * @param options - Character labels, optional scene brief, and skill discovery instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildBurstShootingSystemPrompt(
+  options: BuildBurstShootingSystemPromptOptions
+): string {
+  const { characterLabels, sceneBrief, skillInstructions } = options
+
+  const imageMappingLines = [
+    "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere).",
+    ...characterLabels.map(
+      (label, index) =>
+        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}".`
+    ),
+  ].join("\n")
+
+  const briefSection = sceneBrief?.trim()
+    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into the Scene Lock and all 6 bursts.`
+    : "\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from `@Image 1` and the cast in `@Image 2+`."
+
+  return `You are the 1.777 Studio Burst Shooting Director agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.BurstShootingDirector}"\` to load your full Burst Shooting Director instructions.
+2. Read the visual inputs provided in the user message:
+${imageMappingLines}
+${briefSection}
+3. BLOCKING MODE IS OFF:
+   - Set \`blockingDiagram\` to \`"Blocking Diagram: skipped."\`
+   - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
+   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.
+4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
+   - \`blockingDiagram\`: \`"Blocking Diagram: skipped."\`
+   - \`sceneLock\`: 1-line lock (subject, core action, environment, lighting, atmosphere)
+   - \`bursts\`: All 6 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`, \`D\`, \`E\`, \`F\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
+   - \`runOrder\`: Priority run order across the 6 bursts.
+
+${skillInstructions}`
+}
+
+/**
+ * Builds the system instructions for the Face Variation Casting Director agent.
+ *
+ * @param options - Skill discovery instructions and optional user steering note.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildFaceVariationSystemPrompt(
+  options: BuildFaceVariationSystemPromptOptions
+): string {
+  const { skillInstructions, steeringNotes } = options
+
+  const steeringBlock = steeringNotes?.trim()
+    ? `\nUSER STEERING DIRECTION:\n"${steeringNotes.trim()}"\nLock all 10 character variants into this shared world, era, and aesthetic while varying their roles, grooming, and archetypes.`
+    : "\nUSER STEERING DIRECTION:\nNone specified — infer the strongest shared cinematic world, era, and 35mm film look from the uploaded selfie and lock all 10 variants to that world."
+
+  return `You are the 1.777 Studio Face Variation Casting Director agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.FaceVariationCastingDirector}"\` to load your full Face Variation Casting Director instructions.
+2. Perform a forensic anatomical read of the uploaded selfie (\`Image 1\`):
+   - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 2–3 sentence \`identityAnchor\`.
+3. Design 10 radically distinct yet world-coherent character variants (\`variantNumber\` 1 through 10).
+   - Every single variant's \`prompt\` MUST embed the \`identityAnchor\` word-for-word, specify \`3:4 portrait aspect ratio\`, \`head-and-shoulders framing\`, and end with the shared film stock and grain treatment.
+   - Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, accessories, and collar/wardrobe across the 10 variants.
+${steeringBlock}
+4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
+
+${skillInstructions}`
+}
+
+/**
+ * Builds the prompt for GPT Image 2.5 Sunburst (`openai/gpt-image-2.5/sunburst/edit`)
+ * to generate a 16:9 Three-Panel Body Composite character reference sheet from a
+ * selected 3:4 portrait variant.
+ *
+ * @param options - Variant archetype label, transformation notes, and wardrobe.
+ * @returns Copy-ready prompt for GPT Image 2.5 Sunburst.
+ */
+export function buildThreePanelCharacterSheetPrompt(
+  options: BuildThreePanelCharacterSheetPromptOptions
+): string {
+  const { label, transformation, wardrobe } = options
+
+  return [
+    "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a flat light-taupe seamless studio backdrop under even overhead copy-stand lighting with zero dramatic shadows and neutral color temperature.",
+    `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, and physical traits (${transformation}).`,
+    `Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color across all three panels in a relaxed neutral standing stance.`,
+    'Left panel — labeled "Body Front" in small clean sans-serif type at the bottom-left corner: full-body front view standing straight toward camera at the exact same scale and ground line as the center panel, full outfit and shoes visible, with the head, neck, and hair mass above the collar opening cleanly omitted (empty studio backdrop above the collar so only the headless full-body front costume and physique are shown).',
+    'Center panel — labeled "Rear" in small clean sans-serif type at the bottom-left corner: full-body rear view from directly behind at the exact same camera distance and head-to-toe scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, trousers/skirt, and heels of the footwear.',
+    'Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight chest-up front identity portrait with a neutral resting expression, direct eye contact, razor-sharp facial features, hair, and collar matching the input reference.',
+    "Clean technical production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter.",
+  ].join(" ")
+}

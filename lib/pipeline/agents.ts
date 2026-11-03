@@ -1,0 +1,309 @@
+import { openai } from "@ai-sdk/openai"
+import { stepCountIs, ToolLoopAgent } from "ai"
+
+import { getSkillTool } from "@/lib/skill-cache"
+import { createSkillBashToolkit } from "@/lib/skill-bash"
+
+import { AGENT_MAX_STEPS, AGENT_MODEL_ID, SkillName } from "./constants"
+import { resolveMediaToDataUri } from "./media-storage"
+import {
+  buildBurstShootingSystemPrompt,
+  buildFaceVariationSystemPrompt,
+} from "./prompts"
+import {
+  createGenerateBurstVideosTool,
+  createGenerateFaceVariantsTool,
+} from "./tools"
+import type { BurstVideosBatchOutput, FaceVariantsBatchOutput } from "./types"
+
+/** Options for running the Burst Shooting Director agent. */
+export interface RunBurstShootingDirectorAgentOptions {
+  /** Optional abort signal to cancel the agent and its video jobs. */
+  abortSignal?: AbortSignal
+  /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
+  characterSheets: readonly {
+    label: string
+    sheetImageUrl: string
+    variantNumber: number
+  }[]
+  /** Optional scene description or dramatic action brief. */
+  sceneBrief?: string
+  /** Data URI or public URL of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
+  sceneStillDataUri: string
+}
+
+/** Options for running the Face Variation Casting Director agent. */
+export interface RunFaceVariationCastingAgentOptions {
+  /** Optional abort signal to cancel the agent and its image jobs. */
+  abortSignal?: AbortSignal
+  /** Data URI or public URL of the uploaded user selfie (`Image 1`). */
+  selfieDataUri: string
+  /** Optional 1-line creative direction or world/era steering note. */
+  steeringNotes?: string
+}
+
+/**
+ * Extracts a typed tool output from completed `ToolLoopAgent` steps.
+ */
+function extractToolResultFromSteps<TOutput>(
+  steps: ReadonlyArray<{
+    toolResults?: ReadonlyArray<{
+      output?: unknown
+      toolName: string
+    }>
+  }>,
+  targetToolName: string
+): TOutput | null {
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const step = steps[i]
+    if (!step.toolResults) continue
+    for (const toolResult of step.toolResults) {
+      if (toolResult.toolName === targetToolName && toolResult.output) {
+        return toolResult.output as TOutput
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Runs the Burst Shooting Director agent (`ToolLoopAgent` + `gpt-5.4-mini`),
+ * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
+ * and generating six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
+ *
+ * @param options - Scene visual still, character sheets, and optional scene brief.
+ * @returns The six generated 5-second burst videos, scene lock, and run order.
+ */
+export async function runBurstShootingDirectorAgent(
+  options: RunBurstShootingDirectorAgentOptions
+): Promise<BurstVideosBatchOutput> {
+  const { abortSignal, characterSheets, sceneBrief, sceneStillDataUri } =
+    options
+
+  const [
+    resolvedSceneStillDataUri,
+    resolvedSheetDataUris,
+    { files, instructions, skill },
+  ] = await Promise.all([
+    resolveMediaToDataUri(sceneStillDataUri),
+    Promise.all(
+      characterSheets.map((sheet) => resolveMediaToDataUri(sheet.sheetImageUrl))
+    ),
+    getSkillTool(),
+  ])
+  const { tools: bashTools } = await createSkillBashToolkit({
+    extraInstructions: instructions,
+    files,
+  })
+
+  const characterLabels = characterSheets.map(
+    (sheet) => `${sheet.label} (Variant ${sheet.variantNumber})`
+  )
+
+  const systemPrompt = buildBurstShootingSystemPrompt({
+    characterLabels,
+    sceneBrief,
+    skillInstructions: instructions,
+  })
+
+  const generateBurstVideos = createGenerateBurstVideosTool({
+    characterSheetDataUris: resolvedSheetDataUris,
+    sceneStillDataUri: resolvedSceneStillDataUri,
+  })
+
+  const agent = new ToolLoopAgent({
+    instructions: systemPrompt,
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: stepCountIs(AGENT_MAX_STEPS),
+    tools: {
+      ...bashTools,
+      generateBurstVideos,
+      skill,
+    },
+  })
+
+  const userContent = [
+    {
+      image: resolvedSceneStillDataUri,
+      type: "image" as const,
+    },
+    ...resolvedSheetDataUris.map((sheetUri) => ({
+      image: sheetUri,
+      type: "image" as const,
+    })),
+    {
+      text: [
+        `Load the "${SkillName.BurstShootingDirector}" skill first, inspect @Image 1 (Scene Visual Still) and ${resolvedSheetDataUris.map((_, i) => `@Image ${i + 2} (${characterLabels[i]})`).join(", ")}, and then call generateBurstVideos with all 6 5-second Seedance 2.5 Draft bursts (A through F).`,
+        "Blocking is OFF (Blocking Diagram: skipped. Never use C1-C12 codes).",
+        sceneBrief?.trim()
+          ? `Scene Brief: ${sceneBrief.trim()}`
+          : "No written brief provided — derive the dramatic beat directly from the visual still and character sheets.",
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+
+  const initialResult = await agent.generate({
+    abortSignal,
+    messages: [
+      {
+        content: userContent,
+        role: "user",
+      },
+    ],
+  })
+
+  const extracted = extractToolResultFromSteps<BurstVideosBatchOutput>(
+    initialResult.steps,
+    "generateBurstVideos"
+  )
+  if (extracted) {
+    return extracted
+  }
+
+  // Corrective single-step retry forcing `generateBurstVideos` if the LLM stopped early.
+  const forcedAgent = new ToolLoopAgent({
+    instructions: systemPrompt,
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: stepCountIs(2),
+    toolChoice: {
+      toolName: "generateBurstVideos",
+      type: "tool",
+    },
+    tools: {
+      generateBurstVideos,
+    },
+  })
+
+  const retryResult = await forcedAgent.generate({
+    abortSignal,
+    messages: [
+      {
+        content: userContent,
+        role: "user",
+      },
+    ],
+  })
+
+  const retryExtracted = extractToolResultFromSteps<BurstVideosBatchOutput>(
+    retryResult.steps,
+    "generateBurstVideos"
+  )
+  if (!retryExtracted) {
+    throw new Error(
+      "Burst Shooting Director agent completed without invoking generateBurstVideos."
+    )
+  }
+
+  return retryExtracted
+}
+
+/**
+ * Runs the Face Variation Casting Director agent (`ToolLoopAgent` + `gpt-5.4-mini`),
+ * loading `.skills/face-variation-casting-director/SKILL.md` via `bash-tool` + `just-bash`
+ * and generating 10 character variants with Nano Banana Pro (`fal-ai/nano-banana-pro/edit`).
+ *
+ * @param options - Uploaded selfie data URI and optional steering notes.
+ * @returns Reference read, identity anchor, coherence note, and 10 generated variants.
+ */
+export async function runFaceVariationCastingAgent(
+  options: RunFaceVariationCastingAgentOptions
+): Promise<FaceVariantsBatchOutput> {
+  const { abortSignal, selfieDataUri, steeringNotes } = options
+  const [resolvedSelfieDataUri, { files, instructions, skill }] =
+    await Promise.all([resolveMediaToDataUri(selfieDataUri), getSkillTool()])
+  const { tools: bashTools } = await createSkillBashToolkit({
+    extraInstructions: instructions,
+    files,
+  })
+
+  const systemPrompt = buildFaceVariationSystemPrompt({
+    skillInstructions: instructions,
+    steeringNotes,
+  })
+
+  const generateFaceVariants = createGenerateFaceVariantsTool({
+    selfieDataUri: resolvedSelfieDataUri,
+  })
+
+  const agent = new ToolLoopAgent({
+    instructions: systemPrompt,
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: stepCountIs(AGENT_MAX_STEPS),
+    tools: {
+      ...bashTools,
+      generateFaceVariants,
+      skill,
+    },
+  })
+
+  const userContent = [
+    {
+      image: resolvedSelfieDataUri,
+      type: "image" as const,
+    },
+    {
+      text: [
+        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie), construct the verbatim Identity Anchor, and call generateFaceVariants with 10 distinct character variants.`,
+        steeringNotes?.trim()
+          ? `Creative Steering Note: ${steeringNotes.trim()}`
+          : "No specific steering note provided — choose a cohesive, cinematic world and 35mm film look that flatters the subject.",
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+
+  const initialResult = await agent.generate({
+    abortSignal,
+    messages: [
+      {
+        content: userContent,
+        role: "user",
+      },
+    ],
+  })
+
+  const extracted = extractToolResultFromSteps<FaceVariantsBatchOutput>(
+    initialResult.steps,
+    "generateFaceVariants"
+  )
+  if (extracted) {
+    return extracted
+  }
+
+  // Corrective single-step retry forcing `generateFaceVariants` if the LLM stopped early.
+  const forcedAgent = new ToolLoopAgent({
+    instructions: systemPrompt,
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: stepCountIs(2),
+    toolChoice: {
+      toolName: "generateFaceVariants",
+      type: "tool",
+    },
+    tools: {
+      generateFaceVariants,
+    },
+  })
+
+  const retryResult = await forcedAgent.generate({
+    abortSignal,
+    messages: [
+      {
+        content: userContent,
+        role: "user",
+      },
+    ],
+  })
+
+  const retryExtracted = extractToolResultFromSteps<FaceVariantsBatchOutput>(
+    retryResult.steps,
+    "generateFaceVariants"
+  )
+  if (!retryExtracted) {
+    throw new Error(
+      "Face Variation Casting Director agent completed without invoking generateFaceVariants."
+    )
+  }
+
+  return retryExtracted
+}
