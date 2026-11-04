@@ -28,7 +28,10 @@ export const AGENT_MAX_STEPS = 10
 export const AGENT_MODEL_ID = "gpt-5.4-mini" as const
 
 /** Remote hostname suffixes trusted as sources for `https:` media references. */
-export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = ["fal.ai", "fal.media"] as const
+export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [
+  "fal.ai",
+  "fal.media",
+] as const
 
 /** Canonical metadata for the six 5-second Seedance 2.5 Draft bursts. */
 export const BURST_DEFINITIONS = [
@@ -116,7 +119,7 @@ export const BURST_VIDEO_POLL_INTERVAL_MS = 5_000
 export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
 
 /** Draft output resolution passed to Seedance 2.5 for rapid multi-camera coverage. */
-export const BURST_VIDEO_RESOLUTION = "480p" as const
+export const BURST_VIDEO_RESOLUTION = "1080p" as const
 
 /** Canonical mapping from legacy bare-name categories to their numbered subfolder. */
 export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
@@ -267,7 +270,8 @@ export const MEDIA_PREFIX_MAX_LENGTH = 80
 export const MediaCategory = MEDIA_CATEGORY_VALUES
 
 /** Union of valid {@link MediaCategory} values. */
-export type MediaCategoryValue = (typeof MediaCategory)[keyof typeof MediaCategory]
+export type MediaCategoryValue =
+  (typeof MediaCategory)[keyof typeof MediaCategory]
 
 /** Maximum character length permitted for a prop sheet label. */
 export const PROP_LABEL_MAX_LENGTH = 80

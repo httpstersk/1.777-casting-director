@@ -163,9 +163,9 @@ export async function generateBurstClip(
         providerOptions: {
           fal: {
             aspect_ratio: BURST_VIDEO_ASPECT_RATIO,
-            draft: true,
+            draft: false,
             duration: String(BURST_VIDEO_DURATION_SECONDS),
-            generate_audio: true,
+            generate_audio: false,
             image_urls: [...orderedReferenceImages],
             resolution: BURST_VIDEO_RESOLUTION,
             task: "reference",
