@@ -24,6 +24,8 @@ export interface StepGroupLayoutSpec {
   y: number
 }
 
+/** Shared top edge for every step group so the row reads as one baseline. */
+export const GROUP_BASELINE_Y = 24
 export const GROUP_PADDING_X = 24
 export const GROUP_HEADER_OFFSET_Y = 84
 export const GROUP_PADDING_BOTTOM = 24
@@ -53,7 +55,7 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     title: "Reference",
     width: 360,
     x: 0,
-    y: 110,
+    y: GROUP_BASELINE_Y,
   },
   {
     code: "02",
@@ -64,7 +66,7 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     title: "Casting",
     width: 1192,
     x: 480,
-    y: 24,
+    y: GROUP_BASELINE_Y,
   },
   {
     code: "03",
@@ -75,7 +77,7 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     title: "Sheets",
     width: 448,
     x: 1792,
-    y: 110,
+    y: GROUP_BASELINE_Y,
   },
   {
     code: "04",
@@ -86,7 +88,7 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     title: "Scene",
     width: 448,
     x: 2360,
-    y: 110,
+    y: GROUP_BASELINE_Y,
   },
   {
     code: "05",
@@ -97,7 +99,7 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     title: "Bursts",
     width: 1140,
     x: 2928,
-    y: 99,
+    y: GROUP_BASELINE_Y,
   },
 ] as const
 

@@ -10,7 +10,7 @@ import {
   burstRunAtom,
   castingRunAtom,
   characterSheetsStateMapAtom,
-  isDirectCastRunAtom,
+  directCastModeAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
@@ -31,7 +31,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
 
   const selfieImage = useAtomValue(selfieImageAtom)
   const castingRun = useAtomValue(castingRunAtom)
-  const isDirectCast = useAtomValue(isDirectCastRunAtom)
+  const isDirectCast = useAtomValue(directCastModeAtom)
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)

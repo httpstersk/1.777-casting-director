@@ -18,10 +18,10 @@ import { GeneratingPlaceholder } from "@/components/canvas/media/generating-plac
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import {
   castingRunAtom,
+  directCastModeAtom,
   getSheetStateEntryAtom,
   getVariantItemAtom,
   getVariantSelectedAtom,
-  isDirectCastRunAtom,
   selfieImageAtom,
 } from "@/lib/atoms"
 import type { VariantTileNodeData } from "@/lib/canvas/build-graph"
@@ -55,14 +55,14 @@ export const VariantTileNode = memo(function VariantTileNode({
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
   const isSelected = useAtomValue(getVariantSelectedAtom(variantNumber))
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
-  const isDirectCast = useAtomValue(isDirectCastRunAtom)
+  const isDirectCast = useAtomValue(directCastModeAtom)
   const { isDirecting, startedAt: directingStartedAt } = useAtomValue(
     selectCastingDirectingState
   )
   const selfieImage = useAtomValue(selfieImageAtom)
 
-  // When casting was skipped, every tile (including the synthetic variant 1)
-  // renders idle and non-interactive — the real portrait grid never ran.
+  // While "Skip casting" is on (live switch state, not tied to a run), every
+  // tile renders idle and non-interactive — the real portrait grid never runs.
   const isReady =
     !isDirectCast && Boolean(variant?.status === "ready" && variant.imageUrl)
   const isGenerating = !isDirectCast && variant?.status === "generating"

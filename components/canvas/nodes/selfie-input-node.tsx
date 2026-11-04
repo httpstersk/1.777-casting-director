@@ -25,6 +25,7 @@ import {
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
+import { cn } from "@/lib/utils"
 
 /**
  * Step 01 · Reference node inside `group-reference`.
@@ -180,27 +181,24 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
           />
         </div>
 
-        {isDirectCastMode ? (
-          <p className="flex h-10 items-center rounded-2xl bg-secondary px-3.5 text-[11px] leading-relaxed text-muted-foreground">
-            Character sheet generates directly from your photo — no cast.
-          </p>
-        ) : (
-          <div>
-            <label className="sr-only" htmlFor="canvas-steering-notes">
-              Style or era direction (optional)
-            </label>
-            <input
-              className="nowheel h-10 w-full rounded-2xl bg-secondary px-3.5 text-xs font-medium text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-              disabled={isLoading}
-              id="canvas-steering-notes"
-              maxLength={300}
-              onChange={(event) => setSteeringNotes(event.target.value)}
-              placeholder="Style or era notes (optional)…"
-              type="text"
-              value={steeringNotes}
-            />
-          </div>
-        )}
+        <div>
+          <label className="sr-only" htmlFor="canvas-steering-notes">
+            Style or era direction (optional)
+          </label>
+          <input
+            className={cn(
+              "nowheel h-10 w-full rounded-2xl bg-secondary px-3.5 text-xs font-medium text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
+              isDirectCastMode && "line-through placeholder:line-through"
+            )}
+            disabled={isLoading || isDirectCastMode}
+            id="canvas-steering-notes"
+            maxLength={300}
+            onChange={(event) => setSteeringNotes(event.target.value)}
+            placeholder="Style or era notes (optional)…"
+            type="text"
+            value={steeringNotes}
+          />
+        </div>
 
         {error && (
           <p

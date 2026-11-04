@@ -15,7 +15,7 @@ import { memo, useEffect, useMemo, useRef } from "react"
 import {
   type CanvasStepId,
   canvasFocusRequestAtom,
-  isDirectCastRunAtom,
+  directCastModeAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
@@ -43,7 +43,7 @@ function StudioCanvasInner() {
   const { fitBounds, fitView } = useReactFlow()
 
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
-  const isDirectCast = useAtomValue(isDirectCastRunAtom)
+  const isDirectCast = useAtomValue(directCastModeAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 

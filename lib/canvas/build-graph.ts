@@ -56,7 +56,7 @@ export interface PipelineEdgeData extends Record<string, unknown> {
 
 /** Structural inputs that determine the set of nodes and edges on the canvas. */
 export interface BuildCanvasGraphInput {
-  /** True when Step 2 was skipped and casting synthesizes a single direct-cast variant. */
+  /** True when the "Skip casting" switch is on — live UI state, not tied to a run. */
   isDirectCast: boolean
   /** Ordered 1-based variant numbers currently selected by the user. */
   selectedVariantNumbers: readonly number[]
@@ -65,7 +65,8 @@ export interface BuildCanvasGraphInput {
 /**
  * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
  *
- * Performance invariant: depends ONLY on `selectedVariantNumbers` (structural state).
+ * Performance invariant: depends ONLY on `selectedVariantNumbers` and `isDirectCast`
+ * (structural state).
  * Per-tile loading/ready/error updates flow directly through per-item Jotai atoms
  * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
  */

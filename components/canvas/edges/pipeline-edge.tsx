@@ -2,10 +2,11 @@
 
 import { BaseEdge, type EdgeProps, getSmoothStepPath } from "@xyflow/react"
 import { useAtomValue } from "jotai"
-import { memo } from "react"
+import { type CSSProperties, memo } from "react"
 
 import {
   burstRunAtom,
+  type CanvasStepId,
   castingRunAtom,
   characterSheetsStateMapAtom,
   sceneStillImageAtom,
@@ -16,8 +17,9 @@ import type { PipelineEdgeData } from "@/lib/canvas/build-graph"
 
 /**
  * Custom smoothstep edge connecting pipeline steps and selected variants to
- * their character sheets. Animates with `--signal` while the downstream step is
- * actively running, and dims when the connection is still locked.
+ * their character sheets. Tinted with the downstream step's hue: flowing dashes
+ * and a traveling dot while that step runs, a gentle breathe once unlocked, and
+ * dimmed dashes while still locked.
  */
 export const PipelineEdge = memo(function PipelineEdge({
   data,
@@ -75,22 +77,62 @@ export const PipelineEdge = memo(function PipelineEdge({
     )
   }
 
+  const hue = EDGE_HUE_BY_STEP[toStep]
+  const isIdle = isUnlocked && !isAnimated
+
   const strokeColor = isAnimated
-    ? "var(--signal)"
-    : isUnlocked
-      ? "color-mix(in oklch, var(--foreground) 38%, transparent)"
+    ? hue
+    : isIdle
+      ? `color-mix(in oklch, ${hue} 55%, transparent)`
       : "var(--border)"
 
   return (
-    <BaseEdge
-      className={isAnimated ? "canvas-edge-animated" : undefined}
-      id={id}
-      path={edgePath}
-      style={{
-        stroke: strokeColor,
-        strokeDasharray: !isUnlocked && !isAnimated ? "4 5" : undefined,
-        strokeWidth: isAnimated ? 2 : 1.5,
-      }}
-    />
+    <>
+      <BaseEdge
+        className={
+          isAnimated
+            ? "canvas-edge-animated"
+            : isIdle
+              ? "canvas-edge-idle"
+              : undefined
+        }
+        id={id}
+        path={edgePath}
+        style={{
+          stroke: strokeColor,
+          strokeDasharray: !isUnlocked && !isAnimated ? "4 5" : undefined,
+          strokeWidth: isAnimated ? 2.5 : 1.5,
+        }}
+      />
+      {isAnimated && (
+        <circle
+          aria-hidden
+          className="canvas-edge-dot"
+          fill={hue}
+          r={4}
+          style={{ "--edge-dot-color": hue } as CSSProperties}
+        >
+          <animate
+            attributeName="r"
+            dur="0.8s"
+            repeatCount="indefinite"
+            values="3;5;3"
+          />
+          <animateMotion
+            dur="1.6s"
+            path={edgePath}
+            repeatCount="indefinite"
+          />
+        </circle>
+      )}
+    </>
   )
 })
+
+const EDGE_HUE_BY_STEP: Record<CanvasStepId, string> = {
+  bursts: "var(--edge-bursts)",
+  casting: "var(--edge-casting)",
+  reference: "var(--edge-casting)",
+  scene: "var(--edge-scene)",
+  sheets: "var(--edge-sheets)",
+}

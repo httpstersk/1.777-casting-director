@@ -72,14 +72,12 @@ export const castingRunAtom = atom<CastingRun | null>(null)
  * Session-level "Skip casting" switch state in the Step 1 reference card.
  * Determines whether submitting calls `runCastingDirector` or `runDirectCast`,
  * and is restored from `castingRun?.isDirectCast` when a thread is loaded.
+ *
+ * Also drives the live Step 2 "skip" preview (dimmed group, idle tiles) the
+ * instant the switch is flipped, ahead of and independent from any actual
+ * run — see `step-group-node.tsx` / `variant-tile-node.tsx`.
  */
 export const directCastModeAtom = atom<boolean>(false)
-
-/** Stable boolean selecting whether the active `castingRun` skipped Step 2. */
-export const isDirectCastRunAtom = selectAtom(
-  castingRunAtom,
-  (run) => run?.isDirectCast === true
-)
 
 /** Persisted 16:9 Three-Panel Body Composite character sheets for the active thread, keyed by `variantNumber`. */
 export const characterSheetsRecordAtom = atom<
