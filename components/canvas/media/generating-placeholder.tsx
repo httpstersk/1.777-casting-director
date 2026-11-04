@@ -27,7 +27,7 @@ export interface GeneratingPlaceholderProps {
   startedAt?: number
   /** Secondary subtitle or status hint. */
   subtitle?: string
-  /** Primary title or archetype label. */
+  /** Primary title shown on the placeholder. */
   title?: string
 }
 

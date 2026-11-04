@@ -4,6 +4,7 @@ import {
   type CastingStreamEvent,
   castingVariantsRequestSchema,
   createNdjsonResponse,
+  formatCharacterLabel,
   generateFaceVariantImage,
   regenerateVariantRequestSchema,
   resolveMediaToDataUri,
@@ -96,7 +97,10 @@ export async function PUT(request: Request): Promise<Response> {
       abortSignal: request.signal,
       selfieDataUri: resolvedSelfieDataUri,
       threadId: parsed.data.threadId,
-      variant: parsed.data.variant,
+      variant: {
+        ...parsed.data.variant,
+        label: formatCharacterLabel(parsed.data.variant.variantNumber),
+      },
     })
 
     if (result.status === "error") {

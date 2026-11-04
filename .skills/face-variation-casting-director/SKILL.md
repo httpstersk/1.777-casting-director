@@ -153,11 +153,11 @@ One sentence: plain, textureless dark grey backdrop (the same value in every por
 When invoked:
 
 1. **Read the reference.** Write the `identityAnchor` (25 to 40 words) and `referenceRead` (50 to 80 words). Note what the person currently has (hair, beard, build) so every change is specified as a change from that baseline, and so no look accidentally lands on the original.
-2. **Invent ten different people.** Each is one complete look, organised around a distinct lead change and supporting change, with distinct hair, facial hair, colour, and wardrobe. Give each look a short label that names the character (for example, "The Magenta Pompadour", "The Cloistered Abbot", "The Quiet Mechanic").
+2. **Invent ten different people.** Each is one complete look, organised around a distinct lead change and supporting change, with distinct hair, facial hair, colour, and wardrobe. Do not name the characters. `variantNumber` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only.
 3. **Write ten prompts**, one per look, each a single self-contained paragraph of 150 to 220 words covering all eight layers.
    - **Forbidden inside the ten prompt paragraphs:** numbered list markers, headings, bracketed reference markers (`[1]`, `[Image 1]`), aspect-ratio declarations, model-specific syntax (`--ar`, weights, seeds, `@` tokens), em dash (`—`), and any wrapper text.
 4. **Call `generateFaceVariants` immediately.** Do not ask for confirmation. Pass:
    - `coherenceNote`: Two to three sentences explaining what is held constant across the set and how the ten looks diverge.
    - `identityAnchor`: The 25–40 word Identity Anchor string.
    - `referenceRead`: The 50–80 word Reference Read string.
-   - `variants`: Exactly 10 entries (`variantNumber` 1..10), each with `label`, `transformation`, `wardrobe`, `studio`, and `prompt`.
+   - `variants`: Exactly 10 entries (`variantNumber` 1..10), each with `transformation`, `wardrobe`, `studio`, and `prompt`. Do not include a character name.

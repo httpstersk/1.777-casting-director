@@ -11,6 +11,7 @@
   --font-mono: var(--font-mono);
   --font-dot: var(--font-dot);
   --color-signal: var(--signal);
+  --color-edge-reference: var(--edge-reference);
   --color-edge-casting: var(--edge-casting);
   --color-edge-sheets: var(--edge-sheets);
   --color-edge-scene: var(--edge-scene);
@@ -72,6 +73,7 @@
   --accent: oklch(0.91 0 0);
   --accent-foreground: oklch(0.11 0 0);
   --signal: oklch(0.57 0.23 27);
+  --edge-reference: oklch(0.66 0.19 350);
   --edge-casting: oklch(0.64 0.2 25);
   --edge-sheets: oklch(0.7 0.17 65);
   --edge-scene: oklch(0.62 0.15 165);
@@ -113,6 +115,7 @@
   --accent: oklch(0.24 0 0);
   --accent-foreground: oklch(0.97 0 0);
   --signal: oklch(0.6 0.23 27);
+  --edge-reference: oklch(0.74 0.17 350);
   --edge-casting: oklch(0.72 0.18 25);
   --edge-sheets: oklch(0.82 0.16 75);
   --edge-scene: oklch(0.78 0.16 160);
@@ -254,47 +257,6 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     opacity: 0.35;
-  }
-}
-
-@keyframes canvas-edge-dash {
-  to {
-    stroke-dashoffset: -24;
-  }
-}
-
-@keyframes canvas-edge-breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-.canvas-edge-animated {
-  stroke-dasharray: 2 8;
-  stroke-linecap: round;
-  animation: canvas-edge-dash 0.6s linear infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    stroke-dasharray: none;
-  }
-}
-
-.canvas-edge-idle {
-  animation: canvas-edge-breathe 3s ease-in-out infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-.canvas-edge-dot {
-  filter: drop-shadow(0 0 4px var(--edge-dot-color))
-    drop-shadow(0 0 10px var(--edge-dot-color));
-  @media (prefers-reduced-motion: reduce) {
-    display: none;
   }
 }
 

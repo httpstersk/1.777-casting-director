@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowUpRight, Info, Pause, Play } from "@phosphor-icons/react"
+import { ArrowUpRight, Pause, Play } from "@phosphor-icons/react"
 import { Handle, type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
@@ -148,45 +148,6 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
 
         {/* Contextual Group Header Actions */}
         <div className="nodrag nopan flex shrink-0 items-center gap-2">
-          {stepId === "casting" && castingRun?.identityAnchor && (
-            <details className="relative">
-              <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full bg-secondary px-3 text-xs font-semibold text-foreground transition-colors select-none hover:bg-accent">
-                <Info aria-hidden="true" className="size-3.5" />
-                <span>Notes</span>
-              </summary>
-              <div className="studio-flat-bar absolute top-10 right-0 z-50 w-[380px] space-y-3 rounded-2xl p-4 text-xs text-popover-foreground">
-                {castingRun.coherenceNote && (
-                  <div>
-                    <p className="font-dot text-[11px] tracking-[0.1em] text-muted-foreground uppercase">
-                      Look
-                    </p>
-                    <p className="mt-1 leading-relaxed font-semibold text-foreground">
-                      {castingRun.coherenceNote}
-                    </p>
-                  </div>
-                )}
-                {castingRun.referenceRead && (
-                  <div>
-                    <p className="font-dot text-[11px] tracking-[0.1em] text-muted-foreground uppercase">
-                      Reference
-                    </p>
-                    <p className="mt-1 leading-relaxed text-muted-foreground">
-                      {castingRun.referenceRead}
-                    </p>
-                  </div>
-                )}
-                <div>
-                  <p className="font-dot text-[11px] tracking-[0.1em] text-muted-foreground uppercase">
-                    Identity
-                  </p>
-                  <p className="mt-1 leading-relaxed text-foreground/90">
-                    {castingRun.identityAnchor}
-                  </p>
-                </div>
-              </div>
-            </details>
-          )}
-
           {stepId === "casting" && selectedCount > 0 && !isDirectCast && (
             <button
               className="inline-flex h-9 items-center gap-2 rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
@@ -222,35 +183,6 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
                 </span>
               </button>
             )}
-
-          {stepId === "bursts" && burstRun?.sceneLock && (
-            <details className="relative">
-              <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full bg-secondary px-3 text-xs font-semibold text-foreground transition-colors select-none hover:bg-accent">
-                <Info aria-hidden="true" className="size-3.5" />
-                <span>Notes</span>
-              </summary>
-              <div className="studio-flat-bar absolute top-10 right-0 z-50 w-[380px] space-y-3 rounded-2xl p-4 text-xs text-popover-foreground">
-                <div>
-                  <p className="font-dot text-[11px] tracking-[0.1em] text-muted-foreground uppercase">
-                    Scene Lock
-                  </p>
-                  <p className="mt-1 leading-relaxed font-semibold text-foreground">
-                    {burstRun.sceneLock}
-                  </p>
-                </div>
-                {burstRun.runOrder && (
-                  <div>
-                    <p className="font-dot text-[11px] tracking-[0.1em] text-muted-foreground uppercase">
-                      Sequence
-                    </p>
-                    <p className="mt-1 leading-relaxed text-muted-foreground">
-                      {burstRun.runOrder}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </details>
-          )}
 
           {stepId === "bursts" && readyBurstsCount > 0 && (
             <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl bg-secondary">

@@ -1,3 +1,4 @@
+import { formatCharacterLabel } from "@/lib/pipeline/constants"
 import type {
   BurstRun,
   BurstVideoResultItem,
@@ -63,10 +64,7 @@ interface LegacyV1Burst extends Omit<BurstVideoResultItem, "status"> {
 
 interface LegacyOrV2ThreadRecord {
   burstResult?: {
-    blockingDiagram: string
     bursts: LegacyV1Burst[]
-    runOrder: string
-    sceneLock: string
   } | null
   burstRun?: BurstRun | null
   castingResult?: {
@@ -152,7 +150,7 @@ function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
   if (isReady) {
     return {
       imageUrl: item.imageUrl,
-      label: item.label,
+      label: formatCharacterLabel(item.variantNumber),
       prompt: item.prompt,
       status: "ready",
       transformation: item.transformation,
@@ -167,13 +165,31 @@ function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
       (item.status === "generating"
         ? "Generation interrupted before completion."
         : "Portrait generation failed."),
-    label: item.label,
+    label: formatCharacterLabel(item.variantNumber),
     prompt: item.prompt,
     status: "error",
     transformation: item.transformation,
     variantNumber: item.variantNumber,
     wardrobe: item.wardrobe,
   }
+}
+
+function sanitizeRestoredSheets(
+  sheets: Record<number, CharacterSheetResult> | undefined
+): Record<number, CharacterSheetResult> {
+  if (!sheets) return {}
+
+  const restored: Record<number, CharacterSheetResult> = {}
+  for (const [key, sheet] of Object.entries(sheets)) {
+    if (!sheet) continue
+    const variantNumber = sheet.variantNumber || Number(key)
+    restored[variantNumber] = {
+      ...sheet,
+      label: formatCharacterLabel(variantNumber),
+      variantNumber,
+    }
+  }
+  return restored
 }
 
 function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
@@ -254,7 +270,6 @@ export function migrateThreadRecord(
     )
     const hasBursts = bursts.length > 0
     burstRun = {
-      blockingDiagram: raw.burstRun.blockingDiagram,
       bursts,
       error:
         raw.burstRun.status === "error"
@@ -263,16 +278,11 @@ export function migrateThreadRecord(
             ? "Burst shooting run was interrupted."
             : undefined,
       inputs: raw.burstRun.inputs,
-      runOrder: raw.burstRun.runOrder,
-      sceneLock: raw.burstRun.sceneLock,
       status: hasBursts ? "done" : "error",
     }
   } else if (raw.burstResult) {
     burstRun = {
-      blockingDiagram: raw.burstResult.blockingDiagram,
       bursts: raw.burstResult.bursts.map((b) => sanitizeRestoredBurst(b)),
-      runOrder: raw.burstResult.runOrder,
-      sceneLock: raw.burstResult.sceneLock,
       status: "done",
     }
   }
@@ -280,7 +290,7 @@ export function migrateThreadRecord(
   return {
     burstRun,
     castingRun,
-    characterSheets: raw.characterSheets ?? {},
+    characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     createdAt: raw.createdAt ?? now,
     id: raw.id,
     sceneBrief: raw.sceneBrief ?? "",
@@ -401,27 +411,9 @@ export function createEmptyThread(id?: string): CastingThread {
 export function deriveThreadTitle(
   thread: Pick<
     CastingThread,
-    | "castingRun"
-    | "sceneBrief"
-    | "selectedVariantNumbers"
-    | "selfieFileName"
-    | "steeringNotes"
+    "castingRun" | "sceneBrief" | "selfieFileName" | "steeringNotes"
   >
 ): string {
-  if (thread.castingRun && thread.selectedVariantNumbers.length > 0) {
-    const selectedSet = new Set(thread.selectedVariantNumbers)
-    const selectedLabels = thread.castingRun.variants
-      .filter((v) => selectedSet.has(v.variantNumber))
-      .map((v) => v.label)
-
-    if (selectedLabels.length === 1 && selectedLabels[0]) {
-      return truncateTitle(selectedLabels[0])
-    }
-    if (selectedLabels.length > 1 && selectedLabels[0]) {
-      return truncateTitle(`${selectedLabels[0]} +${selectedLabels.length - 1}`)
-    }
-  }
-
   if (thread.steeringNotes.trim()) {
     return truncateTitle(thread.steeringNotes)
   }

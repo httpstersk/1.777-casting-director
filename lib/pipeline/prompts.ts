@@ -20,7 +20,7 @@ export interface BuildFaceVariationSystemPromptOptions {
 
 /** Options for building the Three-Panel Body Composite character sheet prompt. */
 export interface BuildThreePanelCharacterSheetPromptOptions {
-  /** Short character archetype label. */
+  /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Physical transformation details from the selected variant. */
   transformation: string
@@ -48,7 +48,7 @@ export function buildBurstShootingSystemPrompt(
   ].join("\n")
 
   const briefSection = sceneBrief?.trim()
-    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into the Scene Lock and all 6 bursts.`
+    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into all 6 bursts.`
     : "\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from `@Image 1` and the cast in `@Image 2+`."
 
   return `You are the 1.777 Studio Burst Shooting Director agent.
@@ -59,14 +59,11 @@ MANDATORY EXECUTION PROTOCOL:
 ${imageMappingLines}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
-   - Set \`blockingDiagram\` to \`"Blocking Diagram: skipped."\`
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
    - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.
+   - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
-   - \`blockingDiagram\`: \`"Blocking Diagram: skipped."\`
-   - \`sceneLock\`: 1-line lock (subject, core action, environment, lighting, atmosphere)
    - \`bursts\`: All 6 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`, \`D\`, \`E\`, \`F\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
-   - \`runOrder\`: Priority run order across the 6 bursts.
 
 ${skillInstructions}`
 }
@@ -83,7 +80,7 @@ export function buildFaceVariationSystemPrompt(
   const { skillInstructions, steeringNotes } = options
 
   const steeringBlock = steeringNotes?.trim()
-    ? `\nUSER STEERING DIRECTION:\n"${steeringNotes.trim()}"\nLock all 10 character variants into this shared world, era, and aesthetic while varying their roles, grooming, and archetypes.`
+    ? `\nUSER STEERING DIRECTION:\n"${steeringNotes.trim()}"\nLock all 10 character variants into this shared world, era, and aesthetic while varying their grooming and looks. Do not give them names.`
     : "\nUSER STEERING DIRECTION:\nNone specified — infer the strongest shared cinematic world, era, and 35mm film look from the uploaded selfie and lock all 10 variants to that world."
 
   return `You are the 1.777 Studio Face Variation Casting Director agent.
@@ -93,6 +90,7 @@ MANDATORY EXECUTION PROTOCOL:
 2. Perform a forensic anatomical read of the uploaded selfie (\`Image 1\`):
    - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 2–3 sentence \`identityAnchor\`.
 3. Design 10 radically distinct yet world-coherent character variants (\`variantNumber\` 1 through 10).
+   - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe, and studio.
    - Every single variant's \`prompt\` MUST embed the \`identityAnchor\` word-for-word, specify \`3:4 portrait aspect ratio\`, \`head-and-shoulders framing\`, and end with the shared film stock and grain treatment.
    - Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, accessories, and collar/wardrobe across the 10 variants.
 ${steeringBlock}
@@ -106,7 +104,7 @@ ${skillInstructions}`
  * to generate a 16:9 Three-Panel Body Composite character reference sheet from a
  * selected 3:4 portrait variant.
  *
- * @param options - Variant archetype label, transformation notes, and wardrobe.
+ * @param options - Canonical character label, transformation notes, and wardrobe.
  * @returns Copy-ready prompt for GPT Image 2.5 Sunburst.
  */
 export function buildThreePanelCharacterSheetPrompt(

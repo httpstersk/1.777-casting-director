@@ -49,10 +49,7 @@ export type CastingStreamEvent =
 export type BurstStreamEvent =
   | PipelineCommonEvent
   | {
-      blockingDiagram: string
       bursts: BurstVideoInputItem[]
-      runOrder: string
-      sceneLock: string
       /** Emitted once the agent submits its 6 burst specs (before videos exist). */
       type: "burst.plan"
     }

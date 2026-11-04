@@ -27,34 +27,14 @@ export const burstVideoItemSchema = z.object({
 
 /** Schema for the `generateBurstVideos` tool input called by the Burst Shooting Director agent. */
 export const generateBurstVideosInputSchema = z.object({
-  blockingDiagram: z
-    .string()
-    .default("Blocking Diagram: skipped.")
-    .describe("Always 'Blocking Diagram: skipped.' when Blocking is OFF."),
   bursts: z
     .array(burstVideoItemSchema)
     .length(BURST_VIDEO_COUNT)
     .describe("Exactly 6 5-second burst video specifications (A through F)."),
-  runOrder: z
-    .string()
-    .min(1)
-    .describe(
-      "Recommended priority order for running the 6 bursts (e.g. 'Run Order: Burst A -> Burst E -> ...')."
-    ),
-  sceneLock: z
-    .string()
-    .min(1)
-    .describe(
-      "1-line scene lock summarizing subject, action, lighting, and atmosphere."
-    ),
 })
 
 /** Schema for a single face variant item passed to the `generateFaceVariants` agent tool. */
 export const faceVariantItemSchema = z.object({
-  label: z
-    .string()
-    .min(1)
-    .describe("Short 2-4 word archetype label (e.g. 'The Disgraced Surgeon')."),
   prompt: z
     .string()
     .min(40)
@@ -128,7 +108,13 @@ export const castingVariantsRequestSchema = z.object({
 
 /** Schema for `POST /api/character-sheets` request body. */
 export const characterSheetRequestSchema = z.object({
-  label: z.string().min(1).describe("Character archetype label."),
+  label: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Ignored. The server assigns Character 01–10 from variantNumber."
+    ),
   threadId: z
     .string()
     .min(1)

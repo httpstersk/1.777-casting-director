@@ -17,6 +17,7 @@ import { GeneratingPlaceholder } from "@/components/canvas/media/generating-plac
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { getSheetStateEntryAtom, getVariantItemAtom } from "@/lib/atoms"
 import type { SheetTileNodeData } from "@/lib/canvas/build-graph"
+import { formatCharacterLabel } from "@/lib/pipeline/constants"
 
 /**
  * Empty-state card rendered inside `Sheets` when no cast members
@@ -59,7 +60,8 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
     sheetEntry?.status === "ready" && sheetEntry.sheetImageUrl
   )
   const isError = sheetEntry?.status === "error"
-  const label = sheetEntry?.label ?? variant?.label ?? `Cast ${castIndex + 1}`
+  const label =
+    sheetEntry?.label ?? variant?.label ?? formatCharacterLabel(variantNumber)
 
   function handleInspect() {
     if (!sheetEntry?.sheetImageUrl) return

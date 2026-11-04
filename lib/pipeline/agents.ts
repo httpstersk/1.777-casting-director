@@ -4,7 +4,12 @@ import { stepCountIs, ToolLoopAgent } from "ai"
 import { createSkillBashToolkit } from "@/lib/skill-bash"
 import { getSkillTool } from "@/lib/skill-cache"
 
-import { AGENT_MAX_STEPS, AGENT_MODEL_ID, SkillName } from "./constants"
+import {
+  AGENT_MAX_STEPS,
+  AGENT_MODEL_ID,
+  formatCharacterLabel,
+  SkillName,
+} from "./constants"
 import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
 import { resolveMediaToDataUri } from "./media-storage"
 import {
@@ -111,8 +116,8 @@ export async function runBurstShootingDirectorAgent(
     files,
   })
 
-  const characterLabels = characterSheets.map(
-    (sheet) => `${sheet.label} (Variant ${sheet.variantNumber})`
+  const characterLabels = characterSheets.map((sheet) =>
+    formatCharacterLabel(sheet.variantNumber)
   )
 
   const systemPrompt = buildBurstShootingSystemPrompt({
@@ -157,7 +162,7 @@ export async function runBurstShootingDirectorAgent(
     {
       text: [
         `Load the "${SkillName.BurstShootingDirector}" skill first, inspect @Image 1 (Scene Visual Still) and ${resolvedSheetDataUris.map((_, i) => `@Image ${i + 2} (${characterLabels[i]})`).join(", ")}, and then call generateBurstVideos with all 6 5-second Seedance 2.5 Draft bursts (A through F).`,
-        "Blocking is OFF (Blocking Diagram: skipped. Never use C1-C12 codes).",
+        "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         sceneBrief?.trim()
           ? `Scene Brief: ${sceneBrief.trim()}`
           : "No written brief provided — derive the dramatic beat directly from the visual still and character sheets.",
@@ -258,7 +263,7 @@ export async function runFaceVariationCastingAgent(
   })
 
   emit?.({
-    message: "Writing Identity Anchor and 10 character archetypes…",
+    message: "Writing the Identity Anchor and 10 character looks…",
     type: "status",
   })
 

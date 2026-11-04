@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import {
   characterSheetRequestSchema,
+  formatCharacterLabel,
   generateCharacterSheetWithSunburst,
 } from "@/lib/pipeline"
 
@@ -43,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const result = await generateCharacterSheetWithSunburst({
       abortSignal: request.signal,
-      label: parsed.data.label,
+      label: formatCharacterLabel(parsed.data.variantNumber),
       threadId: parsed.data.threadId,
       transformation: parsed.data.transformation,
       variantImageUrl: parsed.data.variantImageUrl,

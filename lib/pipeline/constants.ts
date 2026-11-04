@@ -95,13 +95,20 @@ export const CHARACTER_SHEET_QUALITY = "high" as const
 export const CHARACTER_SHEET_WIDTH = 2048
 
 /**
+ * Canonical display name for a cast member. Variant 1 is `Character 01`.
+ */
+export function formatCharacterLabel(variantNumber: number): string {
+  return `Character ${String(variantNumber).padStart(2, "0")}`
+}
+
+/**
  * Synthetic variant specification used when Step 2 (Face Variation Casting
- * Director) is skipped. Stands in as the sole "variant" so the uploaded
+ * Director) is skipped. Stands in as the sole variant so the uploaded
  * selfie flows unchanged through Step 3's existing character sheet query
  * machinery, without agent-generated transformation or wardrobe notes.
  */
 export const DIRECT_CAST_VARIANT: FaceVariantInputItem = {
-  label: "Original Cast",
+  label: formatCharacterLabel(1),
   prompt:
     "Direct character sheet generation: casting was skipped, so the uploaded selfie is used as the sole reference portrait exactly as photographed.",
   transformation:

@@ -158,7 +158,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
       {/* Dramatic Brief Textarea */}
       <div className="flex flex-1 flex-col">
         <label className="sr-only" htmlFor="canvas-scene-brief">
-          Action, camera movement, or dialogue brief (optional)
+          Action, camera movement, or other brief (optional)
         </label>
         <textarea
           className="nowheel flex-1 resize-none rounded-2xl bg-secondary px-3.5 py-3 text-xs leading-relaxed font-medium text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
@@ -166,7 +166,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
           id="canvas-scene-brief"
           maxLength={1000}
           onChange={(event) => setSceneBrief(event.target.value)}
-          placeholder="Action, blocking, or dialogue notes (optional)…"
+          placeholder="Action, blocking, or other notes (optional)…"
           value={sceneBrief}
         />
       </div>

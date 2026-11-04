@@ -27,6 +27,7 @@ import {
   FACE_VARIANT_CONCURRENCY,
   FACE_VARIANT_MODEL_ID,
   FACE_VARIANT_RESOLUTION,
+  formatCharacterLabel,
   MAX_VIDEO_DOWNLOAD_BYTES,
 } from "./constants"
 import { falClient } from "./fal-client"
@@ -204,7 +205,11 @@ export async function generateBurstClip(
 export async function generateFaceVariantImage(
   options: GenerateFaceVariantImageOptions
 ): Promise<FaceVariantResultItem> {
-  const { abortSignal, selfieDataUri, variant } = options
+  const { abortSignal, selfieDataUri } = options
+  const variant: FaceVariantInputItem = {
+    ...options.variant,
+    label: formatCharacterLabel(options.variant.variantNumber),
+  }
   try {
     const { image } = await generateImage({
       abortSignal,
@@ -268,17 +273,11 @@ export function createGenerateBurstVideosTool(
     description:
       "Generate six 5-second Seedance 2.5 Draft burst videos (Burst A through Burst F) anchored to @Image 1 (Scene Visual Still) and @Image 2+ (Character Sheets). Call this tool exactly once.",
     execute: async (
-      { blockingDiagram, bursts, runOrder, sceneLock },
+      { bursts },
       { abortSignal }
     ): Promise<BurstVideosBatchOutput> => {
-      const resolvedBlockingDiagram =
-        blockingDiagram || "Blocking Diagram: skipped."
-
       emit?.({
-        blockingDiagram: resolvedBlockingDiagram,
         bursts,
-        runOrder,
-        sceneLock,
         type: "burst.plan",
       })
 
@@ -298,10 +297,7 @@ export function createGenerateBurstVideosTool(
       )
 
       return {
-        blockingDiagram: resolvedBlockingDiagram,
         bursts: results,
-        runOrder,
-        sceneLock,
       }
     },
     inputSchema: generateBurstVideosInputSchema,
@@ -329,20 +325,26 @@ export function createGenerateFaceVariantsTool(
       { coherenceNote, identityAnchor, referenceRead, variants },
       { abortSignal }
     ): Promise<FaceVariantsBatchOutput> => {
-      const sortedVariants = [...variants].sort(
-        (a, b) => a.variantNumber - b.variantNumber
-      )
+      const labeledVariants: FaceVariantInputItem[] = [...variants]
+        .sort((a, b) => a.variantNumber - b.variantNumber)
+        .map((variant) => ({
+          label: formatCharacterLabel(variant.variantNumber),
+          prompt: variant.prompt,
+          transformation: variant.transformation,
+          variantNumber: variant.variantNumber,
+          wardrobe: variant.wardrobe,
+        }))
 
       emit?.({
         coherenceNote,
         identityAnchor,
         referenceRead,
         type: "casting.plan",
-        variants: sortedVariants,
+        variants: labeledVariants,
       })
 
       const generatedVariants = await runWithConcurrency(
-        sortedVariants,
+        labeledVariants,
         FACE_VARIANT_CONCURRENCY,
         async (variant) => {
           const result = await generateFaceVariantImage({
@@ -381,12 +383,12 @@ export async function generateCharacterSheetWithSunburst(
 ): Promise<CharacterSheetResult> {
   const {
     abortSignal,
-    label,
     transformation,
     variantImageUrl,
     variantNumber,
     wardrobe,
   } = options
+  const label = formatCharacterLabel(variantNumber)
 
   const variantDataUri = await resolveMediaToDataUri(variantImageUrl)
   const prompt = buildThreePanelCharacterSheetPrompt({

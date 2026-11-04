@@ -202,7 +202,7 @@ export function useCastingVariantsMutation() {
   ])
 
   /**
-   * Skip-casting path: synthesizes a single ready "Original Cast" variant
+   * Skip-casting path: synthesizes a single ready Character 01 variant
    * directly from the uploaded selfie and auto-selects it, bypassing the
    * Face Variation Casting Director entirely so Step 3 generates its
    * character sheet straight from the uploaded photo.

@@ -210,7 +210,6 @@ export function useCastingThreads({
       : deriveThreadTitle({
           castingRun,
           sceneBrief,
-          selectedVariantNumbers,
           selfieFileName,
           steeringNotes,
         })

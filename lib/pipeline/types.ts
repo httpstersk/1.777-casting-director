@@ -41,19 +41,13 @@ export interface BurstVideoResultItem extends BurstVideoInputItem {
 
 /** Complete output returned by the Burst Shooting Director agent. */
 export interface BurstVideosBatchOutput {
-  /** Blocking diagram status (`"Blocking Diagram: skipped."`). */
-  blockingDiagram: string
   /** Ordered array of six 5-second burst video results (`A` through `F`). */
   bursts: BurstVideoResultItem[]
-  /** Recommended shooting run order across the six bursts. */
-  runOrder: string
-  /** The 1-line scene lock summarizing subject, action, lighting, and atmosphere. */
-  sceneLock: string
 }
 
 /** Reference to a generated character sheet passed to the Burst Shooting Director. */
 export interface BurstCharacterSheetRef {
-  /** Short archetype label for the character. */
+  /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Public URL or data URI of the 16:9 Three-Panel Body Composite. */
   sheetImageUrl: string
@@ -73,8 +67,6 @@ export interface BurstRunInputs {
 
 /** Progressive client-side state of a Burst Shooting Director run. */
 export interface BurstRun {
-  /** Blocking diagram status line. */
-  blockingDiagram?: string
   /** Ordered burst clips (empty until the agent submits its plan). */
   bursts: BurstVideoResultItem[]
   /** Run-level error message when `status` is `"error"`. */
@@ -83,10 +75,6 @@ export interface BurstRun {
   inputs?: BurstRunInputs
   /** Latest human-readable progress message from the server. */
   message?: string
-  /** Recommended run order. */
-  runOrder?: string
-  /** 1-line scene lock. */
-  sceneLock?: string
   /** Epoch milliseconds when this run started. */
   startedAt?: number
   /** Run lifecycle status. */
@@ -95,7 +83,7 @@ export interface BurstRun {
 
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
 export interface CharacterSheetInput {
-  /** Short archetype label from the selected casting variant. */
+  /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
@@ -111,7 +99,7 @@ export interface CharacterSheetInput {
 
 /** Result returned when a Three-Panel Body Composite character sheet finishes. */
 export interface CharacterSheetResult {
-  /** Short archetype label for the character. */
+  /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Exact prompt sent to GPT Image 2.5 Sunburst. */
   prompt: string
@@ -125,7 +113,7 @@ export interface CharacterSheetResult {
 export interface CharacterSheetStateEntry {
   /** Error description when `status` is `"error"`. */
   error?: string
-  /** Short archetype label from the variant. */
+  /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Prompt used to generate the character sheet. */
   prompt?: string
@@ -139,7 +127,7 @@ export interface CharacterSheetStateEntry {
 
 /** Input specification for a single face variant designed by the Casting Director agent. */
 export interface FaceVariantInputItem {
-  /** Short 2–4 word character archetype label. */
+  /** Canonical name assigned from `variantNumber`, never invented by the agent. */
   label: string
   /** Complete copy-ready Nano Banana Pro image generation prompt. */
   prompt: string
@@ -185,7 +173,7 @@ export interface CastingRun {
   identityAnchor?: string
   /**
    * True when Step 2 (Face Variation Casting Director) was skipped and this
-   * run instead synthesizes a single ready "Original Cast" variant directly
+   * run instead synthesizes a single ready Character 01 variant directly
    * from the uploaded selfie (see `DIRECT_CAST_VARIANT`).
    */
   isDirectCast?: boolean

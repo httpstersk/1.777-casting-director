@@ -162,7 +162,6 @@ export function useBurstVideosMutation({
           if (event.type === "burst.plan") {
             const clipStart = Date.now()
             setBurstRun((prev) => ({
-              blockingDiagram: event.blockingDiagram,
               bursts: event.bursts.map((spec) => ({
                 ...spec,
                 durationSeconds: 5,
@@ -172,8 +171,6 @@ export function useBurstVideosMutation({
               inputs: prev?.inputs ?? inputs,
               message:
                 "Rendering 6 × 5s Seedance 2.5 Draft bursts in parallel…",
-              runOrder: event.runOrder,
-              sceneLock: event.sceneLock,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
             }))
@@ -215,7 +212,6 @@ export function useBurstVideosMutation({
           : "Burst Shooting Director failed."
 
       setBurstRun((prev) => ({
-        blockingDiagram: prev?.blockingDiagram,
         bursts: (prev?.bursts ?? []).map((item) =>
           item.status === "generating"
             ? { ...item, error: message, status: "error" }
@@ -223,8 +219,6 @@ export function useBurstVideosMutation({
         ),
         error: message,
         inputs: prev?.inputs,
-        runOrder: prev?.runOrder,
-        sceneLock: prev?.sceneLock,
         status: "error",
       }))
     }

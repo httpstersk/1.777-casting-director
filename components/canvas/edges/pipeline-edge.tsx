@@ -2,8 +2,9 @@
 
 import { BaseEdge, type EdgeProps, getSmoothStepPath } from "@xyflow/react"
 import { useAtomValue } from "jotai"
-import { type CSSProperties, memo } from "react"
+import { memo } from "react"
 
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import {
   burstRunAtom,
   type CanvasStepId,
@@ -17,9 +18,10 @@ import type { PipelineEdgeData } from "@/lib/canvas/build-graph"
 
 /**
  * Custom smoothstep edge connecting pipeline steps and selected variants to
- * their character sheets. Tinted with the downstream step's hue: flowing dashes
- * and a traveling dot while that step runs, a gentle breathe once unlocked, and
- * dimmed dashes while still locked.
+ * their character sheets. Once unlocked, the stroke is a repeating gradient from
+ * the upstream step's hue to the downstream step's hue that flows toward the
+ * target (faster and bolder while the downstream step runs). Locked connections
+ * stay dimmed and dashed.
  */
 export const PipelineEdge = memo(function PipelineEdge({
   data,
@@ -32,8 +34,10 @@ export const PipelineEdge = memo(function PipelineEdge({
   targetY,
 }: EdgeProps) {
   const edgeData = data as PipelineEdgeData | undefined
+  const fromStep = edgeData?.fromStep ?? "reference"
   const toStep = edgeData?.toStep ?? "casting"
 
+  const prefersReducedMotion = usePrefersReducedMotion()
   const selfieImage = useAtomValue(selfieImageAtom)
   const castingRun = useAtomValue(castingRunAtom)
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
@@ -77,62 +81,72 @@ export const PipelineEdge = memo(function PipelineEdge({
     )
   }
 
-  const hue = EDGE_HUE_BY_STEP[toStep]
-  const isIdle = isUnlocked && !isAnimated
-
-  const strokeColor = isAnimated
-    ? hue
-    : isIdle
-      ? `color-mix(in oklch, ${hue} 55%, transparent)`
-      : "var(--border)"
-
-  return (
-    <>
+  if (!isUnlocked && !isAnimated) {
+    return (
       <BaseEdge
-        className={
-          isAnimated
-            ? "canvas-edge-animated"
-            : isIdle
-              ? "canvas-edge-idle"
-              : undefined
-        }
         id={id}
         path={edgePath}
         style={{
-          stroke: strokeColor,
-          strokeDasharray: !isUnlocked && !isAnimated ? "4 5" : undefined,
+          stroke: "var(--border)",
+          strokeDasharray: "4 5",
+          strokeWidth: 1.5,
+        }}
+      />
+    )
+  }
+
+  const fromHue = EDGE_HUE_BY_STEP[fromStep]
+  const toHue = EDGE_HUE_BY_STEP[toStep]
+  const gradientId = `edge-gradient-${id}`
+
+  return (
+    <>
+      <defs>
+        <linearGradient
+          gradientUnits="userSpaceOnUse"
+          id={gradientId}
+          spreadMethod="repeat"
+          x1={sourceX}
+          x2={sourceX + GRADIENT_PERIOD}
+          y1={sourceY}
+          y2={sourceY}
+        >
+          <stop offset={0} style={{ stopColor: fromHue }} />
+          <stop offset={0.5} style={{ stopColor: toHue }} />
+          <stop offset={1} style={{ stopColor: fromHue }} />
+          {!prefersReducedMotion && (
+            <animateTransform
+              attributeName="gradientTransform"
+              dur={isAnimated ? "0.9s" : "2.4s"}
+              from="0 0"
+              repeatCount="indefinite"
+              to={`${GRADIENT_PERIOD} 0`}
+              type="translate"
+            />
+          )}
+        </linearGradient>
+      </defs>
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        style={{
+          stroke: `url(#${gradientId})`,
+          strokeLinecap: "round",
+          strokeOpacity: isAnimated ? 1 : 0.6,
           strokeWidth: isAnimated ? 2.5 : 1.5,
         }}
       />
-      {isAnimated && (
-        <circle
-          aria-hidden
-          className="canvas-edge-dot"
-          fill={hue}
-          r={4}
-          style={{ "--edge-dot-color": hue } as CSSProperties}
-        >
-          <animate
-            attributeName="r"
-            dur="0.8s"
-            repeatCount="indefinite"
-            values="3;5;3"
-          />
-          <animateMotion
-            dur="1.6s"
-            path={edgePath}
-            repeatCount="indefinite"
-          />
-        </circle>
-      )}
     </>
   )
 })
 
+/** Length in canvas pixels of one full fromHue → toHue → fromHue cycle. */
+const GRADIENT_PERIOD = 180
+
 const EDGE_HUE_BY_STEP: Record<CanvasStepId, string> = {
   bursts: "var(--edge-bursts)",
   casting: "var(--edge-casting)",
-  reference: "var(--edge-casting)",
+  reference: "var(--edge-reference)",
   scene: "var(--edge-scene)",
   sheets: "var(--edge-sheets)",
 }
