@@ -171,10 +171,25 @@ export const DIRECT_CAST_VARIANT: FaceVariantInputItem = {
 /** Maximum character length permitted for the optional Director concept brief. */
 export const DIRECTOR_BRIEF_MAX_LENGTH = 1_500
 
-/** Number of story progressions the Epic Director suggests once the bursts finish. */
+/** Number of loglines the Epic Director suggests once the bursts finish. */
 export const DIRECTOR_STORY_IDEA_COUNT = 5
 
-/** Maximum character length of one suggested story progression (two short sentences). */
+/**
+ * Genres for the Step 08 loglines, in card order. Each logline covers one,
+ * and the set is the same length as {@link DIRECTOR_STORY_IDEA_COUNT}.
+ */
+export const DIRECTOR_STORY_IDEA_GENRES = [
+  "comedy",
+  "drama",
+  "musical",
+  "crime",
+  "romance",
+] as const
+
+/** One genre from {@link DIRECTOR_STORY_IDEA_GENRES}. */
+export type DirectorStoryIdeaGenre = (typeof DIRECTOR_STORY_IDEA_GENRES)[number]
+
+/** Maximum character length of one suggested logline, before the genre label. */
 export const DIRECTOR_STORY_IDEA_MAX_LENGTH = 240
 
 /** Default setpiece duration in seconds preselected in the Director step. */

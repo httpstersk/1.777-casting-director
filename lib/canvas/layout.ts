@@ -77,7 +77,8 @@ const BURST_GRID_ROWS = Math.ceil(BURST_VIDEO_COUNT / BURST_GRID_COLS)
 export const FRAME_TILE_WIDTH = 208
 export const FRAME_TILE_HEIGHT = 156
 export const SELECT_ROW_LABEL_WIDTH = 128
-export const SELECT_ROW_PADDING = 8
+/** Inset of the frame tiles inside a row, the same 10px as every other gutter. */
+export const SELECT_ROW_PADDING = TILE_GAP
 export const SELECT_ROW_HEIGHT = FRAME_TILE_HEIGHT + SELECT_ROW_PADDING * 2
 export const SELECT_ROW_WIDTH =
   SELECT_ROW_LABEL_WIDTH +
@@ -86,9 +87,9 @@ export const SELECT_ROW_WIDTH =
 
 export const DIRECTOR_INPUT_WIDTH = 400
 export const DIRECTOR_TILE_WIDTH = 424
-export const DIRECTOR_TILE_HEIGHT = 536
-/** Taller than the draft tiles to fit the story-idea cards, so it sets the Director group's height. */
-export const DIRECTOR_INPUT_HEIGHT = 820
+/** Draft tiles and the input panel share one height so the group has no dead space under either. */
+export const DIRECTOR_TILE_HEIGHT = 640
+export const DIRECTOR_INPUT_HEIGHT = DIRECTOR_TILE_HEIGHT
 
 /** Total length of `count` items of `size` separated by {@link TILE_GAP}. */
 function span(count: number, size: number): number {

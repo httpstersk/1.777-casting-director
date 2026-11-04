@@ -134,7 +134,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         </TileNode.Actions>
       </TileNode.Media>
 
-      <div className="nodrag nopan flex flex-1 flex-col justify-center gap-2 px-3 py-2">
+      <div className="nodrag nopan flex flex-1 flex-col justify-center gap-2 px-2.5 py-2">
         <label className="sr-only" htmlFor={labelInputId}>
           Prop name
         </label>

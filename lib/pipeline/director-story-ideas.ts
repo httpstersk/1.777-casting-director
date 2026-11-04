@@ -4,7 +4,9 @@ import { generateText, Output } from "ai"
 import {
   AGENT_MODEL_ID,
   DIRECTOR_STORY_IDEA_COUNT,
+  DIRECTOR_STORY_IDEA_GENRES,
   DIRECTOR_STORY_IDEA_MAX_LENGTH,
+  type DirectorStoryIdeaGenre,
 } from "./constants"
 import { buildDirectorStoryIdeasSystemPrompt } from "./prompts"
 import { directorStoryIdeasOutputSchema } from "./schemas"
@@ -37,9 +39,9 @@ export interface DraftDirectorStoryIdeasOptions {
 }
 
 /**
- * Cleans one model-written story idea into plain text: strips markdown and
- * wrapping quotes, swaps em dashes for commas, keeps at most two sentences, and
- * clamps to the idea ceiling.
+ * Cleans one model-written logline into plain text: strips markdown, a leading
+ * genre label, and wrapping quotes, swaps em dashes for commas, keeps at most
+ * two sentences, and clamps to the logline ceiling.
  */
 function sanitizeIdea(raw: string): string {
   const cleaned = raw
@@ -49,6 +51,7 @@ function sanitizeIdea(raw: string): string {
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^["“”']+|["“”']+$/g, "")
+    .replace(/^(?:comedy|drama|musical|crime|romance)\s*:\s*/i, "")
     .trim()
 
   const [first = "", second] = cleaned.split(/(?<=[.!?])\s+/)
@@ -62,15 +65,24 @@ function sanitizeIdea(raw: string): string {
     .trimEnd()
 }
 
+/** Card text for one genre: `Comedy: Character 01 hides the box.` */
+function formatStoryIdea(
+  genre: DirectorStoryIdeaGenre,
+  logline: string
+): string {
+  const label = genre.charAt(0).toUpperCase() + genre.slice(1)
+  return `${label}: ${logline}`
+}
+
 /**
- * Suggests story progressions for the Step 08 brief from the finished burst
- * coverage and the optional scene description. Uses one structured text
- * generation, so it skips the skill and bash toolkit that the full Epic
- * Director run loads.
+ * Suggests one Simplified Technical English logline per genre for the Step 08
+ * brief from the finished burst coverage and the optional scene description.
+ * Uses one structured text generation, so it skips the skill and bash toolkit
+ * that the full Epic Director run loads.
  *
  * @param options - Bursts, cast and prop labels, optional scene description, and abort signal.
- * @returns Exactly `DIRECTOR_STORY_IDEA_COUNT` distinct ideas of at most two sentences each.
- * @throws When the model returns fewer than that many usable, distinct ideas.
+ * @returns Exactly `DIRECTOR_STORY_IDEA_COUNT` loglines, one per genre, as `Genre: logline`.
+ * @throws When the model returns fewer than that many usable, distinct loglines.
  */
 export async function draftDirectorStoryIdeas(
   options: DraftDirectorStoryIdeasOptions
@@ -104,7 +116,7 @@ export async function draftDirectorStoryIdeas(
   const { output } = await generateText({
     abortSignal,
     instructions: buildDirectorStoryIdeasSystemPrompt({
-      count: DIRECTOR_STORY_IDEA_COUNT,
+      genres: DIRECTOR_STORY_IDEA_GENRES,
       maxLength: DIRECTOR_STORY_IDEA_MAX_LENGTH,
     }),
     model: openai(AGENT_MODEL_ID),
@@ -116,17 +128,23 @@ export async function draftDirectorStoryIdeas(
   })
 
   const seen = new Set<string>()
-  const ideas: string[] = []
+  const byGenre = new Map<DirectorStoryIdeaGenre, string>()
   for (const raw of output.ideas) {
-    const idea = sanitizeIdea(raw)
-    const key = idea.toLowerCase()
-    if (!idea || seen.has(key)) continue
+    const logline = sanitizeIdea(raw.logline)
+    const key = logline.toLowerCase()
+    if (!logline || seen.has(key) || byGenre.has(raw.genre)) continue
     seen.add(key)
-    ideas.push(idea)
+    byGenre.set(raw.genre, logline)
   }
 
-  if (ideas.length < DIRECTOR_STORY_IDEA_COUNT) {
+  if (byGenre.size < DIRECTOR_STORY_IDEA_COUNT) {
     throw new Error("Epic Director returned too few distinct story ideas.")
   }
-  return ideas.slice(0, DIRECTOR_STORY_IDEA_COUNT)
+  return DIRECTOR_STORY_IDEA_GENRES.map((genre) => {
+    const logline = byGenre.get(genre)
+    if (!logline) {
+      throw new Error("Epic Director returned too few distinct story ideas.")
+    }
+    return formatStoryIdea(genre, logline)
+  })
 }

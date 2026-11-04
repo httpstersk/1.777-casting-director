@@ -1,4 +1,4 @@
-import { SkillName } from "./constants"
+import { type DirectorStoryIdeaGenre, SkillName } from "./constants"
 import type { DirectorFrameRef } from "./types"
 
 /** Options for building the Burst Shooting Director system prompt. */
@@ -32,9 +32,9 @@ export interface BuildEpicDirectorSystemPromptOptions {
 
 /** Options for building the Epic Director story-ideas system prompt. */
 export interface BuildDirectorStoryIdeasSystemPromptOptions {
-  /** How many story progressions to suggest. */
-  count: number
-  /** Hard ceiling on each progression, in characters. */
+  /** Genres in card order. Write one logline for each. */
+  genres: readonly DirectorStoryIdeaGenre[]
+  /** Hard ceiling on each logline, in characters. The genre label is separate. */
   maxLength: number
 }
 
@@ -165,27 +165,55 @@ ${briefSection}
 ${skillInstructions}`
 }
 
+/** What each genre must do, as a situation rather than a mood. */
+const STORY_IDEA_GENRE_SITUATIONS: Record<DirectorStoryIdeaGenre, string> = {
+  comedy: "an action fails, and nobody is hurt.",
+  crime: "one character takes or hides an object.",
+  drama: "one character tells a hard fact, and the relation changes.",
+  musical: "one character sings, and a second character sings the answer.",
+  romance: "one character moves closer to the person they want.",
+}
+
 /**
- * Builds the system instructions that make the Epic Director suggest story
- * progressions for the Step 08 brief from the finished burst coverage.
+ * Builds the system instructions that make the Epic Director write one
+ * Simplified Technical English logline per genre for the Step 08 brief.
  *
- * @param options - Number of ideas and the character ceiling for each one.
+ * @param options - Genres in card order and the character ceiling for each logline.
  * @returns Complete system prompt string for a single structured generation.
  */
 export function buildDirectorStoryIdeasSystemPrompt(
   options: BuildDirectorStoryIdeasSystemPromptOptions
 ): string {
-  const { count, maxLength } = options
+  const { genres, maxLength } = options
+  const count = genres.length
+  const genreLines = genres
+    .map((genre) => {
+      const label = genre.charAt(0).toUpperCase() + genre.slice(1)
+      return `- ${label}: ${STORY_IDEA_GENRE_SITUATIONS[genre]}`
+    })
+    .join("\n")
 
-  return `You are the 1.777 Studio Epic Director. The burst coverage for a scene has just finished. Suggest ${count} distinct story progressions the user can pick from to direct one continuous 15 to 30 second setpiece built from that scene.
+  return `You are the 1.777 Studio Epic Director. The burst coverage for a scene has just finished. Write ${count} loglines the user can pick from to direct one continuous 15 to 30 second setpiece built from that scene.
 
-WHAT EACH PROGRESSION IS:
-- One or two short sentences. Plain words. Present tense. Under ${maxLength} characters.
-- A start, a turn, and an ending image, told as what people and objects do. Write "she grips the rail and steps back", not "she feels afraid".
+WHAT EACH LOGLINE IS:
+- One story in one or two sentences. Write the sentences in Simplified Technical English (ASD-STE100).
+- Each sentence has one action, in the simple present, in the active voice, and has 20 words or fewer.
+- Sentence 1 names who does the action and what they try to get. Sentence 2 names what stops that action, or what changes. Stop after two sentences.
+- Under ${maxLength} characters. Put the genre in the genre field only. Do not write the genre name in the logline.
 
-MAKE THE ${count} DIFFERENT FROM EACH OTHER:
-- Change the turn, the stakes, and the ending. Do not write one plot ${count} ways.
-- Change the dominant feeling too. At least one is quiet and restrained. At least one ends on a reversal.
+WRITE IN SIMPLIFIED TECHNICAL ENGLISH:
+- Name the person who does each action. Use the character label (for example "Character 01").
+- Keep the words "a", "an", and "the".
+- Write "do not" and "cannot". Do not use contractions.
+- Do not use the -ing form of a verb.
+- Do not use a noun cluster of more than three nouns.
+- Use one verb for one action. Do not use a different word for the same action.
+- Write what people and objects do. Do not write what they feel.
+- You may use one plain verb that the STE dictionary does not have (sing, laugh, steal) when no simpler word can carry the genre.
+
+ONE LOGLINE FOR EACH GENRE, IN THIS ORDER:
+${genreLines}
+- The genre is the situation. It is not a mood word. Do not write one plot ${count} times.
 
 STAY INSIDE THE FOOTAGE:
 - Name people by their character label (for example "Character 01") and props by their prop label when one is listed. Describe any other object in plain words, as the burst prompts do. Never invent names or placeholder labels.

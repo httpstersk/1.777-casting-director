@@ -68,7 +68,7 @@ export function ThreadRow({
         <>
           <button
             aria-current={isActive ? "true" : undefined}
-            className="focus-ring flex w-full items-center gap-3 rounded-field px-3 py-2 text-left"
+            className="focus-ring flex w-full items-center gap-2.5 rounded-field p-2.5 text-left"
             onClick={() => onSelect(thread.id)}
             type="button"
           >
@@ -81,12 +81,12 @@ export function ThreadRow({
                 {getThreadStageLabel(thread)}
               </span>
             </span>
-            <span className="mt-1 shrink-0 self-start text-xs text-muted-foreground tabular-nums group-focus-within/thread:invisible group-hover/thread:invisible pointer-coarse:invisible">
+            <span className="mt-0.5 shrink-0 self-start text-xs text-muted-foreground tabular-nums group-focus-within/thread:invisible group-hover/thread:invisible pointer-coarse:invisible">
               {formatRelativeTime(thread.updatedAt)}
             </span>
           </button>
 
-          <div className="absolute top-2 right-2 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/thread:opacity-100 group-hover/thread:opacity-100 pointer-coarse:opacity-100">
+          <div className="absolute top-2 right-2.5 flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/thread:opacity-100 group-hover/thread:opacity-100 pointer-coarse:opacity-100">
             <Button
               aria-label={`Rename thread ${thread.title}`}
               onClick={() => onStartRename(thread)}
@@ -114,8 +114,8 @@ export function ThreadRow({
 /** Placeholder row shown while IndexedDB is still loading. Fixed widths keep SSR and client output identical. */
 export function ThreadRowSkeleton({ titleWidth }: { titleWidth: string }) {
   return (
-    <li aria-hidden="true" className="flex items-center gap-3 px-3 py-2">
-      <span className="h-10 w-8 shrink-0 rounded-sm bg-secondary" />
+    <li aria-hidden="true" className="flex items-center gap-2.5 p-2.5">
+      <span className="h-9 w-7 shrink-0 rounded-md bg-secondary" />
       <span className="flex-1 space-y-2">
         <span
           className="block h-3 rounded-full bg-secondary"
@@ -158,7 +158,7 @@ function ThreadRenameForm({ rename, thread }: ThreadRenameFormProps) {
   }
 
   return (
-    <div className="flex items-center gap-3 px-3 py-2">
+    <div className="flex items-center gap-2.5 p-2.5">
       <ThreadThumbnail thread={thread} />
       <label className="sr-only" htmlFor={inputId}>
         Rename thread {thread.title}
@@ -201,7 +201,7 @@ function ThreadThumbnail({ thread }: { thread: CastingThread }) {
   const thumbnail = getThreadPreviewThumbnail(thread)
 
   return (
-    <span className="relative flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-secondary text-xs text-muted-foreground">
+    <span className="relative flex h-9 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-xs text-muted-foreground">
       {thumbnail ? (
         <Image
           alt=""

@@ -20,7 +20,7 @@ import {
 } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
-/** True once the burst run has finished with a clip the Epic Director can read ideas from. */
+/** True once the burst run has finished with a clip the Epic Director can draft loglines from. */
 const canSuggestIdeasAtom = selectAtom(
   burstRunAtom,
   (run) =>
@@ -38,7 +38,7 @@ interface DirectorBriefFieldProps {
 }
 
 /**
- * Step 08 brief: the Epic Director's story ideas as pickable cards, above the
+ * Step 08 brief: the Epic Director's loglines as pickable cards, above the
  * brief textarea. Picking a card copies it into the textarea, which stays the
  * single editable source of truth the run reads. Nothing is ever written into
  * the brief without the user choosing it.
@@ -75,7 +75,7 @@ export const DirectorBriefField = memo(function DirectorBriefField({
             role="status"
           >
             <LiveDot size="sm" />
-            Writing story ideas…
+            Writing loglines…
           </span>
         )}
         {!isDrafting && hasIdeas && (
@@ -86,14 +86,14 @@ export const DirectorBriefField = memo(function DirectorBriefField({
             type="button"
             variant="ghost"
           >
-            New ideas
+            New loglines
           </Button>
         )}
       </div>
 
       {status === "error" && hasIdeas && (
         <p className="text-xs text-destructive" role="alert">
-          New ideas failed to load. These are your earlier ones.
+          New loglines failed to load. These are your earlier ones.
         </p>
       )}
 
@@ -150,7 +150,7 @@ export const DirectorBriefField = memo(function DirectorBriefField({
       ) : status === "error" ? (
         <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-2 rounded-field bg-destructive/10 px-3 py-3">
           <p className="text-xs font-medium text-destructive" role="alert">
-            Story ideas failed to load. You can still write your own brief.
+            Loglines failed to load. You can still write your own brief.
           </p>
           <Button
             disabled={disabled}
@@ -165,7 +165,7 @@ export const DirectorBriefField = memo(function DirectorBriefField({
       ) : canSuggest ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-field bg-secondary px-4 text-center">
           <p className="text-xs leading-snug text-muted-foreground">
-            Get {DIRECTOR_STORY_IDEA_COUNT} story ideas from your bursts.
+            Get {DIRECTOR_STORY_IDEA_COUNT} loglines from your bursts.
           </p>
           <Button
             disabled={disabled}
@@ -174,12 +174,12 @@ export const DirectorBriefField = memo(function DirectorBriefField({
             type="button"
             variant="raised"
           >
-            Suggest story ideas
+            Suggest loglines
           </Button>
         </div>
       ) : (
         <p className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-secondary px-4 text-center text-xs leading-snug text-muted-foreground">
-          Story ideas appear here once 06 · Bursts finish.
+          Loglines appear here once 06 · Bursts finish.
         </p>
       )}
 
@@ -194,7 +194,7 @@ export const DirectorBriefField = memo(function DirectorBriefField({
         onChange={(event) => setBrief(event.target.value)}
         placeholder={
           hasIdeas
-            ? "Pick an idea above or write your own…"
+            ? "Pick a logline above or write your own…"
             : "Brief the director: the story, the escalation, the mood, the ending (optional)…"
         }
         value={brief}

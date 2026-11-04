@@ -58,7 +58,7 @@ export interface FetchDirectorVideosInput {
   threadId?: string
 }
 
-/** Request payload for suggesting Step 08 story ideas (`POST /api/director-story-ideas`). */
+/** Request payload for suggesting Step 08 loglines (`POST /api/director-story-ideas`). */
 export interface FetchDirectorStoryIdeasInput {
   /** Burst clips that finished rendering. */
   bursts: readonly Pick<
@@ -303,10 +303,10 @@ export function streamDirectorVideos(
 
 /**
  * Calls `POST /api/director-story-ideas` to have the Epic Director suggest
- * story progressions for the Step 08 brief from the finished burst prompts and
- * the optional scene description.
+ * one Simplified Technical English logline per genre for the Step 08 brief,
+ * from the finished burst prompts and the optional scene description.
  *
- * @returns The suggested plain-text story ideas, at most two sentences each.
+ * @returns The suggested loglines, each `Genre: logline` and at most two sentences.
  */
 export async function fetchDirectorStoryIdeas(
   payload: FetchDirectorStoryIdeasInput,

@@ -163,7 +163,7 @@ function InputNodeRoot({ className, ...props }: InputNodeRootProps) {
   return (
     <form
       className={cn(
-        "nodrag nopan flex h-full w-full flex-col justify-between gap-3",
+        "nodrag nopan flex h-full w-full flex-col gap-2.5",
         className
       )}
       {...props}

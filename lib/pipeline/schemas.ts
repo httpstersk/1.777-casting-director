@@ -15,6 +15,7 @@ import {
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
   DIRECTOR_STORY_IDEA_COUNT,
+  DIRECTOR_STORY_IDEA_GENRES,
   DIRECTOR_VIDEO_COUNT,
   type DirectorDraftModelId,
   FACE_VARIANT_COUNT,
@@ -284,13 +285,25 @@ export const directorStoryIdeasRequestSchema = z.object({
     .describe("Optional Step 04 scene description."),
 })
 
-/** Structured output the Epic Director returns when suggesting story progressions. */
+/** Structured output the Epic Director returns when suggesting story loglines. */
 export const directorStoryIdeasOutputSchema = z.object({
   ideas: z
-    .array(z.string().min(1))
+    .array(
+      z.object({
+        genre: z
+          .enum(DIRECTOR_STORY_IDEA_GENRES)
+          .describe("The genre this logline covers. One card per genre."),
+        logline: z
+          .string()
+          .min(1)
+          .describe(
+            "One Simplified Technical English logline of one or two short sentences. Do not include the genre name."
+          ),
+      })
+    )
     .length(DIRECTOR_STORY_IDEA_COUNT)
     .describe(
-      `Exactly ${DIRECTOR_STORY_IDEA_COUNT} distinct story progressions, each one or two short sentences.`
+      `Exactly ${DIRECTOR_STORY_IDEA_COUNT} loglines in Simplified Technical English, one for each genre.`
     ),
 })
 

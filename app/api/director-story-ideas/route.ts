@@ -15,9 +15,9 @@ export const runtime = "nodejs"
 /**
  * `POST /api/director-story-ideas`
  *
- * Suggests story progressions for the Step 08 Epic Director brief from the
- * finished burst prompts and the optional scene description. Responds with
- * `{ ideas }`.
+ * Suggests one Simplified Technical English logline per genre for the Step 08
+ * Epic Director brief from the finished burst prompts and the optional scene
+ * description. Responds with `{ ideas }`.
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(

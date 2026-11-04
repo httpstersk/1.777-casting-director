@@ -131,7 +131,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
       </div>
 
       {/* Error + Submit Bar */}
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
         <InputNode.SubmitButton

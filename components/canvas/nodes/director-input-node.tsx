@@ -180,7 +180,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
 
       <DirectorBriefField disabled={isLoading} />
 
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
         <InputNode.SubmitButton disabled={!canRun}>

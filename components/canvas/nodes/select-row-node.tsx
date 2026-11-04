@@ -123,7 +123,7 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
   return (
     <div className="flex h-full w-full rounded-tile bg-secondary">
       <div
-        className="flex shrink-0 flex-col justify-between p-3"
+        className="flex shrink-0 flex-col justify-between p-2.5"
         style={{ width: SELECT_ROW_LABEL_WIDTH }}
       >
         <div className="min-w-0">
@@ -165,7 +165,7 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
       {frameCount === 0 && (
         <div
           className={cn(
-            "my-2 mr-2 flex flex-1 items-center justify-center rounded-tile bg-card text-center",
+            "my-2.5 mr-2.5 flex flex-1 items-center justify-center rounded-tile bg-card text-center",
             isAnalysing && "dot-matrix-grid"
           )}
         >

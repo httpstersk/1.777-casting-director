@@ -32,7 +32,7 @@ export interface DraftStoryIdeasFromBurstsOptions {
 
 /**
  * Rebuilds the drafting inputs from the active thread's finished burst run, so
- * ideas can be requested again (retry, new ideas, after a reload) without the
+ * loglines can be requested again (retry, new loglines, after a reload) without the
  * caller holding on to the original options.
  */
 function readOptionsFromBurstRun(): DraftStoryIdeasFromBurstsOptions | null {
@@ -51,9 +51,9 @@ function readOptionsFromBurstRun(): DraftStoryIdeasFromBurstsOptions | null {
 }
 
 /**
- * Custom hook that has the Epic Director suggest story progressions for the
- * Step 08 brief once the Burst Shooting Director has finished
- * (`POST /api/director-story-ideas`).
+ * Custom hook that has the Epic Director suggest one Simplified Technical
+ * English logline per genre for the Step 08 brief once the Burst Shooting
+ * Director has finished (`POST /api/director-story-ideas`).
  *
  * Suggestions land in `directorStoryIdeasAtom` and never touch the brief the
  * user is writing. A failure is reported through `directorStoryIdeasStatusAtom`
@@ -104,20 +104,20 @@ export function useDirectorStoryIdeas() {
     })
   }
 
-  /** Asks for a fresh set of ideas from the active thread's finished bursts. */
+  /** Asks for a fresh set of loglines from the active thread's finished bursts. */
   function refreshStoryIdeas(): Promise<void> {
     const options = readOptionsFromBurstRun()
     return options ? draftFromBursts(options) : Promise.resolve()
   }
 
-  /** Aborts any in-flight request and drops the ideas, which described footage that is about to change. */
+  /** Aborts any in-flight request and drops the loglines, which described footage that is about to change. */
   const clearStoryIdeas = useCallback(() => {
     draftRun.reset()
     setIdeas((prev) => (prev.length === 0 ? prev : []))
     setStatus("idle")
   }, [draftRun, setIdeas, setStatus])
 
-  /** Aborts any in-flight request without touching stored ideas (thread switch or reset). */
+  /** Aborts any in-flight request without touching stored loglines (thread switch or reset). */
   const cancelStoryIdeas = useCallback(() => {
     draftRun.reset()
     setStatus("idle")
