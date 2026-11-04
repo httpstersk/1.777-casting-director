@@ -1,16 +1,18 @@
-import * as React from "react"
 import { Input as InputPrimitive } from "@base-ui/react/input"
-import { cn } from "cn"
+import type { ComponentProps } from "react"
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+import { cn } from "@/lib/utils"
+
+/** Single-line field: a tonal pill with no outline. Focus draws the shared halo. */
+function Input({ className, type, ...props }: ComponentProps<"input">) {
   return (
     <InputPrimitive
-      type={type}
-      data-slot="input"
       className={cn(
-        "h-8 w-full min-w-0 rounded-md border border-border bg-card px-3 py-1 text-base transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive md:text-sm",
+        "h-9 w-full min-w-0 rounded-full bg-secondary px-3.5 text-xs font-medium text-foreground transition-colors placeholder:text-muted-foreground focus-ring disabled:pointer-events-none disabled:opacity-40 aria-invalid:bg-destructive/10 aria-invalid:text-destructive",
         className
       )}
+      data-slot="input"
+      type={type}
       {...props}
     />
   )

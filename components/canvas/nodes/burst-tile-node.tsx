@@ -11,6 +11,7 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { Button } from "@/components/ui/button"
 import {
   burstRunAtom,
   getBurstItemAtom,
@@ -161,7 +162,7 @@ function BurstTileReadyBody({
         <CanvasVideo posterUrl={sceneStillImage} src={burst.videoUrl ?? ""} />
 
         <div className="pointer-events-none absolute top-2.5 left-2.5">
-          <TileNode.Badge className="bg-foreground text-background">
+          <TileNode.Badge variant="solid">
             <span>{burstId}</span>
             <span className="opacity-45">·</span>
             <span>{grammar}</span>
@@ -187,14 +188,15 @@ function BurstTileReadyBody({
         </div>
 
         {isDetailVisible && burst.prompt && (
-          <button
-            className="nodrag nopan inline-flex h-6 shrink-0 items-center rounded-full bg-card px-2.5 font-dot text-[10px] tracking-wider text-foreground uppercase transition-colors hover:bg-accent"
+          <Button
+            className="nodrag nopan"
             onClick={onInspect}
+            size="xs"
             title="View prompt"
-            type="button"
+            variant="raised"
           >
-            Prompt
-          </button>
+            <span className="type-label">Prompt</span>
+          </Button>
         )}
       </TileNode.Footer>
     </>

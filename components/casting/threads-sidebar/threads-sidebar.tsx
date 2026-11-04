@@ -1,13 +1,5 @@
 "use client"
 
-import {
-  Check,
-  MagnifyingGlass,
-  PencilSimple,
-  Plus,
-  Trash,
-  X,
-} from "@phosphor-icons/react"
 import Image from "next/image"
 import {
   createContext,
@@ -17,6 +9,8 @@ import {
   useState,
 } from "react"
 
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Sidebar,
   SidebarContent,
@@ -30,6 +24,14 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
+import {
+  AddIcon,
+  CheckIcon,
+  CloseIcon,
+  DeleteIcon,
+  RenameIcon,
+  SearchIcon,
+} from "@/lib/icons"
 import type { CastingThread } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 
@@ -106,7 +108,11 @@ function getThreadPreviewThumbnail(thread: CastingThread): string | null {
   return null
 }
 
-/** Derives the one-line pipeline stage label and status-dot color shown under a thread title. */
+/**
+ * Derives the one-line pipeline stage label and status-dot tone shown under a
+ * thread title. Saved threads are not running, so the dot stays neutral: it
+ * only says how far along the thread is, never that something is live.
+ */
 function getThreadStageSummary(thread: CastingThread): {
   dotClass: string
   label: string
@@ -118,7 +124,7 @@ function getThreadStageSummary(thread: CastingThread): {
 
   if (completedBursts > 0) {
     return {
-      dotClass: "bg-signal",
+      dotClass: "bg-foreground",
       label: `${completedBursts} burst${completedBursts === 1 ? "" : "s"}`,
     }
   }
@@ -127,11 +133,11 @@ function getThreadStageSummary(thread: CastingThread): {
   const selectedCount = thread.selectedVariantNumbers.length
 
   if (thread.sceneStillImage || thread.sceneBrief.trim()) {
-    return { dotClass: "bg-signal", label: "Scene" }
+    return { dotClass: "bg-foreground", label: "Scene" }
   }
 
   if (sheetCount > 0 || selectedCount > 0) {
-    return { dotClass: "bg-signal", label: `${selectedCount} selected` }
+    return { dotClass: "bg-foreground", label: `${selectedCount} selected` }
   }
 
   const variantCount =
@@ -140,7 +146,7 @@ function getThreadStageSummary(thread: CastingThread): {
     ).length ?? 0
 
   if (variantCount > 0) {
-    return { dotClass: "bg-signal", label: "Casting" }
+    return { dotClass: "bg-foreground", label: "Casting" }
   }
 
   if (thread.selfieImage) {
@@ -191,7 +197,7 @@ function ThreadsSidebarContent({
               <SidebarMenuSkeleton showIcon />
             </div>
           ) : threads.length === 0 ? (
-            <div className="rounded-2xl px-3 py-8 text-center">
+            <div className="rounded-field px-3 py-8 text-center">
               <p className="text-xs text-muted-foreground">
                 No matching threads.
               </p>
@@ -251,10 +257,10 @@ function ThreadsSidebarItem({ thread }: ThreadsSidebarItemProps) {
     <SidebarMenuItem>
       <div
         className={cn(
-          "group/thread relative flex items-center gap-2.5 rounded-2xl p-2 transition-colors",
+          "group/thread relative flex items-center gap-2.5 rounded-field p-2 transition-colors",
           isActive
-            ? "bg-foreground/9 text-foreground"
-            : "bg-transparent text-sidebar-foreground/85 hover:bg-foreground/5"
+            ? "bg-accent text-foreground"
+            : "text-sidebar-foreground hover:bg-secondary"
         )}
       >
         {isEditing ? (
@@ -293,42 +299,42 @@ function ThreadsSidebarItemActions({
     >
       {isEditing ? (
         <>
-          <button
+          <Button
             aria-label={`Save title for ${thread.title}`}
-            className="flex size-6 items-center justify-center rounded-full text-foreground hover:bg-foreground/10"
             onClick={() => onCommitEditing(thread.id)}
-            type="button"
+            size="icon-xs"
           >
-            <Check aria-hidden="true" className="size-3.5" />
-          </button>
-          <button
+            <CheckIcon aria-hidden="true" />
+          </Button>
+          <Button
             aria-label={`Cancel renaming ${thread.title}`}
-            className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
             onClick={onCancelEditing}
-            type="button"
+            size="icon-xs"
+            variant="ghost"
             {...{ [CANCEL_BUTTON_MARKER]: "true" }}
           >
-            <X aria-hidden="true" className="size-3.5" />
-          </button>
+            <CloseIcon aria-hidden="true" />
+          </Button>
         </>
       ) : (
         <>
-          <button
+          <Button
             aria-label={`Rename thread ${thread.title}`}
-            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
             onClick={() => onStartEditing(thread)}
-            type="button"
+            size="icon-xs"
+            variant="ghost"
           >
-            <PencilSimple aria-hidden="true" className="size-3.5" />
-          </button>
-          <button
+            <RenameIcon aria-hidden="true" />
+          </Button>
+          <Button
             aria-label={`Delete thread ${thread.title}`}
-            className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+            className="hover:bg-destructive/10 hover:text-destructive"
             onClick={() => onDeleteThread(thread.id)}
-            type="button"
+            size="icon-xs"
+            variant="ghost"
           >
-            <Trash aria-hidden="true" className="size-3.5" />
-          </button>
+            <DeleteIcon aria-hidden="true" />
+          </Button>
         </>
       )}
     </div>
@@ -375,9 +381,9 @@ function ThreadsSidebarItemRenameForm({
         <label className="sr-only" htmlFor={`rename-thread-${thread.id}`}>
           Rename thread {thread.title}
         </label>
-        <input
+        <Input
           autoFocus
-          className="h-6 w-full rounded-lg bg-background px-2 text-xs text-foreground ring-1 ring-ring outline-none"
+          className="h-7 bg-card px-3"
           id={`rename-thread-${thread.id}`}
           maxLength={80}
           onBlur={handleBlur}
@@ -408,13 +414,13 @@ function ThreadsSidebarItemView({
   return (
     <button
       aria-current={isActive ? "true" : undefined}
-      className="flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      className="focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-field text-left"
       onClick={() => onSelectThread(thread.id)}
       type="button"
     >
       <ThreadsSidebarThumbnail thumbnail={getThreadPreviewThumbnail(thread)} />
       <div className="min-w-0 flex-1 space-y-0.5 pr-10">
-        <p className="truncate text-xs font-medium tracking-tight text-sidebar-foreground">
+        <p className="truncate text-xs font-medium tracking-tight">
           {thread.title}
         </p>
         <ThreadsSidebarStageMeta showTimestamp thread={thread} />
@@ -433,14 +439,10 @@ function ThreadsSidebarNewButton({
   onCreateThread,
 }: ThreadsSidebarNewButtonProps) {
   return (
-    <button
-      className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.98]"
-      onClick={onCreateThread}
-      type="button"
-    >
-      <Plus aria-hidden="true" className="size-3.5" />
+    <Button className="w-full" onClick={onCreateThread}>
+      <AddIcon aria-hidden="true" />
       <span>New thread</span>
-    </button>
+    </Button>
   )
 }
 
@@ -530,7 +532,6 @@ function ThreadsSidebarRoot({
   return (
     <Sidebar
       aria-label="Generation history threads"
-      className="border-r border-sidebar-border"
       collapsible="offcanvas"
       variant="sidebar"
     >
@@ -566,12 +567,12 @@ function ThreadsSidebarSearch({
       <label className="sr-only" htmlFor="sidebar-thread-search">
         Search threads
       </label>
-      <MagnifyingGlass
+      <SearchIcon
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground"
       />
       <SidebarInput
-        className="h-9 rounded-full border-0 bg-foreground/6 pl-8 text-xs focus-visible:ring-2 focus-visible:ring-ring"
+        className="pl-9"
         id="sidebar-thread-search"
         onChange={(event) => onSearchQueryChange(event.target.value)}
         placeholder="Search…"
@@ -597,7 +598,7 @@ function ThreadsSidebarStageMeta({
   const stageSummary = getThreadStageSummary(thread)
 
   return (
-    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
+    <div className="type-label flex items-center gap-1.5 text-muted-foreground">
       <span
         aria-hidden="true"
         className={cn("size-1.5 shrink-0 rounded-full", stageSummary.dotClass)}
@@ -634,7 +635,7 @@ function ThreadsSidebarThumbnail({ thumbnail }: ThreadsSidebarThumbnailProps) {
           width={54}
         />
       ) : (
-        <div className="flex size-full items-center justify-center font-dot text-[10px] text-muted-foreground">
+        <div className="type-label flex size-full items-center justify-center text-muted-foreground">
           —
         </div>
       )}

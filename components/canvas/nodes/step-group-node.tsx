@@ -1,6 +1,5 @@
 "use client"
 
-import { ArrowUpRight, Pause, Play } from "@phosphor-icons/react"
 import { Handle, type NodeProps, Position } from "@xyflow/react"
 import { memo } from "react"
 
@@ -9,8 +8,12 @@ import {
   type PipelineCounts,
   usePipelineCounts,
 } from "@/components/canvas/use-pipeline-counts"
+import { Badge } from "@/components/ui/badge"
+import { Button, ButtonBubble } from "@/components/ui/button"
+import { LiveDot } from "@/components/ui/live-dot"
 import type { CanvasStepId } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
+import { PauseIcon, PlayIcon, ProceedIcon } from "@/lib/icons"
 import {
   DIRECTOR_VIDEO_COUNT,
   MAX_DIRECTOR_FRAMES,
@@ -132,8 +135,9 @@ function resolveStepGroupStatus(
 
 /**
  * Container node framing one of the 8 pipeline steps on the React Flow canvas.
- * Combines bold oversized grotesque typography with Nothing-style dot-matrix
- * status tags and flat matte surfaces (zero shadows, zero gradients).
+ * A large display title carries the hierarchy, a mono status label sits beside
+ * it, and a tonal surface (never a border) frames the step. Locked steps dim
+ * their title instead of fading the whole group.
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { stepId, title } = data as StepGroupNodeData
@@ -146,6 +150,8 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
     counts
   )
 
+  const isActiveSurface = isUnlocked && !isDimmed
+
   const canStageSceneFromCasting =
     stepId === "casting" && counts.selectedCount > 0 && !counts.isDirectCast
   const canStageSceneFromSheets =
@@ -156,10 +162,8 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   return (
     <div
       className={cn(
-        "relative h-full w-full transition-opacity duration-200",
-        isUnlocked && !isDimmed
-          ? "studio-group-surface"
-          : "studio-group-locked opacity-60"
+        "relative h-full w-full",
+        isActiveSurface ? "studio-group-surface" : "studio-group-locked"
       )}
     >
       {stepId !== "reference" && (
@@ -179,65 +183,56 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         />
       )}
 
-      {/* Bold Architectural Group Header */}
-      <div className="flex h-[74px] items-center justify-between gap-4 border-b border-border px-6">
+      <div className="flex h-[74px] items-center justify-between gap-4 px-6">
         <div className="flex min-w-0 items-baseline gap-3">
-          <h2 className="truncate text-[26px] leading-none font-bold tracking-[-0.04em] text-foreground">
+          <h2
+            className={cn(
+              "truncate type-display",
+              isActiveSurface ? "text-foreground" : "text-muted-foreground"
+            )}
+          >
             {title}
           </h2>
 
           {statusPill && (
-            <span className="inline-flex items-center gap-1.5 font-dot text-xs tracking-[0.1em] text-muted-foreground uppercase tabular-nums">
-              {isBusy && (
-                <span
-                  aria-hidden="true"
-                  className="size-2 animate-pulse rounded-full bg-signal"
-                />
-              )}
+            <Badge variant="plain">
+              {isBusy && <LiveDot />}
               <span>{statusPill}</span>
-            </span>
+            </Badge>
           )}
         </div>
 
         {/* Contextual Group Header Actions */}
         <div className="nodrag nopan flex shrink-0 items-center gap-2">
           {(canStageSceneFromCasting || canStageSceneFromSheets) && (
-            <button
-              className="inline-flex h-9 items-center gap-2 rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
-              onClick={confirmCastAndProceedToScene}
-              type="button"
-            >
+            <Button onClick={confirmCastAndProceedToScene}>
               <span>Stage scene</span>
-              <span className="inline-flex size-6 items-center justify-center rounded-full bg-background text-foreground">
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-3.5"
-                  weight="bold"
-                />
-              </span>
-            </button>
+              <ButtonBubble>
+                <ProceedIcon aria-hidden="true" />
+              </ButtonBubble>
+            </Button>
           )}
 
           {stepId === "bursts" && counts.readyBurstsCount > 0 && (
-            <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl bg-secondary">
-              <button
+            <div className="flex items-center gap-1">
+              <Button
                 aria-label="Play all bursts"
-                className="inline-flex h-8 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-accent"
                 onClick={playAllBursts}
-                type="button"
+                size="sm"
+                variant="secondary"
               >
-                <Play aria-hidden="true" className="size-3" weight="fill" />
+                <PlayIcon aria-hidden="true" weight="fill" />
                 <span>Play</span>
-              </button>
-              <button
+              </Button>
+              <Button
                 aria-label="Pause all bursts"
-                className="inline-flex h-8 items-center justify-center gap-1.5 px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 onClick={pauseAllBursts}
-                type="button"
+                size="sm"
+                variant="secondary"
               >
-                <Pause aria-hidden="true" className="size-3" weight="fill" />
+                <PauseIcon aria-hidden="true" weight="fill" />
                 <span>Pause</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>

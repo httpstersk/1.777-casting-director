@@ -23,7 +23,7 @@ export interface ProgressiveImageProps {
 
 /**
  * Canvas-optimized image component that decodes and smoothly cross-fades in
- * (`opacity` 0 → 1) with a 1px subtle inner outline and zero layout shift.
+ * (`opacity` 0 → 1) with zero layout shift.
  */
 export const ProgressiveImage = memo(function ProgressiveImage({
   alt,
@@ -43,7 +43,7 @@ export const ProgressiveImage = memo(function ProgressiveImage({
     return (
       <div
         aria-label={alt}
-        className="flex h-full w-full items-center justify-center bg-secondary/40 text-[10px] text-muted-foreground outline-1 -outline-offset-1 outline-foreground/8"
+        className="flex h-full w-full items-center justify-center bg-secondary text-2xs text-muted-foreground"
         role="img"
       >
         Image unavailable
@@ -52,7 +52,7 @@ export const ProgressiveImage = memo(function ProgressiveImage({
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-secondary/40 outline-1 -outline-offset-1 outline-foreground/8">
+    <div className="relative h-full w-full overflow-hidden bg-secondary">
       {!isLoaded && (
         <div
           aria-hidden="true"

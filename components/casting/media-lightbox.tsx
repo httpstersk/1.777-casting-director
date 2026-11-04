@@ -1,11 +1,12 @@
 "use client"
 
-import { DownloadSimple, X } from "@phosphor-icons/react"
 import Image from "next/image"
 import { useEffect, useId, useRef } from "react"
 
+import { Button, buttonVariants } from "@/components/ui/button"
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import type { InspectedMediaItem } from "@/lib/atoms"
+import { CloseIcon, DownloadIcon } from "@/lib/icons"
 import { cn, isSafeMediaSrc } from "@/lib/utils"
 
 /** Props for {@link MediaLightboxRoot}. */
@@ -43,7 +44,7 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
   return (
     <dialog
       aria-labelledby={titleId}
-      className="studio-flat-bar studio-lightbox m-auto max-h-[92dvh] w-[min(94vw,1200px)] overflow-hidden rounded-[28px] p-0 text-card-foreground backdrop:bg-black/85"
+      className="studio-lightbox m-auto max-h-[92dvh] w-[min(94vw,1200px)] overflow-hidden rounded-group bg-card p-0 text-card-foreground backdrop:bg-scrim"
       onClick={(event) => {
         // Clicking the backdrop (outside the dialog's own content box) closes it,
         // matching the expected modal behavior for a native `<dialog>`.
@@ -54,16 +55,16 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
     >
       {media && (
         <div className="flex max-h-[92dvh] flex-col">
-          <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
+          <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4">
             <div className="min-w-0">
               <h2
-                className="truncate text-lg font-bold tracking-[-0.03em] text-foreground"
+                className="truncate text-lg font-semibold tracking-tight text-foreground"
                 id={titleId}
               >
                 {media.title}
               </h2>
               {media.caption && (
-                <p className="truncate font-dot text-xs tracking-wider text-muted-foreground uppercase">
+                <p className="type-label truncate text-muted-foreground">
                   {media.caption}
                 </p>
               )}
@@ -72,32 +73,33 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
             <div className="flex items-center gap-2">
               {isSafeSrc && (
                 <a
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-85"
+                  className={buttonVariants()}
                   download
                   href={media.src}
                 >
-                  <DownloadSimple aria-hidden="true" className="size-3.5" />
+                  <DownloadIcon aria-hidden="true" />
                   <span>Download</span>
                 </a>
               )}
 
               <form method="dialog">
-                <button
+                <Button
                   aria-label="Close preview"
-                  className="inline-flex size-9 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-accent"
+                  size="icon"
                   type="submit"
                   value="close"
+                  variant="secondary"
                 >
-                  <X aria-hidden="true" className="size-4" />
-                </button>
+                  <CloseIcon aria-hidden="true" />
+                </Button>
               </form>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto px-6 pb-6">
             <div
               className={cn(
-                "mx-auto overflow-hidden rounded-[20px] bg-secondary",
+                "mx-auto overflow-hidden rounded-tile bg-secondary",
                 media.aspectRatio === "3:4"
                   ? "aspect-[3/4] max-w-[520px]"
                   : "aspect-video max-w-[1080px]"
@@ -114,7 +116,7 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
               ) : media.kind === "video" ? (
                 <video
                   autoPlay={!prefersReducedMotion}
-                  className="h-full w-full bg-black object-contain"
+                  className="h-full w-full bg-media object-contain"
                   controls
                   height={720}
                   loop
@@ -138,12 +140,12 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
             </div>
 
             {media.prompt && (
-              <details className="mt-4 rounded-2xl bg-secondary p-4">
-                <summary className="cursor-pointer font-dot text-xs tracking-wider text-muted-foreground uppercase select-none hover:text-foreground">
+              <details className="mt-4 rounded-field bg-secondary p-4">
+                <summary className="type-label cursor-pointer text-muted-foreground transition-colors select-none hover:text-foreground">
                   Prompt
                 </summary>
                 <pre
-                  className="mt-2.5 overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/90"
+                  className="mt-2.5 overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground"
                   tabIndex={0}
                 >
                   <code>{media.prompt}</code>

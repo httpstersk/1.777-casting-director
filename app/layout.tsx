@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { DotGothic16, Geist, Geist_Mono } from "next/font/google"
+import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
 import { STUDIO_MAIN_CONTENT_ID } from "@/components/casting/studio-shell"
@@ -15,12 +15,6 @@ const fontMono = Geist_Mono({
   variable: "--font-mono",
 })
 
-const fontDot = DotGothic16({
-  subsets: ["latin"],
-  variable: "--font-dot",
-  weight: "400",
-})
-
 /** Application metadata for the Casting & Burst Shooting Studio. */
 export const metadata: Metadata = {
   description:
@@ -29,7 +23,7 @@ export const metadata: Metadata = {
 }
 
 /**
- * Root HTML layout with dark-first studio theme, bold Geist grotesque, and Nothing-style dot-matrix typography.
+ * Root HTML layout with the dark-first studio theme. Geist carries text; Geist Mono carries labels and counters.
  */
 export default function RootLayout({
   children,
@@ -41,7 +35,6 @@ export default function RootLayout({
       className={cn(
         "antialiased",
         fontMono.variable,
-        fontDot.variable,
         "font-sans",
         geist.variable
       )}
@@ -50,7 +43,7 @@ export default function RootLayout({
     >
       <body>
         <a
-          className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:rounded-full focus-visible:bg-foreground focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-background"
+          className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:rounded-full focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-primary-foreground"
           href={`#${STUDIO_MAIN_CONTENT_ID}`}
         >
           Skip to main content

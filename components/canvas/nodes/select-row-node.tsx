@@ -1,6 +1,5 @@
 "use client"
 
-import { ArrowCounterClockwise, WarningCircle } from "@phosphor-icons/react"
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
@@ -10,9 +9,12 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { Button } from "@/components/ui/button"
+import { LiveDot } from "@/components/ui/live-dot"
 import { getBurstItemAtom, getBurstSelectsAtom } from "@/lib/atoms"
 import type { SelectRowNodeData } from "@/lib/canvas/build-graph"
 import { SELECT_ROW_LABEL_WIDTH } from "@/lib/canvas/layout"
+import { ErrorIcon, RegenerateIcon } from "@/lib/icons"
 import { FRAME_CANDIDATE_COUNT } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -59,47 +61,41 @@ function SelectRowFrameArea({
   switch (status) {
     case "analysing":
       return (
-        <p className="font-dot text-xs tracking-[0.1em] text-muted-foreground uppercase">
+        <p className="type-label text-muted-foreground">
           Analysing {FRAME_CANDIDATE_COUNT} frames…
         </p>
       )
     case "needs-attention":
       return (
         <div className="flex items-center gap-3 px-4">
-          <WarningCircle
+          <ErrorIcon
             aria-hidden="true"
-            className="size-4 shrink-0 text-signal"
+            className="size-4 shrink-0 text-destructive"
           />
           <p className="line-clamp-2 max-w-md text-left text-xs text-muted-foreground">
             {message}
           </p>
           {canRepick && (
-            <button
-              className="nodrag nopan inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-[11px] font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
+            <Button
+              className="nodrag nopan"
               onClick={onRetry}
-              type="button"
+              size="sm"
             >
-              <ArrowCounterClockwise aria-hidden="true" className="size-3" />
+              <RegenerateIcon aria-hidden="true" />
               <span>Retry</span>
-            </button>
+            </Button>
           )}
         </div>
       )
     case "ready-to-pick":
       return (
-        <button
-          className="nodrag nopan inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
-          onClick={onRetry}
-          type="button"
-        >
+        <Button className="nodrag nopan" onClick={onRetry} size="sm">
           Pick frames
-        </button>
+        </Button>
       )
     case "waiting":
       return (
-        <p className="font-dot text-xs tracking-[0.1em] text-muted-foreground/70 uppercase">
-          Waiting for clip
-        </p>
+        <p className="type-label text-muted-foreground">Waiting for clip</p>
       )
   }
 }
@@ -125,26 +121,21 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
   const canRepick = isBurstReady && !isAnalysing
 
   return (
-    <div className="flex h-full w-full rounded-2xl bg-secondary/50">
+    <div className="flex h-full w-full rounded-tile bg-secondary">
       <div
         className="flex shrink-0 flex-col justify-between p-3"
         style={{ width: SELECT_ROW_LABEL_WIDTH }}
       >
         <div className="min-w-0">
-          <TileNode.Badge className="gap-1.5 bg-foreground text-background">
-            <span>{burstId}</span>
-            {isAnalysing && (
-              <span
-                aria-hidden="true"
-                className="size-1.5 animate-pulse rounded-full bg-signal"
-              />
-            )}
-          </TileNode.Badge>
-          <p className="mt-2 truncate text-xs font-bold tracking-[-0.02em] text-foreground">
+          <div className="flex items-center gap-2">
+            <TileNode.Badge variant="solid">{burstId}</TileNode.Badge>
+            {isAnalysing && <LiveDot size="sm" />}
+          </div>
+          <p className="mt-2 truncate text-xs font-semibold tracking-tight text-foreground">
             {burst?.title ?? defaultTitle}
           </p>
           {isDetailVisible && (
-            <p className="truncate text-[11px] text-muted-foreground">
+            <p className="truncate text-2xs text-muted-foreground">
               {burst?.grammar ?? defaultGrammar}
             </p>
           )}
@@ -152,22 +143,20 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
 
         {isDetailVisible && (
           <div className="flex items-center justify-between gap-1">
-            <span className="font-dot text-[11px] tracking-wider text-muted-foreground uppercase tabular-nums">
+            <span className="type-label text-muted-foreground">
               {frameCount > 0 ? `${frameCount} sel` : "—"}
             </span>
             {canRepick && selects && (
-              <button
+              <Button
                 aria-label={`Re-pick frames for Burst ${burstId}`}
-                className="nodrag nopan studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
+                className="nodrag nopan"
                 onClick={() => void retryBurstFrames(burstId)}
+                size="icon-sm"
                 title="Re-pick frames"
-                type="button"
+                variant="raised"
               >
-                <ArrowCounterClockwise
-                  aria-hidden="true"
-                  className="size-3.5"
-                />
-              </button>
+                <RegenerateIcon aria-hidden="true" />
+              </Button>
             )}
           </div>
         )}
@@ -176,8 +165,8 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
       {frameCount === 0 && (
         <div
           className={cn(
-            "my-2 mr-2 flex flex-1 items-center justify-center rounded-xl text-center",
-            isAnalysing ? "dot-matrix-grid bg-secondary" : "bg-secondary/60"
+            "my-2 mr-2 flex flex-1 items-center justify-center rounded-tile bg-card text-center",
+            isAnalysing && "dot-matrix-grid"
           )}
         >
           <SelectRowFrameArea

@@ -1,6 +1,5 @@
 "use client"
 
-import { Check } from "@phosphor-icons/react"
 import { type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
@@ -21,6 +20,7 @@ import {
   selfieImageAtom,
 } from "@/lib/atoms"
 import type { VariantTileNodeData } from "@/lib/canvas/build-graph"
+import { CheckIcon } from "@/lib/icons"
 import type {
   CharacterSheetStateEntry,
   FaceVariantResultItem,
@@ -173,16 +173,8 @@ function VariantTileReadyBody({
         />
 
         <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
-          <TileNode.Badge
-            className={
-              isSelected
-                ? "bg-foreground text-background"
-                : "studio-flat-bar text-foreground"
-            }
-          >
-            {isSelected && (
-              <Check aria-hidden="true" className="size-3" weight="bold" />
-            )}
+          <TileNode.Badge variant={isSelected ? "solid" : "flat"}>
+            {isSelected && <CheckIcon aria-hidden="true" />}
             <span>{paddedNumber}</span>
           </TileNode.Badge>
 
@@ -271,7 +263,7 @@ export const VariantTileNode = memo(function VariantTileNode({
       className={cn(
         "transition-transform duration-150",
         isReady && "nodrag nopan cursor-pointer active:scale-[0.985]",
-        !isDirectCast && isSelected && "ring-2 ring-foreground"
+        !isDirectCast && isSelected && "halo-selected"
       )}
       isDetailVisible={isDetailVisible}
       onClick={handleCardClick}

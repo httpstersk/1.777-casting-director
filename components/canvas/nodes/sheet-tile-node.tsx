@@ -1,6 +1,5 @@
 "use client"
 
-import { UsersThree } from "@phosphor-icons/react"
 import { type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo, useState } from "react"
@@ -13,6 +12,7 @@ import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { getSheetStateEntryAtom, getVariantItemAtom } from "@/lib/atoms"
 import type { SheetTileNodeData } from "@/lib/canvas/build-graph"
+import { CastIcon } from "@/lib/icons"
 import { formatCharacterLabel } from "@/lib/pipeline/constants"
 import type { CharacterSheetStateEntry } from "@/lib/pipeline/types"
 import { padTwoDigits } from "@/lib/utils"
@@ -43,14 +43,14 @@ function resolveSheetTileStatus(
 export const SheetsEmptyNode = memo(function SheetsEmptyNode() {
   return (
     <div className="studio-tile flex h-full w-full flex-col items-center justify-center gap-3.5 p-6 text-center select-none">
-      <div className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
-        <UsersThree aria-hidden="true" className="size-5" weight="bold" />
+      <div className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <CastIcon aria-hidden="true" className="size-5" />
       </div>
       <div className="max-w-[240px] space-y-1">
-        <p className="text-sm font-bold tracking-[-0.02em] text-foreground">
+        <p className="text-sm font-semibold tracking-tight text-foreground">
           Select your cast
         </p>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-2xs leading-relaxed text-muted-foreground">
           Pick portraits in Casting to generate full-body turnarounds.
         </p>
       </div>
@@ -118,7 +118,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
             />
 
             <div className="pointer-events-none absolute top-2.5 left-2.5">
-              <TileNode.Badge className="bg-foreground text-background">
+              <TileNode.Badge variant="solid">
                 {imageRefTag}
               </TileNode.Badge>
             </div>
@@ -137,7 +137,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
 
           <TileNode.Footer>
             <TileNode.Title>{label}</TileNode.Title>
-            <span className="shrink-0 font-dot text-[11px] tracking-wider text-muted-foreground tabular-nums">
+            <span className="type-label shrink-0 text-muted-foreground">
               {paddedNumber}
             </span>
           </TileNode.Footer>

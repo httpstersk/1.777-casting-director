@@ -5,36 +5,34 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Design system rules
+ * - Surfaces are separated by tone and space, never by borders, dividers or shadows.
+ * - One accent (--signal, yellow) marks what is active or running. Nothing else uses it.
+ * - Red (--destructive) is reserved for errors and deletion.
+ * - Text is Geist; labels, counters and codes are Geist Mono (type-label).
+ * - States step through the tonal ladder: card -> secondary -> accent.
+ */
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --font-dot: var(--font-dot);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
   --color-signal: var(--signal);
-  --color-edge-reference: var(--edge-reference);
-  --color-edge-casting: var(--edge-casting);
-  --color-edge-sheets: var(--edge-sheets);
-  --color-edge-scene: var(--edge-scene);
-  --color-edge-props: var(--edge-props);
-  --color-edge-bursts: var(--edge-bursts);
-  --color-edge-selects: var(--edge-selects);
-  --color-edge-director: var(--edge-director);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-scrim: var(--scrim);
+  --color-media: var(--media);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -43,6 +41,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
@@ -50,6 +49,7 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+
   --radius-sm: calc(var(--radius) * 0.65);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) * 1.25);
@@ -57,51 +57,48 @@
   --radius-2xl: calc(var(--radius) * 1.75);
   --radius-3xl: calc(var(--radius) * 2);
   --radius-4xl: calc(var(--radius) * 2.25);
+  --radius-field: 1rem;
+  --radius-tile: 1.375rem;
+  --radius-group: 1.75rem;
 }
 
 :root {
   color-scheme: light dark;
   --background: light-dark(oklch(0.82 0 0), oklch(0.11 0 0));
   --foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --card: light-dark(oklch(1 0 0), oklch(0.155 0 0));
+  --card: light-dark(oklch(1 0 0), oklch(0.17 0 0));
   --card-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --popover: light-dark(oklch(1 0 0), oklch(0.155 0 0));
+  --popover: light-dark(oklch(1 0 0), oklch(0.2 0 0));
   --popover-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
   --primary: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
+  --primary-hover: light-dark(oklch(0.27 0 0), oklch(0.86 0 0));
   --primary-foreground: light-dark(oklch(1 0 0), oklch(0.11 0 0));
-  --secondary: light-dark(oklch(0.94 0 0), oklch(0.205 0 0));
+  --secondary: light-dark(oklch(0.94 0 0), oklch(0.22 0 0));
   --secondary-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --muted: light-dark(oklch(0.94 0 0), oklch(0.205 0 0));
-  --muted-foreground: light-dark(oklch(0.46 0 0), oklch(0.62 0 0));
-  --accent: light-dark(oklch(0.91 0 0), oklch(0.24 0 0));
+  --muted: light-dark(oklch(0.94 0 0), oklch(0.22 0 0));
+  --muted-foreground: light-dark(oklch(0.44 0 0), oklch(0.68 0 0));
+  --accent: light-dark(oklch(0.9 0 0), oklch(0.27 0 0));
   --accent-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --signal: light-dark(oklch(0.57 0.23 27), oklch(0.6 0.23 27));
-  --edge-reference: light-dark(oklch(0.66 0.19 350), oklch(0.74 0.17 350));
-  --edge-casting: light-dark(oklch(0.64 0.2 25), oklch(0.72 0.18 25));
-  --edge-sheets: light-dark(oklch(0.7 0.17 65), oklch(0.82 0.16 75));
-  --edge-scene: light-dark(oklch(0.62 0.15 165), oklch(0.78 0.16 160));
-  --edge-props: light-dark(oklch(0.6 0.16 235), oklch(0.74 0.15 235));
-  --edge-bursts: light-dark(oklch(0.56 0.22 295), oklch(0.7 0.19 295));
-  --edge-selects: light-dark(oklch(0.64 0.17 125), oklch(0.82 0.17 125));
-  --edge-director: light-dark(oklch(0.62 0.13 205), oklch(0.78 0.13 205));
-  --destructive: light-dark(oklch(0.57 0.23 27), oklch(0.6 0.23 27));
-  --border: light-dark(oklch(0.11 0 0 / 11%), oklch(1 0 0 / 10%));
-  --input: light-dark(oklch(0.11 0 0 / 12%), oklch(1 0 0 / 12%));
+
+  --signal: light-dark(oklch(0.8 0.17 88), oklch(0.89 0.175 97));
+  --signal-foreground: oklch(0.15 0 0);
+  --destructive: light-dark(oklch(0.55 0.23 27), oklch(0.66 0.21 27));
+
   --ring: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --chart-1: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --chart-2: light-dark(oklch(0.35 0 0), oklch(0.75 0 0));
-  --chart-3: oklch(0.55 0 0);
-  --chart-4: light-dark(oklch(0.75 0 0), oklch(0.35 0 0));
-  --chart-5: light-dark(oklch(0.57 0.23 27), oklch(0.6 0.23 27));
+  --scrim: light-dark(oklch(0.15 0 0 / 55%), oklch(0 0 0 / 70%));
+  --media: oklch(0.1 0 0);
+
+  --edge-idle: color-mix(in oklab, var(--foreground) 14%, transparent);
+  --edge-linked: color-mix(in oklab, var(--foreground) 38%, transparent);
+
   --radius: 1rem;
-  --sidebar: light-dark(oklch(0.98 0 0), oklch(0.13 0 0));
+
+  --sidebar: light-dark(oklch(0.98 0 0), oklch(0.15 0 0));
   --sidebar-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
   --sidebar-primary: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
   --sidebar-primary-foreground: light-dark(oklch(1 0 0), oklch(0.11 0 0));
-  --sidebar-accent: light-dark(oklch(0.93 0 0), oklch(0.205 0 0));
+  --sidebar-accent: light-dark(oklch(0.93 0 0), oklch(0.22 0 0));
   --sidebar-accent-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --sidebar-border: light-dark(oklch(0.11 0 0 / 11%), oklch(1 0 0 / 10%));
-  --sidebar-ring: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
 }
 
 .light {
@@ -113,9 +110,6 @@
 }
 
 @layer base {
-  :where(div, section, header, footer, nav, aside, main, article, dialog, details, input, textarea, select, button, hr) {
-    @apply border-border outline-ring/50;
-  }
   body {
     @apply bg-background text-foreground;
     line-height: 1.5;
@@ -148,13 +142,52 @@
 }
 
 /* --------------------------------------------------------------------------
- * Flat Matte Architectural Surfaces (Zero Shadows, Zero Gradients)
+ * Shared type, focus and selection treatments
  * -------------------------------------------------------------------------- */
 
-.studio-flat-bar {
-  background: var(--card);
-  border: 1px solid var(--border);
+/*
+ * Type roles are utilities, not `text-*` theme sizes: the class merger used by
+ * `cn()` reads an unknown `text-<name>` as a text colour and would drop it
+ * whenever a colour class follows.
+ */
+
+/* The one display style: step titles. */
+@utility type-display {
+  font-size: 1.625rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
+
+/* The one label style: badges, counters, codes, timers and status text. */
+@utility type-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard focus halo, offset from the control so it never reads as a border. */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Selected-state halo. Same language as focus-ring, but always on. */
+@utility halo-selected {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+ * Tonal surfaces (no borders, no shadows, no gradients)
+ * -------------------------------------------------------------------------- */
 
 .studio-group-surface,
 .studio-group-locked,
@@ -166,8 +199,7 @@
 
 .studio-group-surface,
 .studio-group-locked {
-  border-radius: 28px;
-  border: 1px solid var(--border);
+  @apply rounded-group;
 }
 
 .studio-group-surface {
@@ -175,11 +207,11 @@
 }
 
 .studio-group-locked {
-  background: color-mix(in oklab, var(--card) 55%, var(--background));
+  background: color-mix(in oklab, var(--card) 45%, var(--background));
 }
 
 .studio-tile {
-  border-radius: 22px;
+  @apply rounded-tile;
   background: var(--secondary);
 }
 
@@ -233,11 +265,13 @@
 }
 
 .react-flow__handle {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
   border-radius: 9999px;
-  border: 2px solid var(--background);
-  background: color-mix(in oklab, var(--foreground) 28%, transparent);
+  background: var(--edge-linked);
   pointer-events: none;
 }
 
@@ -267,6 +301,20 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     opacity: 0.35;
+  }
+}
+
+/* Running connections march toward their target; static when motion is reduced. */
+@keyframes canvas-edge-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+.canvas-edge-flow {
+  animation: canvas-edge-flow 0.6s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }
 

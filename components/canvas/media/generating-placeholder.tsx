@@ -1,8 +1,10 @@
 "use client"
 
-import { ArrowCounterClockwise, WarningCircle } from "@phosphor-icons/react"
 import { memo, useEffect, useState } from "react"
 
+import { Button } from "@/components/ui/button"
+import { LiveDot } from "@/components/ui/live-dot"
+import { ErrorIcon, RegenerateIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 
 /** Props for {@link GeneratingPlaceholder}. */
@@ -47,15 +49,13 @@ function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   }, [startedAt])
 
   return (
-    <span className="font-dot text-xs tracking-wider text-muted-foreground uppercase tabular-nums">
-      {elapsedSeconds}s
-    </span>
+    <span className="type-label text-muted-foreground">{elapsedSeconds}s</span>
   )
 }
 
 /**
- * Flat matte stand-in for a tile's media frame, with Nothing-style dot-matrix
- * typography and a crimson active indicator dot (zero gradients, zero shadows).
+ * Flat tonal stand-in for a tile's media frame, with a mono code label and the
+ * shared signal-yellow live dot while work is running.
  * It fills only the frame the finished image or video will occupy; the caption
  * belongs to the tile footer so the tile keeps its shape when media arrives.
  */
@@ -84,20 +84,15 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
         <div className="flex h-6 shrink-0 items-center justify-between gap-2 px-2.5">
           <span
             className={cn(
-              "inline-flex items-center gap-2 font-dot text-sm tracking-[0.1em] uppercase tabular-nums",
+              "type-label inline-flex items-center gap-2",
               isBusy
                 ? "text-foreground"
                 : mode === "error"
                   ? "text-destructive"
-                  : "text-muted-foreground/65"
+                  : "text-muted-foreground"
             )}
           >
-            {isBusy && (
-              <span
-                aria-label={`Generating ${title ?? code}`}
-                className="size-2 animate-pulse rounded-full bg-signal"
-              />
-            )}
+            {isBusy && <LiveDot label={`Generating ${title ?? code}`} />}
             <span>{code}</span>
           </span>
 
@@ -106,30 +101,24 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
 
         {mode === "error" && (
           <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-3 text-center">
-            <WarningCircle
-              aria-hidden="true"
-              className="size-5 text-destructive"
-            />
+            <ErrorIcon aria-hidden="true" className="size-5 text-destructive" />
             {isDetailVisible && (
               <>
-                <p className="line-clamp-2 text-[11px] font-medium text-destructive">
+                <p className="line-clamp-2 text-2xs font-medium text-destructive">
                   {error ?? "Generation failed"}
                 </p>
                 {onRetry && (
-                  <button
-                    className="nodrag nopan inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96]"
+                  <Button
+                    className="nodrag nopan"
                     onClick={(event) => {
                       event.stopPropagation()
                       onRetry()
                     }}
-                    type="button"
+                    size="sm"
                   >
-                    <ArrowCounterClockwise
-                      aria-hidden="true"
-                      className="size-3.5"
-                    />
+                    <RegenerateIcon aria-hidden="true" />
                     <span>Retry</span>
-                  </button>
+                  </Button>
                 )}
               </>
             )}

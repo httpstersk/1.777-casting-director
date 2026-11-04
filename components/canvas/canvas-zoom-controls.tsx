@@ -1,8 +1,10 @@
 "use client"
 
-import { Minus, Plus } from "@phosphor-icons/react"
 import { useReactFlow, useStore } from "@xyflow/react"
 import { memo } from "react"
+
+import { Button } from "@/components/ui/button"
+import { ZoomInIcon, ZoomOutIcon } from "@/lib/icons"
 
 const selectZoomPercent = (state: { transform: [number, number, number] }) =>
   Math.round(state.transform[2] * 100)
@@ -16,35 +18,34 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
 
   return (
     <div className="pointer-events-auto absolute right-4 bottom-4 z-20 flex items-center gap-1.5">
-      <button
+      <Button
         aria-label="Zoom out"
-        className="studio-flat-bar inline-flex size-10 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
         onClick={() => void zoomOut({ duration: 200 })}
+        size="icon-lg"
         title="Zoom out"
-        type="button"
+        variant="raised"
       >
-        <Minus aria-hidden="true" className="size-4" />
-      </button>
+        <ZoomOutIcon aria-hidden="true" />
+      </Button>
 
-      <button
+      <Button
         aria-label="Fit entire pipeline in view"
-        className="inline-flex size-10 items-center justify-center rounded-full bg-foreground font-dot text-[11px] tracking-wider text-background tabular-nums transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96]"
         onClick={() => void fitView({ duration: 450, padding: 0.08 })}
+        size="icon-lg"
         title="Fit entire pipeline (F)"
-        type="button"
       >
-        {zoomPercent}%
-      </button>
+        <span className="type-label">{zoomPercent}%</span>
+      </Button>
 
-      <button
+      <Button
         aria-label="Zoom in"
-        className="studio-flat-bar inline-flex size-10 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
         onClick={() => void zoomIn({ duration: 200 })}
+        size="icon-lg"
         title="Zoom in"
-        type="button"
+        variant="raised"
       >
-        <Plus aria-hidden="true" className="size-4" />
-      </button>
+        <ZoomInIcon aria-hidden="true" />
+      </Button>
     </div>
   )
 })

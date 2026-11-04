@@ -1,12 +1,13 @@
 "use client"
 
-import { ArrowUpRight, UploadSimple } from "@phosphor-icons/react"
 import { useAtom, useAtomValue } from "jotai"
 import { type FormEvent, memo, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { LiveDot } from "@/components/ui/live-dot"
+import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
   sceneBriefAtom,
@@ -14,6 +15,7 @@ import {
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
+import { ProceedIcon, UploadIcon } from "@/lib/icons"
 import type { BurstRun } from "@/lib/pipeline/types"
 
 /** Props for {@link SceneSubmitContent}. */
@@ -27,14 +29,11 @@ function SceneSubmitContent({ burstRun, isLoading }: SceneSubmitContentProps) {
   if (isLoading) {
     return (
       <>
-        <span className="font-dot tracking-wider uppercase">
+        <span className="type-label">
           {burstRun?.status === "waiting" ? "Preparing sheets…" : "Shooting…"}
         </span>
-        <InputNode.SubmitIconBubble tone="pulse">
-          <span
-            aria-label="Burst shooting in progress"
-            className="size-2 animate-pulse rounded-full bg-signal"
-          />
+        <InputNode.SubmitIconBubble>
+          <LiveDot label="Burst shooting in progress" />
         </InputNode.SubmitIconBubble>
       </>
     )
@@ -44,7 +43,7 @@ function SceneSubmitContent({ burstRun, isLoading }: SceneSubmitContentProps) {
     <>
       <span>{burstRun ? "Reshoot bursts" : "Shoot bursts"}</span>
       <InputNode.SubmitIconBubble>
-        <ArrowUpRight aria-hidden="true" className="size-3.5" weight="bold" />
+        <ProceedIcon aria-hidden="true" />
       </InputNode.SubmitIconBubble>
     </>
   )
@@ -121,13 +120,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
         ) : (
           <InputNode.DropzoneEmpty
             disabled={isLoading}
-            icon={
-              <UploadSimple
-                aria-hidden="true"
-                className="size-5"
-                weight="bold"
-              />
-            }
+            icon={<UploadIcon aria-hidden="true" className="size-5" />}
             onClick={() => fileInputRef.current?.click()}
             title="Drop scene still"
           />
@@ -139,8 +132,8 @@ export const SceneInputNode = memo(function SceneInputNode() {
         <label className="sr-only" htmlFor="canvas-scene-brief">
           Action, camera movement, or other brief (optional)
         </label>
-        <textarea
-          className="nowheel flex-1 resize-none rounded-2xl bg-secondary px-3.5 py-3 text-xs leading-relaxed font-medium text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        <Textarea
+          className="nowheel flex-1"
           disabled={isLoading}
           id="canvas-scene-brief"
           maxLength={1000}

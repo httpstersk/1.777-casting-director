@@ -1,14 +1,10 @@
 "use client"
 
-import {
-  Pause,
-  Play,
-  SpeakerSimpleHigh,
-  SpeakerSimpleSlash,
-} from "@phosphor-icons/react"
 import { memo, useEffect, useRef, useState } from "react"
 
+import { Button } from "@/components/ui/button"
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
+import { MutedIcon, PauseIcon, PlayIcon, UnmutedIcon } from "@/lib/icons"
 import { isSafeMediaSrc } from "@/lib/utils"
 
 /** Props for {@link CanvasVideo}. */
@@ -101,7 +97,7 @@ export const CanvasVideo = memo(function CanvasVideo({
     return (
       <div
         aria-label={`${label.charAt(0).toUpperCase()}${label.slice(1)} clip unavailable`}
-        className="flex aspect-video w-full items-center justify-center bg-black text-xs text-muted-foreground outline-1 -outline-offset-1 outline-foreground/10"
+        className="flex aspect-video w-full items-center justify-center bg-secondary text-xs text-muted-foreground"
         role="img"
       >
         Video unavailable
@@ -110,7 +106,7 @@ export const CanvasVideo = memo(function CanvasVideo({
   }
 
   return (
-    <div className="group/video relative aspect-video w-full overflow-hidden bg-black outline-1 -outline-offset-1 outline-foreground/10">
+    <div className="group/video relative aspect-video w-full overflow-hidden bg-media">
       <video
         className="h-full w-full object-cover"
         data-burst-monitor={isBurstMonitor ? "true" : undefined}
@@ -129,37 +125,36 @@ export const CanvasVideo = memo(function CanvasVideo({
       />
 
       <div className="nodrag nopan absolute right-2.5 bottom-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/video:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-        <button
+        <Button
           aria-label={isPlaying ? `Pause ${label} clip` : `Play ${label} clip`}
-          className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
           onClick={(event) => {
             event.stopPropagation()
             togglePlay()
           }}
-          type="button"
+          size="icon-sm"
         >
           {isPlaying ? (
-            <Pause aria-hidden="true" className="size-3" weight="fill" />
+            <PauseIcon aria-hidden="true" weight="fill" />
           ) : (
-            <Play aria-hidden="true" className="size-3" weight="fill" />
+            <PlayIcon aria-hidden="true" weight="fill" />
           )}
-        </button>
+        </Button>
 
-        <button
+        <Button
           aria-label={isMuted ? `Unmute ${label} audio` : `Mute ${label} audio`}
-          className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
           onClick={(event) => {
             event.stopPropagation()
             toggleMute()
           }}
-          type="button"
+          size="icon-sm"
+          variant="raised"
         >
           {isMuted ? (
-            <SpeakerSimpleSlash aria-hidden="true" className="size-3.5" />
+            <MutedIcon aria-hidden="true" />
           ) : (
-            <SpeakerSimpleHigh aria-hidden="true" className="size-3.5" />
+            <UnmutedIcon aria-hidden="true" />
           )}
-        </button>
+        </Button>
       </div>
     </div>
   )

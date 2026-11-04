@@ -1,6 +1,5 @@
 "use client"
 
-import { ArrowsOutSimple } from "@phosphor-icons/react"
 import {
   type ChangeEvent,
   type ComponentPropsWithoutRef,
@@ -9,6 +8,8 @@ import {
   type RefObject,
 } from "react"
 
+import { Button, ButtonBubble, type ButtonProps } from "@/components/ui/button"
+import { ExpandIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 
 /** Props for {@link InputNodeDropzone}. */
@@ -100,19 +101,19 @@ function InputNodeDropzoneEmpty({
 }: InputNodeDropzoneEmptyProps) {
   return (
     <button
-      className="flex h-full w-full flex-col items-center justify-center gap-3.5 bg-secondary p-6 text-center transition-colors hover:bg-accent"
+      className="flex h-full w-full flex-col items-center justify-center gap-3.5 bg-secondary p-6 text-center transition-colors hover:bg-accent focus-ring"
       disabled={disabled}
       onClick={onClick}
       type="button"
     >
-      <div className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
+      <div className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
         {icon}
       </div>
       <div className="space-y-0.5">
-        <p className="text-sm font-bold tracking-[-0.02em] text-foreground">
+        <p className="text-sm font-semibold tracking-tight text-foreground">
           {title}
         </p>
-        <p className="text-[11px] text-muted-foreground">{hint}</p>
+        <p className="text-2xs text-muted-foreground">{hint}</p>
       </div>
     </button>
   )
@@ -127,7 +128,7 @@ export interface InputNodeErrorProps {
 function InputNodeError({ children }: InputNodeErrorProps) {
   return (
     <p
-      className="line-clamp-2 rounded-2xl border border-destructive/40 bg-secondary px-3 py-2 text-[11px] font-medium text-destructive"
+      className="line-clamp-2 rounded-field bg-destructive/10 px-3 py-2 text-2xs font-medium text-destructive"
       role="alert"
     >
       {children}
@@ -147,14 +148,14 @@ function InputNodeInspectButton({
   onClick,
 }: InputNodeInspectButtonProps) {
   return (
-    <button
+    <Button
       aria-label={ariaLabel}
-      className="studio-flat-bar inline-flex size-8 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
       onClick={onClick}
-      type="button"
+      size="icon-sm"
+      variant="raised"
     >
-      <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-    </button>
+      <ExpandIcon aria-hidden="true" />
+    </Button>
   )
 }
 
@@ -173,20 +174,11 @@ function InputNodeMediaActions({ children }: InputNodeMediaActionsProps) {
 }
 
 /** Props for {@link InputNodePillCta}. */
-export type InputNodePillCtaProps = ComponentPropsWithoutRef<"button">
+export type InputNodePillCtaProps = Omit<ButtonProps, "size" | "variant">
 
 /** Small pill button (e.g. "Replace") used alongside the dropzone preview. */
-function InputNodePillCta({ className, ...props }: InputNodePillCtaProps) {
-  return (
-    <button
-      className={cn(
-        "inline-flex h-8 items-center rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96] disabled:opacity-50",
-        className
-      )}
-      type="button"
-      {...props}
-    />
-  )
+function InputNodePillCta(props: InputNodePillCtaProps) {
+  return <Button size="sm" {...props} />
 }
 
 /** Props for {@link InputNodeRoot}. */
@@ -206,7 +198,7 @@ function InputNodeRoot({ className, ...props }: InputNodeRootProps) {
 }
 
 /** Props for {@link InputNodeSubmitButton}. */
-export type InputNodeSubmitButtonProps = ComponentPropsWithoutRef<"button">
+export type InputNodeSubmitButtonProps = Omit<ButtonProps, "size" | "type" | "variant">
 
 /**
  * Full-width run/submit button shell. Callers supply the label + icon-bubble
@@ -218,11 +210,9 @@ function InputNodeSubmitButton({
   ...props
 }: InputNodeSubmitButtonProps) {
   return (
-    <button
-      className={cn(
-        "inline-flex h-10 w-full items-center justify-between rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35",
-        className
-      )}
+    <Button
+      className={cn("w-full", className)}
+      size="lg"
       type="submit"
       {...props}
     />
@@ -232,25 +222,13 @@ function InputNodeSubmitButton({
 /** Props for {@link InputNodeSubmitIconBubble}. */
 export interface InputNodeSubmitIconBubbleProps {
   children: ReactNode
-  /** `"icon"` (default, foreground-tinted glyph) or `"pulse"` (loading dot, no extra tint). */
-  tone?: "icon" | "pulse"
 }
 
-/** Circular trailing bubble inside {@link InputNodeSubmitButton} (arrow icon or loading pulse). */
+/** Circular trailing bubble inside {@link InputNodeSubmitButton} (arrow icon or loading indicator). */
 function InputNodeSubmitIconBubble({
   children,
-  tone = "icon",
 }: InputNodeSubmitIconBubbleProps) {
-  return (
-    <span
-      className={cn(
-        "inline-flex size-7 items-center justify-center rounded-full bg-background",
-        tone === "icon" && "text-foreground"
-      )}
-    >
-      {children}
-    </span>
-  )
+  return <ButtonBubble>{children}</ButtonBubble>
 }
 
 /**
@@ -284,7 +262,7 @@ function InputNodeSubmitIconBubble({
  *   {error && <InputNode.Error>{error}</InputNode.Error>}
  *   <InputNode.SubmitButton disabled={!selfieImage}>
  *     <span>Generate cast</span>
- *     <InputNode.SubmitIconBubble><ArrowUpRight /></InputNode.SubmitIconBubble>
+ *     <InputNode.SubmitIconBubble><ProceedIcon /></InputNode.SubmitIconBubble>
  *   </InputNode.SubmitButton>
  * </InputNode.Root>
  * ```

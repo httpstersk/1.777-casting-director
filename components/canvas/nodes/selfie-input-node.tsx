@@ -1,12 +1,13 @@
 "use client"
 
-import { ArrowUpRight, FastForward, UploadSimple } from "@phosphor-icons/react"
 import { useAtom, useAtomValue } from "jotai"
 import { type FormEvent, memo, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { Input } from "@/components/ui/input"
+import { LiveDot } from "@/components/ui/live-dot"
 import { Switch } from "@/components/ui/switch"
 import {
   castingRunAtom,
@@ -15,6 +16,7 @@ import {
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
+import { ProceedIcon, SkipIcon, UploadIcon } from "@/lib/icons"
 import type { CastingRun } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
 
@@ -36,12 +38,9 @@ function SelfieSubmitContent({
   if (isLoading) {
     return (
       <>
-        <span className="font-dot tracking-wider uppercase">Casting…</span>
-        <InputNode.SubmitIconBubble tone="pulse">
-          <span
-            aria-label="Casting in progress"
-            className="size-2 animate-pulse rounded-full bg-signal"
-          />
+        <span className="type-label">Casting…</span>
+        <InputNode.SubmitIconBubble>
+          <LiveDot label="Casting in progress" />
         </InputNode.SubmitIconBubble>
       </>
     )
@@ -52,7 +51,7 @@ function SelfieSubmitContent({
       <>
         <span>{hasDirectCastRun ? "Regenerate sheet" : "Generate sheet"}</span>
         <InputNode.SubmitIconBubble>
-          <ArrowUpRight aria-hidden="true" className="size-3.5" weight="bold" />
+          <ProceedIcon aria-hidden="true" />
         </InputNode.SubmitIconBubble>
       </>
     )
@@ -62,7 +61,7 @@ function SelfieSubmitContent({
     <>
       <span>{castingRun ? "Recast" : "Generate cast"}</span>
       <InputNode.SubmitIconBubble>
-        <ArrowUpRight aria-hidden="true" className="size-3.5" weight="bold" />
+        <ProceedIcon aria-hidden="true" />
       </InputNode.SubmitIconBubble>
     </>
   )
@@ -146,13 +145,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
         ) : (
           <InputNode.DropzoneEmpty
             disabled={isLoading}
-            icon={
-              <UploadSimple
-                aria-hidden="true"
-                className="size-5"
-                weight="bold"
-              />
-            }
+            icon={<UploadIcon aria-hidden="true" className="size-5" />}
             onClick={() => fileInputRef.current?.click()}
             title="Drop reference portrait"
           />
@@ -162,9 +155,9 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
       {/* Skip Casting Switch + Notes/Explainer + Submit Button */}
       <div className="space-y-2.5">
         {/* Skip-casting mode toggle */}
-        <div className="flex h-9 items-center justify-between gap-2 rounded-2xl bg-secondary px-3.5">
+        <div className="flex h-9 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <FastForward aria-hidden="true" className="size-3.5" />
+            <SkipIcon aria-hidden="true" className="size-3.5" />
             <span>Skip casting</span>
           </span>
           <Switch
@@ -179,9 +172,9 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
           <label className="sr-only" htmlFor="canvas-steering-notes">
             Style or era direction (optional)
           </label>
-          <input
+          <Input
             className={cn(
-              "nowheel h-10 w-full rounded-2xl bg-secondary px-3.5 text-xs font-medium text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50",
+              "nowheel",
               isDirectCastMode && "line-through placeholder:line-through"
             )}
             disabled={isLoading || isDirectCastMode}

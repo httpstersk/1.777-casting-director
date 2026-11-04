@@ -1,20 +1,17 @@
 "use client"
 
-import {
-  ArrowRightIcon,
-  ArrowsCounterClockwise,
-  Plus,
-} from "@phosphor-icons/react"
 import { useAtomValue } from "jotai"
-import { Fragment, memo } from "react"
+import { memo } from "react"
 
 import {
   type PipelineCounts,
   usePipelineCounts,
 } from "@/components/canvas/use-pipeline-counts"
+import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { type CanvasStepId, canvasFocusRequestAtom } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
+import { AddIcon, ResetIcon } from "@/lib/icons"
 import { DIRECTOR_VIDEO_COUNT } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -138,7 +135,7 @@ export interface CanvasTopBarProps {
 /**
  * Floating single-row studio HUD bar over the React Flow canvas.
  * Provides sidebar toggle, active thread title, 8 step navigation pills,
- * and quick thread actions.
+ * and quick thread actions. The active step is the only signal-yellow element.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
   activeThreadTitle,
@@ -153,9 +150,9 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   return (
     <header className="pointer-events-none absolute top-4 right-4 left-4 z-20 flex flex-wrap items-center justify-between gap-2">
       {/* Left Cluster: Sidebar Trigger + Thread Title */}
-      <div className="studio-flat-bar pointer-events-auto flex items-center gap-0.5 rounded-full p-0.5">
-        <SidebarTrigger className="size-7 rounded-full bg-secondary/50 text-foreground transition-colors hover:bg-secondary/80" />
-        <span className="h-7 max-w-[180px] truncate rounded-full bg-secondary/50 px-2.5 text-xs leading-7 font-semibold tracking-tight text-foreground sm:max-w-[240px]">
+      <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-card p-1">
+        <SidebarTrigger />
+        <span className="max-w-[180px] truncate pr-3 pl-1 text-xs font-semibold tracking-tight text-foreground sm:max-w-[240px]">
           {activeThreadTitle}
         </span>
       </div>
@@ -163,70 +160,58 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       {/* Center Cluster: 8 Step Navigation Pills (1-8 hotkeys) */}
       <nav
         aria-label="Canvas pipeline step groups"
-        className="studio-flat-bar pointer-events-auto flex items-center gap-0.5 rounded-full p-0.5"
+        className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-card p-1"
       >
-        {STEP_GROUP_SPECS.map((spec, index) => {
+        {STEP_GROUP_SPECS.map((spec) => {
           const { badge } = resolveTopBarStepStatus(spec.stepId, counts)
           const isActive = activeStepId === spec.stepId
 
           return (
-            <Fragment key={spec.stepId}>
-              {index > 0 && (
-                <ArrowRightIcon
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 text-muted-foreground/60"
-                />
+            <Button
+              aria-current={isActive ? "step" : undefined}
+              className="px-2.5"
+              key={spec.stepId}
+              onClick={() => onFocusStep(spec.stepId)}
+              size="sm"
+              title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
+              variant={isActive ? "signal" : "ghost"}
+            >
+              <span>{spec.title}</span>
+              {badge && (
+                <span
+                  className={cn(
+                    "type-label",
+                    isActive ? "text-signal-foreground/60" : "text-muted-foreground"
+                  )}
+                >
+                  {badge}
+                </span>
               )}
-              <button
-                aria-current={isActive ? "step" : undefined}
-                className={cn(
-                  "flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold tracking-tight transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
-                  isActive
-                    ? "bg-yellow-300 text-black"
-                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
-                )}
-                onClick={() => onFocusStep(spec.stepId)}
-                title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
-                type="button"
-              >
-                <span>{spec.title}</span>
-                {badge && (
-                  <span
-                    className={cn(
-                      "font-dot text-[11px] tracking-wider tabular-nums",
-                      isActive ? "text-black/60" : "text-muted-foreground"
-                    )}
-                  >
-                    {badge}
-                  </span>
-                )}
-              </button>
-            </Fragment>
+            </Button>
           )
         })}
       </nav>
 
-      {/* Right Cluster: Bold Flat Circular Controls */}
+      {/* Right Cluster: thread actions */}
       <div className="pointer-events-auto flex items-center gap-1.5">
-        <button
+        <Button
           aria-label="Reset current thread"
-          className="studio-flat-bar inline-flex size-10 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.96]"
           onClick={onReset}
+          size="icon-lg"
           title="Reset current thread"
-          type="button"
+          variant="raised"
         >
-          <ArrowsCounterClockwise aria-hidden="true" className="size-4" />
-        </button>
+          <ResetIcon aria-hidden="true" />
+        </Button>
 
-        <button
+        <Button
           aria-label="New thread"
-          className="inline-flex size-10 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96]"
           onClick={onCreateThread}
+          size="icon-lg"
           title="New thread"
-          type="button"
         >
-          <Plus aria-hidden="true" className="size-4" weight="bold" />
-        </button>
+          <AddIcon aria-hidden="true" />
+        </Button>
       </div>
     </header>
   )

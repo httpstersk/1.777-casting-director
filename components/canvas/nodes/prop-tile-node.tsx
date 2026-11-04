@@ -1,6 +1,5 @@
 "use client"
 
-import { ArrowsClockwise, Plus, Trash } from "@phosphor-icons/react"
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
@@ -20,6 +19,7 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
   burstRunAtom,
@@ -29,6 +29,7 @@ import {
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
 import type { PropTileNodeData } from "@/lib/canvas/build-graph"
+import { AddIcon, DeleteIcon, SwapIcon } from "@/lib/icons"
 import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -120,13 +121,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         />
 
         <div className="pointer-events-none absolute top-2.5 left-2.5">
-          <TileNode.Badge
-            className={
-              imageRefTag
-                ? "bg-foreground text-background"
-                : "bg-secondary text-muted-foreground"
-            }
-          >
+          <TileNode.Badge variant={imageRefTag ? "solid" : "quiet"}>
             {imageRefTag ?? "Excluded"}
           </TileNode.Badge>
         </div>
@@ -138,7 +133,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
             onClick={() => removePropSheet(propId)}
             title="Remove prop"
           >
-            <Trash aria-hidden="true" className="size-3.5" />
+            <DeleteIcon aria-hidden="true" />
           </TileNode.ActionButton>
           <TileNode.ActionButton
             aria-label={`Replace image for prop ${displayLabel}`}
@@ -146,7 +141,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
             onClick={() => fileInputRef.current?.click()}
             title="Replace image"
           >
-            <ArrowsClockwise aria-hidden="true" className="size-3.5" />
+            <SwapIcon aria-hidden="true" />
           </TileNode.ActionButton>
           <TileNode.InspectAction
             label={`Inspect prop sheet for ${displayLabel}`}
@@ -159,8 +154,8 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         <label className="sr-only" htmlFor={labelInputId}>
           Prop name
         </label>
-        <input
-          className="h-8 w-full rounded-full bg-secondary px-3 text-xs font-bold tracking-[-0.02em] text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        <Input
+          className="h-8"
           disabled={isLocked}
           id={labelInputId}
           maxLength={PROP_LABEL_MAX_LENGTH}
@@ -169,7 +164,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
           placeholder="Name this prop…"
           value={prop.label}
         />
-        <label className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
+        <label className="flex items-center justify-between gap-2 text-2xs font-medium text-muted-foreground">
           <span>Include in bursts</span>
           <Switch
             aria-label={`Include ${displayLabel} in bursts`}
@@ -224,7 +219,7 @@ export const PropAddNode = memo(function PropAddNode() {
       />
       <button
         className={cn(
-          "nodrag nopan studio-tile flex h-full w-full items-center justify-center gap-3.5 border-dashed p-5 text-center transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50",
+          "nodrag nopan studio-tile flex h-full w-full items-center justify-center gap-3.5 p-5 text-center transition-colors hover:bg-accent focus-ring disabled:cursor-not-allowed disabled:opacity-40",
           isEmpty ? "flex-col" : "flex-row text-left",
           isDragActive && "bg-accent"
         )}
@@ -240,21 +235,20 @@ export const PropAddNode = memo(function PropAddNode() {
       >
         <span
           className={cn(
-            "flex shrink-0 items-center justify-center rounded-full bg-foreground text-background",
+            "flex shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground",
             isEmpty ? "size-14" : "size-10"
           )}
         >
-          <Plus
+          <AddIcon
             aria-hidden="true"
             className={isEmpty ? "size-5" : "size-4"}
-            weight="bold"
           />
         </span>
         <span className="space-y-0.5">
-          <span className="block text-sm font-bold tracking-[-0.02em] text-foreground">
+          <span className="block text-sm font-semibold tracking-tight text-foreground">
             {isEmpty ? "Add prop sheets" : "Add more props"}
           </span>
-          <span className="block text-[11px] leading-relaxed text-muted-foreground">
+          <span className="block text-2xs leading-relaxed text-muted-foreground">
             {isEmpty
               ? `Drop one or more images, or click to browse. Optional, up to ${MAX_PROP_SHEETS}.`
               : `${remainingSlots} of ${MAX_PROP_SHEETS} slots left`}

@@ -1,6 +1,5 @@
 "use client"
 
-import { Plus } from "@phosphor-icons/react"
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
@@ -11,12 +10,15 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   directorIsAtCapAtom,
   getBurstSelectsAtom,
   getDirectorFrameOrderAtom,
 } from "@/lib/atoms"
 import type { FrameTileNodeData } from "@/lib/canvas/build-graph"
+import { AddIcon } from "@/lib/icons"
 import { MAX_DIRECTOR_FRAMES } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -50,8 +52,8 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
   return (
     <div
       className={cn(
-        "frame-tile-enter nodrag nopan studio-tile group relative h-full w-full overflow-hidden transition-shadow duration-150",
-        isDirectorSelected && "ring-2 ring-foreground"
+        "frame-tile-enter nodrag nopan studio-tile group relative h-full w-full overflow-hidden",
+        isDirectorSelected && "halo-selected"
       )}
       style={{
         "--enter-delay": `${frameIndex * FRAME_ENTER_STAGGER_MS}ms`,
@@ -78,19 +80,22 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
             src={frame.imageUrl}
             width={854}
           />
-          <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex h-5 items-center rounded-full bg-foreground/85 px-2 font-dot text-[10px] tracking-wider text-background tabular-nums">
+          <Badge
+            className="pointer-events-none absolute top-1.5 left-1.5"
+            variant="solid"
+          >
             {timestampLabel}
-          </span>
+          </Badge>
         </TileNode.Media>
         {isDetailVisible && (
-          <p className="line-clamp-2 px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground">
+          <p className="line-clamp-2 px-2.5 py-1.5 text-2xs leading-snug text-muted-foreground">
             {frame.caption}
           </p>
         )}
       </button>
 
       {isDetailVisible && (
-        <button
+        <Button
           aria-label={
             isDirectorSelected
               ? `Remove ${title} from Director stills`
@@ -98,13 +103,14 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
           }
           aria-pressed={isDirectorSelected}
           className={cn(
-            "absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-full font-dot text-[10px] tabular-nums transition-[background-color,opacity,transform] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.92] disabled:cursor-not-allowed disabled:opacity-40",
-            isDirectorSelected
-              ? "bg-foreground text-background"
-              : "studio-flat-bar text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40"
+            "absolute top-1.5 right-1.5 transition-[opacity,background-color,color,scale]",
+            !isDirectorSelected &&
+              "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40"
           )}
           disabled={isToggleDisabled}
           onClick={() => toggleDirectorFrame(frame.imageUrl)}
+          size="icon-xs"
+          variant={isDirectorSelected ? "default" : "raised"}
           title={
             isToggleDisabled
               ? `Director stills are full (${MAX_DIRECTOR_FRAMES} max)`
@@ -112,14 +118,15 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
                 ? "Remove from Director (08)"
                 : "Add to Director (08)"
           }
-          type="button"
         >
           {isDirectorSelected ? (
-            <span aria-hidden="true">{directorOrder + 1}</span>
+            <span aria-hidden="true" className="type-label">
+              {directorOrder + 1}
+            </span>
           ) : (
-            <Plus aria-hidden="true" className="size-3" weight="bold" />
+            <AddIcon aria-hidden="true" />
           )}
-        </button>
+        </Button>
       )}
     </div>
   )

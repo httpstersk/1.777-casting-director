@@ -11,6 +11,7 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { Button } from "@/components/ui/button"
 import { directorRunAtom, getDirectorItemAtom } from "@/lib/atoms"
 import type { DirectorTileNodeData } from "@/lib/canvas/build-graph"
 import {
@@ -178,7 +179,7 @@ function DirectorTileReadyBody({
         />
 
         <div className="pointer-events-none absolute top-2.5 left-2.5">
-          <TileNode.Badge className="bg-foreground text-background">
+          <TileNode.Badge variant="solid">
             <span>{code}</span>
             <span className="opacity-45">·</span>
             <span>{DIRECTOR_VIDEO_RESOLUTION}</span>
@@ -207,19 +208,20 @@ function DirectorTileReadyBody({
           </div>
 
           {isDetailVisible && video.prompt && (
-            <button
-              className="nodrag nopan inline-flex h-6 shrink-0 items-center rounded-full bg-card px-2.5 font-dot text-[10px] tracking-wider text-foreground uppercase transition-colors hover:bg-accent"
+            <Button
+              className="nodrag nopan"
               onClick={onInspect}
+              size="xs"
               title="View prompt"
-              type="button"
+              variant="raised"
             >
-              Prompt
-            </button>
+              <span className="type-label">Prompt</span>
+            </Button>
           )}
         </div>
 
         {isDetailVisible && video.stageArchitecture && (
-          <p className="mt-2 line-clamp-[12] text-[11px] leading-relaxed whitespace-pre-line text-muted-foreground">
+          <p className="mt-2 line-clamp-[12] text-2xs leading-relaxed whitespace-pre-line text-muted-foreground">
             {video.stageArchitecture}
           </p>
         )}

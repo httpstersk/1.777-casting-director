@@ -1,6 +1,5 @@
 "use client"
 
-import { ArrowCounterClockwise, ArrowsOutSimple } from "@phosphor-icons/react"
 import { Handle, Position } from "@xyflow/react"
 import {
   type ComponentPropsWithoutRef,
@@ -15,6 +14,10 @@ import {
   GeneratingPlaceholder,
   type GeneratingPlaceholderProps,
 } from "@/components/canvas/media/generating-placeholder"
+import { Badge, type BadgeProps } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { LiveDot } from "@/components/ui/live-dot"
+import { ExpandIcon, RegenerateIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 
 /** Shared render state passed from {@link TileNodeRoot} to its parts via context. */
@@ -41,7 +44,7 @@ export interface TileNodeActionButtonProps extends Omit<
 > {
   /** Click handler; the button already stops event propagation to the tile beneath it. */
   onClick: (event: MouseEvent<HTMLButtonElement>) => void
-  /** `"solid"` (filled, high-emphasis) or `"flat"` (bordered, default). */
+  /** `"solid"` (filled, high-emphasis) or `"flat"` (raised surface, default). */
   variant?: "flat" | "solid"
 }
 
@@ -57,19 +60,14 @@ function TileNodeActionButton({
   ...props
 }: TileNodeActionButtonProps) {
   return (
-    <button
-      className={cn(
-        "inline-flex size-7 items-center justify-center rounded-full transition-[background-color,opacity,transform] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.95] disabled:opacity-50",
-        variant === "solid"
-          ? "bg-foreground text-background hover:opacity-85"
-          : "studio-flat-bar text-foreground hover:bg-secondary",
-        className
-      )}
+    <Button
+      className={className}
       onClick={(event) => {
         event.stopPropagation()
         onClick(event)
       }}
-      type="button"
+      size="icon-sm"
+      variant={variant === "solid" ? "default" : "raised"}
       {...props}
     />
   )
@@ -100,19 +98,16 @@ function TileNodeActions({ children }: TileNodeActionsProps) {
 export interface TileNodeBadgeProps {
   children: ReactNode
   className?: string
+  /** `"flat"` (default) rests on the tile; `"solid"` marks a selected or primary tile. */
+  variant?: BadgeProps["variant"]
 }
 
 /** Top-left pill badge (slot number, `@Image` reference tag, or burst ID). */
-function TileNodeBadge({ children, className }: TileNodeBadgeProps) {
+function TileNodeBadge({ children, className, variant }: TileNodeBadgeProps) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-full px-2.5 font-dot text-[11px] tracking-wider uppercase tabular-nums",
-        className
-      )}
-    >
+    <Badge className={className} variant={variant}>
       {children}
-    </span>
+    </Badge>
   )
 }
 
@@ -175,7 +170,7 @@ function TileNodeInspectAction({ label, onClick }: TileNodeInspectActionProps) {
       title="Expand"
       variant="solid"
     >
-      <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
+      <ExpandIcon aria-hidden="true" />
     </TileNodeActionButton>
   )
 }
@@ -266,7 +261,7 @@ function TileNodeRegenerateAction({
       onClick={onClick}
       title="Regenerate"
     >
-      <ArrowCounterClockwise aria-hidden="true" className="size-3.5" />
+      <RegenerateIcon aria-hidden="true" />
     </TileNodeActionButton>
   )
 }
@@ -314,15 +309,17 @@ export interface TileNodeStatusDotProps {
 /** Small colored status dot (e.g. character-sheet progress) with a visually hidden label. */
 function TileNodeStatusDot({ label, tone }: TileNodeStatusDotProps) {
   return (
-    <span className="studio-flat-bar inline-flex size-6 items-center justify-center rounded-full">
-      <span
-        className={cn(
-          "size-2 rounded-full",
-          tone === "ready" && "bg-foreground",
-          tone === "error" && "bg-destructive",
-          tone === "pending" && "animate-pulse bg-signal"
-        )}
-      />
+    <span className="inline-flex size-6 items-center justify-center rounded-full bg-card">
+      {tone === "pending" ? (
+        <LiveDot />
+      ) : (
+        <span
+          className={cn(
+            "size-2 rounded-full",
+            tone === "ready" ? "bg-foreground" : "bg-destructive"
+          )}
+        />
+      )}
       <span className="sr-only">{label}</span>
     </span>
   )
@@ -338,7 +335,7 @@ function TileNodeSubtitle({ children }: TileNodeSubtitleProps) {
   const { isDetailVisible } = useTileNodeContext()
   if (!isDetailVisible) return null
   return (
-    <p className="truncate text-[11px] text-muted-foreground">{children}</p>
+    <p className="truncate text-2xs text-muted-foreground">{children}</p>
   )
 }
 
@@ -350,7 +347,7 @@ export interface TileNodeTitleProps {
 /** Primary footer line (the tile's label). */
 function TileNodeTitle({ children }: TileNodeTitleProps) {
   return (
-    <p className="truncate text-xs font-bold tracking-[-0.02em] text-foreground">
+    <p className="truncate text-xs font-semibold tracking-tight text-foreground">
       {children}
     </p>
   )
@@ -367,7 +364,7 @@ function TileNodeTitle({ children }: TileNodeTitleProps) {
  * <TileNode.Root isDetailVisible={isDetailVisible} onDoubleClick={handleInspect}>
  *   <TileNode.Media aspectClassName="aspect-[3/4]">
  *     <ProgressiveImage ... />
- *     <TileNode.Badge className="bg-foreground text-background">01</TileNode.Badge>
+ *     <TileNode.Badge variant="solid">01</TileNode.Badge>
  *     <TileNode.Actions>
  *       <TileNode.RegenerateAction label="Regenerate Portrait 01" onClick={retry} />
  *       <TileNode.InspectAction label="Inspect Portrait 01" onClick={inspect} />
