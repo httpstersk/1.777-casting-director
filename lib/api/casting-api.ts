@@ -6,6 +6,7 @@ import type {
 } from "@/lib/pipeline/events"
 import type {
   BurstCharacterSheetRef,
+  BurstFrameSet,
   BurstPropSheetRef,
   BurstVideoInputItem,
   BurstVideoResultItem,
@@ -65,6 +66,18 @@ export interface RegenerateBurstVideoInput {
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+}
+
+/** Request payload for picking a burst clip's selects (`POST /api/burst-frames`). */
+export interface SelectBurstFramesInput {
+  /** Burst specification the clip was generated from. */
+  burst: BurstVideoInputItem
+  /** Character sheets used to judge whether frames are on-model. */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Local `/generated/...` path of the burst MP4. */
+  videoUrl: string
 }
 
 /** Request payload for persisting uploaded reference media (`POST /api/media`). */
@@ -257,6 +270,21 @@ export function regenerateBurstVideo(
     "/api/burst-videos",
     payload,
     "Burst video regeneration failed",
+    signal
+  )
+}
+
+/**
+ * Calls `POST /api/burst-frames` to run the Frame Selects Editor on one burst clip.
+ */
+export function selectBurstFrames(
+  payload: SelectBurstFramesInput,
+  signal?: AbortSignal
+): Promise<BurstFrameSet> {
+  return postJson<SelectBurstFramesInput, BurstFrameSet>(
+    "/api/burst-frames",
+    payload,
+    "Frame selection failed",
     signal
   )
 }

@@ -227,6 +227,27 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   }
 }
 
+function sanitizeRestoredSelects(
+  selects: BurstRun["selects"]
+): BurstRun["selects"] {
+  if (!selects) return undefined
+
+  const restored: NonNullable<BurstRun["selects"]> = {}
+  for (const set of Object.values(selects)) {
+    if (!set) continue
+    restored[set.burstId] =
+      set.status === "generating"
+        ? {
+            ...set,
+            error: "Frame selection interrupted before completion.",
+            frames: [],
+            status: "error",
+          }
+        : { ...set, frames: set.frames ?? [] }
+  }
+  return restored
+}
+
 /**
  * Migrates a v1 or v2 IndexedDB thread record into a clean v2 `CastingThread`,
  * converting any interrupted in-flight assets into recoverable `"error"` states.
@@ -282,6 +303,7 @@ export function migrateThreadRecord(
             ? "Burst shooting run was interrupted."
             : undefined,
       inputs: raw.burstRun.inputs,
+      selects: sanitizeRestoredSelects(raw.burstRun.selects),
       status: hasBursts ? "done" : "error",
     }
   } else if (raw.burstResult) {
@@ -348,6 +370,13 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     for (const burst of thread.burstRun.bursts) {
       if (burst.videoUrl?.startsWith("/generated/")) {
         urls.push(burst.videoUrl)
+      }
+    }
+    for (const set of Object.values(thread.burstRun.selects ?? {})) {
+      for (const frame of set?.frames ?? []) {
+        if (frame.imageUrl.startsWith("/generated/")) {
+          urls.push(frame.imageUrl)
+        }
       }
     }
   }
@@ -452,6 +481,21 @@ export function rebaseThreadMediaUrls(
             ...burst,
             videoUrl: rebase(burst.videoUrl),
           })),
+          selects: thread.burstRun.selects
+            ? Object.fromEntries(
+                Object.entries(thread.burstRun.selects).map(([id, set]) => [
+                  id,
+                  set && {
+                    ...set,
+                    frames: set.frames.map((frame) => ({
+                      ...frame,
+                      imageUrl: rebase(frame.imageUrl),
+                    })),
+                    sourceVideoUrl: rebase(set.sourceVideoUrl),
+                  },
+                ])
+              )
+            : undefined,
         }
       : null,
     castingRun: thread.castingRun

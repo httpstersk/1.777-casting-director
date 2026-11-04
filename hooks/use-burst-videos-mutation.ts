@@ -6,6 +6,7 @@ import { useCallback, useRef } from "react"
 import {
   persistUploadedMedia,
   regenerateBurstVideo,
+  selectBurstFrames,
   streamBurstVideos,
 } from "@/lib/api"
 import {
@@ -17,13 +18,18 @@ import {
   sceneStillFileNameAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
+import { FRAME_SELECTS_CONCURRENCY } from "@/lib/pipeline/constants"
 import type {
+  BurstCharacterSheetRef,
+  BurstFrameSet,
   BurstId,
+  BurstRun,
+  BurstVideoResultItem,
   CharacterSheetResult,
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
-import { readFileAsDataUri } from "@/lib/utils"
+import { createConcurrencyLimiter, readFileAsDataUri } from "@/lib/utils"
 
 /** Options passed to {@link useBurstVideosMutation}. */
 export interface UseBurstVideosMutationOptions {
@@ -56,6 +62,81 @@ export function useBurstVideosMutation({
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const abortControllerRef = useRef<AbortController | null>(null)
+  const runSelectsRef = useRef(
+    createConcurrencyLimiter(FRAME_SELECTS_CONCURRENCY)
+  )
+
+  /**
+   * Runs the Frame Selects Editor (`POST /api/burst-frames`) on a ready burst
+   * clip and writes up to 6 selects into `burstRun.selects`. Results are dropped
+   * if the burst's `videoUrl` changed while the request was in flight.
+   */
+  const pickBurstFrames = useCallback(
+    async (
+      burst: BurstVideoResultItem,
+      characterSheets: readonly BurstCharacterSheetRef[]
+    ): Promise<void> => {
+      const { burstId, videoUrl } = burst
+      if (burst.status !== "ready" || !videoUrl) return
+
+      setBurstRun((prev) => {
+        if (!prev) return prev
+        const current = prev.bursts.find((item) => item.burstId === burstId)
+        if (current?.videoUrl !== videoUrl) return prev
+        return withBurstSelects(prev, {
+          burstId,
+          frames: [],
+          sourceVideoUrl: videoUrl,
+          status: "generating",
+        })
+      })
+
+      let result: BurstFrameSet
+      try {
+        result = await runSelectsRef.current(() =>
+          selectBurstFrames({
+            burst: {
+              burstId,
+              grammar: burst.grammar,
+              prompt: burst.prompt,
+              title: burst.title,
+            },
+            characterSheets,
+            threadId: activeThreadId,
+            videoUrl,
+          })
+        )
+      } catch (error) {
+        result = {
+          burstId,
+          error:
+            error instanceof Error ? error.message : "Frame selection failed.",
+          frames: [],
+          sourceVideoUrl: videoUrl,
+          status: "error",
+        }
+      }
+
+      setBurstRun((prev) => {
+        if (!prev) return prev
+        const current = prev.bursts.find((item) => item.burstId === burstId)
+        if (current?.videoUrl !== videoUrl) return prev
+        return withBurstSelects(prev, result)
+      })
+    },
+    [activeThreadId, setBurstRun]
+  )
+
+  /** Re-runs the Frame Selects Editor for a single ready burst clip. */
+  const retryBurstFrames = useCallback(
+    async (burstId: BurstId): Promise<void> => {
+      const target = burstRun?.bursts.find((item) => item.burstId === burstId)
+      if (!target) return
+      if (burstRun?.selects?.[burstId]?.status === "generating") return
+      await pickBurstFrames(target, burstRun?.inputs?.characterSheets ?? [])
+    },
+    [burstRun, pickBurstFrames]
+  )
 
   const resetBurstMutation = useCallback(() => {
     abortControllerRef.current?.abort()
@@ -212,6 +293,7 @@ export function useBurstVideosMutation({
                 ),
               }
             })
+            void pickBurstFrames(event.burst, characterSheets)
             return
           }
 
@@ -251,6 +333,7 @@ export function useBurstVideosMutation({
     activeThreadId,
     ensureAllSelectedSheetsReady,
     isBurstLoading,
+    pickBurstFrames,
     propSheets,
     requestCanvasFocus,
     sceneBrief,
@@ -278,7 +361,7 @@ export function useBurstVideosMutation({
       setBurstRun((prev) => {
         if (!prev) return prev
         return {
-          ...prev,
+          ...withoutBurstSelects(prev, burstId),
           bursts: prev.bursts.map((item) =>
             item.burstId === burstId
               ? {
@@ -315,6 +398,7 @@ export function useBurstVideosMutation({
             ),
           }
         })
+        void pickBurstFrames(refreshed, resolvedSheets)
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "Burst regeneration failed."
@@ -332,7 +416,7 @@ export function useBurstVideosMutation({
         })
       }
     },
-    [activeThreadId, burstRun, sceneStillImage, setBurstRun]
+    [activeThreadId, burstRun, pickBurstFrames, sceneStillImage, setBurstRun]
   )
 
   return {
@@ -342,6 +426,7 @@ export function useBurstVideosMutation({
     handleSceneStillUpload,
     isBurstLoading,
     resetBurstMutation,
+    retryBurstFrames,
     retryBurstVideo,
     runBurstShooting,
     sceneBrief,
@@ -349,4 +434,18 @@ export function useBurstVideosMutation({
     sceneStillImage,
     setSceneBrief,
   }
+}
+
+function withBurstSelects(run: BurstRun, set: BurstFrameSet): BurstRun {
+  return {
+    ...run,
+    selects: { ...run.selects, [set.burstId]: set },
+  }
+}
+
+function withoutBurstSelects(run: BurstRun, burstId: BurstId): BurstRun {
+  if (!run.selects?.[burstId]) return run
+  const selects = { ...run.selects }
+  delete selects[burstId]
+  return { ...run, selects }
 }

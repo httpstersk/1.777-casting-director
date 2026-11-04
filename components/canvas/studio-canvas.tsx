@@ -13,6 +13,7 @@ import { useTheme } from "next-themes"
 import { memo, useEffect, useMemo, useRef } from "react"
 
 import {
+  burstSelectCountsAtom,
   type CanvasStepId,
   canvasFocusRequestAtom,
   directCastModeAtom,
@@ -46,6 +47,7 @@ function StudioCanvasInner() {
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const isDirectCast = useAtomValue(directCastModeAtom)
   const propSheetIds = useAtomValue(propSheetIdsAtom)
+  const burstSelectCounts = useAtomValue(burstSelectCountsAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -64,8 +66,13 @@ function StudioCanvasInner() {
   // Build deterministic nodes & edges only when structural selection changes.
   const { edges, nodes } = useMemo(
     () =>
-      buildCanvasGraph({ isDirectCast, propSheetIds, selectedVariantNumbers }),
-    [isDirectCast, propSheetIds, selectedVariantNumbers]
+      buildCanvasGraph({
+        burstSelectCounts,
+        isDirectCast,
+        propSheetIds,
+        selectedVariantNumbers,
+      }),
+    [burstSelectCounts, isDirectCast, propSheetIds, selectedVariantNumbers]
   )
 
   // Glide camera when a step focus request arrives.
@@ -94,7 +101,7 @@ function StudioCanvasInner() {
     return () => window.cancelAnimationFrame(rafId)
   }, [fitBounds, focusRequest])
 
-  // Keyboard shortcuts: 1-6 focus steps 01-06, F fits entire pipeline.
+  // Keyboard shortcuts: 1-7 focus steps 01-07, F fits entire pipeline.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat) return
@@ -163,8 +170,8 @@ function StudioCanvasInner() {
 }
 
 /**
- * Full-bleed React Flow pipeline canvas hosting all 6 step groups (`01 · Reference`
- * through `06 · Bursts`) with trackpad-native pan/zoom and smooth step focus.
+ * Full-bleed React Flow pipeline canvas hosting all 7 step groups (`01 · Reference`
+ * through `07 · Selects`) with trackpad-native pan/zoom and smooth step focus.
  */
 export const StudioCanvas = memo(function StudioCanvas() {
   return (

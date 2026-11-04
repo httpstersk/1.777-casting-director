@@ -2,11 +2,13 @@ import type { EdgeTypes, NodeTypes } from "@xyflow/react"
 
 import { PipelineEdge } from "@/components/canvas/edges/pipeline-edge"
 import { BurstTileNode } from "@/components/canvas/nodes/burst-tile-node"
+import { FrameTileNode } from "@/components/canvas/nodes/frame-tile-node"
 import {
   PropAddNode,
   PropTileNode,
 } from "@/components/canvas/nodes/prop-tile-node"
 import { SceneInputNode } from "@/components/canvas/nodes/scene-input-node"
+import { SelectRowNode } from "@/components/canvas/nodes/select-row-node"
 import { SelfieInputNode } from "@/components/canvas/nodes/selfie-input-node"
 import {
   SheetsEmptyNode,
@@ -21,9 +23,11 @@ import { VariantTileNode } from "@/components/canvas/nodes/variant-tile-node"
  */
 export const CANVAS_NODE_TYPES: NodeTypes = {
   burstTile: BurstTileNode,
+  frameTile: FrameTileNode,
   propAdd: PropAddNode,
   propTile: PropTileNode,
   sceneInput: SceneInputNode,
+  selectRow: SelectRowNode,
   selfieInput: SelfieInputNode,
   sheetTile: SheetTileNode,
   sheetsEmpty: SheetsEmptyNode,

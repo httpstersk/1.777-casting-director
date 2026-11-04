@@ -39,6 +39,30 @@ export interface BurstVideoResultItem extends BurstVideoInputItem {
   videoUrl?: string
 }
 
+/** A single still selected from a burst clip by the Frame Selects Editor. */
+export interface BurstFrameSelect {
+  /** Short slate line describing the shot. */
+  caption: string
+  /** Public `/generated/...` URL of the persisted JPEG still. */
+  imageUrl: string
+  /** Approximate source timestamp in seconds within the 5-second clip. */
+  timestampSeconds: number
+}
+
+/** Frame Selects Editor result (or in-flight state) for one burst clip. */
+export interface BurstFrameSet {
+  /** Burst letter (`A` through `F`). */
+  burstId: BurstId
+  /** Error message if selection failed. */
+  error?: string
+  /** Ordered selects (at most 6), chronological. */
+  frames: BurstFrameSelect[]
+  /** Burst `videoUrl` the frames were pulled from; guards against stale results. */
+  sourceVideoUrl: string
+  /** Lifecycle status of this selection pass. */
+  status: AssetStatus
+}
+
 /** Complete output returned by the Burst Shooting Director agent. */
 export interface BurstVideosBatchOutput {
   /** Ordered array of six 5-second burst video results (`A` through `F`). */
@@ -99,6 +123,8 @@ export interface BurstRun {
   inputs?: BurstRunInputs
   /** Latest human-readable progress message from the server. */
   message?: string
+  /** Frame Selects Editor results keyed by burst letter. */
+  selects?: Partial<Record<BurstId, BurstFrameSet>>
   /** Epoch milliseconds when this run started. */
   startedAt?: number
   /** Run lifecycle status. */

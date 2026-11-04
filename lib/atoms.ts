@@ -3,6 +3,7 @@ import { selectAtom } from "jotai/utils"
 
 import { BURST_DEFINITIONS, FACE_VARIANT_COUNT } from "@/lib/pipeline/constants"
 import type {
+  BurstFrameSet,
   BurstId,
   BurstRun,
   BurstVideoResultItem,
@@ -16,7 +17,7 @@ import type { CastingThread } from "@/lib/storage"
 
 /** Identifier for the six pipeline step groups on the React Flow canvas. */
 export type CanvasStepId =
-  "bursts" | "casting" | "props" | "reference" | "scene" | "sheets"
+  "bursts" | "casting" | "props" | "reference" | "scene" | "selects" | "sheets"
 
 /** Summary metrics for background GPT Image 2.5 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -65,6 +66,22 @@ export const activeThreadIdAtom = atom<string>("default-thread")
 
 /** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst F`). */
 export const burstRunAtom = atom<BurstRun | null>(null)
+
+/**
+ * Per-burst frame counts in the `07 · Selects` group (`A`..`F`).
+ * Only changes when a row gains or loses frames, so status updates never rebuild the graph.
+ */
+export const burstSelectCountsAtom = selectAtom(
+  burstRunAtom,
+  (run): Record<BurstId, number> =>
+    Object.fromEntries(
+      BURST_DEFINITIONS.map((def) => [
+        def.burstId,
+        run?.selects?.[def.burstId]?.frames.length ?? 0,
+      ])
+    ) as Record<BurstId, number>,
+  (a, b) => BURST_DEFINITIONS.every((def) => a[def.burstId] === b[def.burstId])
+)
 
 /** Progressive state of the Face Variation Casting Director run (10 variants). */
 export const castingRunAtom = atom<CastingRun | null>(null)
@@ -157,6 +174,7 @@ const sheetStateEntryAtoms = new Map<
   Atom<CharacterSheetStateEntry | undefined>
 >()
 const burstItemAtoms = new Map<BurstId, Atom<BurstVideoResultItem | null>>()
+const burstSelectsAtoms = new Map<BurstId, Atom<BurstFrameSet | null>>()
 
 for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
   variantItemAtoms.set(
@@ -185,6 +203,11 @@ for (const def of BURST_DEFINITIONS) {
       burstRunAtom,
       (run) => run?.bursts.find((item) => item.burstId === def.burstId) ?? null
     )
+  )
+
+  burstSelectsAtoms.set(
+    def.burstId,
+    selectAtom(burstRunAtom, (run) => run?.selects?.[def.burstId] ?? null)
   )
 }
 
@@ -227,4 +250,11 @@ export function getBurstItemAtom(
   burstId: BurstId
 ): Atom<BurstVideoResultItem | null> {
   return burstItemAtoms.get(burstId) ?? burstItemAtoms.get("A")!
+}
+
+/** Returns a stable atom selecting a single burst's Frame Selects Editor result (`A..F`). */
+export function getBurstSelectsAtom(
+  burstId: BurstId
+): Atom<BurstFrameSet | null> {
+  return burstSelectsAtoms.get(burstId) ?? burstSelectsAtoms.get("A")!
 }

@@ -14,6 +14,7 @@ const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
 /** Supported local filesystem subdirectories under `public/generated/`. */
 export type GeneratedMediaCategory =
   | "bursts"
+  | "selects"
   | "sheets"
   | "uploads"
   | "variants"
@@ -21,6 +22,7 @@ export type GeneratedMediaCategory =
   | "02-variants"
   | "03-sheets"
   | "04-bursts"
+  | "05-selects"
 
 /** Supported binary file extensions for local media persistence. */
 export type GeneratedMediaExtension = "jpg" | "mp4" | "png" | "webp"
@@ -29,6 +31,7 @@ export type GeneratedMediaExtension = "jpg" | "mp4" | "png" | "webp"
 export const CATEGORY_SUBDIRECTORY_MAP: Record<string, string> = {
   bursts: "04-bursts",
   casting: "02-variants",
+  selects: "05-selects",
   sheets: "03-sheets",
   uploads: "01-uploads",
   variants: "02-variants",
@@ -77,7 +80,11 @@ export interface PersistGeneratedMediaOptions {
   threadId?: string
 }
 
-function resolveSafeGeneratedFilePath(publicUrl: string): string {
+/**
+ * Resolves a public `/generated/...` URL to its absolute path on disk,
+ * rejecting path traversal outside `public/generated/`.
+ */
+export function resolveSafeGeneratedFilePath(publicUrl: string): string {
   if (!publicUrl.startsWith("/generated/")) {
     throw new Error(`Unsupported media reference path: ${publicUrl}`)
   }

@@ -82,6 +82,13 @@ export const PipelineEdge = memo(function PipelineEdge({
     isUnlocked = Boolean(
       (selectedVariantNumbers.length > 0 && sceneStillImage) || burstRun
     )
+  } else if (toStep === "selects") {
+    isAnimated = Object.values(burstRun?.selects ?? {}).some(
+      (set) => set?.status === "generating"
+    )
+    isUnlocked = Boolean(
+      burstRun?.bursts.some((b) => b.status === "ready" && b.videoUrl)
+    )
   }
 
   if (!isUnlocked && !isAnimated) {
@@ -152,5 +159,6 @@ const EDGE_HUE_BY_STEP: Record<CanvasStepId, string> = {
   props: "var(--edge-props)",
   reference: "var(--edge-reference)",
   scene: "var(--edge-scene)",
+  selects: "var(--edge-selects)",
   sheets: "var(--edge-sheets)",
 }

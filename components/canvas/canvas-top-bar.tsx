@@ -44,7 +44,7 @@ export interface CanvasTopBarProps {
 
 /**
  * Floating single-row studio HUD bar over the React Flow canvas.
- * Provides sidebar toggle, active thread title, 6 step navigation pills,
+ * Provides sidebar toggle, active thread title, 7 step navigation pills,
  * and quick thread actions.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
@@ -142,6 +142,19 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         isCompleted: includedPropCount > 0,
       }
     }
+    if (stepId === "selects") {
+      const selectSets = Object.values(burstRun?.selects ?? {})
+      const selectedFramesCount = selectSets.reduce(
+        (total, set) => total + (set?.frames.length ?? 0),
+        0
+      )
+      const isBusy = selectSets.some((set) => set?.status === "generating")
+      return {
+        badge: selectedFramesCount > 0 ? `${selectedFramesCount}` : undefined,
+        isBusy,
+        isCompleted: selectedFramesCount > 0 && !isBusy,
+      }
+    }
     const isBusy =
       burstRun?.status === "waiting" ||
       burstRun?.status === "directing" ||
@@ -164,7 +177,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         </span>
       </div>
 
-      {/* Center Cluster: 6 Step Navigation Pills (1-6 hotkeys) */}
+      {/* Center Cluster: 7 Step Navigation Pills (1-7 hotkeys) */}
       <nav
         aria-label="Canvas pipeline step groups"
         className="studio-flat-bar pointer-events-auto flex items-center gap-1 rounded-full p-1"

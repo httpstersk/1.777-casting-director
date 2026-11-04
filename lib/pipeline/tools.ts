@@ -28,18 +28,23 @@ import {
   FACE_VARIANT_MODEL_ID,
   FACE_VARIANT_RESOLUTION,
   formatCharacterLabel,
+  MAX_FRAME_SELECTS,
   MAX_VIDEO_DOWNLOAD_BYTES,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
 } from "./constants"
 import { falClient } from "./fal-client"
+import type { ExtractedFrame } from "./frame-extraction"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
 import { buildThreePanelCharacterSheetPrompt } from "./prompts"
 import {
   generateBurstVideosInputSchema,
   generateFaceVariantsInputSchema,
+  selectBurstFramesInputSchema,
 } from "./schemas"
 import type {
+  BurstFrameSelect,
+  BurstId,
   BurstVideoInputItem,
   BurstVideoResultItem,
   BurstVideosBatchOutput,
@@ -319,6 +324,70 @@ export function createGenerateBurstVideosTool(
       }
     },
     inputSchema: generateBurstVideosInputSchema,
+  })
+}
+
+/** Options for creating the `selectBurstFrames` agent tool. */
+export interface CreateSelectBurstFramesToolOptions {
+  /** Burst letter used for filename prefixes. */
+  burstId: BurstId
+  /** Ordered candidate frames extracted from the burst clip. */
+  candidates: readonly ExtractedFrame[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/**
+ * Creates the `selectBurstFrames` AI SDK tool for the Frame Selects Editor agent.
+ *
+ * Deduplicates and orders the chosen frame numbers, then persists each select
+ * as a JPEG under `public/generated/<threadId>/05-selects/`.
+ *
+ * @param options - Burst letter, extracted candidate frames, and optional threadId.
+ * @returns An AI SDK `tool` instance.
+ */
+export function createSelectBurstFramesTool(
+  options: CreateSelectBurstFramesToolOptions
+) {
+  const { burstId, candidates, threadId } = options
+
+  return tool({
+    description: `Submit between 1 and ${MAX_FRAME_SELECTS} selected stills for this burst by their 1-based candidate frame number. Call this tool exactly once.`,
+    execute: async ({ selects }): Promise<BurstFrameSelect[]> => {
+      const seenIndexes = new Set<number>()
+      const picks = selects
+        .map((select) => ({
+          candidate: candidates[select.frameNumber - 1],
+          caption: select.caption.trim(),
+        }))
+        .filter(
+          (pick): pick is { candidate: ExtractedFrame; caption: string } => {
+            if (!pick.candidate || seenIndexes.has(pick.candidate.frameIndex)) {
+              return false
+            }
+            seenIndexes.add(pick.candidate.frameIndex)
+            return true
+          }
+        )
+        .sort((a, b) => a.candidate.frameIndex - b.candidate.frameIndex)
+        .slice(0, MAX_FRAME_SELECTS)
+
+      return Promise.all(
+        picks.map(async ({ candidate, caption }) => ({
+          caption,
+          imageUrl: await persistGeneratedMedia({
+            bytes: candidate.bytes,
+            category: "05-selects",
+            extension: "jpg",
+            mediaType: "image/jpeg",
+            prefix: `select-${burstId.toLowerCase()}-${String(candidate.frameIndex + 1).padStart(2, "0")}`,
+            threadId,
+          }),
+          timestampSeconds: candidate.timestampSeconds,
+        }))
+      )
+    },
+    inputSchema: selectBurstFramesInputSchema,
   })
 }
 

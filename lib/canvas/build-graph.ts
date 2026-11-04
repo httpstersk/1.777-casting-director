@@ -4,6 +4,7 @@ import type { CanvasStepId } from "@/lib/atoms"
 import {
   BURST_DEFINITIONS,
   FACE_VARIANT_COUNT,
+  MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
 import type { BurstId } from "@/lib/pipeline/types"
@@ -13,7 +14,11 @@ import {
   BURST_TILE_WIDTH,
   computePropsGroupHeight,
   computeSheetsGroupHeight,
+  FRAME_TILE_HEIGHT,
+  FRAME_TILE_WIDTH,
   getBurstTilePosition,
+  getFrameTilePosition,
+  getSelectRowPosition,
   getPropTilePosition,
   getSheetTilePosition,
   getVariantTilePosition,
@@ -22,6 +27,8 @@ import {
   PROP_ADD_TILE_HEIGHT,
   PROP_TILE_HEIGHT,
   PROP_TILE_WIDTH,
+  SELECT_ROW_HEIGHT,
+  SELECT_ROW_WIDTH,
   SHEET_TILE_HEIGHT,
   SHEET_TILE_WIDTH,
   STEP_GROUP_SPECS,
@@ -63,6 +70,20 @@ export interface BurstTileNodeData extends Record<string, unknown> {
   defaultTitle: string
 }
 
+/** Data payload for a `selectRow` node (one per burst in `07 · Selects`). */
+export interface SelectRowNodeData extends Record<string, unknown> {
+  burstId: BurstId
+  defaultGrammar: string
+  defaultTitle: string
+  frameCount: number
+}
+
+/** Data payload for a `frameTile` node (a single selected still). */
+export interface FrameTileNodeData extends Record<string, unknown> {
+  burstId: BurstId
+  frameIndex: number
+}
+
 /** Data payload for a `pipelineEdge` connecting steps on the canvas. */
 export interface PipelineEdgeData extends Record<string, unknown> {
   fromStep: CanvasStepId
@@ -71,6 +92,8 @@ export interface PipelineEdgeData extends Record<string, unknown> {
 
 /** Structural inputs that determine the set of nodes and edges on the canvas. */
 export interface BuildCanvasGraphInput {
+  /** Number of selected frames per burst in the `07 · Selects` group. */
+  burstSelectCounts: Readonly<Record<BurstId, number>>
   /** True when the "Skip casting" switch is on — live UI state, not tied to a run. */
   isDirectCast: boolean
   /** Ordered IDs of the prop sheets in the `05 · Props` group. */
@@ -83,11 +106,12 @@ export interface BuildCanvasGraphInput {
  * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
  *
  * Performance invariant: depends ONLY on `selectedVariantNumbers`, `isDirectCast`,
- * and `propSheetIds` (structural state).
+ * `propSheetIds`, and `burstSelectCounts` (structural state).
  * Per-tile loading/ready/error updates flow directly through per-item Jotai atoms
  * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
  */
 export function buildCanvasGraph({
+  burstSelectCounts,
   isDirectCast,
   propSheetIds,
   selectedVariantNumbers,
@@ -289,7 +313,59 @@ export function buildCanvasGraph({
     })
   })
 
-  // 8. Pipeline edges between groups (and per selected variant -> sheet)
+  // 8. Step 07 · One selects row per burst, plus up to 6 frame tiles each
+  BURST_DEFINITIONS.forEach((def, burstIndex) => {
+    const frameCount = Math.min(
+      burstSelectCounts[def.burstId] ?? 0,
+      MAX_FRAME_SELECTS
+    )
+
+    nodes.push({
+      data: {
+        burstId: def.burstId,
+        defaultGrammar: def.grammar,
+        defaultTitle: def.title,
+        frameCount,
+      } satisfies SelectRowNodeData,
+      draggable: false,
+      extent: "parent",
+      id: `node-select-row-${def.burstId}`,
+      parentId: "group-selects",
+      position: getSelectRowPosition(burstIndex),
+      selectable: false,
+      style: {
+        height: SELECT_ROW_HEIGHT,
+        pointerEvents: "all",
+        width: SELECT_ROW_WIDTH,
+      },
+      type: "selectRow",
+      zIndex: 1,
+    })
+
+    for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
+      nodes.push({
+        data: {
+          burstId: def.burstId,
+          frameIndex,
+        } satisfies FrameTileNodeData,
+        draggable: false,
+        extent: "parent",
+        id: `node-select-${def.burstId}-${frameIndex}`,
+        parentId: "group-selects",
+        position: getFrameTilePosition(burstIndex, frameIndex),
+        selectable: false,
+        style: {
+          height: FRAME_TILE_HEIGHT,
+          pointerEvents: "all",
+          width: FRAME_TILE_WIDTH,
+        },
+        type: "frameTile",
+        zIndex: 2,
+      })
+    }
+  })
+
+  // 9. Pipeline edges between groups (and per selected variant -> sheet)
   edges.push({
     data: { fromStep: "reference", toStep: "casting" },
     id: "edge-reference-to-casting",
@@ -339,6 +415,14 @@ export function buildCanvasGraph({
     id: "edge-props-to-bursts",
     source: "group-props",
     target: "group-bursts",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "bursts", toStep: "selects" },
+    id: "edge-bursts-to-selects",
+    source: "group-bursts",
+    target: "group-selects",
     type: "pipelineEdge",
   })
 

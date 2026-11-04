@@ -1,11 +1,15 @@
 import type { Rect } from "@xyflow/react"
 
 import type { CanvasStepId } from "@/lib/atoms"
-import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
+import {
+  BURST_VIDEO_COUNT,
+  MAX_FRAME_SELECTS,
+  MAX_PROP_SHEETS,
+} from "@/lib/pipeline/constants"
 
-/** Metadata and geometry for each of the 6 pipeline step groups on the canvas. */
+/** Metadata and geometry for each of the 7 pipeline step groups on the canvas. */
 export interface StepGroupLayoutSpec {
-  /** Two-digit step badge (`"01"`–`"06"`). */
+  /** Two-digit step badge (`"01"`–`"07"`). */
   code: string
   /** Default height in canvas pixels. */
   defaultHeight: number
@@ -51,7 +55,26 @@ export const BURST_TILE_HEIGHT = 268
 export const BURST_GRID_GAP = 18
 export const BURST_GRID_COLS = 3
 
-/** Canonical ordered layout specifications for the 6 step groups. */
+export const FRAME_TILE_WIDTH = 208
+export const FRAME_TILE_HEIGHT = 156
+export const FRAME_TILE_GAP = 12
+export const SELECT_ROW_LABEL_WIDTH = 128
+export const SELECT_ROW_PADDING = 8
+export const SELECT_ROW_HEIGHT = FRAME_TILE_HEIGHT + SELECT_ROW_PADDING * 2
+export const SELECT_ROW_GAP = 12
+export const SELECT_ROW_WIDTH =
+  SELECT_ROW_LABEL_WIDTH +
+  MAX_FRAME_SELECTS * (FRAME_TILE_WIDTH + FRAME_TILE_GAP) +
+  SELECT_ROW_PADDING
+
+const SELECTS_GROUP_WIDTH = GROUP_PADDING_X * 2 + SELECT_ROW_WIDTH
+const SELECTS_GROUP_HEIGHT =
+  GROUP_HEADER_OFFSET_Y +
+  BURST_VIDEO_COUNT * SELECT_ROW_HEIGHT +
+  (BURST_VIDEO_COUNT - 1) * SELECT_ROW_GAP +
+  GROUP_PADDING_BOTTOM
+
+/** Canonical ordered layout specifications for the 7 step groups. */
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
   {
     code: "01",
@@ -117,6 +140,17 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     title: "Bursts",
     width: 1140,
     x: 3496,
+    y: GROUP_BASELINE_Y,
+  },
+  {
+    code: "07",
+    defaultHeight: SELECTS_GROUP_HEIGHT,
+    groupId: "group-selects",
+    modelLabel: `Up to ${MAX_FRAME_SELECTS} per burst`,
+    stepId: "selects",
+    title: "Selects",
+    width: SELECTS_GROUP_WIDTH,
+    x: 4756,
     y: GROUP_BASELINE_Y,
   },
 ] as const
@@ -229,6 +263,41 @@ export function getSheetTilePosition(castIndex: number): {
     x: GROUP_PADDING_X,
     y:
       GROUP_HEADER_OFFSET_Y + castIndex * (SHEET_TILE_HEIGHT + SHEET_STACK_GAP),
+  }
+}
+
+/**
+ * Computes the child position of a burst's selects row (`0..5`) relative to `group-selects`.
+ */
+export function getSelectRowPosition(burstIndex: number): {
+  x: number
+  y: number
+} {
+  return {
+    x: GROUP_PADDING_X,
+    y:
+      GROUP_HEADER_OFFSET_Y + burstIndex * (SELECT_ROW_HEIGHT + SELECT_ROW_GAP),
+  }
+}
+
+/**
+ * Computes the child position of a selected frame tile relative to `group-selects`,
+ * laid out left-to-right after the row's label column.
+ */
+export function getFrameTilePosition(
+  burstIndex: number,
+  frameIndex: number
+): {
+  x: number
+  y: number
+} {
+  const row = getSelectRowPosition(burstIndex)
+  return {
+    x:
+      row.x +
+      SELECT_ROW_LABEL_WIDTH +
+      frameIndex * (FRAME_TILE_WIDTH + FRAME_TILE_GAP),
+    y: row.y + SELECT_ROW_PADDING,
   }
 }
 

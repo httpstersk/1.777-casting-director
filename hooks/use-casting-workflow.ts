@@ -63,6 +63,7 @@ export function useCastingWorkflow() {
     renameThread: threadHistory.renameThread,
     replacePropSheet: propSheets.replacePropSheet,
     resetWorkflow: threadHistory.resetActiveThread,
+    retryBurstFrames: burstVideos.retryBurstFrames,
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,
     retryCharacterSheet: characterSheets.retryCharacterSheet,

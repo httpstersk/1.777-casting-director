@@ -30,6 +30,8 @@ export interface CanvasActionsContextValue {
   renamePropSheet: (id: string, label: string) => void
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
+  /** Re-runs the Frame Selects Editor for a single ready burst clip. */
+  retryBurstFrames: (burstId: BurstId) => Promise<void>
   /** Regenerates a single 5s Seedance burst video in place. */
   retryBurstVideo: (burstId: BurstId) => Promise<void>
   /** Regenerates a single 3:4 Nano Banana Pro portrait in place. */

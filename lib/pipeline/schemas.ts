@@ -3,6 +3,8 @@ import { z } from "zod"
 import {
   BURST_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
+  FRAME_CANDIDATE_COUNT,
+  MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "./constants"
 
@@ -200,6 +202,7 @@ export const burstVideosRequestSchema = z.object({
 /** Allowed media subfolder categories for generated and uploaded media. */
 export const GENERATED_MEDIA_CATEGORIES = [
   "bursts",
+  "selects",
   "sheets",
   "uploads",
   "variants",
@@ -207,6 +210,7 @@ export const GENERATED_MEDIA_CATEGORIES = [
   "02-variants",
   "03-sheets",
   "04-bursts",
+  "05-selects",
 ] as const
 
 /** Schema for `POST /api/media` request body (persisting uploaded reference media to local filesystem). */
@@ -301,6 +305,65 @@ export const regenerateBurstVideoRequestSchema = z.object({
       "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
     ),
 })
+
+/** Schema for the `selectBurstFrames` tool input called by the Frame Selects Editor agent. */
+export const selectBurstFramesInputSchema = z.object({
+  selects: z
+    .array(
+      z.object({
+        caption: z
+          .string()
+          .min(1)
+          .max(160)
+          .describe(
+            "Short slate line: shot size, lens/angle, subject, and why it is useful."
+          ),
+        frameNumber: z
+          .number()
+          .int()
+          .min(1)
+          .max(FRAME_CANDIDATE_COUNT)
+          .describe("1-based candidate frame number (the NN in 'Frame NN')."),
+      })
+    )
+    .min(1)
+    .max(MAX_FRAME_SELECTS)
+    .describe(
+      `Between 1 and ${MAX_FRAME_SELECTS} distinct, sharp, on-model selects in chronological order.`
+    ),
+})
+
+/** Schema for `POST /api/burst-frames` request body. */
+export const burstFramesRequestSchema = z.object({
+  burst: burstVideoItemSchema.extend({
+    prompt: z
+      .string()
+      .max(8000)
+      .describe("Burst prompt, passed to the editor as context only."),
+  }),
+  characterSheets: z
+    .array(burstCharacterSheetRefSchema)
+    .max(FACE_VARIANT_COUNT)
+    .default([])
+    .describe("Character sheets used to judge whether frames are on-model."),
+  threadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
+    ),
+  videoUrl: z
+    .string()
+    .min(1)
+    .describe("Local /generated/ path or remote URL of the burst MP4."),
+})
+
+/** Inferred TypeScript type for `selectBurstFramesInputSchema`. */
+export type SelectBurstFramesInput = z.infer<
+  typeof selectBurstFramesInputSchema
+>
 
 /** Inferred TypeScript type for `generateBurstVideosInputSchema`. */
 export type GenerateBurstVideosInput = z.infer<

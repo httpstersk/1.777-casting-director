@@ -3,6 +3,8 @@ export {
   type RunBurstShootingDirectorAgentOptions,
   runFaceVariationCastingAgent,
   type RunFaceVariationCastingAgentOptions,
+  runFrameSelectsAgent,
+  type RunFrameSelectsAgentOptions,
 } from "./agents"
 export {
   AGENT_MAX_STEPS,
@@ -28,6 +30,9 @@ export {
   formatCharacterLabel,
   FACE_VARIANT_MODEL_ID,
   FACE_VARIANT_RESOLUTION,
+  FRAME_CANDIDATE_COUNT,
+  FRAME_SELECTS_CONCURRENCY,
+  MAX_FRAME_SELECTS,
   MAX_VIDEO_DOWNLOAD_BYTES,
   SkillName,
   type SkillNameValue,
@@ -40,6 +45,11 @@ export type {
 } from "./events"
 export { falClient, falQueueAwareFetch } from "./fal-client"
 export {
+  type ExtractCandidateFramesOptions,
+  extractCandidateFrames,
+  type ExtractedFrame,
+} from "./frame-extraction"
+export {
   CATEGORY_SUBDIRECTORY_MAP,
   deleteGeneratedMediaFiles,
   type GeneratedMediaCategory,
@@ -51,17 +61,21 @@ export {
   renameThreadMediaFolder,
   resolveCategorySubdirectory,
   resolveMediaToDataUri,
+  resolveSafeGeneratedFilePath,
 } from "./media-storage"
 export {
   buildBurstShootingSystemPrompt,
   type BuildBurstShootingSystemPromptOptions,
   buildFaceVariationSystemPrompt,
   type BuildFaceVariationSystemPromptOptions,
+  buildFrameSelectsSystemPrompt,
+  type BuildFrameSelectsSystemPromptOptions,
   buildThreePanelCharacterSheetPrompt,
   type BuildThreePanelCharacterSheetPromptOptions,
 } from "./prompts"
 export {
   burstCharacterSheetRefSchema,
+  burstFramesRequestSchema,
   burstVideoItemSchema,
   burstVideosRequestSchema,
   castingVariantsRequestSchema,
@@ -77,6 +91,8 @@ export {
   regenerateBurstVideoRequestSchema,
   regenerateVariantRequestSchema,
   renameThreadMediaRequestSchema,
+  selectBurstFramesInputSchema,
+  type SelectBurstFramesInput,
 } from "./schemas"
 export { createNdjsonResponse } from "./stream"
 export {
@@ -84,6 +100,8 @@ export {
   type CreateGenerateBurstVideosToolOptions,
   createGenerateFaceVariantsTool,
   type CreateGenerateFaceVariantsToolOptions,
+  createSelectBurstFramesTool,
+  type CreateSelectBurstFramesToolOptions,
   generateBurstClip,
   type GenerateBurstClipOptions,
   generateCharacterSheetWithSunburst,
@@ -94,6 +112,8 @@ export {
 export type {
   AssetStatus,
   BurstCharacterSheetRef,
+  BurstFrameSelect,
+  BurstFrameSet,
   BurstId,
   BurstRun,
   BurstRunInputs,

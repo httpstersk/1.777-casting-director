@@ -27,3 +27,30 @@ export async function runWithConcurrency<TInput, TOutput>(
   await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
   return results
 }
+
+/**
+ * Creates a limiter that runs tasks as they are submitted, keeping at most
+ * `concurrency` in flight and queueing the rest in FIFO order.
+ *
+ * @param concurrency - Maximum number of tasks in flight simultaneously.
+ * @returns A `run(task)` function resolving with each task's result.
+ */
+export function createConcurrencyLimiter(concurrency: number) {
+  let activeCount = 0
+  const waiting: (() => void)[] = []
+
+  return async function run<TOutput>(
+    task: () => Promise<TOutput>
+  ): Promise<TOutput> {
+    if (activeCount >= concurrency) {
+      await new Promise<void>((resolve) => waiting.push(resolve))
+    }
+    activeCount += 1
+    try {
+      return await task()
+    } finally {
+      activeCount -= 1
+      waiting.shift()?.()
+    }
+  }
+}

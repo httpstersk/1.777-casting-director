@@ -8,20 +8,27 @@ import {
   AGENT_MAX_STEPS,
   AGENT_MODEL_ID,
   formatCharacterLabel,
+  MAX_FRAME_SELECTS,
   SkillName,
 } from "./constants"
 import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
+import { extractCandidateFrames } from "./frame-extraction"
 import { resolveMediaToDataUri } from "./media-storage"
 import {
   buildBurstShootingSystemPrompt,
   buildFaceVariationSystemPrompt,
+  buildFrameSelectsSystemPrompt,
 } from "./prompts"
 import {
   createGenerateBurstVideosTool,
   createGenerateFaceVariantsTool,
+  createSelectBurstFramesTool,
 } from "./tools"
 import type {
+  BurstCharacterSheetRef,
+  BurstFrameSelect,
   BurstPropSheetRef,
+  BurstVideoInputItem,
   BurstVideosBatchOutput,
   FaceVariantsBatchOutput,
 } from "./types"
@@ -254,6 +261,140 @@ export async function runBurstShootingDirectorAgent(
   if (!retryExtracted) {
     throw new Error(
       "Burst Shooting Director agent completed without invoking generateBurstVideos."
+    )
+  }
+
+  return retryExtracted
+}
+
+/** Options for running the Frame Selects Editor agent. */
+export interface RunFrameSelectsAgentOptions {
+  /** Optional abort signal to cancel extraction and the agent. */
+  abortSignal?: AbortSignal
+  /** Burst specification the clip was generated from. */
+  burst: BurstVideoInputItem
+  /** Character sheets used to judge whether frames are on-model. */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Local `/generated/...` path or remote URL of the burst MP4. */
+  videoUrl: string
+}
+
+/**
+ * Runs the Frame Selects Editor agent (`ToolLoopAgent` + `gpt-5.4-mini` vision),
+ * loading `.skills/frame-selects-editor/SKILL.md`, reviewing evenly spaced
+ * candidate frames from one burst clip, and persisting up to 6 selects.
+ *
+ * @param options - Burst spec, video URL, character sheets, and optional threadId.
+ * @returns The chronological selects with persisted image URLs.
+ */
+export async function runFrameSelectsAgent(
+  options: RunFrameSelectsAgentOptions
+): Promise<BurstFrameSelect[]> {
+  const { abortSignal, burst, characterSheets, threadId, videoUrl } = options
+
+  const [candidates, sheetDataUris, { files, instructions, skill }] =
+    await Promise.all([
+      extractCandidateFrames({ abortSignal, videoUrl }),
+      Promise.all(
+        characterSheets.map((sheet) =>
+          resolveMediaToDataUri(sheet.sheetImageUrl)
+        )
+      ),
+      getSkillTool(),
+    ])
+
+  if (candidates.length === 0) {
+    throw new Error(`No frames could be extracted from Burst ${burst.burstId}.`)
+  }
+
+  const { tools: bashTools } = await createSkillBashToolkit({
+    extraInstructions: instructions,
+    files,
+  })
+
+  const systemPrompt = buildFrameSelectsSystemPrompt({
+    candidateCount: candidates.length,
+    characterLabels: characterSheets.map((sheet) => sheet.label),
+    maxSelects: MAX_FRAME_SELECTS,
+    skillInstructions: instructions,
+  })
+
+  const selectBurstFrames = createSelectBurstFramesTool({
+    burstId: burst.burstId,
+    candidates,
+    threadId,
+  })
+
+  const userContent = [
+    ...sheetDataUris.map((sheetUri) => ({
+      image: sheetUri,
+      type: "image" as const,
+    })),
+    ...candidates.flatMap((candidate) => [
+      {
+        text: `Frame ${String(candidate.frameIndex + 1).padStart(2, "0")} @ ${candidate.timestampSeconds.toFixed(2)}s`,
+        type: "text" as const,
+      },
+      {
+        image: `data:image/jpeg;base64,${Buffer.from(candidate.bytes).toString("base64")}`,
+        type: "image" as const,
+      },
+    ]),
+    {
+      text: [
+        `Load the "${SkillName.FrameSelectsEditor}" skill first, review all ${candidates.length} candidate frames from Burst ${burst.burstId} — ${burst.title} (${burst.grammar}), and call selectBurstFrames with up to ${MAX_FRAME_SELECTS} distinct, sharp, on-model selects.`,
+        `Burst prompt for context:\n${burst.prompt}`,
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+
+  const messages = [{ content: userContent, role: "user" as const }]
+
+  const agent = new ToolLoopAgent({
+    instructions: systemPrompt,
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: stepCountIs(AGENT_MAX_STEPS),
+    tools: {
+      ...bashTools,
+      selectBurstFrames,
+      skill,
+    },
+  })
+
+  const initialResult = await agent.generate({ abortSignal, messages })
+  const extracted = extractToolResultFromSteps<BurstFrameSelect[]>(
+    initialResult.steps,
+    "selectBurstFrames"
+  )
+  if (extracted) {
+    return extracted
+  }
+
+  // Corrective single-step retry forcing `selectBurstFrames` if the LLM stopped early.
+  const forcedAgent = new ToolLoopAgent({
+    instructions: systemPrompt,
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: stepCountIs(2),
+    toolChoice: {
+      toolName: "selectBurstFrames",
+      type: "tool",
+    },
+    tools: {
+      selectBurstFrames,
+    },
+  })
+
+  const retryResult = await forcedAgent.generate({ abortSignal, messages })
+  const retryExtracted = extractToolResultFromSteps<BurstFrameSelect[]>(
+    retryResult.steps,
+    "selectBurstFrames"
+  )
+  if (!retryExtracted) {
+    throw new Error(
+      "Frame Selects Editor agent completed without invoking selectBurstFrames."
     )
   }
 

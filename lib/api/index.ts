@@ -11,6 +11,8 @@ export {
   regenerateCastingVariant,
   type RegenerateCastingVariantInput,
   renameThreadMediaFolder,
+  selectBurstFrames,
+  type SelectBurstFramesInput,
   streamBurstVideos,
   streamCastingVariants,
 } from "./casting-api"

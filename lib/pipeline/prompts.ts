@@ -12,6 +12,18 @@ export interface BuildBurstShootingSystemPromptOptions {
   skillInstructions: string
 }
 
+/** Options for building the Frame Selects Editor system prompt. */
+export interface BuildFrameSelectsSystemPromptOptions {
+  /** Number of candidate frames attached after the character sheets. */
+  candidateCount: number
+  /** Ordered character labels for the attached character sheets. */
+  characterLabels: readonly string[]
+  /** Maximum number of selects permitted. */
+  maxSelects: number
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+}
+
 /** Options for building the Face Variation Casting Director system prompt. */
 export interface BuildFaceVariationSystemPromptOptions {
   /** Dynamic skill discovery instructions from `bash-tool`. */
@@ -81,6 +93,41 @@ ${briefSection}
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
    - \`bursts\`: All 6 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`, \`D\`, \`E\`, \`F\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
+
+${skillInstructions}`
+}
+
+/**
+ * Builds the system instructions for the Frame Selects Editor agent.
+ *
+ * @param options - Candidate count, character labels, select cap, and skill instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildFrameSelectsSystemPrompt(
+  options: BuildFrameSelectsSystemPromptOptions
+): string {
+  const { candidateCount, characterLabels, maxSelects, skillInstructions } =
+    options
+
+  const sheetLines =
+    characterLabels.length > 0
+      ? characterLabels
+          .map(
+            (label, index) =>
+              `- Image ${index + 1} -> Character sheet for "${label}" (reference only, never selectable).`
+          )
+          .join("\n")
+      : "- No character sheets attached; judge consistency across the frames themselves."
+
+  return `You are the 1.777 Studio Frame Selects Editor agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.FrameSelectsEditor}"\` to load your full Frame Selects Editor instructions.
+2. Read the visual inputs provided in the user message:
+${sheetLines}
+- Then ${candidateCount} candidate frames, each preceded by a "Frame NN @ T.TTs" label (Frame 01 through Frame ${String(candidateCount).padStart(2, "0")}).
+3. Pick between 1 and ${maxSelects} frames that are sharp, on-model, well-composed, and visually distinct from each other. Never pad with near-duplicates or flawed frames.
+4. Call the \`selectBurstFrames\` tool EXACTLY ONCE with your selects in chronological order.
 
 ${skillInstructions}`
 }

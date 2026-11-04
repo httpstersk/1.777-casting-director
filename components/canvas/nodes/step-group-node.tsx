@@ -30,7 +30,7 @@ const propCountsAtom = selectAtom(
 )
 
 /**
- * Container node framing one of the 6 pipeline steps on the React Flow canvas.
+ * Container node framing one of the 7 pipeline steps on the React Flow canvas.
  * Combines bold oversized grotesque typography with Nothing-style dot-matrix
  * status tags and flat matte surfaces (zero shadows, zero gradients).
  */
@@ -67,6 +67,14 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const readyBurstsCount =
     burstRun?.bursts.filter((b) => b.status === "ready" && Boolean(b.videoUrl))
       .length ?? 0
+  const selectSets = Object.values(burstRun?.selects ?? {})
+  const analysingSelectsCount = selectSets.filter(
+    (set) => set?.status === "generating"
+  ).length
+  const selectedFramesCount = selectSets.reduce(
+    (total, set) => total + (set?.frames.length ?? 0),
+    0
+  )
 
   let isUnlocked = false
   let isBusy = false
@@ -116,6 +124,14 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
     } else if (burstRun?.status === "generating") {
       statusPill = `${readyBurstsCount}/6`
     }
+  } else if (stepId === "selects") {
+    isUnlocked = readyBurstsCount > 0 || selectSets.length > 0
+    isBusy = analysingSelectsCount > 0
+    if (isBusy) {
+      statusPill = `ANALYSING ${analysingSelectsCount}`
+    } else if (selectedFramesCount > 0) {
+      statusPill = `${selectedFramesCount} SELECTS`
+    }
   }
 
   return (
@@ -135,7 +151,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           type="target"
         />
       )}
-      {stepId !== "bursts" && (
+      {stepId !== "selects" && (
         <Handle
           isConnectable={false}
           position={Position.Right}

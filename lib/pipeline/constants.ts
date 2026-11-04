@@ -133,6 +133,15 @@ export const FACE_VARIANT_MODEL_ID = "fal-ai/nano-banana-pro/edit" as const
 /** Resolution tier passed to Nano Banana Pro. */
 export const FACE_VARIANT_RESOLUTION = "2K" as const
 
+/** Number of evenly spaced candidate frames extracted from each 5-second burst clip. */
+export const FRAME_CANDIDATE_COUNT = 20
+
+/** Maximum concurrent Frame Selects Editor runs dispatched from the client. */
+export const FRAME_SELECTS_CONCURRENCY = 3
+
+/** Maximum number of frames the Frame Selects Editor may pick per burst. */
+export const MAX_FRAME_SELECTS = 6
+
 /** Maximum number of prop sheets a thread can hold in the `Props` canvas group. */
 export const MAX_PROP_SHEETS = 6
 
@@ -146,6 +155,7 @@ export const MAX_VIDEO_DOWNLOAD_BYTES = 150 * 1024 * 1024
 export const SkillName = {
   BurstShootingDirector: "burst-shooting-director",
   FaceVariationCastingDirector: "face-variation-casting-director",
+  FrameSelectsEditor: "frame-selects-editor",
 } as const
 
 /** Union of valid skill name literals. */
