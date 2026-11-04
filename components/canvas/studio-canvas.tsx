@@ -1,8 +1,6 @@
 "use client"
 
 import {
-  Background,
-  BackgroundVariant,
   type ColorMode,
   ReactFlow,
   ReactFlowProvider,
@@ -10,7 +8,7 @@ import {
 } from "@xyflow/react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useTheme } from "next-themes"
-import { memo, useEffect, useMemo, useRef } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 
 import {
   burstSelectCountsAtom,
@@ -26,6 +24,10 @@ import { getStepGroupRect, STEP_GROUP_SPECS } from "@/lib/canvas/layout"
 import { CANVAS_EDGE_TYPES, CANVAS_NODE_TYPES } from "@/lib/canvas/node-types"
 import { isGlobalShortcutEvent } from "@/lib/utils"
 
+import {
+  CanvasBackground,
+  canvasBackgroundVariantIdFromNumpad,
+} from "./canvas-background"
 import { CanvasZoomControls } from "./canvas-zoom-controls"
 
 const USER_PAN_GUARD_MS = 4_000
@@ -41,6 +43,8 @@ function StudioCanvasInner() {
   const burstSelectCounts = useAtomValue(burstSelectCountsAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
+
+  const [backgroundVariantId, setBackgroundVariantId] = useState(1)
 
   const selectedCountRef = useRef(selectedVariantNumbers.length)
   const propCountRef = useRef(propSheetIds.length)
@@ -95,10 +99,21 @@ function StudioCanvasInner() {
     return () => window.cancelAnimationFrame(rafId)
   }, [fitBounds, focusRequest])
 
-  // Keyboard shortcuts: 1-8 focus steps 01-08, F fits entire pipeline.
+  // Keyboard shortcuts: numpad 0–9 switches the field (0 is variant 10),
+  // top-row 1–8 focus steps 01–08, F fits the entire pipeline.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (!isGlobalShortcutEvent(event)) return
+
+      const numpadVariantId = canvasBackgroundVariantIdFromNumpad(
+        event.code,
+        event.key
+      )
+      if (numpadVariantId !== undefined) {
+        event.preventDefault()
+        setBackgroundVariantId(numpadVariantId)
+        return
+      }
 
       if (event.key.toLowerCase() === "f") {
         event.preventDefault()
@@ -121,7 +136,7 @@ function StudioCanvasInner() {
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [fitView, requestCanvasFocus])
+  }, [fitView, requestCanvasFocus, setBackgroundVariantId])
 
   const colorMode: ColorMode = resolvedTheme === "dark" ? "dark" : "light"
 
@@ -149,12 +164,7 @@ function StudioCanvasInner() {
         zoomOnDoubleClick={false}
         zoomOnPinch
       >
-        <Background
-          color="color-mix(in oklab, var(--foreground) 8%, transparent)"
-          gap={160}
-          lineWidth={1}
-          variant={BackgroundVariant.Lines}
-        />
+        <CanvasBackground variantId={backgroundVariantId} />
         <CanvasZoomControls />
       </ReactFlow>
     </div>
