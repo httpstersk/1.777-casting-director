@@ -39,10 +39,16 @@ import {
 } from "@/lib/runs"
 import { createConcurrencyLimiter, getErrorMessage } from "@/lib/utils"
 
+import type { DraftBriefFromBurstsOptions } from "./use-director-brief-draft"
+
 /** Options passed to {@link useBurstVideosMutation}. */
 export interface UseBurstVideosMutationOptions {
   /** Awaits all background character sheets for the currently selected variants. */
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
+  /** Called when a burst run finishes with at least one ready clip. */
+  onBurstsDone?: (options: DraftBriefFromBurstsOptions) => void
+  /** Called when a new burst run starts, before any clip exists. */
+  onBurstsStart?: () => void
   /** Prop sheets from Step 05; only those with `isIncluded` are sent. */
   propSheets: readonly PropSheet[]
   /** Currently selected character variants from Step 2. */
@@ -56,6 +62,8 @@ export interface UseBurstVideosMutationOptions {
  */
 export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
+  onBurstsDone,
+  onBurstsStart,
   propSheets,
   selectedVariants,
 }: UseBurstVideosMutationOptions) {
@@ -182,6 +190,7 @@ export function useBurstVideosMutation({
 
     const threadId = activeThreadId
     const controller = burstShootingRun.start()
+    onBurstsStart?.()
 
     const startedAt = Date.now()
     setBurstRun({
@@ -203,6 +212,7 @@ export function useBurstVideosMutation({
         label: prop.label.trim() || "Prop",
       }))
     const trimmedBrief = sceneBrief.trim() || undefined
+    const renderedBursts: BurstVideoResultItem[] = []
 
     try {
       const resolvedSheets = await ensureAllSelectedSheetsReady()
@@ -292,6 +302,7 @@ export function useBurstVideosMutation({
               })
             })
             void pickBurstFrames(threadId, event.burst, characterSheets)
+            renderedBursts.push(event.burst)
             return
           }
 
@@ -301,6 +312,19 @@ export function useBurstVideosMutation({
                 prev ? { ...prev, message: undefined, status: "done" } : prev
               )
             })
+
+            const readyBursts = renderedBursts.filter(
+              (burst) => burst.status === "ready"
+            )
+            if (readyBursts.length > 0) {
+              onBurstsDone?.({
+                bursts: readyBursts,
+                characterLabels: characterSheets.map((sheet) => sheet.label),
+                propLabels: includedPropSheets.map((prop) => prop.label),
+                sceneBrief: trimmedBrief,
+                threadId,
+              })
+            }
           }
         },
         controller.signal

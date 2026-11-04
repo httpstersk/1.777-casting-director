@@ -106,6 +106,35 @@ export const burstSelectCountsAtom = selectAtom(
 /** Optional concept brief for the Step 08 Epic Director. */
 export const directorBriefAtom = atom<string>("")
 
+/**
+ * Text the Epic Director last auto-drafted into {@link directorBriefAtom}.
+ * Lets the next draft replace its own earlier output without ever touching
+ * text the user wrote or edited. Session-only: after a reload, any non-empty
+ * brief counts as user text.
+ */
+export const directorBriefAutoDraftAtom = atom<string | null>(null)
+
+/** True while the Epic Director is drafting the Step 08 brief from finished bursts. */
+export const isDirectorBriefDraftingAtom = atom<boolean>(false)
+
+/**
+ * Write-only helper atom that applies an auto-drafted Step 08 brief. It only
+ * writes when the brief is empty or still equals the previous auto-draft, and
+ * reports whether the draft was applied.
+ */
+export const applyDirectorBriefDraftAtom = atom(
+  null,
+  (get, set, draft: string): boolean => {
+    const current = get(directorBriefAtom).trim()
+    const previousDraft = get(directorBriefAutoDraftAtom)?.trim() ?? null
+    if (current !== "" && current !== previousDraft) return false
+
+    set(directorBriefAtom, draft)
+    set(directorBriefAutoDraftAtom, draft)
+    return true
+  }
+)
+
 /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 08 Epic Director. */
 export const directorDurationAtom = atom<number>(
   DIRECTOR_DEFAULT_DURATION_SECONDS

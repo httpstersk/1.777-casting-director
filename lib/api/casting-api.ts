@@ -56,6 +56,21 @@ export interface FetchDirectorVideosInput {
   threadId?: string
 }
 
+/** Request payload for drafting the Step 08 brief (`POST /api/director-brief`). */
+export interface DraftDirectorBriefInput {
+  /** Burst clips that finished rendering. */
+  bursts: readonly Pick<
+    BurstVideoInputItem,
+    "burstId" | "grammar" | "prompt" | "title"
+  >[]
+  /** Character labels in the cast, such as `Character 01`. */
+  characterLabels: readonly string[]
+  /** Labels of the props switched on for the scene. */
+  propLabels?: readonly string[]
+  /** Optional Step 04 scene description. */
+  sceneBrief?: string
+}
+
 /** Request payload for regenerating a single Director draft (`PUT /api/director-videos`). */
 export interface RegenerateDirectorVideoInput {
   /** Ordered character sheets (`@Image 1..N`). */
@@ -270,6 +285,25 @@ export function streamDirectorVideos(
     onEvent,
     signal
   )
+}
+
+/**
+ * Calls `POST /api/director-brief` to have the Epic Director draft the Step 08
+ * brief from the finished burst prompts and the optional scene description.
+ *
+ * @returns The drafted plain-text brief.
+ */
+export async function fetchDirectorBriefDraft(
+  payload: DraftDirectorBriefInput,
+  signal?: AbortSignal
+): Promise<string> {
+  const { brief } = await postJson<DraftDirectorBriefInput, { brief: string }>(
+    "/api/director-brief",
+    payload,
+    "Director brief drafting failed",
+    signal
+  )
+  return brief
 }
 
 /**

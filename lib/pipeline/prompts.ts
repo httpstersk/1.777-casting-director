@@ -30,6 +30,12 @@ export interface BuildEpicDirectorSystemPromptOptions {
   skillInstructions: string
 }
 
+/** Options for building the Epic Director brief-draft system prompt. */
+export interface BuildDirectorBriefDraftSystemPromptOptions {
+  /** Hard ceiling on the drafted brief, in characters. */
+  maxLength: number
+}
+
 /** Options for building the Frame Selects Editor system prompt. */
 export interface BuildFrameSelectsSystemPromptOptions {
   /** Number of candidate frames attached after the character sheets. */
@@ -155,6 +161,45 @@ ${briefSection}
 5. Write exactly 3 distinct variations, then call the \`generateDirectorVideos\` tool EXACTLY ONCE with all 3 in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
 
 ${skillInstructions}`
+}
+
+/**
+ * Builds the system instructions that make the Epic Director draft the Step 08
+ * brief from the finished burst coverage.
+ *
+ * @param options - Character ceiling for the drafted brief.
+ * @returns Complete system prompt string for a single text generation.
+ */
+export function buildDirectorBriefDraftSystemPrompt(
+  options: BuildDirectorBriefDraftSystemPromptOptions
+): string {
+  const { maxLength } = options
+
+  return `You are the 1.777 Studio Epic Director. The burst coverage for a scene has just finished. Write the short brief you would hand yourself before directing one continuous 15 to 30 second setpiece from that scene.
+
+WHAT TO COVER, IN THIS ORDER:
+1. The story: who is in the scene, where they are, and what happens.
+2. The escalation: how the tension or feeling builds, beat by beat.
+3. The mood: one dominant feeling, named plainly.
+4. The ending: the last image the viewer is left with.
+
+HOW TO WRITE IT:
+- Three to five short sentences. Plain words. Present tense.
+- Name people by their character label (for example "Character 01") and props by their prop label. Never invent names.
+- Say what bodies and objects do. Write "she grips the rail and steps back", not "she feels afraid".
+- Use camera and framing language a crew would say out loud: slow push in, low angle, crane up to a wide, over-the-shoulder, figure pinned to the left third, long lens through foreground.
+- Name two or three real sounds (rain on a tin roof, a door latch, distant traffic) instead of saying "atmospheric audio".
+- Take the staging, place, and light from the scene description and the burst prompts. Do not add events that contradict them.
+- If no scene description was given, work only from the burst prompts.
+
+DO NOT:
+- Use filler praise or stock phrases: cinematic, epic, breathtaking, stunning, masterpiece, tapestry, symphony, ethereal, visceral, captivating, immersive, evocative, awe-inspiring, delve, "a dance of", "sense of wonder".
+- Use em dashes, markdown, bullet points, headings, quotation marks, or emoji.
+- Write @Image tags, burst letters, or titles.
+- Mention duration, resolution, aspect ratio, or the model name.
+- Explain yourself or add a preamble. Output only the brief text.
+
+Keep the whole brief under ${maxLength} characters.`
 }
 
 /**

@@ -103,6 +103,11 @@ export {
   type ExtractedFrame,
 } from "./frame-extraction"
 export {
+  draftDirectorBrief,
+  type DirectorBriefDraftBurst,
+  type DraftDirectorBriefOptions,
+} from "./director-brief"
+export {
   resolveDirectorReferenceImages,
   type ResolveDirectorReferenceImagesOptions,
   type ResolvedDirectorReferenceImages,
@@ -121,6 +126,8 @@ export {
 export {
   buildBurstShootingSystemPrompt,
   type BuildBurstShootingSystemPromptOptions,
+  buildDirectorBriefDraftSystemPrompt,
+  type BuildDirectorBriefDraftSystemPromptOptions,
   buildEpicDirectorSystemPrompt,
   type BuildEpicDirectorSystemPromptOptions,
   buildFaceVariationSystemPrompt,
@@ -138,6 +145,7 @@ export {
   castingVariantsRequestSchema,
   characterSheetRequestSchema,
   deleteMediaRequestSchema,
+  directorBriefDraftRequestSchema,
   directorFrameRefSchema,
   directorVideoItemSchema,
   directorVideosRequestSchema,

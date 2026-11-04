@@ -56,6 +56,8 @@ export interface UseCastingThreadsOptions {
   resetBurstMutation: () => void
   /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
   resetCastingMutation: () => void
+  /** Aborts any in-flight Step 8 brief draft and forgets the last auto-draft. */
+  resetDirectorBriefDraft: () => void
   /** Aborts any in-flight Step 8 Epic Director stream. */
   resetDirectorMutation: () => void
 }
@@ -216,6 +218,7 @@ function collectOrphanedMediaUrls(
 export function useCastingThreads({
   resetBurstMutation,
   resetCastingMutation,
+  resetDirectorBriefDraft,
   resetDirectorMutation,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
@@ -285,6 +288,7 @@ export function useCastingThreads({
     resetCastingMutation()
     resetBurstMutation()
     resetDirectorMutation()
+    resetDirectorBriefDraft()
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)
     setSelfieFileName(thread.selfieFileName)

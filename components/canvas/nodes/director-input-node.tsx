@@ -15,6 +15,7 @@ import {
   directorDurationAtom,
   directorFramesAtom,
   directorRunAtom,
+  isDirectorBriefDraftingAtom,
 } from "@/lib/atoms"
 import { CloseIcon, ProceedIcon } from "@/lib/icons"
 import {
@@ -70,6 +71,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const frames = useAtomValue(directorFramesAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
+  const isDrafting = useAtomValue(isDirectorBriefDraftingAtom)
   const [brief, setBrief] = useAtom(directorBriefAtom)
   const [duration, setDuration] = useAtom(directorDurationAtom)
 
@@ -191,7 +193,11 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
           id="canvas-director-brief"
           maxLength={DIRECTOR_BRIEF_MAX_LENGTH}
           onChange={(event) => setBrief(event.target.value)}
-          placeholder="Brief the director: the story, the escalation, the mood, the ending (optional)…"
+          placeholder={
+            isDrafting
+              ? "Epic Director is drafting a brief from your bursts…"
+              : "Brief the director: the story, the escalation, the mood, the ending (optional)…"
+          }
           value={brief}
         />
       </div>

@@ -8,6 +8,7 @@ import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
+import { useDirectorBriefDraft } from "./use-director-brief-draft"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { usePropSheets } from "./use-prop-sheets"
 
@@ -28,8 +29,11 @@ export function useCastingWorkflow() {
   const castingVariants = useCastingVariantsMutation()
   const characterSheets = useCharacterSheetsQueries()
   const propSheets = usePropSheets()
+  const directorBriefDraft = useDirectorBriefDraft()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
+    onBurstsDone: (options) => void directorBriefDraft.draftFromBursts(options),
+    onBurstsStart: directorBriefDraft.cancelDirectorBriefDraft,
     propSheets: propSheets.propSheets,
     selectedVariants: characterSheets.selectedVariants,
   })
@@ -37,6 +41,7 @@ export function useCastingWorkflow() {
   const threadHistory = useCastingThreads({
     resetBurstMutation: burstVideos.resetBurstMutation,
     resetCastingMutation: castingVariants.resetCastingMutation,
+    resetDirectorBriefDraft: directorBriefDraft.resetDirectorBriefDraft,
     resetDirectorMutation: directorVideos.resetDirectorMutation,
   })
 

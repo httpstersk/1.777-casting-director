@@ -252,6 +252,35 @@ export const directorVideosRequestSchema = z.object({
   threadId: threadIdFieldSchema,
 })
 
+/** Schema for `POST /api/director-brief` request body. */
+export const directorBriefDraftRequestSchema = z.object({
+  bursts: z
+    .array(
+      z.object({
+        burstId: z.enum(BURST_IDS),
+        grammar: z.string().min(1).max(120),
+        prompt: z.string().min(1).max(BURST_PROMPT_CONTEXT_MAX_LENGTH),
+        title: z.string().min(1).max(120),
+      })
+    )
+    .min(1)
+    .max(BURST_VIDEO_COUNT)
+    .describe("Burst clips that finished rendering."),
+  characterLabels: z
+    .array(z.string().min(1).max(PROP_LABEL_MAX_LENGTH))
+    .min(1)
+    .max(FACE_VARIANT_COUNT),
+  propLabels: z
+    .array(z.string().min(1).max(PROP_LABEL_MAX_LENGTH))
+    .max(MAX_PROP_SHEETS)
+    .optional(),
+  sceneBrief: z
+    .string()
+    .max(SCENE_BRIEF_MAX_LENGTH)
+    .optional()
+    .describe("Optional Step 04 scene description."),
+})
+
 /** Schema for a single face variant item passed to the `generateFaceVariants` agent tool. */
 export const faceVariantItemSchema = z.object({
   prompt: z
