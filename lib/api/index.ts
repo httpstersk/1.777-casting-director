@@ -1,11 +1,11 @@
 export {
   characterSheetQueryOptions,
   deleteUploadedAndGeneratedMedia,
-  type DraftDirectorBriefInput,
   type FetchBurstVideosInput,
   type FetchCastingVariantsInput,
   fetchCharacterSheet,
-  fetchDirectorBriefDraft,
+  type FetchDirectorStoryIdeasInput,
+  fetchDirectorStoryIdeas,
   type FetchDirectorVideosInput,
   persistUploadedMedia,
   type PersistUploadedMediaInput,

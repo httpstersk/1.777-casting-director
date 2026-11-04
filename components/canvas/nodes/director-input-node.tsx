@@ -6,20 +6,17 @@ import { type FormEvent, memo } from "react"
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
 import { Button } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
-import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
-  directorBriefAtom,
   directorDurationAtom,
   directorFramesAtom,
   directorRunAtom,
-  isDirectorBriefDraftingAtom,
 } from "@/lib/atoms"
 import { CloseIcon, ProceedIcon } from "@/lib/icons"
 import {
-  DIRECTOR_BRIEF_MAX_LENGTH,
   DIRECTOR_DURATION_OPTIONS,
   MAX_DIRECTOR_FRAMES,
 } from "@/lib/pipeline/constants"
@@ -71,8 +68,6 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const frames = useAtomValue(directorFramesAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
-  const isDrafting = useAtomValue(isDirectorBriefDraftingAtom)
-  const [brief, setBrief] = useAtom(directorBriefAtom)
   const [duration, setDuration] = useAtom(directorDurationAtom)
 
   const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0
@@ -183,24 +178,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
         </div>
       </fieldset>
 
-      <div className="flex flex-1 flex-col">
-        <label className="sr-only" htmlFor="canvas-director-brief">
-          Director brief (optional)
-        </label>
-        <Textarea
-          className="nowheel flex-1"
-          disabled={isLoading}
-          id="canvas-director-brief"
-          maxLength={DIRECTOR_BRIEF_MAX_LENGTH}
-          onChange={(event) => setBrief(event.target.value)}
-          placeholder={
-            isDrafting
-              ? "Epic Director is drafting a brief from your bursts…"
-              : "Brief the director: the story, the escalation, the mood, the ending (optional)…"
-          }
-          value={brief}
-        />
-      </div>
+      <DirectorBriefField disabled={isLoading} />
 
       <div className="space-y-2">
         {error && <InputNode.Error>{error}</InputNode.Error>}

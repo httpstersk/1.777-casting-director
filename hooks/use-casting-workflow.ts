@@ -8,7 +8,7 @@ import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
-import { useDirectorBriefDraft } from "./use-director-brief-draft"
+import { useDirectorStoryIdeas } from "./use-director-story-ideas"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { usePropSheets } from "./use-prop-sheets"
 
@@ -28,19 +28,19 @@ export function useCastingWorkflow() {
   const castingVariants = useCastingVariantsMutation()
   const characterSheets = useCharacterSheetsQueries()
   const propSheets = usePropSheets()
-  const directorBriefDraft = useDirectorBriefDraft()
+  const storyIdeas = useDirectorStoryIdeas()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
-    onBurstsDone: (options) => void directorBriefDraft.draftFromBursts(options),
-    onBurstsStart: directorBriefDraft.cancelDirectorBriefDraft,
+    onBurstsDone: (options) => void storyIdeas.draftFromBursts(options),
+    onBurstsStart: storyIdeas.clearStoryIdeas,
     propSheets: propSheets.propSheets,
     selectedVariants: characterSheets.selectedVariants,
   })
   const directorVideos = useDirectorVideosMutation()
   const threadHistory = useCastingThreads({
+    cancelStoryIdeas: storyIdeas.cancelStoryIdeas,
     resetBurstMutation: burstVideos.resetBurstMutation,
     resetCastingMutation: castingVariants.resetCastingMutation,
-    resetDirectorBriefDraft: directorBriefDraft.resetDirectorBriefDraft,
     resetDirectorMutation: directorVideos.resetDirectorMutation,
   })
 
@@ -66,6 +66,7 @@ export function useCastingWorkflow() {
     isDirectorLoading: directorVideos.isDirectorLoading,
     isThreadsHydrated: threadHistory.isThreadsHydrated,
     propSheets: propSheets.propSheets,
+    refreshStoryIdeas: storyIdeas.refreshStoryIdeas,
     removePropSheet: propSheets.removePropSheet,
     renamePropSheet: propSheets.renamePropSheet,
     renameThread: threadHistory.renameThread,

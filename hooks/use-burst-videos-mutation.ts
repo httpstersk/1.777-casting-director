@@ -39,14 +39,14 @@ import {
 } from "@/lib/runs"
 import { createConcurrencyLimiter, getErrorMessage } from "@/lib/utils"
 
-import type { DraftBriefFromBurstsOptions } from "./use-director-brief-draft"
+import type { DraftStoryIdeasFromBurstsOptions } from "./use-director-story-ideas"
 
 /** Options passed to {@link useBurstVideosMutation}. */
 export interface UseBurstVideosMutationOptions {
   /** Awaits all background character sheets for the currently selected variants. */
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
   /** Called when a burst run finishes with at least one ready clip. */
-  onBurstsDone?: (options: DraftBriefFromBurstsOptions) => void
+  onBurstsDone?: (options: DraftStoryIdeasFromBurstsOptions) => void
   /** Called when a new burst run starts, before any clip exists. */
   onBurstsStart?: () => void
   /** Prop sheets from Step 05; only those with `isIncluded` are sent. */

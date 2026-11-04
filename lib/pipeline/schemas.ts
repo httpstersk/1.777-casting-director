@@ -13,6 +13,7 @@ import {
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
+  DIRECTOR_STORY_IDEA_COUNT,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
@@ -252,8 +253,8 @@ export const directorVideosRequestSchema = z.object({
   threadId: threadIdFieldSchema,
 })
 
-/** Schema for `POST /api/director-brief` request body. */
-export const directorBriefDraftRequestSchema = z.object({
+/** Schema for `POST /api/director-story-ideas` request body. */
+export const directorStoryIdeasRequestSchema = z.object({
   bursts: z
     .array(
       z.object({
@@ -279,6 +280,16 @@ export const directorBriefDraftRequestSchema = z.object({
     .max(SCENE_BRIEF_MAX_LENGTH)
     .optional()
     .describe("Optional Step 04 scene description."),
+})
+
+/** Structured output the Epic Director returns when suggesting story progressions. */
+export const directorStoryIdeasOutputSchema = z.object({
+  ideas: z
+    .array(z.string().min(1))
+    .length(DIRECTOR_STORY_IDEA_COUNT)
+    .describe(
+      `Exactly ${DIRECTOR_STORY_IDEA_COUNT} distinct story progressions, each one or two short sentences.`
+    ),
 })
 
 /** Schema for a single face variant item passed to the `generateFaceVariants` agent tool. */

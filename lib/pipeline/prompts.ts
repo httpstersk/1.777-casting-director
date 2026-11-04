@@ -30,9 +30,11 @@ export interface BuildEpicDirectorSystemPromptOptions {
   skillInstructions: string
 }
 
-/** Options for building the Epic Director brief-draft system prompt. */
-export interface BuildDirectorBriefDraftSystemPromptOptions {
-  /** Hard ceiling on the drafted brief, in characters. */
+/** Options for building the Epic Director story-ideas system prompt. */
+export interface BuildDirectorStoryIdeasSystemPromptOptions {
+  /** How many story progressions to suggest. */
+  count: number
+  /** Hard ceiling on each progression, in characters. */
   maxLength: number
 }
 
@@ -164,42 +166,39 @@ ${skillInstructions}`
 }
 
 /**
- * Builds the system instructions that make the Epic Director draft the Step 08
- * brief from the finished burst coverage.
+ * Builds the system instructions that make the Epic Director suggest story
+ * progressions for the Step 08 brief from the finished burst coverage.
  *
- * @param options - Character ceiling for the drafted brief.
- * @returns Complete system prompt string for a single text generation.
+ * @param options - Number of ideas and the character ceiling for each one.
+ * @returns Complete system prompt string for a single structured generation.
  */
-export function buildDirectorBriefDraftSystemPrompt(
-  options: BuildDirectorBriefDraftSystemPromptOptions
+export function buildDirectorStoryIdeasSystemPrompt(
+  options: BuildDirectorStoryIdeasSystemPromptOptions
 ): string {
-  const { maxLength } = options
+  const { count, maxLength } = options
 
-  return `You are the 1.777 Studio Epic Director. The burst coverage for a scene has just finished. Write the short brief you would hand yourself before directing one continuous 15 to 30 second setpiece from that scene.
+  return `You are the 1.777 Studio Epic Director. The burst coverage for a scene has just finished. Suggest ${count} distinct story progressions the user can pick from to direct one continuous 15 to 30 second setpiece built from that scene.
 
-WHAT TO COVER, IN THIS ORDER:
-1. The story: who is in the scene, where they are, and what happens.
-2. The escalation: how the tension or feeling builds, beat by beat.
-3. The mood: one dominant feeling, named plainly.
-4. The ending: the last image the viewer is left with.
+WHAT EACH PROGRESSION IS:
+- One or two short sentences. Plain words. Present tense. Under ${maxLength} characters.
+- A start, a turn, and an ending image, told as what people and objects do. Write "she grips the rail and steps back", not "she feels afraid".
 
-HOW TO WRITE IT:
-- Three to five short sentences. Plain words. Present tense.
-- Name people by their character label (for example "Character 01") and props by their prop label. Never invent names.
-- Say what bodies and objects do. Write "she grips the rail and steps back", not "she feels afraid".
-- Use camera and framing language a crew would say out loud: slow push in, low angle, crane up to a wide, over-the-shoulder, figure pinned to the left third, long lens through foreground.
-- Name two or three real sounds (rain on a tin roof, a door latch, distant traffic) instead of saying "atmospheric audio".
-- Take the staging, place, and light from the scene description and the burst prompts. Do not add events that contradict them.
+MAKE THE ${count} DIFFERENT FROM EACH OTHER:
+- Change the turn, the stakes, and the ending. Do not write one plot ${count} ways.
+- Change the dominant feeling too. At least one is quiet and restrained. At least one ends on a reversal.
+
+STAY INSIDE THE FOOTAGE:
+- Name people by their character label (for example "Character 01") and props by their prop label when one is listed. Describe any other object in plain words, as the burst prompts do. Never invent names or placeholder labels.
+- Take the place, staging, and light from the scene description and the burst prompts. Do not contradict them.
 - If no scene description was given, work only from the burst prompts.
+- Story only. Do not write camera moves, lenses, shot sizes, or sound design. The Director chooses those later.
 
 DO NOT:
 - Use filler praise or stock phrases: cinematic, epic, breathtaking, stunning, masterpiece, tapestry, symphony, ethereal, visceral, captivating, immersive, evocative, awe-inspiring, delve, "a dance of", "sense of wonder".
 - Use em dashes, markdown, bullet points, headings, quotation marks, or emoji.
 - Write @Image tags, burst letters, or titles.
 - Mention duration, resolution, aspect ratio, or the model name.
-- Explain yourself or add a preamble. Output only the brief text.
-
-Keep the whole brief under ${maxLength} characters.`
+- Explain yourself or add a preamble.`
 }
 
 /**

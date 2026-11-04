@@ -88,34 +88,15 @@ export const burstSelectCountsAtom = selectAtom(
 /** Optional concept brief for the Step 08 Epic Director. */
 export const directorBriefAtom = atom<string>("")
 
-/**
- * Text the Epic Director last auto-drafted into {@link directorBriefAtom}.
- * Lets the next draft replace its own earlier output without ever touching
- * text the user wrote or edited. Session-only: after a reload, any non-empty
- * brief counts as user text.
- */
-export const directorBriefAutoDraftAtom = atom<string | null>(null)
+/** Story progressions the Epic Director suggested for the Step 08 brief (empty until suggested). */
+export const directorStoryIdeasAtom = atom<string[]>([])
 
-/** True while the Epic Director is drafting the Step 08 brief from finished bursts. */
-export const isDirectorBriefDraftingAtom = atom<boolean>(false)
+/** Lifecycle of the Epic Director's story-idea suggestions for the active thread. */
+export type DirectorStoryIdeasStatus = "drafting" | "error" | "idle"
 
-/**
- * Write-only helper atom that applies an auto-drafted Step 08 brief. It only
- * writes when the brief is empty or still equals the previous auto-draft, and
- * reports whether the draft was applied.
- */
-export const applyDirectorBriefDraftAtom = atom(
-  null,
-  (get, set, draft: string): boolean => {
-    const current = get(directorBriefAtom).trim()
-    const previousDraft = get(directorBriefAutoDraftAtom)?.trim() ?? null
-    if (current !== "" && current !== previousDraft) return false
-
-    set(directorBriefAtom, draft)
-    set(directorBriefAutoDraftAtom, draft)
-    return true
-  }
-)
+/** Whether story ideas are being written, failed, or at rest (none yet or ready). */
+export const directorStoryIdeasStatusAtom =
+  atom<DirectorStoryIdeasStatus>("idle")
 
 /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 08 Epic Director. */
 export const directorDurationAtom = atom<number>(

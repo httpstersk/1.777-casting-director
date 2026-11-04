@@ -20,6 +20,7 @@ import {
   directorDurationAtom,
   directorFrameUrlsAtom,
   directorRunAtom,
+  directorStoryIdeasAtom,
   isThreadsHydratedAtom,
   propSheetsAtom,
   requestCanvasFocusAtom,
@@ -51,12 +52,12 @@ import {
 
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
+  /** Aborts any in-flight Step 8 story-ideas request. */
+  cancelStoryIdeas: () => void
   /** Aborts any in-flight Step 5 Burst Shooting Director stream. */
   resetBurstMutation: () => void
   /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
   resetCastingMutation: () => void
-  /** Aborts any in-flight Step 8 brief draft and forgets the last auto-draft. */
-  resetDirectorBriefDraft: () => void
   /** Aborts any in-flight Step 8 Epic Director stream. */
   resetDirectorMutation: () => void
 }
@@ -76,6 +77,7 @@ type ThreadContentSignature = Pick<
   | "directorDurationSeconds"
   | "directorFrameUrls"
   | "directorRun"
+  | "directorStoryIdeas"
   | "id"
   | "propSheets"
   | "sceneBrief"
@@ -109,6 +111,7 @@ function isSameThreadContent(
     synced.directorDurationSeconds === current.directorDurationSeconds &&
     synced.directorFrameUrls === current.directorFrameUrls &&
     synced.directorRun === current.directorRun &&
+    synced.directorStoryIdeas === current.directorStoryIdeas &&
     synced.id === current.id &&
     synced.propSheets === current.propSheets &&
     synced.sceneBrief === current.sceneBrief &&
@@ -215,9 +218,9 @@ function collectOrphanedMediaUrls(
  * and cleans up local filesystem media (`public/generated/`) when threads are deleted or reset.
  */
 export function useCastingThreads({
+  cancelStoryIdeas,
   resetBurstMutation,
   resetCastingMutation,
-  resetDirectorBriefDraft,
   resetDirectorMutation,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
@@ -246,6 +249,9 @@ export function useCastingThreads({
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
+  const [directorStoryIdeas, setDirectorStoryIdeas] = useAtom(
+    directorStoryIdeasAtom
+  )
   const [directorDurationSeconds, setDirectorDurationSeconds] =
     useAtom(directorDurationAtom)
   const [directorFrameUrls, setDirectorFrameUrls] = useAtom(
@@ -286,7 +292,7 @@ export function useCastingThreads({
     resetCastingMutation()
     resetBurstMutation()
     resetDirectorMutation()
-    resetDirectorBriefDraft()
+    cancelStoryIdeas()
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)
     setSelfieFileName(thread.selfieFileName)
@@ -301,6 +307,7 @@ export function useCastingThreads({
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)
     setDirectorBrief(thread.directorBrief)
+    setDirectorStoryIdeas(thread.directorStoryIdeas)
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
     setDirectCastMode(thread.castingRun?.isDirectCast === true)
@@ -363,6 +370,7 @@ export function useCastingThreads({
       directorDurationSeconds,
       directorFrameUrls,
       directorRun,
+      directorStoryIdeas,
       id: activeThreadId,
       propSheets,
       sceneBrief,
@@ -382,6 +390,7 @@ export function useCastingThreads({
       directorDurationSeconds,
       directorFrameUrls,
       directorRun,
+      directorStoryIdeas,
       propSheets,
       sceneBrief,
       sceneStillFileName,

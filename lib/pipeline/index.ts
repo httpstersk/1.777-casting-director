@@ -44,6 +44,8 @@ export {
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
+  DIRECTOR_STORY_IDEA_COUNT,
+  DIRECTOR_STORY_IDEA_MAX_LENGTH,
   DIRECTOR_VIDEO_ASPECT_RATIO,
   DIRECTOR_VIDEO_CONCURRENCY,
   DIRECTOR_VIDEO_COUNT,
@@ -103,15 +105,15 @@ export {
   type ExtractedFrame,
 } from "./frame-extraction"
 export {
-  draftDirectorBrief,
-  type DirectorBriefDraftBurst,
-  type DraftDirectorBriefOptions,
-} from "./director-brief"
-export {
   resolveDirectorReferenceImages,
   type ResolveDirectorReferenceImagesOptions,
   type ResolvedDirectorReferenceImages,
 } from "./director-references"
+export {
+  type DirectorStoryIdeasBurst,
+  type DraftDirectorStoryIdeasOptions,
+  draftDirectorStoryIdeas,
+} from "./director-story-ideas"
 export {
   deleteGeneratedMediaFiles,
   persistDataUriMedia,
@@ -126,8 +128,8 @@ export {
 export {
   buildBurstShootingSystemPrompt,
   type BuildBurstShootingSystemPromptOptions,
-  buildDirectorBriefDraftSystemPrompt,
-  type BuildDirectorBriefDraftSystemPromptOptions,
+  buildDirectorStoryIdeasSystemPrompt,
+  type BuildDirectorStoryIdeasSystemPromptOptions,
   buildEpicDirectorSystemPrompt,
   type BuildEpicDirectorSystemPromptOptions,
   buildFaceVariationSystemPrompt,
@@ -145,8 +147,9 @@ export {
   castingVariantsRequestSchema,
   characterSheetRequestSchema,
   deleteMediaRequestSchema,
-  directorBriefDraftRequestSchema,
   directorFrameRefSchema,
+  directorStoryIdeasOutputSchema,
+  directorStoryIdeasRequestSchema,
   directorVideoItemSchema,
   directorVideosRequestSchema,
   faceVariantItemSchema,

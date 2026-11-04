@@ -171,6 +171,12 @@ export const DIRECT_CAST_VARIANT: FaceVariantInputItem = {
 /** Maximum character length permitted for the optional Director concept brief. */
 export const DIRECTOR_BRIEF_MAX_LENGTH = 1_500
 
+/** Number of story progressions the Epic Director suggests once the bursts finish. */
+export const DIRECTOR_STORY_IDEA_COUNT = 5
+
+/** Maximum character length of one suggested story progression (two short sentences). */
+export const DIRECTOR_STORY_IDEA_MAX_LENGTH = 240
+
 /** Default setpiece duration in seconds preselected in the Director step. */
 export const DIRECTOR_DEFAULT_DURATION_SECONDS = 15
 

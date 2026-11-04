@@ -80,7 +80,8 @@ export const SELECT_ROW_WIDTH =
 export const DIRECTOR_INPUT_WIDTH = 400
 export const DIRECTOR_TILE_WIDTH = 424
 export const DIRECTOR_TILE_HEIGHT = 536
-export const DIRECTOR_INPUT_HEIGHT = DIRECTOR_TILE_HEIGHT
+/** Taller than the draft tiles to fit the story-idea cards; the shared row height already leaves room. */
+export const DIRECTOR_INPUT_HEIGHT = 820
 
 /** Total length of `count` items of `size` separated by {@link TILE_GAP}. */
 function span(count: number, size: number): number {

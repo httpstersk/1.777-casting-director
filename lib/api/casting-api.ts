@@ -56,8 +56,8 @@ export interface FetchDirectorVideosInput {
   threadId?: string
 }
 
-/** Request payload for drafting the Step 08 brief (`POST /api/director-brief`). */
-export interface DraftDirectorBriefInput {
+/** Request payload for suggesting Step 08 story ideas (`POST /api/director-story-ideas`). */
+export interface FetchDirectorStoryIdeasInput {
   /** Burst clips that finished rendering. */
   bursts: readonly Pick<
     BurstVideoInputItem,
@@ -288,22 +288,21 @@ export function streamDirectorVideos(
 }
 
 /**
- * Calls `POST /api/director-brief` to have the Epic Director draft the Step 08
- * brief from the finished burst prompts and the optional scene description.
+ * Calls `POST /api/director-story-ideas` to have the Epic Director suggest
+ * story progressions for the Step 08 brief from the finished burst prompts and
+ * the optional scene description.
  *
- * @returns The drafted plain-text brief.
+ * @returns The suggested plain-text story ideas, at most two sentences each.
  */
-export async function fetchDirectorBriefDraft(
-  payload: DraftDirectorBriefInput,
+export async function fetchDirectorStoryIdeas(
+  payload: FetchDirectorStoryIdeasInput,
   signal?: AbortSignal
-): Promise<string> {
-  const { brief } = await postJson<DraftDirectorBriefInput, { brief: string }>(
-    "/api/director-brief",
-    payload,
-    "Director brief drafting failed",
-    signal
-  )
-  return brief
+): Promise<string[]> {
+  const { ideas } = await postJson<
+    FetchDirectorStoryIdeasInput,
+    { ideas: string[] }
+  >("/api/director-story-ideas", payload, "Director story ideas failed", signal)
+  return ideas
 }
 
 /**

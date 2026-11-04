@@ -44,6 +44,8 @@ export interface CastingThread {
   directorFrameUrls: string[]
   /** Progressive or completed Epic Director run (three 480p Seedance 2.5 drafts). */
   directorRun: DirectorRun | null
+  /** Story progressions the Epic Director suggested for the Step 08 brief. */
+  directorStoryIdeas: string[]
   /** Unique thread UUID. */
   id: string
   /** Prop sheets uploaded into the `05 · Props` group. */
@@ -100,6 +102,7 @@ interface LegacyOrV2ThreadRecord {
   directorDurationSeconds?: number
   directorFrameUrls?: string[]
   directorRun?: DirectorRun | null
+  directorStoryIdeas?: string[]
   id: string
   propSheets?: PropSheet[]
   sceneBrief?: string
@@ -404,6 +407,7 @@ export function migrateThreadRecord(
       : DIRECTOR_DEFAULT_DURATION_SECONDS,
     directorFrameUrls: raw.directorFrameUrls ?? [],
     directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
+    directorStoryIdeas: raw.directorStoryIdeas ?? [],
     id: raw.id,
     propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
@@ -649,6 +653,7 @@ export function createEmptyThread(id?: string): CastingThread {
     directorDurationSeconds: DIRECTOR_DEFAULT_DURATION_SECONDS,
     directorFrameUrls: [],
     directorRun: null,
+    directorStoryIdeas: [],
     id: threadId,
     propSheets: [],
     sceneBrief: "",

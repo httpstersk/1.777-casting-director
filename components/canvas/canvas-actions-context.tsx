@@ -26,6 +26,8 @@ export interface CanvasActionsContextValue {
   pauseAllBursts: () => void
   /** Synchronizes and plays all 6 burst monitor `<video>` elements from `0:00`. */
   playAllBursts: () => void
+  /** Asks the Epic Director for a fresh set of story ideas from the finished bursts. */
+  refreshStoryIdeas: () => Promise<void>
   /** Removes a prop node from Step 05. */
   removePropSheet: (id: string) => void
   /** Updates the display label of a prop node. */
