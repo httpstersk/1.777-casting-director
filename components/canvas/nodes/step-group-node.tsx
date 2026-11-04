@@ -11,6 +11,10 @@ import {
 } from "@/components/canvas/use-pipeline-counts"
 import type { CanvasStepId } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
+import {
+  DIRECTOR_VIDEO_COUNT,
+  MAX_DIRECTOR_FRAMES,
+} from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
 /** Lock state and status pill text for one pipeline step-group header. */
@@ -108,11 +112,26 @@ function resolveStepGroupStatus(
             ? `${counts.selectedFramesCount} SELECTS`
             : null,
       }
+    case "director":
+      return {
+        isBusy: counts.directorIsBusy,
+        isDimmed: false,
+        isUnlocked:
+          counts.selectedFramesCount > 0 || Boolean(counts.directorRun),
+        statusPill:
+          counts.directorRun?.status === "directing"
+            ? "DIRECTING"
+            : counts.directorRun?.status === "generating"
+              ? `${counts.readyDirectorVideosCount}/${DIRECTOR_VIDEO_COUNT}`
+              : counts.directorFramesCount > 0
+                ? `${counts.directorFramesCount}/${MAX_DIRECTOR_FRAMES} STILLS`
+                : null,
+      }
   }
 }
 
 /**
- * Container node framing one of the 7 pipeline steps on the React Flow canvas.
+ * Container node framing one of the 8 pipeline steps on the React Flow canvas.
  * Combines bold oversized grotesque typography with Nothing-style dot-matrix
  * status tags and flat matte surfaces (zero shadows, zero gradients).
  */
@@ -151,7 +170,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           type="target"
         />
       )}
-      {stepId !== "selects" && (
+      {stepId !== "director" && (
         <Handle
           isConnectable={false}
           position={Position.Right}

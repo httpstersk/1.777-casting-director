@@ -15,6 +15,7 @@ import {
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { type CanvasStepId, canvasFocusRequestAtom } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
+import { DIRECTOR_VIDEO_COUNT } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
 /** Progress badge and busy/completed state for one top-bar step pill. */
@@ -92,6 +93,19 @@ function resolveTopBarStepStatus(
         isBusy: counts.burstsIsBusy,
         isCompleted: counts.readyBurstsCount > 0 && !counts.burstsIsBusy,
       }
+    case "director":
+      return {
+        badge: counts.directorIsBusy
+          ? `${counts.readyDirectorVideosCount}/${DIRECTOR_VIDEO_COUNT}`
+          : counts.readyDirectorVideosCount > 0
+            ? `${counts.readyDirectorVideosCount}`
+            : counts.directorFramesCount > 0
+              ? `${counts.directorFramesCount}`
+              : undefined,
+        isBusy: counts.directorIsBusy,
+        isCompleted:
+          counts.readyDirectorVideosCount > 0 && !counts.directorIsBusy,
+      }
   }
 }
 
@@ -101,6 +115,7 @@ function resolveActiveStepId(
   focusedStepId: CanvasStepId | undefined
 ): CanvasStepId {
   if (focusedStepId) return focusedStepId
+  if (counts.directorRun) return "director"
   if (counts.burstRun) return "bursts"
   if (counts.sceneStillImage) return "scene"
   if (counts.selectedCount > 0) return "sheets"
@@ -122,7 +137,7 @@ export interface CanvasTopBarProps {
 
 /**
  * Floating single-row studio HUD bar over the React Flow canvas.
- * Provides sidebar toggle, active thread title, 7 step navigation pills,
+ * Provides sidebar toggle, active thread title, 8 step navigation pills,
  * and quick thread actions.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
@@ -145,7 +160,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         </span>
       </div>
 
-      {/* Center Cluster: 7 Step Navigation Pills (1-7 hotkeys) */}
+      {/* Center Cluster: 8 Step Navigation Pills (1-8 hotkeys) */}
       <nav
         aria-label="Canvas pipeline step groups"
         className="studio-flat-bar pointer-events-auto flex items-center gap-0.5 rounded-full p-0.5"

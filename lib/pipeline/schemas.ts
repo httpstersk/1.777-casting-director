@@ -8,6 +8,12 @@ import {
   BURST_VIDEO_COUNT,
   DEFAULT_MEDIA_CATEGORY,
   DELETE_MEDIA_MAX_URLS,
+  DIRECTOR_BRIEF_MAX_LENGTH,
+  DIRECTOR_DURATION_OPTIONS,
+  DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
+  DIRECTOR_PROMPT_MAX_LENGTH,
+  DIRECTOR_PROMPT_MIN_LENGTH,
+  DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
   FRAME_CANDIDATE_COUNT,
@@ -15,6 +21,7 @@ import {
   GENERATED_MEDIA_CATEGORIES,
   IDENTITY_ANCHOR_MIN_LENGTH,
   MAX_DATA_URI_LENGTH,
+  MAX_DIRECTOR_FRAMES,
   MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
   MEDIA_PREFIX_DEFAULT,
@@ -111,7 +118,9 @@ export const burstFramesRequestSchema = z.object({
     .string()
     .min(1)
     .max(MAX_DATA_URI_LENGTH)
-    .describe("Local /generated/ path or allowlisted remote URL of the burst MP4."),
+    .describe(
+      "Local /generated/ path or allowlisted remote URL of the burst MP4."
+    ),
 })
 
 /** Schema for `POST /api/burst-videos` request body. */
@@ -181,6 +190,68 @@ export const deleteMediaRequestSchema = z.object({
     .describe("Public /generated/... media paths to remove from disk."),
 })
 
+/** Schema for a Step 07 still passed to the Epic Director as a reference. */
+export const directorFrameRefSchema = z.object({
+  burstId: z.enum(BURST_IDS),
+  caption: z.string().max(FRAME_CAPTION_MAX_LENGTH),
+  imageUrl: z.string().min(1).max(MAX_DATA_URI_LENGTH),
+  timestampSeconds: z.number().finite().min(0),
+})
+
+/** Reusable schema for the stills attached to a Director request. */
+const directorFramesFieldSchema = z
+  .array(directorFrameRefSchema)
+  .min(1)
+  .max(MAX_DIRECTOR_FRAMES)
+  .describe("Selected Step 07 stills, appended after the character sheets.")
+
+/** Reusable schema for the setpiece duration (15, 20, or 30 seconds). */
+const directorDurationFieldSchema = z
+  .number()
+  .refine(
+    (value) => (DIRECTOR_DURATION_OPTIONS as readonly number[]).includes(value),
+    {
+      message: `Duration must be one of ${DIRECTOR_DURATION_OPTIONS.join(", ")} seconds.`,
+    }
+  )
+  .describe("Setpiece duration in seconds.")
+
+/** Schema for a single Epic Director variation produced by the agent tool. */
+export const directorVideoItemSchema = z.object({
+  prompt: z
+    .string()
+    .min(DIRECTOR_PROMPT_MIN_LENGTH)
+    .max(DIRECTOR_PROMPT_MAX_LENGTH)
+    .describe(
+      "Complete paste-ready Seedance 2.5 prompt opening with the @Image role map, followed by timed stages with end states, visual treatment, and Maintain Consistency."
+    ),
+  stageArchitecture: z
+    .string()
+    .min(1)
+    .max(DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH)
+    .describe(
+      "Compact stage architecture (time, event, composition, end state per beat) plus Maintain Consistency."
+    ),
+  styleLabel: z
+    .string()
+    .min(1)
+    .max(120)
+    .describe("Director-informed grammar and distinct frame grammar label."),
+})
+
+/** Schema for `POST /api/director-videos` request body. */
+export const directorVideosRequestSchema = z.object({
+  brief: z
+    .string()
+    .max(DIRECTOR_BRIEF_MAX_LENGTH)
+    .optional()
+    .describe("Optional concept brief for the Epic Director."),
+  characterSheets: characterSheetsFieldSchema,
+  durationSeconds: directorDurationFieldSchema,
+  frames: directorFramesFieldSchema,
+  threadId: threadIdFieldSchema,
+})
+
 /** Schema for a single face variant item passed to the `generateFaceVariants` agent tool. */
 export const faceVariantItemSchema = z.object({
   prompt: z
@@ -215,6 +286,14 @@ export const generateBurstVideosInputSchema = z.object({
     .describe("Exactly 6 5-second burst video specifications (A through F)."),
 })
 
+/** Schema for the `generateDirectorVideos` tool input called by the Epic Director agent. */
+export const generateDirectorVideosInputSchema = z.object({
+  videos: z
+    .array(directorVideoItemSchema)
+    .length(DIRECTOR_VIDEO_COUNT)
+    .describe("Exactly 3 distinct variations, each rendered as a draft video."),
+})
+
 /** Schema for the `generateFaceVariants` tool input called by the Face Variation Casting Director agent. */
 export const generateFaceVariantsInputSchema = z.object({
   coherenceNote: z
@@ -242,6 +321,11 @@ export const generateFaceVariantsInputSchema = z.object({
 /** Inferred TypeScript type for `generateBurstVideosInputSchema`. */
 export type GenerateBurstVideosInput = z.infer<
   typeof generateBurstVideosInputSchema
+>
+
+/** Inferred TypeScript type for `generateDirectorVideosInputSchema`. */
+export type GenerateDirectorVideosInput = z.infer<
+  typeof generateDirectorVideosInputSchema
 >
 
 /** Inferred TypeScript type for `generateFaceVariantsInputSchema`. */
@@ -278,6 +362,19 @@ export const regenerateBurstVideoRequestSchema = z.object({
     "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
   ),
   threadId: threadIdFieldSchema,
+})
+
+/** Schema for regenerating a single Epic Director draft from its stored specification. */
+export const regenerateDirectorVideoRequestSchema = z.object({
+  characterSheets: characterSheetsFieldSchema,
+  durationSeconds: directorDurationFieldSchema,
+  frames: directorFramesFieldSchema,
+  threadId: threadIdFieldSchema,
+  video: directorVideoItemSchema.extend({
+    variationNumber: z
+      .union([z.literal(1), z.literal(2), z.literal(3)])
+      .describe("1-based variation slot (1 to 3)."),
+  }),
 })
 
 /** Schema for regenerating a single face variant portrait from its stored specification. */

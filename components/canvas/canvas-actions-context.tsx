@@ -4,7 +4,11 @@ import { useStore } from "@xyflow/react"
 import { createContext, useContext } from "react"
 
 import type { CanvasStepId, InspectedMediaItem } from "@/lib/atoms"
-import type { BurstId, FaceVariantResultItem } from "@/lib/pipeline/types"
+import type {
+  BurstId,
+  DirectorVariationNumber,
+  FaceVariantResultItem,
+} from "@/lib/pipeline/types"
 
 /** Stable callbacks exposed to custom React Flow nodes via context. */
 export interface CanvasActionsContextValue {
@@ -30,6 +34,10 @@ export interface CanvasActionsContextValue {
   renamePropSheet: (id: string, label: string) => void
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
+  /** Regenerates a single Step 08 Epic Director draft in place. */
+  retryDirectorVideo: (
+    variationNumber: DirectorVariationNumber
+  ) => Promise<void>
   /** Re-runs the Frame Selects Editor for a single ready burst clip. */
   retryBurstFrames: (burstId: BurstId) => Promise<void>
   /** Regenerates a single 5s Seedance burst video in place. */
@@ -44,6 +52,10 @@ export interface CanvasActionsContextValue {
   runCastingDirector: () => Promise<void>
   /** Skips Step 02 entirely and generates the character sheet directly from the selfie. */
   runDirectCast: () => void
+  /** Launches the Step 08 Epic Director run (three 480p Seedance 2.5 drafts). */
+  runDirector: () => Promise<void>
+  /** Adds or removes a Step 07 still (by `imageUrl`) from the Director's selection. */
+  toggleDirectorFrame: (imageUrl: string) => void
   /** Toggles whether a prop is included in the burst run. */
   togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */

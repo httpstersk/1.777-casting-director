@@ -8,16 +8,18 @@ import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
+import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { usePropSheets } from "./use-prop-sheets"
 
 /**
  * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
- * thread hooks for the 6-step canvas pipeline:
+ * thread hooks for the 8-step canvas pipeline:
  * - {@link useCastingThreads} (IndexedDB multi-thread history & local media lifecycle)
  * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 02 Casting)
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
  * - {@link usePropSheets} (Step 05 Props)
  * - {@link useBurstVideosMutation} (Step 04 Scene & Step 06 Bursts)
+ * - {@link useDirectorVideosMutation} (Step 08 Epic Director)
  */
 export function useCastingWorkflow() {
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
@@ -31,9 +33,11 @@ export function useCastingWorkflow() {
     propSheets: propSheets.propSheets,
     selectedVariants: characterSheets.selectedVariants,
   })
+  const directorVideos = useDirectorVideosMutation()
   const threadHistory = useCastingThreads({
     resetBurstMutation: burstVideos.resetBurstMutation,
     resetCastingMutation: castingVariants.resetCastingMutation,
+    resetDirectorMutation: directorVideos.resetDirectorMutation,
   })
 
   return {
@@ -55,6 +59,7 @@ export function useCastingWorkflow() {
     handleSelfieUpload: castingVariants.handleSelfieUpload,
     isBurstLoading: burstVideos.isBurstLoading,
     isCastingLoading: castingVariants.isCastingLoading,
+    isDirectorLoading: directorVideos.isDirectorLoading,
     isThreadsHydrated: threadHistory.isThreadsHydrated,
     openLightbox: setInspectedMedia,
     propSheets: propSheets.propSheets,
@@ -67,9 +72,11 @@ export function useCastingWorkflow() {
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,
     retryCharacterSheet: characterSheets.retryCharacterSheet,
+    retryDirectorVideo: directorVideos.retryDirectorVideo,
     runBurstShooting: burstVideos.runBurstShooting,
     runCastingDirector: castingVariants.runCastingDirector,
     runDirectCast: castingVariants.runDirectCast,
+    runDirector: directorVideos.runDirector,
     sceneBrief: burstVideos.sceneBrief,
     sceneStillFileName: burstVideos.sceneStillFileName,
     sceneStillImage: burstVideos.sceneStillImage,
@@ -84,6 +91,7 @@ export function useCastingWorkflow() {
     steeringNotes: castingVariants.steeringNotes,
     threads: threadHistory.threads,
     togglePropSheetIncluded: propSheets.togglePropSheetIncluded,
+    toggleDirectorFrame: directorVideos.toggleDirectorFrame,
     toggleVariantSelection: characterSheets.toggleVariantSelection,
   }
 }

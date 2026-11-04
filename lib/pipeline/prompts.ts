@@ -1,4 +1,5 @@
 import { SkillName } from "./constants"
+import type { DirectorFrameRef } from "./types"
 
 /** Options for building the Burst Shooting Director system prompt. */
 export interface BuildBurstShootingSystemPromptOptions {
@@ -8,6 +9,23 @@ export interface BuildBurstShootingSystemPromptOptions {
   propLabels?: readonly string[]
   /** Optional scene description or dramatic action brief from the user. */
   sceneBrief?: string
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+}
+
+/** Options for building the Epic Director system prompt. */
+export interface BuildEpicDirectorSystemPromptOptions {
+  /** Optional creative brief from the user. */
+  brief?: string
+  /** Ordered character labels corresponding to `@Image 1..N`. */
+  characterLabels: readonly string[]
+  /** Target duration in seconds applied to every variation. */
+  durationSeconds: number
+  /** Ordered selected stills corresponding to `@Image N+1..`. */
+  frames: readonly Pick<
+    DirectorFrameRef,
+    "burstId" | "caption" | "timestampSeconds"
+  >[]
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
 }
@@ -93,6 +111,48 @@ ${briefSection}
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
    - \`bursts\`: All 6 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`, \`D\`, \`E\`, \`F\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
+
+${skillInstructions}`
+}
+
+/**
+ * Builds the system instructions for the Epic Director agent.
+ *
+ * @param options - Character labels, selected stills, duration, optional brief, and skill instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildEpicDirectorSystemPrompt(
+  options: BuildEpicDirectorSystemPromptOptions
+): string {
+  const { brief, characterLabels, durationSeconds, frames, skillInstructions } =
+    options
+  const firstFrameImageIndex = characterLabels.length + 1
+
+  const imageMappingLines = [
+    ...characterLabels.map(
+      (label, index) =>
+        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only).`
+    ),
+    ...frames.map(
+      (frame, index) =>
+        `- \`@Image ${firstFrameImageIndex + index}\` -> Still from Burst ${frame.burstId} at ${frame.timestampSeconds.toFixed(1)}s: "${frame.caption}" (environment, lighting, composition, and mood).`
+    ),
+  ].join("\n")
+
+  const briefSection = brief?.trim()
+    ? `\nUSER BRIEF:\n"${brief.trim()}"\nBuild all 3 variations around this intent.`
+    : "\nUSER BRIEF:\nNo explicit brief provided: infer the setpiece, escalation, and emotional spine directly from the stills and the cast."
+
+  return `You are the 1.777 Studio Epic Director agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.SeedanceEpicDirector}"\` to load your full Epic Director instructions.
+2. Read the visual inputs provided in the user message:
+${imageMappingLines}
+${briefSection}
+3. TARGET DURATION: ${durationSeconds} seconds for every variation. Pace the beats of each prompt to fill exactly ${durationSeconds} seconds.
+4. Reference every cast member by their \`@Image\` sheet tag and anchor environment, lighting, and composition to the stills' \`@Image\` tags. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
+5. Write exactly 3 distinct variations, then call the \`generateDirectorVideos\` tool EXACTLY ONCE with all 3 in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
 
 ${skillInstructions}`
 }

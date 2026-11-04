@@ -1,6 +1,8 @@
 import type {
   BurstVideoInputItem,
   BurstVideoResultItem,
+  DirectorVideoInputItem,
+  DirectorVideoResultItem,
   FaceVariantInputItem,
   FaceVariantResultItem,
 } from "./types"
@@ -57,6 +59,20 @@ export type BurstStreamEvent =
       /** Emitted as soon as a single burst clip finishes or fails. */
       burst: BurstVideoResultItem
       type: "burst.video"
+    }
+
+/** NDJSON events streamed by `POST /api/director-videos`. */
+export type DirectorStreamEvent =
+  | PipelineCommonEvent
+  | {
+      /** Emitted once the agent submits its 3 variation specs (before videos exist). */
+      type: "director.plan"
+      videos: DirectorVideoInputItem[]
+    }
+  | {
+      /** Emitted as soon as a single draft finishes or fails. */
+      type: "director.video"
+      video: DirectorVideoResultItem
     }
 
 /** Callback used by server-side tools to push events into the response stream. */

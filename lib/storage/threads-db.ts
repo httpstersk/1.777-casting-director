@@ -1,9 +1,15 @@
-import { formatCharacterLabel } from "@/lib/pipeline/constants"
+import {
+  DIRECTOR_DEFAULT_DURATION_SECONDS,
+  DIRECTOR_DURATION_OPTIONS,
+  formatCharacterLabel,
+} from "@/lib/pipeline/constants"
 import type {
   BurstRun,
   BurstVideoResultItem,
   CastingRun,
   CharacterSheetResult,
+  DirectorRun,
+  DirectorVideoResultItem,
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
@@ -30,6 +36,14 @@ export interface CastingThread {
   characterSheets: Record<number, CharacterSheetResult>
   /** Epoch milliseconds when this thread was first created. */
   createdAt: number
+  /** Optional concept brief for the Step 08 Epic Director. */
+  directorBrief: string
+  /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Epic Director. */
+  directorDurationSeconds: number
+  /** Ordered `imageUrl`s of the Step 07 stills selected as Epic Director references. */
+  directorFrameUrls: string[]
+  /** Progressive or completed Epic Director run (three 480p Seedance 2.5 drafts). */
+  directorRun: DirectorRun | null
   /** Unique thread UUID. */
   id: string
   /** Prop sheets uploaded into the `05 · Props` group. */
@@ -82,6 +96,10 @@ interface LegacyOrV2ThreadRecord {
   castingRun?: CastingRun | null
   characterSheets?: Record<number, CharacterSheetResult>
   createdAt?: number
+  directorBrief?: string
+  directorDurationSeconds?: number
+  directorFrameUrls?: string[]
+  directorRun?: DirectorRun | null
   id: string
   propSheets?: PropSheet[]
   sceneBrief?: string
@@ -224,6 +242,58 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   }
 }
 
+function sanitizeRestoredDirectorVideo(
+  item: DirectorVideoResultItem,
+  fallbackDurationSeconds: number
+): DirectorVideoResultItem {
+  const base = {
+    durationSeconds: item.durationSeconds ?? fallbackDurationSeconds,
+    prompt: item.prompt,
+    stageArchitecture: item.stageArchitecture,
+    styleLabel: item.styleLabel,
+    variationNumber: item.variationNumber,
+  }
+
+  if (item.status === "ready" && item.videoUrl) {
+    return { ...base, status: "ready", videoUrl: item.videoUrl }
+  }
+
+  return {
+    ...base,
+    error:
+      item.error ??
+      (item.status === "generating"
+        ? "Generation interrupted before completion."
+        : "Director draft generation failed."),
+    status: "error",
+  }
+}
+
+function sanitizeRestoredDirectorRun(
+  run: DirectorRun | null | undefined
+): DirectorRun | null {
+  if (!run) return null
+
+  const fallbackDurationSeconds =
+    run.inputs?.durationSeconds ?? DIRECTOR_DEFAULT_DURATION_SECONDS
+  const videos = (run.videos ?? []).map((video) =>
+    sanitizeRestoredDirectorVideo(video, fallbackDurationSeconds)
+  )
+  const hasVideos = videos.length > 0
+
+  return {
+    error:
+      run.status === "error"
+        ? run.error
+        : !hasVideos && run.status !== "done"
+          ? "Epic Director run was interrupted."
+          : undefined,
+    inputs: run.inputs,
+    status: hasVideos ? "done" : "error",
+    videos,
+  }
+}
+
 function sanitizeRestoredSelects(
   selects: BurstRun["selects"]
 ): BurstRun["selects"] {
@@ -315,6 +385,14 @@ export function migrateThreadRecord(
     castingRun,
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     createdAt: raw.createdAt ?? now,
+    directorBrief: raw.directorBrief ?? "",
+    directorDurationSeconds: (
+      DIRECTOR_DURATION_OPTIONS as readonly number[]
+    ).includes(raw.directorDurationSeconds ?? -1)
+      ? raw.directorDurationSeconds!
+      : DIRECTOR_DEFAULT_DURATION_SECONDS,
+    directorFrameUrls: raw.directorFrameUrls ?? [],
+    directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
     id: raw.id,
     propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
@@ -375,6 +453,12 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
           urls.push(frame.imageUrl)
         }
       }
+    }
+  }
+
+  for (const video of thread.directorRun?.videos ?? []) {
+    if (video.videoUrl?.startsWith("/generated/")) {
+      urls.push(video.videoUrl)
     }
   }
 
@@ -461,6 +545,14 @@ export function rebaseThreadMediaUrls(
     return `${newPrefix}${url.slice(oldPrefix.length)}` as T
   }
 
+  const rebaseCharacterSheets = <T extends { sheetImageUrl: string }>(
+    sheets: readonly T[]
+  ): T[] =>
+    sheets.map((sheet) => ({
+      ...sheet,
+      sheetImageUrl: rebase(sheet.sheetImageUrl),
+    }))
+
   const characterSheets: Record<number, CharacterSheetResult> = {}
   for (const [key, sheet] of Object.entries(thread.characterSheets)) {
     characterSheets[Number(key)] = {
@@ -505,6 +597,26 @@ export function rebaseThreadMediaUrls(
         }
       : null,
     characterSheets,
+    directorFrameUrls: thread.directorFrameUrls.map((url) => rebase(url)),
+    directorRun: thread.directorRun
+      ? {
+          ...thread.directorRun,
+          inputs: thread.directorRun.inputs && {
+            ...thread.directorRun.inputs,
+            characterSheets: rebaseCharacterSheets(
+              thread.directorRun.inputs.characterSheets
+            ),
+            frames: thread.directorRun.inputs.frames.map((frame) => ({
+              ...frame,
+              imageUrl: rebase(frame.imageUrl),
+            })),
+          },
+          videos: thread.directorRun.videos.map((video) => ({
+            ...video,
+            videoUrl: rebase(video.videoUrl),
+          })),
+        }
+      : null,
     id: newId,
     propSheets: thread.propSheets.map((prop) => ({
       ...prop,
@@ -527,6 +639,10 @@ export function createEmptyThread(id?: string): CastingThread {
     castingRun: null,
     characterSheets: {},
     createdAt: now,
+    directorBrief: "",
+    directorDurationSeconds: DIRECTOR_DEFAULT_DURATION_SECONDS,
+    directorFrameUrls: [],
+    directorRun: null,
     id: threadId,
     propSheets: [],
     sceneBrief: "",
@@ -557,7 +673,10 @@ export function deriveThreadTitle(
   }
 
   if (thread.castingRun?.coherenceNote?.trim()) {
-    return truncateText(thread.castingRun.coherenceNote, THREAD_TITLE_MAX_LENGTH)
+    return truncateText(
+      thread.castingRun.coherenceNote,
+      THREAD_TITLE_MAX_LENGTH
+    )
   }
 
   if (thread.sceneBrief.trim()) {
@@ -619,6 +738,7 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.sceneBrief.trim() &&
     thread.propSheets.length === 0 &&
     !thread.burstRun &&
+    !thread.directorRun &&
     Object.keys(thread.characterSheets).length === 0
   )
 }

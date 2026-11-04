@@ -25,11 +25,17 @@ import {
   CHARACTER_SHEET_MODEL_ID,
   CHARACTER_SHEET_QUALITY,
   CHARACTER_SHEET_WIDTH,
+  DIRECTOR_VIDEO_ASPECT_RATIO,
+  DIRECTOR_VIDEO_CONCURRENCY,
+  DIRECTOR_VIDEO_MODEL_IDS,
+  DIRECTOR_VIDEO_POLL_TIMEOUT_MS,
+  DIRECTOR_VIDEO_RESOLUTION,
   FACE_VARIANT_ASPECT_RATIO,
   FACE_VARIANT_CONCURRENCY,
   FACE_VARIANT_MODEL_ID,
   FACE_VARIANT_RESOLUTION,
   formatCharacterLabel,
+  type GeneratedMediaCategory,
   MAX_FRAME_SELECTS,
   MAX_VIDEO_DOWNLOAD_BYTES,
   MediaCategory,
@@ -39,10 +45,16 @@ import {
 import { falClient } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
-import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
+import type {
+  BurstStreamEvent,
+  CastingStreamEvent,
+  DirectorStreamEvent,
+  EmitEvent,
+} from "./events"
 import { buildThreePanelCharacterSheetPrompt } from "./prompts"
 import {
   generateBurstVideosInputSchema,
+  generateDirectorVideosInputSchema,
   generateFaceVariantsInputSchema,
   selectBurstFramesInputSchema,
 } from "./schemas"
@@ -54,6 +66,10 @@ import type {
   BurstVideosBatchOutput,
   CharacterSheetInput,
   CharacterSheetResult,
+  DirectorVariationNumber,
+  DirectorVideoInputItem,
+  DirectorVideoResultItem,
+  DirectorVideosBatchOutput,
   FaceVariantInputItem,
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
@@ -71,6 +87,18 @@ export interface CreateGenerateBurstVideosToolOptions {
   propSheetDataUris?: readonly string[]
   /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/** Options for creating the `generateDirectorVideos` agent tool. */
+export interface CreateGenerateDirectorVideosToolOptions {
+  /** Setpiece duration in seconds applied to every variation. */
+  durationSeconds: number
+  /** Optional callback invoked with the plan and with each draft as it settles. */
+  emit?: EmitEvent<DirectorStreamEvent>
+  /** Ordered data URIs for `@Image 1..N`: character sheets, then selected stills. */
+  orderedReferenceImages: readonly string[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
 }
@@ -97,6 +125,20 @@ export interface GenerateBurstClipOptions {
   threadId?: string
 }
 
+/** Options for generating a single Seedance 2.5 Director draft clip. */
+export interface GenerateDirectorClipOptions {
+  /** Optional abort signal to cancel the generation request. */
+  abortSignal?: AbortSignal
+  /** Setpiece duration in seconds. */
+  durationSeconds: number
+  /** Ordered reference images: character sheets first, then the selected stills. */
+  orderedReferenceImages: readonly string[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Variation specification (slot, style label, prompt). */
+  video: DirectorVideoInputItem
+}
+
 /** Options for generating a single Nano Banana Pro face variant. */
 export interface GenerateFaceVariantImageOptions {
   /** Optional abort signal to cancel the generation request. */
@@ -113,6 +155,104 @@ export interface GenerateFaceVariantImageOptions {
 export interface GenerateCharacterSheetOptions extends CharacterSheetInput {
   /** Optional abort signal to cancel the generation request. */
   abortSignal?: AbortSignal
+}
+
+/** Inputs for {@link renderSeedanceReferenceVideo}. */
+interface RenderSeedanceReferenceVideoOptions {
+  abortSignal?: AbortSignal
+  aspectRatio:
+    typeof BURST_VIDEO_ASPECT_RATIO | typeof DIRECTOR_VIDEO_ASPECT_RATIO
+  candidateModelIds: readonly string[]
+  category: GeneratedMediaCategory
+  /** Fal provider options merged on top of `aspect_ratio`, `image_urls`, and `task: "reference"`. */
+  falOptions: Record<string, unknown>
+  orderedReferenceImages: readonly string[]
+  pollTimeoutMs: number
+  prefix: string
+  prompt: string
+  threadId?: string
+}
+
+/** Result of {@link renderSeedanceReferenceVideo}: the persisted URL or the last error. */
+type RenderSeedanceReferenceVideoResult =
+  | { error?: undefined; videoUrl: string }
+  | { error: unknown; videoUrl?: undefined }
+
+/**
+ * Renders a Seedance reference-to-video clip with `experimental_generateVideo`
+ * (`@ai-sdk/fal`), trying each candidate endpoint in order and moving on only
+ * when the endpoint is not found. The finished clip is persisted locally.
+ *
+ * Re-throws when `abortSignal` is aborted; any other failure is returned.
+ */
+async function renderSeedanceReferenceVideo(
+  options: RenderSeedanceReferenceVideoOptions
+): Promise<RenderSeedanceReferenceVideoResult> {
+  const {
+    abortSignal,
+    aspectRatio,
+    candidateModelIds,
+    category,
+    falOptions,
+    orderedReferenceImages,
+    pollTimeoutMs,
+    prefix,
+    prompt,
+    threadId,
+  } = options
+
+  let lastError: unknown
+
+  for (
+    let modelIndex = 0;
+    modelIndex < candidateModelIds.length;
+    modelIndex += 1
+  ) {
+    const modelId = candidateModelIds[modelIndex]
+    try {
+      const { video } = await generateVideo({
+        abortSignal,
+        aspectRatio,
+        download: downloadVideo,
+        model: falClient.video(modelId),
+        poll: {
+          intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
+          timeoutMs: pollTimeoutMs,
+        },
+        prompt,
+        providerOptions: {
+          fal: {
+            aspect_ratio: aspectRatio,
+            image_urls: [...orderedReferenceImages],
+            task: "reference",
+            ...falOptions,
+          },
+        },
+      })
+
+      const videoUrl = await persistGeneratedMedia({
+        bytes: video.uint8Array,
+        category,
+        extension: "mp4",
+        mediaType: video.mediaType || "video/mp4",
+        prefix,
+        threadId,
+      })
+
+      return { videoUrl }
+    } catch (error) {
+      if (abortSignal?.aborted) {
+        throw abortSignal.reason
+      }
+      lastError = error
+      const hasFallback = modelIndex < candidateModelIds.length - 1
+      if (!hasFallback || !isNotFoundEndpointError(error)) {
+        break
+      }
+    }
+  }
+
+  return { error: lastError }
 }
 
 /**
@@ -135,76 +275,99 @@ export async function generateBurstClip(
     orderedReferenceImages.length
   )
 
-  let lastError: unknown
+  const result = await renderSeedanceReferenceVideo({
+    abortSignal,
+    aspectRatio: BURST_VIDEO_ASPECT_RATIO,
+    candidateModelIds: BURST_VIDEO_FALLBACK_MODEL_IDS.filter(
+      (modelId) =>
+        !modelId.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX) ||
+        orderedReferenceImages.length <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES
+    ),
+    category: MediaCategory.Bursts,
+    falOptions: {
+      draft: false,
+      duration: String(BURST_VIDEO_DURATION_SECONDS),
+      generate_audio: false,
+      resolution: BURST_VIDEO_RESOLUTION,
+    },
+    orderedReferenceImages,
+    pollTimeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
+    prefix: `burst-${burst.burstId.toLowerCase()}`,
+    prompt: normalizedPrompt,
+    threadId: options.threadId,
+  })
 
-  const candidateModelIds = BURST_VIDEO_FALLBACK_MODEL_IDS.filter(
-    (modelId) =>
-      !modelId.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX) ||
-      orderedReferenceImages.length <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES
-  )
-
-  for (
-    let modelIndex = 0;
-    modelIndex < candidateModelIds.length;
-    modelIndex += 1
-  ) {
-    const modelId = candidateModelIds[modelIndex]
-    try {
-      const { video } = await generateVideo({
-        abortSignal,
-        aspectRatio: BURST_VIDEO_ASPECT_RATIO,
-        download: downloadVideo,
-        model: falClient.video(modelId),
-        poll: {
-          intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
-          timeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
-        },
-        prompt: normalizedPrompt,
-        providerOptions: {
-          fal: {
-            aspect_ratio: BURST_VIDEO_ASPECT_RATIO,
-            draft: false,
-            duration: String(BURST_VIDEO_DURATION_SECONDS),
-            generate_audio: false,
-            image_urls: [...orderedReferenceImages],
-            resolution: BURST_VIDEO_RESOLUTION,
-            task: "reference",
-          },
-        },
-      })
-
-      const videoUrl = await persistGeneratedMedia({
-        bytes: video.uint8Array,
-        category: MediaCategory.Bursts,
-        extension: "mp4",
-        mediaType: video.mediaType || "video/mp4",
-        prefix: `burst-${burst.burstId.toLowerCase()}`,
-        threadId: options.threadId,
-      })
-
-      return {
-        ...burst,
-        durationSeconds: BURST_VIDEO_DURATION_SECONDS,
-        prompt: normalizedPrompt,
-        status: "ready",
-        videoUrl,
-      }
-    } catch (error) {
-      if (abortSignal?.aborted) {
-        throw abortSignal.reason
-      }
-      lastError = error
-      const hasFallback = modelIndex < candidateModelIds.length - 1
-      if (!hasFallback || !isNotFoundEndpointError(error)) {
-        break
-      }
+  if (result.videoUrl) {
+    return {
+      ...burst,
+      durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+      prompt: normalizedPrompt,
+      status: "ready",
+      videoUrl: result.videoUrl,
     }
   }
 
   return {
     ...burst,
     durationSeconds: BURST_VIDEO_DURATION_SECONDS,
-    error: getErrorMessage(lastError, "Burst video generation failed."),
+    error: getErrorMessage(result.error, "Burst video generation failed."),
+    prompt: normalizedPrompt,
+    status: "error",
+  }
+}
+
+/**
+ * Generates a single Seedance 2.5 Director draft (480p, `draft: true`) from the
+ * character sheets and selected stills, with native audio.
+ *
+ * Never throws for generation failures (returns `status: "error"`), but
+ * re-throws when `abortSignal` is aborted.
+ *
+ * @param options - Variation spec, ordered reference images, duration, and optional abort signal.
+ * @returns The settled Director draft result.
+ */
+export async function generateDirectorClip(
+  options: GenerateDirectorClipOptions
+): Promise<DirectorVideoResultItem> {
+  const { abortSignal, durationSeconds, orderedReferenceImages, video } =
+    options
+  const normalizedPrompt = normalizeSeedanceImageReferences(
+    video.prompt,
+    orderedReferenceImages.length
+  )
+
+  const result = await renderSeedanceReferenceVideo({
+    abortSignal,
+    aspectRatio: DIRECTOR_VIDEO_ASPECT_RATIO,
+    candidateModelIds: DIRECTOR_VIDEO_MODEL_IDS,
+    category: MediaCategory.Director,
+    falOptions: {
+      draft: true,
+      duration: String(durationSeconds),
+      generate_audio: true,
+      resolution: DIRECTOR_VIDEO_RESOLUTION,
+    },
+    orderedReferenceImages,
+    pollTimeoutMs: DIRECTOR_VIDEO_POLL_TIMEOUT_MS,
+    prefix: `director-v${video.variationNumber}`,
+    prompt: normalizedPrompt,
+    threadId: options.threadId,
+  })
+
+  if (result.videoUrl) {
+    return {
+      ...video,
+      durationSeconds,
+      prompt: normalizedPrompt,
+      status: "ready",
+      videoUrl: result.videoUrl,
+    }
+  }
+
+  return {
+    ...video,
+    durationSeconds,
+    error: getErrorMessage(result.error, "Director draft generation failed."),
     prompt: normalizedPrompt,
     status: "error",
   }
@@ -328,6 +491,56 @@ export function createGenerateBurstVideosTool(
       }
     },
     inputSchema: generateBurstVideosInputSchema,
+  })
+}
+
+/**
+ * Creates the `generateDirectorVideos` AI SDK tool for the Epic Director agent.
+ *
+ * Emits a `director.plan` event as soon as the agent submits its three
+ * variations, then a `director.video` event as each 480p draft settles.
+ *
+ * @param options - Ordered reference images (`@Image 1..N`), duration, and `emit`.
+ * @returns An AI SDK `tool` instance.
+ */
+export function createGenerateDirectorVideosTool(
+  options: CreateGenerateDirectorVideosToolOptions
+) {
+  const { durationSeconds, emit, orderedReferenceImages } = options
+
+  return tool({
+    description:
+      "Render the three Seedance 2.5 Epic Director variations as 480p drafts, anchored to the character sheets and selected stills. Call this tool exactly once with exactly three variations.",
+    execute: async (
+      { videos },
+      { abortSignal }
+    ): Promise<DirectorVideosBatchOutput> => {
+      const plan: DirectorVideoInputItem[] = videos.map((video, index) => ({
+        ...video,
+        variationNumber: (index + 1) as DirectorVariationNumber,
+      }))
+
+      emit?.({ type: "director.plan", videos: plan })
+
+      const results = await runWithConcurrency(
+        plan,
+        DIRECTOR_VIDEO_CONCURRENCY,
+        async (video) => {
+          const result = await generateDirectorClip({
+            abortSignal,
+            durationSeconds,
+            orderedReferenceImages,
+            threadId: options.threadId,
+            video,
+          })
+          emit?.({ type: "director.video", video: result })
+          return result
+        }
+      )
+
+      return { videos: results }
+    },
+    inputSchema: generateDirectorVideosInputSchema,
   })
 }
 

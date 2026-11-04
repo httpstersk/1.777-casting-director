@@ -16,16 +16,24 @@ import {
   SkillName,
   ToolName,
 } from "./constants"
-import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
+import { resolveDirectorReferenceImages } from "./director-references"
+import type {
+  BurstStreamEvent,
+  CastingStreamEvent,
+  DirectorStreamEvent,
+  EmitEvent,
+} from "./events"
 import { extractCandidateFrames } from "./frame-extraction"
 import { resolveMediaToDataUri } from "./media-storage"
 import {
   buildBurstShootingSystemPrompt,
+  buildEpicDirectorSystemPrompt,
   buildFaceVariationSystemPrompt,
   buildFrameSelectsSystemPrompt,
 } from "./prompts"
 import {
   createGenerateBurstVideosTool,
+  createGenerateDirectorVideosTool,
   createGenerateFaceVariantsTool,
   createSelectBurstFramesTool,
 } from "./tools"
@@ -35,6 +43,8 @@ import type {
   BurstPropSheetRef,
   BurstVideoInputItem,
   BurstVideosBatchOutput,
+  DirectorFrameRef,
+  DirectorVideosBatchOutput,
   FaceVariantsBatchOutput,
 } from "./types"
 
@@ -56,6 +66,28 @@ export interface RunBurstShootingDirectorAgentOptions {
   sceneBrief?: string
   /** Data URI or public URL of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/** Options for running the Epic Director agent. */
+export interface RunEpicDirectorAgentOptions {
+  /** Optional abort signal to cancel the agent and its video jobs. */
+  abortSignal?: AbortSignal
+  /** Optional creative brief from the user. */
+  brief?: string
+  /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
+  characterSheets: readonly {
+    label: string
+    sheetImageUrl: string
+    variantNumber: number
+  }[]
+  /** Setpiece duration in seconds applied to every variation. */
+  durationSeconds: number
+  /** Optional stream event emitter for progressive NDJSON updates. */
+  emit?: EmitEvent<DirectorStreamEvent>
+  /** Selected Step 07 stills, referenced after the character sheets. */
+  frames: readonly DirectorFrameRef[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
 }
@@ -103,10 +135,18 @@ export async function runBurstShootingDirectorAgent(
   })
 
   const [
-    { propDataUris: resolvedPropDataUris, sceneStillDataUri: resolvedSceneStillDataUri, sheetDataUris: resolvedSheetDataUris },
+    {
+      propDataUris: resolvedPropDataUris,
+      sceneStillDataUri: resolvedSceneStillDataUri,
+      sheetDataUris: resolvedSheetDataUris,
+    },
     { files, instructions, skill },
   ] = await Promise.all([
-    resolveBurstReferenceImages({ characterSheets, propSheets, sceneStillDataUri }),
+    resolveBurstReferenceImages({
+      characterSheets,
+      propSheets,
+      sceneStillDataUri,
+    }),
     getSkillTool(),
   ])
   const { tools: bashTools } = await createSkillBashToolkit({
@@ -189,6 +229,109 @@ export async function runBurstShootingDirectorAgent(
       }),
     messages,
     toolName: ToolName.GenerateBurstVideos,
+  })
+}
+
+/**
+ * Runs the Epic Director agent (`ToolLoopAgent` + `gpt-5.4-mini`), loading
+ * `.skills/seedance-epic-director/SKILL.md` via `bash-tool` + `just-bash` and
+ * rendering three Seedance 2.5 Draft (480p) setpiece variations from the
+ * character sheets, selected stills, and the user's brief.
+ *
+ * @param options - Character sheets, selected stills, duration, optional brief, and optional `emit`.
+ * @returns The three generated draft videos.
+ */
+export async function runEpicDirectorAgent(
+  options: RunEpicDirectorAgentOptions
+): Promise<DirectorVideosBatchOutput> {
+  const { abortSignal, brief, characterSheets, durationSeconds, emit, frames } =
+    options
+
+  emit?.({
+    message: "Epic Director is reading character sheets & selected stills…",
+    type: "status",
+  })
+
+  const [
+    { frameDataUris, orderedReferenceImages, sheetDataUris },
+    { files, instructions, skill },
+  ] = await Promise.all([
+    resolveDirectorReferenceImages({ characterSheets, frames }),
+    getSkillTool(),
+  ])
+  const { tools: bashTools } = await createSkillBashToolkit({
+    extraInstructions: instructions,
+    files,
+  })
+
+  const characterLabels = characterSheets.map((sheet) =>
+    formatCharacterLabel(sheet.variantNumber)
+  )
+
+  const systemPrompt = buildEpicDirectorSystemPrompt({
+    brief,
+    characterLabels,
+    durationSeconds,
+    frames,
+    skillInstructions: instructions,
+  })
+
+  const generateDirectorVideos = createGenerateDirectorVideosTool({
+    durationSeconds,
+    emit,
+    orderedReferenceImages,
+    threadId: options.threadId,
+  })
+
+  emit?.({
+    message: `Directing 3 ${durationSeconds}s Seedance 2.5 draft variations…`,
+    type: "status",
+  })
+
+  const firstFrameImageIndex = sheetDataUris.length + 1
+  const userContent = [
+    ...toImageParts([...sheetDataUris, ...frameDataUris]),
+    {
+      text: [
+        `Load the "${SkillName.SeedanceEpicDirector}" skill first, inspect ${[
+          ...sheetDataUris.map(
+            (_, i) => `@Image ${i + 1} (${characterLabels[i]})`
+          ),
+          ...frames.map(
+            (frame, i) =>
+              `@Image ${firstFrameImageIndex + i} (Burst ${frame.burstId} still)`
+          ),
+        ].join(
+          ", "
+        )}, and then call generateDirectorVideos once with exactly 3 ${durationSeconds}-second variations.`,
+        brief?.trim()
+          ? `Director Brief: ${brief.trim()}`
+          : "No written brief provided — derive the setpiece directly from the stills and character sheets.",
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+  const messages = [{ content: userContent, role: "user" as const }]
+
+  return generateWithForcedToolRetry<DirectorVideosBatchOutput>({
+    abortSignal,
+    agent: new ToolLoopAgent({
+      instructions: systemPrompt,
+      model: openai(AGENT_MODEL_ID),
+      stopWhen: stepCountIs(AGENT_MAX_STEPS),
+      tools: { ...bashTools, generateDirectorVideos, skill },
+    }),
+    agentLabel: "Epic Director",
+    buildForcedAgent: () =>
+      new ToolLoopAgent({
+        instructions: systemPrompt,
+        model: openai(AGENT_MODEL_ID),
+        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
+        toolChoice: { toolName: ToolName.GenerateDirectorVideos, type: "tool" },
+        tools: { generateDirectorVideos },
+      }),
+    messages,
+    toolName: ToolName.GenerateDirectorVideos,
   })
 }
 

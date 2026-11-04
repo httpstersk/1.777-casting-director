@@ -15,6 +15,7 @@ const UPLOAD_BYTE_LIMIT = 25 * 1024 * 1024
  */
 const MEDIA_CATEGORY_VALUES = {
   Bursts: "04-bursts",
+  Director: "06-director",
   Selects: "05-selects",
   Sheets: "03-sheets",
   Uploads: "01-uploads",
@@ -124,6 +125,7 @@ export const BURST_VIDEO_RESOLUTION = "1080p" as const
 /** Canonical mapping from legacy bare-name categories to their numbered subfolder. */
 export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   bursts: MEDIA_CATEGORY_VALUES.Bursts,
+  director: MEDIA_CATEGORY_VALUES.Director,
   selects: MEDIA_CATEGORY_VALUES.Selects,
   sheets: MEDIA_CATEGORY_VALUES.Sheets,
   uploads: MEDIA_CATEGORY_VALUES.Uploads,
@@ -165,6 +167,51 @@ export const DIRECT_CAST_VARIANT: FaceVariantInputItem = {
   wardrobe:
     "Garments, collar, and outfit exactly as photographed in the reference portrait, extended naturally to matching footwear.",
 }
+
+/** Maximum character length permitted for the optional Director concept brief. */
+export const DIRECTOR_BRIEF_MAX_LENGTH = 1_500
+
+/** Default setpiece duration in seconds preselected in the Director step. */
+export const DIRECTOR_DEFAULT_DURATION_SECONDS = 15
+
+/** Setpiece durations (seconds) the Seedance 2.5 Epic Director supports. */
+export const DIRECTOR_DURATION_OPTIONS = [15, 20, 30] as const
+
+/** Union of valid {@link DIRECTOR_DURATION_OPTIONS} values. */
+export type DirectorDurationSeconds = (typeof DIRECTOR_DURATION_OPTIONS)[number]
+
+/** Maximum character length permitted for a Director variation's stage architecture. */
+export const DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH = 2_500
+
+/** Maximum character length permitted for a single Director video prompt. */
+export const DIRECTOR_PROMPT_MAX_LENGTH = 6_000
+
+/** Minimum character length required for a single Director video prompt. */
+export const DIRECTOR_PROMPT_MIN_LENGTH = 40
+
+/** Aspect ratio enforced for all Seedance 2.5 Director draft videos. */
+export const DIRECTOR_VIDEO_ASPECT_RATIO = "16:9" as const
+
+/** Maximum concurrent Seedance 2.5 draft jobs dispatched in parallel by the Director. */
+export const DIRECTOR_VIDEO_CONCURRENCY = 3
+
+/** Exact number of draft videos (one per variation) produced by the Epic Director. */
+export const DIRECTOR_VIDEO_COUNT = 3
+
+/**
+ * Ordered fal.ai model identifiers for Director draft generation. Draft mode is
+ * a Seedance 2.5 feature, so the Seedance 2.0 fallback used by bursts is excluded.
+ */
+export const DIRECTOR_VIDEO_MODEL_IDS = [
+  "bytedance/seedance-2.5/us/reference-to-video",
+  "bytedance/seedance-2.5/reference-to-video",
+] as const
+
+/** Maximum polling timeout in milliseconds for a single Director draft (up to 30s of footage). */
+export const DIRECTOR_VIDEO_POLL_TIMEOUT_MS = 480_000
+
+/** Draft output resolution produced when fal's `draft` flag is on. */
+export const DIRECTOR_VIDEO_RESOLUTION = "480p" as const
 
 /** Portrait aspect ratio used for the 10 Nano Banana Pro casting variants. */
 export const FACE_VARIANT_ASPECT_RATIO = "3:4" as const
@@ -214,6 +261,7 @@ export const GENERATED_MEDIA_CATEGORIES = [
   MEDIA_CATEGORY_VALUES.Variants,
   MEDIA_CATEGORY_VALUES.Sheets,
   MEDIA_CATEGORY_VALUES.Bursts,
+  MEDIA_CATEGORY_VALUES.Director,
   MEDIA_CATEGORY_VALUES.Selects,
   ...(Object.keys(
     CATEGORY_SUBDIRECTORY_MAP
@@ -234,6 +282,9 @@ export const IDENTITY_ANCHOR_MIN_LENGTH = 20
  * from {@link MAX_UPLOAD_BYTES} plus headroom for the `data:<mime>;base64,` prefix.
  */
 export const MAX_DATA_URI_LENGTH = Math.ceil((UPLOAD_BYTE_LIMIT * 4) / 3) + 64
+
+/** Maximum number of Step 07 stills the user may select as Director references. */
+export const MAX_DIRECTOR_FRAMES = 8
 
 /** Maximum number of frames the Frame Selects Editor may pick per burst. */
 export const MAX_FRAME_SELECTS = 6
@@ -290,6 +341,7 @@ export const SkillName = {
   BurstShootingDirector: "burst-shooting-director",
   FaceVariationCastingDirector: "face-variation-casting-director",
   FrameSelectsEditor: "frame-selects-editor",
+  SeedanceEpicDirector: "seedance-epic-director",
 } as const
 
 /** Union of valid skill name literals. */
@@ -304,6 +356,7 @@ export const THREAD_ID_MAX_LENGTH = 120
 /** Canonical agent tool names, used to avoid repeating string literals across agents and tools. */
 export const ToolName = {
   GenerateBurstVideos: "generateBurstVideos",
+  GenerateDirectorVideos: "generateDirectorVideos",
   GenerateFaceVariants: "generateFaceVariants",
   SelectBurstFrames: "selectBurstFrames",
 } as const

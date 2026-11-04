@@ -1,7 +1,16 @@
 import { type Atom, atom } from "jotai"
 import { selectAtom } from "jotai/utils"
 
-import { BURST_DEFINITIONS, FACE_VARIANT_COUNT } from "@/lib/pipeline/constants"
+import {
+  isSameDirectorFrames,
+  resolveDirectorFrames,
+} from "@/lib/director-frames"
+import {
+  BURST_DEFINITIONS,
+  DIRECTOR_DEFAULT_DURATION_SECONDS,
+  FACE_VARIANT_COUNT,
+  MAX_DIRECTOR_FRAMES,
+} from "@/lib/pipeline/constants"
 import type {
   BurstFrameSet,
   BurstId,
@@ -10,14 +19,25 @@ import type {
   CastingRun,
   CharacterSheetResult,
   CharacterSheetStateEntry,
+  DirectorFrameRef,
+  DirectorRun,
+  DirectorVariationNumber,
+  DirectorVideoResultItem,
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
 import type { CastingThread } from "@/lib/storage"
 
-/** Identifier for the six pipeline step groups on the React Flow canvas. */
+/** Identifier for the eight pipeline step groups on the React Flow canvas. */
 export type CanvasStepId =
-  "bursts" | "casting" | "props" | "reference" | "scene" | "selects" | "sheets"
+  | "bursts"
+  | "casting"
+  | "director"
+  | "props"
+  | "reference"
+  | "scene"
+  | "selects"
+  | "sheets"
 
 /** Summary metrics for background GPT Image 2.5 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -82,6 +102,62 @@ export const burstSelectCountsAtom = selectAtom(
     ) as Record<BurstId, number>,
   (a, b) => BURST_DEFINITIONS.every((def) => a[def.burstId] === b[def.burstId])
 )
+
+/** Optional concept brief for the Step 08 Epic Director. */
+export const directorBriefAtom = atom<string>("")
+
+/** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 08 Epic Director. */
+export const directorDurationAtom = atom<number>(
+  DIRECTOR_DEFAULT_DURATION_SECONDS
+)
+
+/** Ordered `imageUrl`s of the Step 07 stills the user selected as Director references. */
+export const directorFrameUrlsAtom = atom<string[]>([])
+
+/**
+ * Selected stills resolved against the live Frame Selects results, in
+ * selection order. Stale selections (stills that no longer exist) are dropped.
+ */
+export const directorFramesAtom = selectAtom(
+  atom((get): DirectorFrameRef[] =>
+    resolveDirectorFrames(
+      get(burstRunAtom)?.selects,
+      get(directorFrameUrlsAtom)
+    )
+  ),
+  (frames) => frames,
+  isSameDirectorFrames
+)
+
+/** True once {@link MAX_DIRECTOR_FRAMES} stills are selected, so further additions are blocked. */
+export const directorIsAtCapAtom = selectAtom(
+  directorFramesAtom,
+  (frames) => frames.length >= MAX_DIRECTOR_FRAMES
+)
+
+/**
+ * Write-only helper atom that adds or removes a Step 07 still (by `imageUrl`)
+ * from the Director's selection. Additions beyond {@link MAX_DIRECTOR_FRAMES}
+ * are ignored, and stale selections are dropped on every write.
+ */
+export const toggleDirectorFrameAtom = atom(
+  null,
+  (get, set, imageUrl: string) => {
+    const urls = get(directorFramesAtom).map((frame) => frame.imageUrl)
+    if (urls.includes(imageUrl)) {
+      set(
+        directorFrameUrlsAtom,
+        urls.filter((url) => url !== imageUrl)
+      )
+      return
+    }
+    if (urls.length >= MAX_DIRECTOR_FRAMES) return
+    set(directorFrameUrlsAtom, [...urls, imageUrl])
+  }
+)
+
+/** Progressive state of the Epic Director run (three 480p Seedance 2.5 drafts). */
+export const directorRunAtom = atom<DirectorRun | null>(null)
 
 /** Progressive state of the Face Variation Casting Director run (10 variants). */
 export const castingRunAtom = atom<CastingRun | null>(null)
@@ -175,6 +251,11 @@ const sheetStateEntryAtoms = new Map<
 >()
 const burstItemAtoms = new Map<BurstId, Atom<BurstVideoResultItem | null>>()
 const burstSelectsAtoms = new Map<BurstId, Atom<BurstFrameSet | null>>()
+const directorItemAtoms = new Map<
+  DirectorVariationNumber,
+  Atom<DirectorVideoResultItem | null>
+>()
+const directorFrameOrderAtoms = new Map<string, Atom<number>>()
 
 for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
   variantItemAtoms.set(
@@ -208,6 +289,16 @@ for (const def of BURST_DEFINITIONS) {
   burstSelectsAtoms.set(
     def.burstId,
     selectAtom(burstRunAtom, (run) => run?.selects?.[def.burstId] ?? null)
+  )
+}
+
+for (const n of [1, 2, 3] as const) {
+  directorItemAtoms.set(
+    n,
+    selectAtom(
+      directorRunAtom,
+      (run) => run?.videos.find((item) => item.variationNumber === n) ?? null
+    )
   )
 }
 
@@ -257,4 +348,26 @@ export function getBurstSelectsAtom(
   burstId: BurstId
 ): Atom<BurstFrameSet | null> {
   return burstSelectsAtoms.get(burstId) ?? burstSelectsAtoms.get("A")!
+}
+
+/** Returns a stable atom selecting a single Epic Director draft (`1..3`) from `directorRunAtom`. */
+export function getDirectorItemAtom(
+  variationNumber: DirectorVariationNumber
+): Atom<DirectorVideoResultItem | null> {
+  return directorItemAtoms.get(variationNumber) ?? directorItemAtoms.get(1)!
+}
+
+/**
+ * Returns a stable atom selecting the 0-based selection order of the Step 07
+ * still at `imageUrl` among the Director's selected stills, or `-1` when unselected.
+ */
+export function getDirectorFrameOrderAtom(imageUrl: string): Atom<number> {
+  let cached = directorFrameOrderAtoms.get(imageUrl)
+  if (!cached) {
+    cached = selectAtom(directorFramesAtom, (frames) =>
+      frames.findIndex((frame) => frame.imageUrl === imageUrl)
+    )
+    directorFrameOrderAtoms.set(imageUrl, cached)
+  }
+  return cached
 }

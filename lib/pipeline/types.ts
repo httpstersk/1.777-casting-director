@@ -131,6 +131,81 @@ export interface BurstRun {
   status: RunStatus
 }
 
+/** 1-based slot of one of the three Epic Director variations. */
+export type DirectorVariationNumber = 1 | 2 | 3
+
+/** A Step 07 still the user selected as a Director reference. */
+export interface DirectorFrameRef {
+  /** Burst the still was pulled from. */
+  burstId: BurstId
+  /** Slate caption written by the Frame Selects Editor. */
+  caption: string
+  /** Public `/generated/...` URL of the persisted JPEG still. */
+  imageUrl: string
+  /** Approximate source timestamp in seconds within the 5-second burst clip. */
+  timestampSeconds: number
+}
+
+/** Input item describing one of the three Epic Director variations. */
+export interface DirectorVideoInputItem {
+  /** Full paste-ready Seedance 2.5 prompt with `@Image` role map and timed stages. */
+  prompt: string
+  /** Compact stage architecture (time, event, composition, end state) plus Maintain Consistency. */
+  stageArchitecture: string
+  /** Director-informed grammar and frame grammar label. */
+  styleLabel: string
+  /** Slot (`1`–`3`), assigned by the studio from the agent's output order. */
+  variationNumber: DirectorVariationNumber
+}
+
+/** Output item returned for one of the three Epic Director draft videos. */
+export interface DirectorVideoResultItem extends DirectorVideoInputItem {
+  /** Clip duration in seconds (`15`, `20`, or `30`). */
+  durationSeconds: number
+  /** Error message if generation failed for this variation. */
+  error?: string
+  /** Epoch milliseconds when generation of this clip started (client-side). */
+  startedAt?: number
+  /** Lifecycle status of this draft. */
+  status: AssetStatus
+  /** Public `/generated/...` URL of the 480p draft MP4. */
+  videoUrl?: string
+}
+
+/** Complete output returned by the Epic Director agent. */
+export interface DirectorVideosBatchOutput {
+  /** Ordered array of three generated draft videos. */
+  videos: DirectorVideoResultItem[]
+}
+
+/** Exact inputs used for a Director run, retained so single drafts can be regenerated. */
+export interface DirectorRunInputs {
+  /** Optional concept brief. */
+  brief?: string
+  /** Ordered character sheets (`@Image 1..N`). */
+  characterSheets: BurstCharacterSheetRef[]
+  /** Setpiece duration in seconds. */
+  durationSeconds: number
+  /** Ordered selected stills (`@Image N+1..`), appended after the character sheets. */
+  frames: DirectorFrameRef[]
+}
+
+/** Progressive client-side state of an Epic Director run. */
+export interface DirectorRun {
+  /** Run-level error message when `status` is `"error"`. */
+  error?: string
+  /** Inputs used for this run (sheets, stills, brief, duration). */
+  inputs?: DirectorRunInputs
+  /** Latest human-readable progress message from the server. */
+  message?: string
+  /** Epoch milliseconds when this run started. */
+  startedAt?: number
+  /** Run lifecycle status. */
+  status: RunStatus
+  /** Ordered draft videos (empty until the agent submits its plan). */
+  videos: DirectorVideoResultItem[]
+}
+
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
 export interface CharacterSheetInput {
   /** Canonical name, `Character 01` through `Character 10`. */

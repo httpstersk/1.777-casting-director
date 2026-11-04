@@ -3,13 +3,15 @@ import type { Rect } from "@xyflow/react"
 import type { CanvasStepId } from "@/lib/atoms"
 import {
   BURST_VIDEO_COUNT,
+  DIRECTOR_VIDEO_COUNT,
+  MAX_DIRECTOR_FRAMES,
   MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
 
-/** Metadata and geometry for each of the 7 pipeline step groups on the canvas. */
+/** Metadata and geometry for each of the 8 pipeline step groups on the canvas. */
 export interface StepGroupLayoutSpec {
-  /** Two-digit step badge (`"01"`–`"07"`). */
+  /** Two-digit step badge (`"01"`–`"08"`). */
   code: string
   /** Default height in canvas pixels. */
   defaultHeight: number
@@ -67,14 +69,28 @@ export const SELECT_ROW_WIDTH =
   MAX_FRAME_SELECTS * (FRAME_TILE_WIDTH + FRAME_TILE_GAP) +
   SELECT_ROW_PADDING
 
+export const DIRECTOR_INPUT_WIDTH = 400
+export const DIRECTOR_INPUT_HEIGHT = 544
+export const DIRECTOR_TILE_WIDTH = 424
+export const DIRECTOR_TILE_HEIGHT = 536
+export const DIRECTOR_TILE_GAP = 18
+
+const SELECTS_GROUP_X = 4756
+const STEP_GROUP_GAP = 120
 const SELECTS_GROUP_WIDTH = GROUP_PADDING_X * 2 + SELECT_ROW_WIDTH
+const DIRECTOR_GROUP_WIDTH =
+  GROUP_PADDING_X * 2 +
+  DIRECTOR_INPUT_WIDTH +
+  DIRECTOR_VIDEO_COUNT * (DIRECTOR_TILE_WIDTH + DIRECTOR_TILE_GAP)
+const DIRECTOR_GROUP_HEIGHT =
+  GROUP_HEADER_OFFSET_Y + DIRECTOR_TILE_HEIGHT + GROUP_PADDING_BOTTOM
 const SELECTS_GROUP_HEIGHT =
   GROUP_HEADER_OFFSET_Y +
   BURST_VIDEO_COUNT * SELECT_ROW_HEIGHT +
   (BURST_VIDEO_COUNT - 1) * SELECT_ROW_GAP +
   GROUP_PADDING_BOTTOM
 
-/** Canonical ordered layout specifications for the 7 step groups. */
+/** Canonical ordered layout specifications for the 8 step groups. */
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
   {
     code: "01",
@@ -150,7 +166,18 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     stepId: "selects",
     title: "Selects",
     width: SELECTS_GROUP_WIDTH,
-    x: 4756,
+    x: SELECTS_GROUP_X,
+    y: GROUP_BASELINE_Y,
+  },
+  {
+    code: "08",
+    defaultHeight: DIRECTOR_GROUP_HEIGHT,
+    groupId: "group-director",
+    modelLabel: `Seedance 2.5 · Draft 480p · Up to ${MAX_DIRECTOR_FRAMES} stills`,
+    stepId: "director",
+    title: "Director",
+    width: DIRECTOR_GROUP_WIDTH,
+    x: SELECTS_GROUP_X + SELECTS_GROUP_WIDTH + STEP_GROUP_GAP,
     y: GROUP_BASELINE_Y,
   },
 ] as const
@@ -298,6 +325,23 @@ export function getFrameTilePosition(
       SELECT_ROW_LABEL_WIDTH +
       frameIndex * (FRAME_TILE_WIDTH + FRAME_TILE_GAP),
     y: row.y + SELECT_ROW_PADDING,
+  }
+}
+
+/**
+ * Computes the child position of an Epic Director draft tile (`0..2`) relative to `group-director`.
+ */
+export function getDirectorTilePosition(videoIndex: number): {
+  x: number
+  y: number
+} {
+  return {
+    x:
+      GROUP_PADDING_X +
+      DIRECTOR_INPUT_WIDTH +
+      DIRECTOR_TILE_GAP +
+      videoIndex * (DIRECTOR_TILE_WIDTH + DIRECTOR_TILE_GAP),
+    y: GROUP_HEADER_OFFSET_Y,
   }
 }
 

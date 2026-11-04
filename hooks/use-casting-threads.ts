@@ -16,6 +16,10 @@ import {
   castingRunAtom,
   characterSheetsRecordAtom,
   directCastModeAtom,
+  directorBriefAtom,
+  directorDurationAtom,
+  directorFrameUrlsAtom,
+  directorRunAtom,
   inspectedMediaAtom,
   isThreadsHydratedAtom,
   propSheetsAtom,
@@ -52,6 +56,8 @@ export interface UseCastingThreadsOptions {
   resetBurstMutation: () => void
   /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
   resetCastingMutation: () => void
+  /** Aborts any in-flight Step 8 Epic Director stream. */
+  resetDirectorMutation: () => void
 }
 
 /**
@@ -65,6 +71,10 @@ type ThreadContentSignature = Pick<
   | "burstRun"
   | "castingRun"
   | "characterSheets"
+  | "directorBrief"
+  | "directorDurationSeconds"
+  | "directorFrameUrls"
+  | "directorRun"
   | "id"
   | "propSheets"
   | "sceneBrief"
@@ -94,6 +104,10 @@ function isSameThreadContent(
     synced.burstRun === current.burstRun &&
     synced.castingRun === current.castingRun &&
     synced.characterSheets === current.characterSheets &&
+    synced.directorBrief === current.directorBrief &&
+    synced.directorDurationSeconds === current.directorDurationSeconds &&
+    synced.directorFrameUrls === current.directorFrameUrls &&
+    synced.directorRun === current.directorRun &&
     synced.id === current.id &&
     synced.propSheets === current.propSheets &&
     synced.sceneBrief === current.sceneBrief &&
@@ -107,6 +121,7 @@ function isSameThreadContent(
 }
 
 function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
+  if (thread.directorRun) return "director"
   if (thread.burstRun) return "bursts"
   if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
@@ -172,6 +187,7 @@ async function migrateLegacyThreadIds(
 export function useCastingThreads({
   resetBurstMutation,
   resetCastingMutation,
+  resetDirectorMutation,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
   const [activeThreadId, setActiveThreadId] = useAtom(activeThreadIdAtom)
@@ -197,6 +213,13 @@ export function useCastingThreads({
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
+  const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
+  const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
+  const [directorDurationSeconds, setDirectorDurationSeconds] =
+    useAtom(directorDurationAtom)
+  const [directorFrameUrls, setDirectorFrameUrls] = useAtom(
+    directorFrameUrlsAtom
+  )
   const setDirectCastMode = useSetAtom(directCastModeAtom)
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
@@ -233,6 +256,7 @@ export function useCastingThreads({
 
       resetCastingMutation()
       resetBurstMutation()
+      resetDirectorMutation()
       setActiveThreadId(thread.id)
       setSelfieImage(thread.selfieImage)
       setSelfieFileName(thread.selfieFileName)
@@ -245,6 +269,10 @@ export function useCastingThreads({
       setSceneBrief(thread.sceneBrief)
       setPropSheets(thread.propSheets)
       setBurstRun(thread.burstRun)
+      setDirectorRun(thread.directorRun)
+      setDirectorBrief(thread.directorBrief)
+      setDirectorDurationSeconds(thread.directorDurationSeconds)
+      setDirectorFrameUrls(thread.directorFrameUrls)
       setDirectCastMode(thread.castingRun?.isDirectCast === true)
       setInspectedMedia(null)
       requestCanvasFocus({
@@ -257,11 +285,16 @@ export function useCastingThreads({
       requestCanvasFocus,
       resetBurstMutation,
       resetCastingMutation,
+      resetDirectorMutation,
       setActiveThreadId,
       setBurstRun,
       setCastingRun,
       setCharacterSheetsRecord,
       setDirectCastMode,
+      setDirectorBrief,
+      setDirectorDurationSeconds,
+      setDirectorFrameUrls,
+      setDirectorRun,
       setInspectedMedia,
       setPropSheets,
       setSceneBrief,
@@ -326,6 +359,10 @@ export function useCastingThreads({
       burstRun,
       castingRun,
       characterSheets: characterSheetsRecord,
+      directorBrief,
+      directorDurationSeconds,
+      directorFrameUrls,
+      directorRun,
       id: activeThreadId,
       propSheets,
       sceneBrief,
@@ -341,6 +378,10 @@ export function useCastingThreads({
       burstRun,
       castingRun,
       characterSheetsRecord,
+      directorBrief,
+      directorDurationSeconds,
+      directorFrameUrls,
+      directorRun,
       propSheets,
       sceneBrief,
       sceneStillFileName,

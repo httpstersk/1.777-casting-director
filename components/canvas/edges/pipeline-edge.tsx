@@ -17,6 +17,7 @@ const GRADIENT_PERIOD = 180
 const EDGE_HUE_BY_STEP: Record<CanvasStepId, string> = {
   bursts: "var(--edge-bursts)",
   casting: "var(--edge-casting)",
+  director: "var(--edge-director)",
   props: "var(--edge-props)",
   reference: "var(--edge-reference)",
   scene: "var(--edge-scene)",
@@ -67,6 +68,12 @@ function resolveEdgeStatus(
       return {
         isAnimated: counts.selectsIsBusy,
         isUnlocked: counts.readyBurstsCount > 0,
+      }
+    case "director":
+      return {
+        isAnimated: counts.directorIsBusy,
+        isUnlocked:
+          counts.selectedFramesCount > 0 || Boolean(counts.directorRun),
       }
   }
 }

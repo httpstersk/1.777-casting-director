@@ -95,7 +95,7 @@ function StudioCanvasInner() {
     return () => window.cancelAnimationFrame(rafId)
   }, [fitBounds, focusRequest])
 
-  // Keyboard shortcuts: 1-7 focus steps 01-07, F fits entire pipeline.
+  // Keyboard shortcuts: 1-8 focus steps 01-08, F fits entire pipeline.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (!isGlobalShortcutEvent(event)) return
@@ -133,7 +133,7 @@ function StudioCanvasInner() {
         edgeTypes={CANVAS_EDGE_TYPES}
         elementsSelectable={false}
         maxZoom={1.75}
-        minZoom={0.2}
+        minZoom={0.15}
         nodes={nodes}
         nodesConnectable={false}
         nodesDraggable={false}
@@ -162,8 +162,8 @@ function StudioCanvasInner() {
 }
 
 /**
- * Full-bleed React Flow pipeline canvas hosting all 7 step groups (`01 · Reference`
- * through `07 · Selects`) with trackpad-native pan/zoom and smooth step focus.
+ * Full-bleed React Flow pipeline canvas hosting all 8 step groups (`01 · Reference`
+ * through `08 · Director`) with trackpad-native pan/zoom and smooth step focus.
  */
 export const StudioCanvas = memo(function StudioCanvas() {
   return (

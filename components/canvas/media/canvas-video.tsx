@@ -13,9 +13,20 @@ import { isSafeMediaSrc } from "@/lib/utils"
 
 /** Props for {@link CanvasVideo}. */
 export interface CanvasVideoProps {
+  /**
+   * Whether this video is controlled by the "Play all bursts" monitor wall.
+   * Pass `false` for clips that are not one of the six bursts.
+   * @default true
+   */
+  isBurstMonitor?: boolean
+  /**
+   * Noun used in accessible control labels ("Play burst clip", "Mute draft audio").
+   * @default "burst"
+   */
+  label?: string
   /** Optional poster image URL (the uploaded 16:9 Scene Visual Still). */
   posterUrl?: string | null
-  /** Public `/generated/bursts/...` URL of the 5-second MP4 clip. */
+  /** Public `/generated/...` URL of the MP4 clip. */
   src: string
 }
 
@@ -28,6 +39,8 @@ export interface CanvasVideoProps {
  *   pause playback when scrolled off-canvas or when reduced motion is preferred.
  */
 export const CanvasVideo = memo(function CanvasVideo({
+  isBurstMonitor = true,
+  label = "burst",
   posterUrl,
   src,
 }: CanvasVideoProps) {
@@ -87,7 +100,7 @@ export const CanvasVideo = memo(function CanvasVideo({
   if (!isSafeMediaSrc(src)) {
     return (
       <div
-        aria-label="Burst clip unavailable"
+        aria-label={`${label.charAt(0).toUpperCase()}${label.slice(1)} clip unavailable`}
         className="flex aspect-video w-full items-center justify-center bg-black text-xs text-muted-foreground outline-1 -outline-offset-1 outline-foreground/10"
         role="img"
       >
@@ -100,7 +113,7 @@ export const CanvasVideo = memo(function CanvasVideo({
     <div className="group/video relative aspect-video w-full overflow-hidden bg-black outline-1 -outline-offset-1 outline-foreground/10">
       <video
         className="h-full w-full object-cover"
-        data-burst-monitor="true"
+        data-burst-monitor={isBurstMonitor ? "true" : undefined}
         height={360}
         loop
         muted={isMuted}
@@ -117,7 +130,7 @@ export const CanvasVideo = memo(function CanvasVideo({
 
       <div className="nodrag nopan absolute right-2.5 bottom-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/video:opacity-100 focus-within:opacity-100">
         <button
-          aria-label={isPlaying ? "Pause burst clip" : "Play burst clip"}
+          aria-label={isPlaying ? `Pause ${label} clip` : `Play ${label} clip`}
           className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
           onClick={(event) => {
             event.stopPropagation()
@@ -133,7 +146,7 @@ export const CanvasVideo = memo(function CanvasVideo({
         </button>
 
         <button
-          aria-label={isMuted ? "Unmute burst audio" : "Mute burst audio"}
+          aria-label={isMuted ? `Unmute ${label} audio` : `Mute ${label} audio`}
           className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
           onClick={(event) => {
             event.stopPropagation()

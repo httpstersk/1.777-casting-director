@@ -9,12 +9,19 @@ import {
   castingRunAtom,
   characterSheetsStateMapAtom,
   directCastModeAtom,
+  directorFramesAtom,
+  directorRunAtom,
   propSheetsAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
 } from "@/lib/atoms"
-import type { BurstFrameSet, BurstRun, CastingRun } from "@/lib/pipeline/types"
+import type {
+  BurstFrameSet,
+  BurstRun,
+  CastingRun,
+  DirectorRun,
+} from "@/lib/pipeline/types"
 
 const propCountsAtom = selectAtom(
   propSheetsAtom,
@@ -44,11 +51,17 @@ export interface PipelineCounts {
   /** True while Step 02 is directing or generating. */
   castingIsBusy: boolean
   castingRun: CastingRun | null
+  /** Step 07 stills currently selected as Epic Director references. */
+  directorFramesCount: number
+  /** True while Step 08 is directing or generating. */
+  directorIsBusy: boolean
+  directorRun: DirectorRun | null
   isDirectCast: boolean
   /** Selected variants whose character sheet is still being composited. */
   pendingSheetsCount: number
   propCounts: { included: number; total: number }
   readyBurstsCount: number
+  readyDirectorVideosCount: number
   readySheetsCount: number
   readyVariantsCount: number
   sceneStillImage: string | null
@@ -72,6 +85,8 @@ export function usePipelineCounts(): PipelineCounts {
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const propCounts = useAtomValue(propCountsAtom)
   const burstRun = useAtomValue(burstRunAtom)
+  const directorRun = useAtomValue(directorRunAtom)
+  const directorFrames = useAtomValue(directorFramesAtom)
 
   return useMemo(() => {
     const selectedCount = selectedVariantNumbers.length
@@ -90,6 +105,10 @@ export function usePipelineCounts(): PipelineCounts {
     const readyBurstsCount =
       burstRun?.bursts.filter(
         (burst) => burst.status === "ready" && Boolean(burst.videoUrl)
+      ).length ?? 0
+    const readyDirectorVideosCount =
+      directorRun?.videos.filter(
+        (video) => video.status === "ready" && Boolean(video.videoUrl)
       ).length ?? 0
     const selectSets = Object.values(burstRun?.selects ?? {})
     const analysingSelectsCount = selectSets.filter(
@@ -111,10 +130,17 @@ export function usePipelineCounts(): PipelineCounts {
         castingRun?.status === "directing" ||
         castingRun?.status === "generating",
       castingRun,
+      directorFramesCount: directorFrames.length,
+      directorIsBusy:
+        directorRun?.status === "waiting" ||
+        directorRun?.status === "directing" ||
+        directorRun?.status === "generating",
+      directorRun,
       isDirectCast,
       pendingSheetsCount,
       propCounts,
       readyBurstsCount,
+      readyDirectorVideosCount,
       readySheetsCount,
       readyVariantsCount,
       sceneStillImage,
@@ -128,6 +154,8 @@ export function usePipelineCounts(): PipelineCounts {
   }, [
     burstRun,
     castingRun,
+    directorFrames.length,
+    directorRun,
     isDirectCast,
     propCounts,
     sceneStillImage,

@@ -3,20 +3,26 @@ import type { Edge, Node } from "@xyflow/react"
 import type { CanvasStepId } from "@/lib/atoms"
 import {
   BURST_DEFINITIONS,
+  DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
   MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
-import type { BurstId } from "@/lib/pipeline/types"
+import type { BurstId, DirectorVariationNumber } from "@/lib/pipeline/types"
 
 import {
   BURST_TILE_HEIGHT,
   BURST_TILE_WIDTH,
   computePropsGroupHeight,
   computeSheetsGroupHeight,
+  DIRECTOR_INPUT_HEIGHT,
+  DIRECTOR_INPUT_WIDTH,
+  DIRECTOR_TILE_HEIGHT,
+  DIRECTOR_TILE_WIDTH,
   FRAME_TILE_HEIGHT,
   FRAME_TILE_WIDTH,
   getBurstTilePosition,
+  getDirectorTilePosition,
   getFrameTilePosition,
   getPropTilePosition,
   getSelectRowPosition,
@@ -82,6 +88,11 @@ export interface SelectRowNodeData extends Record<string, unknown> {
 export interface FrameTileNodeData extends Record<string, unknown> {
   burstId: BurstId
   frameIndex: number
+}
+
+/** Data payload for a `directorTile` node (one of three Epic Director drafts). */
+export interface DirectorTileNodeData extends Record<string, unknown> {
+  variationNumber: DirectorVariationNumber
 }
 
 /** Data payload for a `pipelineEdge` connecting steps on the canvas. */
@@ -365,7 +376,45 @@ export function buildCanvasGraph({
     }
   })
 
-  // 9. Pipeline edges between groups (and per selected variant -> sheet)
+  // 9. Step 08 · Epic Director input node + 3 draft tiles inside group-director
+  nodes.push({
+    data: {},
+    draggable: false,
+    extent: "parent",
+    id: "node-director-input",
+    parentId: "group-director",
+    position: { x: GROUP_PADDING_X, y: 76 },
+    selectable: false,
+    style: {
+      height: DIRECTOR_INPUT_HEIGHT,
+      pointerEvents: "all",
+      width: DIRECTOR_INPUT_WIDTH,
+    },
+    type: "directorInput",
+    zIndex: 1,
+  })
+
+  for (let index = 0; index < DIRECTOR_VIDEO_COUNT; index += 1) {
+    const variationNumber = (index + 1) as DirectorVariationNumber
+    nodes.push({
+      data: { variationNumber } satisfies DirectorTileNodeData,
+      draggable: false,
+      extent: "parent",
+      id: `node-director-${variationNumber}`,
+      parentId: "group-director",
+      position: getDirectorTilePosition(index),
+      selectable: false,
+      style: {
+        height: DIRECTOR_TILE_HEIGHT,
+        pointerEvents: "all",
+        width: DIRECTOR_TILE_WIDTH,
+      },
+      type: "directorTile",
+      zIndex: 1,
+    })
+  }
+
+  // 10. Pipeline edges between groups (and per selected variant -> sheet)
   edges.push({
     data: { fromStep: "reference", toStep: "casting" },
     id: "edge-reference-to-casting",
@@ -423,6 +472,14 @@ export function buildCanvasGraph({
     id: "edge-bursts-to-selects",
     source: "group-bursts",
     target: "group-selects",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "selects", toStep: "director" },
+    id: "edge-selects-to-director",
+    source: "group-selects",
+    target: "group-director",
     type: "pipelineEdge",
   })
 

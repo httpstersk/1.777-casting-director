@@ -1,0 +1,86 @@
+import {
+  handleRouteError,
+  parseJsonBody,
+  settledResultResponse,
+} from "@/lib/api/route-helpers"
+import {
+  createNdjsonResponse,
+  type DirectorStreamEvent,
+  directorVideosRequestSchema,
+  generateDirectorClip,
+  regenerateDirectorVideoRequestSchema,
+  resolveDirectorReferenceImages,
+  runEpicDirectorAgent,
+} from "@/lib/pipeline"
+
+/** Allow up to 10 minutes for the Epic Director agent + 3 parallel Seedance 2.5 480p drafts. */
+export const maxDuration = 600
+
+/** Run in the full Node.js runtime for `just-bash` skill loading and video persistence. */
+export const runtime = "nodejs"
+
+/**
+ * `POST /api/director-videos`
+ *
+ * Streams NDJSON events (`status`, `director.plan`, `director.video`, `done`, `error`)
+ * as the Epic Director agent writes three variations and renders each as a
+ * Seedance 2.5 draft (480p) from the character sheets and selected stills.
+ */
+export async function POST(request: Request): Promise<Response> {
+  const parsed = await parseJsonBody(
+    request,
+    directorVideosRequestSchema,
+    "Invalid director videos request payload."
+  )
+  if (parsed.response) return parsed.response
+
+  return createNdjsonResponse<DirectorStreamEvent>(
+    request.signal,
+    async (emit) => {
+      await runEpicDirectorAgent({
+        abortSignal: request.signal,
+        brief: parsed.data.brief,
+        characterSheets: parsed.data.characterSheets,
+        durationSeconds: parsed.data.durationSeconds,
+        emit,
+        frames: parsed.data.frames,
+        threadId: parsed.data.threadId,
+      })
+      emit({ type: "done" })
+    }
+  )
+}
+
+/**
+ * `PUT /api/director-videos`
+ *
+ * Regenerates a single Seedance 2.5 draft from its stored variation prompt
+ * without re-running the Epic Director agent.
+ */
+export async function PUT(request: Request): Promise<Response> {
+  const parsed = await parseJsonBody(
+    request,
+    regenerateDirectorVideoRequestSchema,
+    "Invalid director draft regeneration payload."
+  )
+  if (parsed.response) return parsed.response
+
+  try {
+    const { orderedReferenceImages } = await resolveDirectorReferenceImages({
+      characterSheets: parsed.data.characterSheets,
+      frames: parsed.data.frames,
+    })
+
+    const result = await generateDirectorClip({
+      abortSignal: request.signal,
+      durationSeconds: parsed.data.durationSeconds,
+      orderedReferenceImages,
+      threadId: parsed.data.threadId,
+      video: parsed.data.video,
+    })
+
+    return settledResultResponse(result, "Director draft generation failed.")
+  } catch (error) {
+    return handleRouteError(error, "Director draft regeneration failed.")
+  }
+}

@@ -28,8 +28,8 @@ function queryBurstMonitorVideos(): NodeListOf<HTMLVideoElement> {
 }
 
 /**
- * Main interactive studio workspace orchestrating all 6 step groups of the
- * Face Variation Casting Director and Burst Shooting Director pipeline on a
+ * Main interactive studio workspace orchestrating all 8 step groups of the
+ * Face Variation Casting Director, Burst Shooting Director, and Epic Director pipeline on a
  * full-bleed React Flow canvas, with IndexedDB multi-thread history in the sidebar.
  */
 export function CastingStudioRoot() {
@@ -53,11 +53,14 @@ export function CastingStudioRoot() {
     retryBurstVideo,
     retryCastingVariant,
     retryCharacterSheet,
+    retryDirectorVideo,
     runBurstShooting,
     runCastingDirector,
     runDirectCast,
+    runDirector,
     selectThread,
     threads,
+    toggleDirectorFrame,
     togglePropSheetIncluded,
     toggleVariantSelection,
   } = useCastingWorkflow()
@@ -99,9 +102,12 @@ export function CastingStudioRoot() {
       retryBurstVideo,
       retryCastingVariant,
       retryCharacterSheet,
+      retryDirectorVideo,
       runBurstShooting,
       runCastingDirector,
       runDirectCast,
+      runDirector,
+      toggleDirectorFrame,
       togglePropSheetIncluded,
       toggleVariantSelection,
     }),
@@ -121,9 +127,12 @@ export function CastingStudioRoot() {
       retryBurstVideo,
       retryCastingVariant,
       retryCharacterSheet,
+      retryDirectorVideo,
       runBurstShooting,
       runCastingDirector,
       runDirectCast,
+      runDirector,
+      toggleDirectorFrame,
       togglePropSheetIncluded,
       toggleVariantSelection,
     ]

@@ -7,6 +7,7 @@ import type {
 import type {
   BurstStreamEvent,
   CastingStreamEvent,
+  DirectorStreamEvent,
 } from "@/lib/pipeline/events"
 import type {
   BurstCharacterSheetRef,
@@ -16,6 +17,9 @@ import type {
   BurstVideoResultItem,
   CharacterSheetInput,
   CharacterSheetResult,
+  DirectorFrameRef,
+  DirectorVideoInputItem,
+  DirectorVideoResultItem,
   FaceVariantInputItem,
   FaceVariantResultItem,
 } from "@/lib/pipeline/types"
@@ -36,6 +40,34 @@ export interface FetchBurstVideosInput {
   sceneStillDataUri: string
   /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
   threadId?: string
+}
+
+/** Request payload for Step 8 (`POST /api/director-videos`). */
+export interface FetchDirectorVideosInput {
+  /** Optional concept brief for the Epic Director. */
+  brief?: string
+  /** Ordered character sheets (`@Image 1..N`) for the selected cast. */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Setpiece duration in seconds (`15`, `20`, or `30`). */
+  durationSeconds: number
+  /** Ordered selected stills (`@Image N+1..`). */
+  frames: readonly DirectorFrameRef[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/** Request payload for regenerating a single Director draft (`PUT /api/director-videos`). */
+export interface RegenerateDirectorVideoInput {
+  /** Ordered character sheets (`@Image 1..N`). */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Setpiece duration in seconds. */
+  durationSeconds: number
+  /** Ordered selected stills used by the original run. */
+  frames: readonly DirectorFrameRef[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Stored variation specification to re-run on Seedance 2.5. */
+  video: DirectorVideoInputItem
 }
 
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
@@ -214,6 +246,43 @@ export function streamBurstVideos(
     payload,
     "Burst Shooting Director failed",
     onEvent,
+    signal
+  )
+}
+
+/**
+ * Streams NDJSON events from `POST /api/director-videos` as the Epic Director
+ * agent writes three variations and renders them as Seedance 2.5 480p drafts.
+ *
+ * @param payload - Resolved character sheets, selected stills, duration, and optional brief.
+ * @param onEvent - Callback invoked for each streamed `DirectorStreamEvent`.
+ * @param signal - Optional `AbortSignal`.
+ */
+export function streamDirectorVideos(
+  payload: FetchDirectorVideosInput,
+  onEvent: (event: DirectorStreamEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return postNdjsonStream<FetchDirectorVideosInput, DirectorStreamEvent>(
+    "/api/director-videos",
+    payload,
+    "Epic Director failed",
+    onEvent,
+    signal
+  )
+}
+
+/**
+ * Calls `PUT /api/director-videos` to regenerate a single draft from its stored prompt.
+ */
+export function regenerateDirectorVideo(
+  payload: RegenerateDirectorVideoInput,
+  signal?: AbortSignal
+): Promise<DirectorVideoResultItem> {
+  return putJson<RegenerateDirectorVideoInput, DirectorVideoResultItem>(
+    "/api/director-videos",
+    payload,
+    "Director draft regeneration failed",
     signal
   )
 }
