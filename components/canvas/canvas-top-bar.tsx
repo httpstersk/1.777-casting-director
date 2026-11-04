@@ -170,9 +170,9 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   return (
     <header className="pointer-events-none absolute top-4 right-4 left-4 z-20 flex flex-wrap items-center justify-between gap-2">
       {/* Left Cluster: Sidebar Trigger + Thread Title */}
-      <div className="studio-flat-bar pointer-events-auto flex h-10 items-center gap-2 rounded-full pr-4 pl-1.5">
-        <SidebarTrigger className="size-7 rounded-full bg-secondary text-foreground transition-colors hover:bg-accent" />
-        <span className="max-w-[180px] truncate text-xs font-semibold tracking-tight text-foreground sm:max-w-[240px]">
+      <div className="studio-flat-bar pointer-events-auto flex items-center gap-0.5 rounded-full p-0.5">
+        <SidebarTrigger className="size-7 rounded-full bg-secondary/50 text-foreground transition-colors hover:bg-secondary/80" />
+        <span className="h-7 max-w-[180px] truncate rounded-full leading-7 bg-secondary/50 px-2.5 text-xs font-semibold tracking-tight text-foreground sm:max-w-[240px]">
           {activeThreadTitle}
         </span>
       </div>
@@ -180,10 +180,10 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       {/* Center Cluster: 7 Step Navigation Pills (1-7 hotkeys) */}
       <nav
         aria-label="Canvas pipeline step groups"
-        className="studio-flat-bar pointer-events-auto flex items-center gap-1 rounded-full p-1"
+        className="studio-flat-bar pointer-events-auto flex items-center gap-0.5 rounded-full p-0.5"
       >
         {STEP_GROUP_SPECS.map((spec, index) => {
-          const { badge, isBusy, isCompleted } = getStepStatus(spec.stepId)
+          const { badge } = getStepStatus(spec.stepId)
           const isActive = activeStepId === spec.stepId
 
           return (
@@ -191,42 +191,26 @@ export const CanvasTopBar = memo(function CanvasTopBar({
               {index > 0 && (
                 <ArrowRightIcon
                   aria-hidden="true"
-                  className="size-3 shrink-0 text-muted-foreground/60"
+                  className="size-2.5 shrink-0 text-muted-foreground/60"
                 />
               )}
               <button
                 className={cn(
-                  "flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
+                  "flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold tracking-tight transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
                   isActive
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    ? "bg-yellow-300 text-black"
+                    : "bg-secondary/50 text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
                 )}
                 onClick={() => onFocusStep(spec.stepId)}
                 title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
                 type="button"
               >
-                {isBusy ? (
-                  <span
-                    aria-label={`${spec.title} in progress`}
-                    className="size-2 animate-pulse rounded-full bg-signal"
-                  />
-                ) : (
-                  isCompleted && (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        isActive ? "bg-background" : "bg-foreground"
-                      )}
-                    />
-                  )
-                )}
                 <span>{spec.title}</span>
                 {badge && (
                   <span
                     className={cn(
                       "font-dot text-[11px] tracking-wider tabular-nums",
-                      isActive ? "text-background/75" : "text-muted-foreground"
+                      isActive ? "text-black/60" : "text-muted-foreground"
                     )}
                   >
                     {badge}
