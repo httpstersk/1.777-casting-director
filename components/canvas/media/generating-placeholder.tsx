@@ -25,9 +25,7 @@ export interface GeneratingPlaceholderProps {
   onRetry?: () => void
   /** Epoch milliseconds when generation started, used for the live elapsed counter. */
   startedAt?: number
-  /** Secondary subtitle or status hint. */
-  subtitle?: string
-  /** Primary title shown on the placeholder. */
+  /** Tile title, used only for the busy indicator's accessible label; the visible caption lives in the tile footer. */
   title?: string
 }
 
@@ -56,8 +54,10 @@ function ElapsedTimer({ startedAt }: { startedAt?: number }) {
 }
 
 /**
- * Flat matte architectural placeholder with Nothing-style dot-matrix typography,
- * crimson active indicator dot, and bold grotesque titles (zero gradients, zero shadows).
+ * Flat matte stand-in for a tile's media frame, with Nothing-style dot-matrix
+ * typography and a crimson active indicator dot (zero gradients, zero shadows).
+ * It fills only the frame the finished image or video will occupy; the caption
+ * belongs to the tile footer so the tile keeps its shape when media arrives.
  */
 export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
   aspectClassName = "aspect-[3/4]",
@@ -67,7 +67,6 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
   mode,
   onRetry,
   startedAt,
-  subtitle,
   title,
 }: GeneratingPlaceholderProps) {
   const isBusy = mode === "directing" || mode === "generating"
@@ -80,9 +79,9 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
         aspectClassName
       )}
     >
-      {/* Top status bar inside the media frame */}
-      <div className="relative z-10 flex h-full flex-col justify-between p-4">
-        <div className="flex items-center justify-between gap-2">
+      {/* Inset matches the finished tile's corner badge (top-2.5 left-2.5) and action tray (right-2.5) */}
+      <div className="relative z-10 flex h-full flex-col p-2.5">
+        <div className="flex h-6 shrink-0 items-center justify-between gap-2 px-2.5">
           <span
             className={cn(
               "inline-flex items-center gap-2 font-dot text-sm tracking-[0.1em] uppercase tabular-nums",
@@ -105,9 +104,8 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
           {isDetailVisible && isBusy && <ElapsedTimer startedAt={startedAt} />}
         </div>
 
-        {/* Center error state or bottom caption */}
-        {mode === "error" ? (
-          <div className="my-auto flex flex-col items-center justify-center gap-2.5 px-3 text-center">
+        {mode === "error" && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-3 text-center">
             <WarningCircle
               aria-hidden="true"
               className="size-5 text-destructive"
@@ -136,27 +134,6 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
               </>
             )}
           </div>
-        ) : (
-          isDetailVisible &&
-          (title || subtitle) && (
-            <div className="space-y-0.5">
-              {title && (
-                <p
-                  className={cn(
-                    "truncate text-sm font-bold tracking-[-0.02em]",
-                    isBusy ? "text-foreground" : "text-foreground/85"
-                  )}
-                >
-                  {title}
-                </p>
-              )}
-              {subtitle && (
-                <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
-                  {subtitle}
-                </p>
-              )}
-            </div>
-          )
         )}
       </div>
     </div>

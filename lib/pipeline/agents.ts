@@ -107,7 +107,7 @@ export interface RunFaceVariationCastingAgentOptions {
 }
 
 /**
- * Runs the Burst Shooting Director agent (`ToolLoopAgent` + `gpt-5.4-mini`),
+ * Runs the Burst Shooting Director agent (`ToolLoopAgent`),
  * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
  * and generating six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
  *
@@ -233,7 +233,7 @@ export async function runBurstShootingDirectorAgent(
 }
 
 /**
- * Runs the Epic Director agent (`ToolLoopAgent` + `gpt-5.4-mini`), loading
+ * Runs the Epic Director agent (`ToolLoopAgent`), loading
  * `.skills/seedance-epic-director/SKILL.md` via `bash-tool` + `just-bash` and
  * rendering three Seedance 2.5 Draft (480p) setpiece variations from the
  * character sheets, selected stills, and the user's brief.
@@ -350,7 +350,7 @@ export interface RunFrameSelectsAgentOptions {
 }
 
 /**
- * Runs the Frame Selects Editor agent (`ToolLoopAgent` + `gpt-5.4-mini` vision),
+ * Runs the Frame Selects Editor agent (`ToolLoopAgent` vision),
  * loading `.skills/frame-selects-editor/SKILL.md`, reviewing evenly spaced
  * candidate frames from one burst clip, and persisting up to 6 selects.
  *
@@ -441,7 +441,7 @@ export async function runFrameSelectsAgent(
 }
 
 /**
- * Runs the Face Variation Casting Director agent (`ToolLoopAgent` + `gpt-5.4-mini`),
+ * Runs the Face Variation Casting Director agent (`ToolLoopAgent`),
  * loading `.skills/face-variation-casting-director/SKILL.md` via `bash-tool` + `just-bash`
  * and generating 10 character variants with Nano Banana Pro (`fal-ai/nano-banana-pro/edit`).
  *

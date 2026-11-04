@@ -12,6 +12,7 @@ import {
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { getBurstItemAtom, getBurstSelectsAtom } from "@/lib/atoms"
 import type { SelectRowNodeData } from "@/lib/canvas/build-graph"
+import { SELECT_ROW_LABEL_WIDTH } from "@/lib/canvas/layout"
 import { FRAME_CANDIDATE_COUNT } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -125,7 +126,10 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
 
   return (
     <div className="flex h-full w-full rounded-2xl bg-secondary/50">
-      <div className="flex w-[128px] shrink-0 flex-col justify-between p-3">
+      <div
+        className="flex shrink-0 flex-col justify-between p-3"
+        style={{ width: SELECT_ROW_LABEL_WIDTH }}
+      >
         <div className="min-w-0">
           <TileNode.Badge className="gap-1.5 bg-foreground text-background">
             <span>{burstId}</span>

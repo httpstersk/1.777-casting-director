@@ -11,7 +11,10 @@ import {
   useContext,
 } from "react"
 
-import { GeneratingPlaceholder } from "@/components/canvas/media/generating-placeholder"
+import {
+  GeneratingPlaceholder,
+  type GeneratingPlaceholderProps,
+} from "@/components/canvas/media/generating-placeholder"
 import { cn } from "@/lib/utils"
 
 /** Shared render state passed from {@link TileNodeRoot} to its parts via context. */
@@ -201,8 +204,49 @@ function TileNodeMedia({
   )
 }
 
-/** Re-exported under the `TileNode` namespace so every tile-level status view uses one name. */
-const TileNodePlaceholder = GeneratingPlaceholder
+/** Props for {@link TileNodePlaceholder}. */
+export interface TileNodePlaceholderProps extends Omit<
+  GeneratingPlaceholderProps,
+  "aspectClassName" | "isDetailVisible"
+> {
+  /** Aspect-ratio class of the finished media this placeholder stands in for. Defaults to `"aspect-video"`. */
+  aspectClassName?: string
+  /** Secondary footer line, shown under the title like the finished tile's subtitle. */
+  subtitle?: string
+}
+
+/**
+ * Idle, loading, or error stand-in for a tile's media. Renders the same
+ * {@link TileNodeMedia} frame and {@link TileNodeFooter} caption bar as the
+ * finished tile, so the tile keeps its exact layout when the real image or
+ * video replaces it.
+ */
+function TileNodePlaceholder({
+  aspectClassName,
+  subtitle,
+  title,
+  ...placeholderProps
+}: TileNodePlaceholderProps) {
+  const { isDetailVisible } = useTileNodeContext()
+
+  return (
+    <>
+      <TileNodeMedia aspectClassName={aspectClassName}>
+        <GeneratingPlaceholder
+          {...placeholderProps}
+          aspectClassName="h-full"
+          isDetailVisible={isDetailVisible}
+          title={title}
+        />
+      </TileNodeMedia>
+
+      <TileNodeFooter layout="column">
+        {title && <TileNodeTitle>{title}</TileNodeTitle>}
+        {subtitle && <TileNodeSubtitle>{subtitle}</TileNodeSubtitle>}
+      </TileNodeFooter>
+    </>
+  )
+}
 
 /** Props for {@link TileNodeRegenerateAction}. */
 export interface TileNodeRegenerateActionProps {

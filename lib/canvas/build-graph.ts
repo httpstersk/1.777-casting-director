@@ -13,8 +13,7 @@ import type { BurstId, DirectorVariationNumber } from "@/lib/pipeline/types"
 import {
   BURST_TILE_HEIGHT,
   BURST_TILE_WIDTH,
-  computePropsGroupHeight,
-  computeSheetsGroupHeight,
+  computeStepRowHeight,
   DIRECTOR_INPUT_HEIGHT,
   DIRECTOR_INPUT_WIDTH,
   DIRECTOR_TILE_HEIGHT,
@@ -28,13 +27,18 @@ import {
   getSelectRowPosition,
   getSheetTilePosition,
   getVariantTilePosition,
+  GROUP_HEADER_OFFSET_Y,
   GROUP_PADDING_X,
   PROP_ADD_TILE_EMPTY_HEIGHT,
   PROP_ADD_TILE_HEIGHT,
   PROP_TILE_HEIGHT,
   PROP_TILE_WIDTH,
+  SCENE_INPUT_HEIGHT,
+  SCENE_INPUT_WIDTH,
   SELECT_ROW_HEIGHT,
   SELECT_ROW_WIDTH,
+  SELFIE_INPUT_HEIGHT,
+  SELFIE_INPUT_WIDTH,
   SHEET_TILE_HEIGHT,
   SHEET_TILE_WIDTH,
   STEP_GROUP_SPECS,
@@ -133,21 +137,14 @@ export function buildCanvasGraph({
   const nodes: Node[] = []
   const edges: Edge<PipelineEdgeData>[] = []
 
-  const sheetsGroupHeight = computeSheetsGroupHeight(
-    selectedVariantNumbers.length
+  // Every group shares one height so the row ends on a single bottom edge.
+  const height = computeStepRowHeight(
+    selectedVariantNumbers.length,
+    propSheetIds.length
   )
-
-  const propsGroupHeight = computePropsGroupHeight(propSheetIds.length)
 
   // 1. Group container nodes
   for (const spec of STEP_GROUP_SPECS) {
-    const height =
-      spec.stepId === "sheets"
-        ? sheetsGroupHeight
-        : spec.stepId === "props"
-          ? propsGroupHeight
-          : spec.defaultHeight
-
     nodes.push({
       data: {
         code: spec.code,
@@ -178,9 +175,13 @@ export function buildCanvasGraph({
     extent: "parent",
     id: "node-selfie-input",
     parentId: "group-reference",
-    position: { x: GROUP_PADDING_X, y: 76 },
+    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
     selectable: false,
-    style: { height: 568, pointerEvents: "all", width: 312 },
+    style: {
+      height: SELFIE_INPUT_HEIGHT,
+      pointerEvents: "all",
+      width: SELFIE_INPUT_WIDTH,
+    },
     type: "selfieInput",
     zIndex: 1,
   })
@@ -213,9 +214,13 @@ export function buildCanvasGraph({
       extent: "parent",
       id: "node-sheets-empty",
       parentId: "group-sheets",
-      position: { x: GROUP_PADDING_X, y: 84 },
+      position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
       selectable: false,
-      style: { height: 312, pointerEvents: "all", width: SHEET_TILE_WIDTH },
+      style: {
+        height: SHEET_TILE_HEIGHT,
+        pointerEvents: "all",
+        width: SHEET_TILE_WIDTH,
+      },
       type: "sheetsEmpty",
       zIndex: 1,
     })
@@ -250,9 +255,13 @@ export function buildCanvasGraph({
     extent: "parent",
     id: "node-scene-input",
     parentId: "group-scene",
-    position: { x: GROUP_PADDING_X, y: 76 },
+    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
     selectable: false,
-    style: { height: 540, pointerEvents: "all", width: 400 },
+    style: {
+      height: SCENE_INPUT_HEIGHT,
+      pointerEvents: "all",
+      width: SCENE_INPUT_WIDTH,
+    },
     type: "sceneInput",
     zIndex: 1,
   })
@@ -383,7 +392,7 @@ export function buildCanvasGraph({
     extent: "parent",
     id: "node-director-input",
     parentId: "group-director",
-    position: { x: GROUP_PADDING_X, y: 76 },
+    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
     selectable: false,
     style: {
       height: DIRECTOR_INPUT_HEIGHT,

@@ -26,7 +26,7 @@ const MEDIA_CATEGORY_VALUES = {
 export const AGENT_MAX_STEPS = 10
 
 /** OpenAI model identifier used for the Casting Director and Burst Shooting Director agents. */
-export const AGENT_MODEL_ID = "gpt-5.4-mini" as const
+export const AGENT_MODEL_ID = "gpt-5.6-terra" as const
 
 /** Remote hostname suffixes trusted as sources for `https:` media references. */
 export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [

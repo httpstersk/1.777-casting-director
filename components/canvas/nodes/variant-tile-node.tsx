@@ -78,7 +78,6 @@ function VariantTilePlaceholder({
   status,
   variant,
 }: VariantTilePlaceholderProps) {
-  const isDetailVisible = useCanvasDetailVisible()
   const selfieImage = useAtomValue(selfieImageAtom)
 
   switch (status) {
@@ -88,10 +87,9 @@ function VariantTilePlaceholder({
     case "generating":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
+          aspectClassName="aspect-[3/4]"
           backdropImageUrl={selfieImage}
           code={paddedNumber}
-          isDetailVisible={isDetailVisible}
           mode="generating"
           startedAt={variant?.startedAt}
           subtitle={variant?.transformation}
@@ -101,10 +99,9 @@ function VariantTilePlaceholder({
     case "directing":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
+          aspectClassName="aspect-[3/4]"
           backdropImageUrl={selfieImage}
           code={paddedNumber}
-          isDetailVisible={isDetailVisible}
           mode="directing"
           startedAt={directingStartedAt}
           subtitle="Designing look…"
@@ -113,10 +110,9 @@ function VariantTilePlaceholder({
     case "error":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
+          aspectClassName="aspect-[3/4]"
           code={paddedNumber}
           error={variant?.error}
-          isDetailVisible={isDetailVisible}
           mode="error"
           onRetry={onRetry}
           title={variant?.label}
@@ -125,9 +121,8 @@ function VariantTilePlaceholder({
     case "idle":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
+          aspectClassName="aspect-[3/4]"
           code={paddedNumber}
-          isDetailVisible={isDetailVisible}
           mode="idle"
         />
       )

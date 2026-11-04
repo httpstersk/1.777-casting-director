@@ -4,6 +4,7 @@ import type { CanvasStepId } from "@/lib/atoms"
 import {
   BURST_VIDEO_COUNT,
   DIRECTOR_VIDEO_COUNT,
+  FACE_VARIANT_COUNT,
   MAX_DIRECTOR_FRAMES,
   MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
@@ -13,7 +14,7 @@ import {
 export interface StepGroupLayoutSpec {
   /** Two-digit step badge (`"01"`–`"08"`). */
   code: string
-  /** Default height in canvas pixels. */
+  /** Row height in canvas pixels before Sheets or Props outgrow it. Identical for every group. */
   defaultHeight: number
   /** React Flow group node ID. */
   groupId: string
@@ -23,9 +24,9 @@ export interface StepGroupLayoutSpec {
   stepId: CanvasStepId
   /** Short title shown in the group header and top navigation bar. */
   title: string
-  /** Fixed width in canvas pixels. */
+  /** Width in canvas pixels, derived from the group's content plus side padding. */
   width: number
-  /** Fixed X coordinate in canvas space. */
+  /** X coordinate in canvas space, derived from the previous group's right edge. */
   x: number
   /** Base Y coordinate in canvas space. */
   y: number
@@ -37,170 +38,70 @@ export const GROUP_PADDING_X = 24
 export const GROUP_HEADER_OFFSET_Y = 84
 export const GROUP_PADDING_BOTTOM = 24
 
+/** The one gap between sibling tiles, used by every group. */
+export const TILE_GAP = 16
+const STEP_GROUP_GAP = 120
+
+export const SELFIE_INPUT_WIDTH = 312
+export const SELFIE_INPUT_HEIGHT = 568
+
 export const VARIANT_TILE_WIDTH = 216
 export const VARIANT_TILE_HEIGHT = 344
-export const VARIANT_GRID_GAP = 16
 export const VARIANT_GRID_COLS = 5
+const VARIANT_GRID_ROWS = Math.ceil(FACE_VARIANT_COUNT / VARIANT_GRID_COLS)
 
 export const SHEET_TILE_WIDTH = 400
 export const SHEET_TILE_HEIGHT = 282
-export const SHEET_STACK_GAP = 16
+
+export const SCENE_INPUT_WIDTH = 400
+export const SCENE_INPUT_HEIGHT = 540
 
 export const PROP_TILE_WIDTH = 400
 export const PROP_TILE_HEIGHT = 304
-export const PROP_STACK_GAP = 16
 export const PROP_ADD_TILE_HEIGHT = 120
-export const PROP_ADD_TILE_EMPTY_HEIGHT = 312
+/** The lone "Add props" tile stands in for a prop sheet, so it takes a full tile's height. */
+export const PROP_ADD_TILE_EMPTY_HEIGHT = PROP_TILE_HEIGHT
 
 export const BURST_TILE_WIDTH = 352
 export const BURST_TILE_HEIGHT = 268
-export const BURST_GRID_GAP = 18
 export const BURST_GRID_COLS = 3
+const BURST_GRID_ROWS = Math.ceil(BURST_VIDEO_COUNT / BURST_GRID_COLS)
 
 export const FRAME_TILE_WIDTH = 208
 export const FRAME_TILE_HEIGHT = 156
-export const FRAME_TILE_GAP = 12
 export const SELECT_ROW_LABEL_WIDTH = 128
 export const SELECT_ROW_PADDING = 8
 export const SELECT_ROW_HEIGHT = FRAME_TILE_HEIGHT + SELECT_ROW_PADDING * 2
-export const SELECT_ROW_GAP = 12
 export const SELECT_ROW_WIDTH =
   SELECT_ROW_LABEL_WIDTH +
-  MAX_FRAME_SELECTS * (FRAME_TILE_WIDTH + FRAME_TILE_GAP) +
+  span(MAX_FRAME_SELECTS, FRAME_TILE_WIDTH) +
   SELECT_ROW_PADDING
 
 export const DIRECTOR_INPUT_WIDTH = 400
-export const DIRECTOR_INPUT_HEIGHT = 544
 export const DIRECTOR_TILE_WIDTH = 424
 export const DIRECTOR_TILE_HEIGHT = 536
-export const DIRECTOR_TILE_GAP = 18
+export const DIRECTOR_INPUT_HEIGHT = DIRECTOR_TILE_HEIGHT
 
-const SELECTS_GROUP_X = 4756
-const STEP_GROUP_GAP = 120
-const SELECTS_GROUP_WIDTH = GROUP_PADDING_X * 2 + SELECT_ROW_WIDTH
-const DIRECTOR_GROUP_WIDTH =
-  GROUP_PADDING_X * 2 +
-  DIRECTOR_INPUT_WIDTH +
-  DIRECTOR_VIDEO_COUNT * (DIRECTOR_TILE_WIDTH + DIRECTOR_TILE_GAP)
-const DIRECTOR_GROUP_HEIGHT =
-  GROUP_HEADER_OFFSET_Y + DIRECTOR_TILE_HEIGHT + GROUP_PADDING_BOTTOM
-const SELECTS_GROUP_HEIGHT =
-  GROUP_HEADER_OFFSET_Y +
-  BURST_VIDEO_COUNT * SELECT_ROW_HEIGHT +
-  (BURST_VIDEO_COUNT - 1) * SELECT_ROW_GAP +
-  GROUP_PADDING_BOTTOM
+/** Total length of `count` items of `size` separated by {@link TILE_GAP}. */
+function span(count: number, size: number): number {
+  return count <= 0 ? 0 : count * size + (count - 1) * TILE_GAP
+}
 
-/** Canonical ordered layout specifications for the 8 step groups. */
-export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
-  {
-    code: "01",
-    defaultHeight: 664,
-    groupId: "group-reference",
-    modelLabel: "Portrait Input",
-    stepId: "reference",
-    title: "Reference",
-    width: 360,
-    x: 0,
-    y: GROUP_BASELINE_Y,
-  },
-  {
-    code: "02",
-    defaultHeight: 812,
-    groupId: "group-casting",
-    modelLabel: "Nano Banana Pro · 2K",
-    stepId: "casting",
-    title: "Casting",
-    width: 1192,
-    x: 480,
-    y: GROUP_BASELINE_Y,
-  },
-  {
-    code: "03",
-    defaultHeight: 420,
-    groupId: "group-sheets",
-    modelLabel: "GPT Image 2.5 Sunburst",
-    stepId: "sheets",
-    title: "Sheets",
-    width: 448,
-    x: 1792,
-    y: GROUP_BASELINE_Y,
-  },
-  {
-    code: "04",
-    defaultHeight: 640,
-    groupId: "group-scene",
-    modelLabel: "16:9 Visual Still",
-    stepId: "scene",
-    title: "Scene",
-    width: 448,
-    x: 2360,
-    y: GROUP_BASELINE_Y,
-  },
-  {
-    code: "05",
-    defaultHeight: 420,
-    groupId: "group-props",
-    modelLabel: `Optional · Up to ${MAX_PROP_SHEETS}`,
-    stepId: "props",
-    title: "Props",
-    width: 448,
-    x: 2928,
-    y: GROUP_BASELINE_Y,
-  },
-  {
-    code: "06",
-    defaultHeight: 662,
-    groupId: "group-bursts",
-    modelLabel: "Seedance 2.5 · 6 × 5s",
-    stepId: "bursts",
-    title: "Bursts",
-    width: 1140,
-    x: 3496,
-    y: GROUP_BASELINE_Y,
-  },
-  {
-    code: "07",
-    defaultHeight: SELECTS_GROUP_HEIGHT,
-    groupId: "group-selects",
-    modelLabel: `Up to ${MAX_FRAME_SELECTS} per burst`,
-    stepId: "selects",
-    title: "Selects",
-    width: SELECTS_GROUP_WIDTH,
-    x: SELECTS_GROUP_X,
-    y: GROUP_BASELINE_Y,
-  },
-  {
-    code: "08",
-    defaultHeight: DIRECTOR_GROUP_HEIGHT,
-    groupId: "group-director",
-    modelLabel: `Seedance 2.5 · Draft 480p · Up to ${MAX_DIRECTOR_FRAMES} stills`,
-    stepId: "director",
-    title: "Director",
-    width: DIRECTOR_GROUP_WIDTH,
-    x: SELECTS_GROUP_X + SELECTS_GROUP_WIDTH + STEP_GROUP_GAP,
-    y: GROUP_BASELINE_Y,
-  },
-] as const
+/** Width of a group whose content is `contentWidth` wide, with side padding on both edges. */
+function groupWidth(contentWidth: number): number {
+  return GROUP_PADDING_X * 2 + contentWidth
+}
 
-const SPEC_BY_STEP_ID = new Map<CanvasStepId, StepGroupLayoutSpec>(
-  STEP_GROUP_SPECS.map((spec) => [spec.stepId, spec])
-)
+/** Height of a group whose content is `contentHeight` tall, below the header and above the bottom padding. */
+function groupHeight(contentHeight: number): number {
+  return GROUP_HEADER_OFFSET_Y + contentHeight + GROUP_PADDING_BOTTOM
+}
 
 /**
  * Computes the height of the `03 · Character Sheets` group for `selectedCount` cast members.
  */
 export function computeSheetsGroupHeight(selectedCount: number): number {
-  const baseSpec = SPEC_BY_STEP_ID.get("sheets")!
-  if (selectedCount <= 1) {
-    return baseSpec.defaultHeight
-  }
-  return Math.max(
-    baseSpec.defaultHeight,
-    GROUP_HEADER_OFFSET_Y +
-      selectedCount * SHEET_TILE_HEIGHT +
-      (selectedCount - 1) * SHEET_STACK_GAP +
-      GROUP_PADDING_BOTTOM
-  )
+  return groupHeight(span(Math.max(1, selectedCount), SHEET_TILE_HEIGHT))
 }
 
 /**
@@ -208,21 +109,130 @@ export function computeSheetsGroupHeight(selectedCount: number): number {
  * plus the trailing "Add props" tile (hidden once the cap is reached).
  */
 export function computePropsGroupHeight(propCount: number): number {
-  const baseSpec = SPEC_BY_STEP_ID.get("props")!
+  const hasAddTile = propCount < MAX_PROP_SHEETS
   const addTileHeight =
-    propCount >= MAX_PROP_SHEETS
-      ? 0
-      : propCount === 0
-        ? PROP_ADD_TILE_EMPTY_HEIGHT
-        : PROP_ADD_TILE_HEIGHT + PROP_STACK_GAP
+    propCount === 0 ? PROP_ADD_TILE_EMPTY_HEIGHT : PROP_ADD_TILE_HEIGHT
+  const tilesHeight =
+    propCount * PROP_TILE_HEIGHT + (hasAddTile ? addTileHeight : 0)
+  const itemCount = propCount + (hasAddTile ? 1 : 0)
+
+  return groupHeight(tilesHeight + (itemCount - 1) * TILE_GAP)
+}
+
+/** Tallest group whose content never changes size. */
+const FIXED_ROW_HEIGHT = Math.max(
+  groupHeight(SELFIE_INPUT_HEIGHT),
+  groupHeight(span(VARIANT_GRID_ROWS, VARIANT_TILE_HEIGHT)),
+  groupHeight(SCENE_INPUT_HEIGHT),
+  groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT)),
+  groupHeight(span(BURST_VIDEO_COUNT, SELECT_ROW_HEIGHT)),
+  groupHeight(Math.max(DIRECTOR_INPUT_HEIGHT, DIRECTOR_TILE_HEIGHT))
+)
+
+/**
+ * Computes the single height shared by all 8 step groups: the tallest group's
+ * content, so the row ends on one flush bottom edge. Sheets and Props grow
+ * with their tile counts and lift every other group with them.
+ */
+export function computeStepRowHeight(selectedCount = 0, propCount = 0): number {
   return Math.max(
-    baseSpec.defaultHeight,
-    GROUP_HEADER_OFFSET_Y +
-      propCount * (PROP_TILE_HEIGHT + PROP_STACK_GAP) +
-      addTileHeight +
-      GROUP_PADDING_BOTTOM
+    FIXED_ROW_HEIGHT,
+    computeSheetsGroupHeight(selectedCount),
+    computePropsGroupHeight(propCount)
   )
 }
+
+const ROW_BASE_HEIGHT = computeStepRowHeight()
+
+const STEP_GROUP_SEEDS: readonly Omit<
+  StepGroupLayoutSpec,
+  "defaultHeight" | "x" | "y"
+>[] = [
+  {
+    code: "01",
+    groupId: "group-reference",
+    modelLabel: "Portrait Input",
+    stepId: "reference",
+    title: "Reference",
+    width: groupWidth(SELFIE_INPUT_WIDTH),
+  },
+  {
+    code: "02",
+    groupId: "group-casting",
+    modelLabel: "Nano Banana Pro · 2K",
+    stepId: "casting",
+    title: "Casting",
+    width: groupWidth(span(VARIANT_GRID_COLS, VARIANT_TILE_WIDTH)),
+  },
+  {
+    code: "03",
+    groupId: "group-sheets",
+    modelLabel: "GPT Image 2.5 Sunburst",
+    stepId: "sheets",
+    title: "Sheets",
+    width: groupWidth(SHEET_TILE_WIDTH),
+  },
+  {
+    code: "04",
+    groupId: "group-scene",
+    modelLabel: "16:9 Visual Still",
+    stepId: "scene",
+    title: "Scene",
+    width: groupWidth(SCENE_INPUT_WIDTH),
+  },
+  {
+    code: "05",
+    groupId: "group-props",
+    modelLabel: `Optional · Up to ${MAX_PROP_SHEETS}`,
+    stepId: "props",
+    title: "Props",
+    width: groupWidth(PROP_TILE_WIDTH),
+  },
+  {
+    code: "06",
+    groupId: "group-bursts",
+    modelLabel: "Seedance 2.5 · 6 × 5s",
+    stepId: "bursts",
+    title: "Bursts",
+    width: groupWidth(span(BURST_GRID_COLS, BURST_TILE_WIDTH)),
+  },
+  {
+    code: "07",
+    groupId: "group-selects",
+    modelLabel: `Up to ${MAX_FRAME_SELECTS} per burst`,
+    stepId: "selects",
+    title: "Selects",
+    width: groupWidth(SELECT_ROW_WIDTH),
+  },
+  {
+    code: "08",
+    groupId: "group-director",
+    modelLabel: `Seedance 2.5 · Draft 480p · Up to ${MAX_DIRECTOR_FRAMES} stills`,
+    stepId: "director",
+    title: "Director",
+    width: groupWidth(
+      DIRECTOR_INPUT_WIDTH +
+        DIRECTOR_VIDEO_COUNT * (DIRECTOR_TILE_WIDTH + TILE_GAP)
+    ),
+  },
+]
+
+/** Canonical ordered layout specifications for the 8 step groups, laid out left to right. */
+export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
+  STEP_GROUP_SEEDS.reduce<StepGroupLayoutSpec[]>((specs, seed) => {
+    const previous = specs[specs.length - 1]
+    specs.push({
+      ...seed,
+      defaultHeight: ROW_BASE_HEIGHT,
+      x: previous ? previous.x + previous.width + STEP_GROUP_GAP : 0,
+      y: GROUP_BASELINE_Y,
+    })
+    return specs
+  }, [])
+
+const SPEC_BY_STEP_ID = new Map<CanvasStepId, StepGroupLayoutSpec>(
+  STEP_GROUP_SPECS.map((spec) => [spec.stepId, spec])
+)
 
 /**
  * Computes the child position of a prop tile (`0..N-1`) relative to `group-props`.
@@ -234,7 +244,7 @@ export function getPropTilePosition(propIndex: number): {
 } {
   return {
     x: GROUP_PADDING_X,
-    y: GROUP_HEADER_OFFSET_Y + propIndex * (PROP_TILE_HEIGHT + PROP_STACK_GAP),
+    y: GROUP_HEADER_OFFSET_Y + propIndex * (PROP_TILE_HEIGHT + TILE_GAP),
   }
 }
 
@@ -248,15 +258,9 @@ export function getStepGroupRect(
   propCount = 0
 ): Rect {
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
-  const height =
-    stepId === "sheets"
-      ? computeSheetsGroupHeight(selectedCount)
-      : stepId === "props"
-        ? computePropsGroupHeight(propCount)
-        : spec.defaultHeight
 
   return {
-    height,
+    height: computeStepRowHeight(selectedCount, propCount),
     width: spec.width,
     x: spec.x,
     y: spec.y,
@@ -274,8 +278,8 @@ export function getVariantTilePosition(variantNumber: number): {
   const col = index % VARIANT_GRID_COLS
   const row = Math.floor(index / VARIANT_GRID_COLS)
   return {
-    x: GROUP_PADDING_X + col * (VARIANT_TILE_WIDTH + VARIANT_GRID_GAP),
-    y: GROUP_HEADER_OFFSET_Y + row * (VARIANT_TILE_HEIGHT + VARIANT_GRID_GAP),
+    x: GROUP_PADDING_X + col * (VARIANT_TILE_WIDTH + TILE_GAP),
+    y: GROUP_HEADER_OFFSET_Y + row * (VARIANT_TILE_HEIGHT + TILE_GAP),
   }
 }
 
@@ -288,8 +292,7 @@ export function getSheetTilePosition(castIndex: number): {
 } {
   return {
     x: GROUP_PADDING_X,
-    y:
-      GROUP_HEADER_OFFSET_Y + castIndex * (SHEET_TILE_HEIGHT + SHEET_STACK_GAP),
+    y: GROUP_HEADER_OFFSET_Y + castIndex * (SHEET_TILE_HEIGHT + TILE_GAP),
   }
 }
 
@@ -302,8 +305,7 @@ export function getSelectRowPosition(burstIndex: number): {
 } {
   return {
     x: GROUP_PADDING_X,
-    y:
-      GROUP_HEADER_OFFSET_Y + burstIndex * (SELECT_ROW_HEIGHT + SELECT_ROW_GAP),
+    y: GROUP_HEADER_OFFSET_Y + burstIndex * (SELECT_ROW_HEIGHT + TILE_GAP),
   }
 }
 
@@ -323,7 +325,7 @@ export function getFrameTilePosition(
     x:
       row.x +
       SELECT_ROW_LABEL_WIDTH +
-      frameIndex * (FRAME_TILE_WIDTH + FRAME_TILE_GAP),
+      frameIndex * (FRAME_TILE_WIDTH + TILE_GAP),
     y: row.y + SELECT_ROW_PADDING,
   }
 }
@@ -339,8 +341,8 @@ export function getDirectorTilePosition(videoIndex: number): {
     x:
       GROUP_PADDING_X +
       DIRECTOR_INPUT_WIDTH +
-      DIRECTOR_TILE_GAP +
-      videoIndex * (DIRECTOR_TILE_WIDTH + DIRECTOR_TILE_GAP),
+      TILE_GAP +
+      videoIndex * (DIRECTOR_TILE_WIDTH + TILE_GAP),
     y: GROUP_HEADER_OFFSET_Y,
   }
 }
@@ -355,7 +357,7 @@ export function getBurstTilePosition(burstIndex: number): {
   const col = burstIndex % BURST_GRID_COLS
   const row = Math.floor(burstIndex / BURST_GRID_COLS)
   return {
-    x: GROUP_PADDING_X + col * (BURST_TILE_WIDTH + BURST_GRID_GAP),
-    y: GROUP_HEADER_OFFSET_Y + row * (BURST_TILE_HEIGHT + BURST_GRID_GAP),
+    x: GROUP_PADDING_X + col * (BURST_TILE_WIDTH + TILE_GAP),
+    y: GROUP_HEADER_OFFSET_Y + row * (BURST_TILE_HEIGHT + TILE_GAP),
   }
 }

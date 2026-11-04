@@ -80,7 +80,6 @@ function BurstTilePlaceholder({
   status,
   title,
 }: BurstTilePlaceholderProps) {
-  const isDetailVisible = useCanvasDetailVisible()
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
 
   switch (status) {
@@ -90,10 +89,8 @@ function BurstTilePlaceholder({
     case "generating":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           backdropImageUrl={sceneStillImage}
           code={burstId}
-          isDetailVisible={isDetailVisible}
           mode="generating"
           startedAt={burst?.startedAt}
           subtitle={defaultSubtitle}
@@ -103,10 +100,8 @@ function BurstTilePlaceholder({
     case "directing":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           backdropImageUrl={sceneStillImage}
           code={burstId}
-          isDetailVisible={isDetailVisible}
           mode="directing"
           startedAt={prePlanStartedAt}
           subtitle={prePlanMessage ?? defaultSubtitle}
@@ -116,10 +111,8 @@ function BurstTilePlaceholder({
     case "error":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           code={burstId}
           error={burst?.error}
-          isDetailVisible={isDetailVisible}
           mode="error"
           onRetry={onRetry}
           title={title}
@@ -128,9 +121,7 @@ function BurstTilePlaceholder({
     case "idle":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           code={burstId}
-          isDetailVisible={isDetailVisible}
           mode="idle"
           subtitle={defaultSubtitle}
           title={defaultTitle}

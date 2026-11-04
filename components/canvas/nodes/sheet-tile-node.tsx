@@ -144,20 +144,16 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
         </>
       ) : status === "error" ? (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           code={imageRefTag}
           error={sheetEntry?.error}
-          isDetailVisible={isDetailVisible}
           mode="error"
           onRetry={handleRetry}
           title={label}
         />
       ) : (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           backdropImageUrl={variant?.imageUrl}
           code={imageRefTag}
-          isDetailVisible={isDetailVisible}
           mode="generating"
           startedAt={startedAtRef.current}
           subtitle="Compositing turnaround…"

@@ -98,8 +98,6 @@ function DirectorTilePlaceholder({
   status,
   video,
 }: DirectorTilePlaceholderProps) {
-  const isDetailVisible = useCanvasDetailVisible()
-
   switch (status) {
     // Unreachable: the caller only renders this component when `status !== "ready"`.
     case "ready":
@@ -107,10 +105,8 @@ function DirectorTilePlaceholder({
     case "generating":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           backdropImageUrl={posterUrl}
           code={code}
-          isDetailVisible={isDetailVisible}
           mode="generating"
           startedAt={video?.startedAt}
           subtitle={`Rendering ${durationSeconds}s draft · ${DIRECTOR_VIDEO_RESOLUTION}`}
@@ -120,10 +116,8 @@ function DirectorTilePlaceholder({
     case "directing":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           backdropImageUrl={posterUrl}
           code={code}
-          isDetailVisible={isDetailVisible}
           mode="directing"
           startedAt={runState.startedAt}
           subtitle={runState.prePlanMessage ?? "Epic Director is planning…"}
@@ -133,10 +127,8 @@ function DirectorTilePlaceholder({
     case "error":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           code={code}
           error={video?.error ?? runState.runError}
-          isDetailVisible={isDetailVisible}
           mode="error"
           onRetry={video ? onRetry : undefined}
           title={video?.styleLabel ?? defaultTitle}
@@ -145,9 +137,7 @@ function DirectorTilePlaceholder({
     case "idle":
       return (
         <TileNode.Placeholder
-          aspectClassName="h-full"
           code={code}
-          isDetailVisible={isDetailVisible}
           mode="idle"
           subtitle="Pick stills, add a brief, then direct the drafts."
           title={defaultTitle}
