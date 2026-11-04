@@ -2,16 +2,17 @@
 
 import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 
 import { castingQueryKeys, characterSheetQueryOptions } from "@/lib/api"
 import {
   activeThreadIdAtom,
-  castingResultAtom,
+  castingRunAtom,
   type CharacterSheetsProgress,
   characterSheetsRecordAtom,
+  characterSheetsStateMapAtom,
+  requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
-  workflowStageAtom,
 } from "@/lib/atoms"
 import type {
   CharacterSheetResult,
@@ -24,22 +25,48 @@ import {
   selectActiveVariants,
 } from "@/lib/utils"
 
+function areSheetMapsEqual(
+  a: Record<number, CharacterSheetStateEntry>,
+  b: Record<number, CharacterSheetStateEntry>
+): boolean {
+  const aKeys = Object.keys(a)
+  const bKeys = Object.keys(b)
+  if (aKeys.length !== bKeys.length) return false
+
+  for (const key of aKeys) {
+    const num = Number(key)
+    const itemA = a[num]
+    const itemB = b[num]
+    if (!itemA || !itemB) return false
+    if (
+      itemA.status !== itemB.status ||
+      itemA.sheetImageUrl !== itemB.sheetImageUrl ||
+      itemA.error !== itemB.error ||
+      itemA.label !== itemB.label
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
 /**
- * Custom hook managing Step 3 (Variant selection) and Step 5 (Background
+ * Custom hook managing Step 2 (Variant selection) and Step 3 (Background
  * GPT Image 2.5 Sunburst Three-Panel Body Composite character sheet queries)
  * scoped to the active thread ID, persisting completed sheets into Jotai & IndexedDB.
  */
 export function useCharacterSheetsQueries() {
   const queryClient = useQueryClient()
   const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const castingResult = useAtomValue(castingResultAtom)
+  const castingRun = useAtomValue(castingRunAtom)
   const [characterSheetsRecord, setCharacterSheetsRecord] = useAtom(
     characterSheetsRecordAtom
   )
+  const setCharacterSheetsStateMap = useSetAtom(characterSheetsStateMapAtom)
   const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
     selectedVariantNumbersAtom
   )
-  const setWorkflowStage = useSetAtom(workflowStageAtom)
+  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const handleSheetResolved = useCallback(
     (sheet: CharacterSheetResult) => {
@@ -51,12 +78,18 @@ export function useCharacterSheetsQueries() {
     [setCharacterSheetsRecord]
   )
 
-  const selectedNumbersSet = new Set(selectedVariantNumbers)
-  const selectedVariants = selectActiveVariants(
-    castingResult,
-    selectedNumbersSet
+  const selectedNumbersSet = useMemo(
+    () => new Set(selectedVariantNumbers),
+    [selectedVariantNumbers]
   )
-  const allVariants = castingResult?.variants ?? []
+  const selectedVariants = useMemo(
+    () => selectActiveVariants(castingRun, selectedNumbersSet),
+    [castingRun, selectedNumbersSet]
+  )
+  const allVariants = useMemo(
+    () => castingRun?.variants ?? [],
+    [castingRun]
+  )
 
   const sheetQueries = useQueries({
     queries: allVariants.map((variant) => ({
@@ -68,7 +101,7 @@ export function useCharacterSheetsQueries() {
       ),
       enabled:
         selectedNumbersSet.has(variant.variantNumber) &&
-        variant.success &&
+        variant.status === "ready" &&
         Boolean(variant.imageUrl),
     })),
   })
@@ -92,6 +125,13 @@ export function useCharacterSheetsQueries() {
     })
   }
 
+  // Publish live sheet status map into Jotai so canvas tiles can subscribe per variantNumber.
+  useEffect(() => {
+    setCharacterSheetsStateMap((prev) =>
+      areSheetMapsEqual(prev, characterSheetsMap) ? prev : characterSheetsMap
+    )
+  })
+
   const selectedCharacterSheets: CharacterSheetStateEntry[] =
     selectedVariants.map(
       (variant) =>
@@ -105,30 +145,40 @@ export function useCharacterSheetsQueries() {
   const characterSheetsProgress: CharacterSheetsProgress =
     computeCharacterSheetsProgress(selectedCharacterSheets)
 
-  function toggleVariantSelection(variant: FaceVariantResultItem): void {
-    if (!variant.success || !variant.imageUrl) return
+  const toggleVariantSelection = useCallback(
+    (variant: FaceVariantResultItem): void => {
+      if (variant.status !== "ready" || !variant.imageUrl) return
 
-    if (selectedNumbersSet.has(variant.variantNumber)) {
+      if (selectedNumbersSet.has(variant.variantNumber)) {
+        setSelectedVariantNumbers((prev) =>
+          prev.filter((num) => num !== variant.variantNumber)
+        )
+        return
+      }
+
       setSelectedVariantNumbers((prev) =>
-        prev.filter((num) => num !== variant.variantNumber)
+        [...prev, variant.variantNumber].sort((a, b) => a - b)
       )
-      return
-    }
-
-    setSelectedVariantNumbers((prev) =>
-      [...prev, variant.variantNumber].sort((a, b) => a - b)
-    )
-    void queryClient.prefetchQuery(
-      characterSheetQueryOptions(
-        activeThreadId,
-        variant,
-        characterSheetsRecord[variant.variantNumber],
-        handleSheetResolved
+      void queryClient.prefetchQuery(
+        characterSheetQueryOptions(
+          activeThreadId,
+          variant,
+          characterSheetsRecord[variant.variantNumber],
+          handleSheetResolved
+        )
       )
-    )
-  }
+    },
+    [
+      activeThreadId,
+      characterSheetsRecord,
+      handleSheetResolved,
+      queryClient,
+      selectedNumbersSet,
+      setSelectedVariantNumbers,
+    ]
+  )
 
-  function confirmCastAndProceedToScene(): void {
+  const confirmCastAndProceedToScene = useCallback((): void => {
     if (selectedVariants.length === 0) return
 
     for (const variant of selectedVariants) {
@@ -141,24 +191,37 @@ export function useCharacterSheetsQueries() {
         )
       )
     }
-    setWorkflowStage("scene")
-  }
+    requestCanvasFocus({ reason: "user", stepId: "scene" })
+  }, [
+    activeThreadId,
+    characterSheetsRecord,
+    handleSheetResolved,
+    queryClient,
+    requestCanvasFocus,
+    selectedVariants,
+  ])
 
-  function retryCharacterSheet(variantNumber: number): void {
-    const variant = allVariants.find(
-      (item) => item.variantNumber === variantNumber
-    )
-    if (!variant) return
+  const retryCharacterSheet = useCallback(
+    (variantNumber: number): void => {
+      const variant = allVariants.find(
+        (item) => item.variantNumber === variantNumber
+      )
+      if (!variant) return
 
-    void queryClient.refetchQueries({
-      exact: true,
-      queryKey: castingQueryKeys.characterSheet(activeThreadId, variantNumber),
-    })
-  }
+      void queryClient.refetchQueries({
+        exact: true,
+        queryKey: castingQueryKeys.characterSheet(
+          activeThreadId,
+          variantNumber
+        ),
+      })
+    },
+    [activeThreadId, allVariants, queryClient]
+  )
 
-  async function ensureAllSelectedSheetsReady(): Promise<
+  const ensureAllSelectedSheetsReady = useCallback(async (): Promise<
     CharacterSheetResult[]
-  > {
+  > => {
     return Promise.all(
       selectedVariants.map((variant) =>
         queryClient.ensureQueryData(
@@ -171,7 +234,13 @@ export function useCharacterSheetsQueries() {
         )
       )
     )
-  }
+  }, [
+    activeThreadId,
+    characterSheetsRecord,
+    handleSheetResolved,
+    queryClient,
+    selectedVariants,
+  ])
 
   return {
     characterSheetsMap,

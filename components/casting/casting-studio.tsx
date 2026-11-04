@@ -1,119 +1,108 @@
 "use client"
 
 import { useAtom } from "jotai"
-import { useRef } from "react"
+import { useCallback, useMemo } from "react"
 
+import {
+  CanvasActionsProvider,
+  type CanvasActionsContextValue,
+} from "@/components/canvas/canvas-actions-context"
+import { CanvasTopBar } from "@/components/canvas/canvas-top-bar"
+import { StudioCanvas } from "@/components/canvas/studio-canvas"
 import { useCastingWorkflow } from "@/hooks/use-casting-workflow"
 import { inspectedMediaAtom } from "@/lib/atoms"
+import { DEFAULT_THREAD_TITLE } from "@/lib/storage"
 
-import {
-  BurstMonitorStageCard,
-  BurstMonitorStageGrid,
-  BurstMonitorStageRoot,
-  BurstMonitorStageSceneLockBanner,
-  BurstMonitorStageToolbar,
-} from "./burst-monitor-stage"
-import {
-  CharacterSheetTrayCard,
-  CharacterSheetTrayHeader,
-  CharacterSheetTrayRoot,
-} from "./character-sheet-tray"
 import { MediaLightboxRoot } from "./media-lightbox"
-import {
-  SceneSetupStageBriefInput,
-  SceneSetupStageDropzone,
-  SceneSetupStageRoot,
-  SceneSetupStageSubmitBar,
-} from "./scene-setup-stage"
-import {
-  SelfieStageDropzone,
-  SelfieStageForm,
-  SelfieStageRoot,
-} from "./selfie-stage"
-import {
-  StudioShellHeader,
-  StudioShellMain,
-  StudioShellRoot,
-  StudioShellStatusFooter,
-} from "./studio-shell"
+import { StudioShellRoot } from "./studio-shell"
 import { StudioThreadsSidebar } from "./studio-threads-sidebar"
-import {
-  VariantGridStageActionFooter,
-  VariantGridStageCard,
-  VariantGridStageGrid,
-  VariantGridStageIdentityBanner,
-  VariantGridStageRoot,
-} from "./variant-grid-stage"
 
 /**
- * Main interactive studio workspace orchestrating all 6 steps of the
- * Face Variation Casting Director and Burst Shooting Director pipeline,
- * with IndexedDB multi-thread history in the shadcn sidebar.
+ * Main interactive studio workspace orchestrating all 5 step groups of the
+ * Face Variation Casting Director and Burst Shooting Director pipeline on a
+ * full-bleed React Flow canvas, with IndexedDB multi-thread history in the sidebar.
  */
 export function CastingStudioRoot() {
   const {
     activeThreadId,
-    burstError,
-    burstResult,
-    burstStatusMessage,
-    castingError,
-    castingResult,
-    characterSheetsMap,
-    characterSheetsProgress,
     confirmCastAndProceedToScene,
     createNewThread,
     deleteThread,
+    focusStep,
     handleSceneStillUpload,
     handleSelfieUpload,
-    isBurstLoading,
-    isCastingLoading,
     isThreadsHydrated,
     openLightbox,
     renameThread,
     resetWorkflow,
+    retryBurstVideo,
+    retryCastingVariant,
     retryCharacterSheet,
     runBurstShooting,
     runCastingDirector,
-    sceneBrief,
-    sceneStillFileName,
-    sceneStillImage,
-    selectedCharacterSheets,
-    selectedVariantNumbers,
-    selectedVariants,
     selectThread,
-    selfieFileName,
-    selfieImage,
-    setSceneBrief,
-    setWorkflowStage,
     threads,
     toggleVariantSelection,
-    workflowStage,
   } = useCastingWorkflow()
 
   const [inspectedMedia, setInspectedMedia] = useAtom(inspectedMediaAtom)
-  const monitorGridRef = useRef<HTMLDivElement | null>(null)
 
-  const selectedNumbersSet = new Set(selectedVariantNumbers)
-  const selectedVariantsByNumber = new Map(
-    selectedVariants.map((variant) => [variant.variantNumber, variant])
-  )
+  const activeThreadTitle = useMemo(() => {
+    const active = threads.find((thread) => thread.id === activeThreadId)
+    return active?.title ?? DEFAULT_THREAD_TITLE
+  }, [activeThreadId, threads])
 
-  function handlePlayAllMonitors(): void {
-    const videos = monitorGridRef.current?.querySelectorAll("video")
-    if (!videos) return
+  const playAllBursts = useCallback(() => {
+    const videos = document.querySelectorAll<HTMLVideoElement>(
+      'video[data-burst-monitor="true"]'
+    )
     videos.forEach((video) => {
       video.currentTime = 0
       void video.play().catch(() => undefined)
     })
-  }
+  }, [])
 
-  function handlePauseAllMonitors(): void {
-    const videos = monitorGridRef.current?.querySelectorAll("video")
-    if (!videos) return
+  const pauseAllBursts = useCallback(() => {
+    const videos = document.querySelectorAll<HTMLVideoElement>(
+      'video[data-burst-monitor="true"]'
+    )
     videos.forEach((video) => {
       video.pause()
     })
-  }
+  }, [])
+
+  const actionsContextValue = useMemo<CanvasActionsContextValue>(
+    () => ({
+      confirmCastAndProceedToScene,
+      focusStep,
+      handleSceneStillUpload,
+      handleSelfieUpload,
+      openLightbox,
+      pauseAllBursts,
+      playAllBursts,
+      retryBurstVideo,
+      retryCastingVariant,
+      retryCharacterSheet,
+      runBurstShooting,
+      runCastingDirector,
+      toggleVariantSelection,
+    }),
+    [
+      confirmCastAndProceedToScene,
+      focusStep,
+      handleSceneStillUpload,
+      handleSelfieUpload,
+      openLightbox,
+      pauseAllBursts,
+      playAllBursts,
+      retryBurstVideo,
+      retryCastingVariant,
+      retryCharacterSheet,
+      runBurstShooting,
+      runCastingDirector,
+      toggleVariantSelection,
+    ]
+  )
 
   return (
     <StudioShellRoot
@@ -129,171 +118,16 @@ export function CastingStudioRoot() {
         />
       }
     >
-      <StudioShellHeader
-        characterSheetsProgress={characterSheetsProgress}
-        hasBurstResult={Boolean(burstResult)}
-        hasCastingResult={Boolean(castingResult)}
-        onCreateThread={createNewThread}
-        onReset={resetWorkflow}
-        onSelectStage={setWorkflowStage}
-        selectedCount={selectedVariants.length}
-        stage={workflowStage}
-      />
+      <CanvasActionsProvider value={actionsContextValue}>
+        <CanvasTopBar
+          activeThreadTitle={activeThreadTitle}
+          onCreateThread={createNewThread}
+          onFocusStep={focusStep}
+          onReset={resetWorkflow}
+        />
 
-      <StudioShellMain>
-        {workflowStage === "selfie" && (
-          <SelfieStageRoot>
-            <SelfieStageForm
-              error={castingError}
-              isDisabled={!selfieImage}
-              isLoading={isCastingLoading}
-              onSubmit={runCastingDirector}
-            >
-              <SelfieStageDropzone
-                fileName={selfieFileName}
-                isLoading={isCastingLoading}
-                onUploadFile={handleSelfieUpload}
-                selfieImage={selfieImage}
-              />
-            </SelfieStageForm>
-          </SelfieStageRoot>
-        )}
-
-        {workflowStage === "variants" && castingResult && (
-          <VariantGridStageRoot>
-            <VariantGridStageIdentityBanner
-              coherenceNote={castingResult.coherenceNote}
-              identityAnchor={castingResult.identityAnchor}
-              referenceRead={castingResult.referenceRead}
-            />
-
-            <VariantGridStageGrid>
-              {castingResult.variants.map((variant) => (
-                <VariantGridStageCard
-                  isSelected={selectedNumbersSet.has(variant.variantNumber)}
-                  key={variant.variantNumber}
-                  onInspect={openLightbox}
-                  onToggleSelect={toggleVariantSelection}
-                  sheetEntry={characterSheetsMap[variant.variantNumber]}
-                  variant={variant}
-                />
-              ))}
-            </VariantGridStageGrid>
-
-            <VariantGridStageActionFooter
-              characterSheetsProgress={characterSheetsProgress}
-              onBackToSelfie={() => setWorkflowStage("selfie")}
-              onConfirmCast={confirmCastAndProceedToScene}
-              selectedCount={selectedVariants.length}
-            />
-          </VariantGridStageRoot>
-        )}
-
-        {workflowStage === "scene" && (
-          <SceneSetupStageRoot
-            onBackToVariants={() => setWorkflowStage("variants")}
-          >
-            <CharacterSheetTrayRoot>
-              <CharacterSheetTrayHeader progress={characterSheetsProgress} />
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {selectedCharacterSheets.map((entry, index) => {
-                  const sourceVariant = selectedVariantsByNumber.get(
-                    entry.variantNumber
-                  )
-                  return (
-                    <CharacterSheetTrayCard
-                      castIndex={index}
-                      entry={entry}
-                      key={entry.variantNumber}
-                      onInspect={openLightbox}
-                      onRetry={retryCharacterSheet}
-                      portraitUrl={sourceVariant?.imageUrl}
-                    />
-                  )
-                })}
-              </div>
-            </CharacterSheetTrayRoot>
-
-            <div className="grid gap-8 pt-2 lg:grid-cols-[1.25fr_1fr] lg:items-start">
-              <SceneSetupStageDropzone
-                fileName={sceneStillFileName}
-                isLoading={isBurstLoading}
-                onUploadFile={handleSceneStillUpload}
-                sceneStillImage={sceneStillImage}
-              />
-
-              <div className="space-y-6">
-                <SceneSetupStageBriefInput
-                  isLoading={isBurstLoading}
-                  onChange={setSceneBrief}
-                  value={sceneBrief}
-                />
-
-                <SceneSetupStageSubmitBar
-                  characterSheetsProgress={characterSheetsProgress}
-                  error={burstError}
-                  isDisabled={!sceneStillImage || selectedVariants.length === 0}
-                  isLoading={isBurstLoading}
-                  onSubmit={runBurstShooting}
-                  statusMessage={burstStatusMessage}
-                />
-              </div>
-            </div>
-          </SceneSetupStageRoot>
-        )}
-
-        {workflowStage === "burst" && burstResult && (
-          <BurstMonitorStageRoot>
-            <BurstMonitorStageToolbar
-              onBackToScene={() => setWorkflowStage("scene")}
-              onPauseAll={handlePauseAllMonitors}
-              onPlayAll={handlePlayAllMonitors}
-            />
-
-            <BurstMonitorStageSceneLockBanner
-              blockingDiagram={burstResult.blockingDiagram}
-              runOrder={burstResult.runOrder}
-              sceneLock={burstResult.sceneLock}
-            />
-
-            <BurstMonitorStageGrid gridRef={monitorGridRef}>
-              {burstResult.bursts.map((burst) => (
-                <BurstMonitorStageCard
-                  burst={burst}
-                  key={burst.burstId}
-                  posterUrl={sceneStillImage}
-                />
-              ))}
-            </BurstMonitorStageGrid>
-
-            <CharacterSheetTrayRoot>
-              <CharacterSheetTrayHeader progress={characterSheetsProgress} />
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {selectedCharacterSheets.map((entry, index) => {
-                  const sourceVariant = selectedVariantsByNumber.get(
-                    entry.variantNumber
-                  )
-                  return (
-                    <CharacterSheetTrayCard
-                      castIndex={index}
-                      entry={entry}
-                      key={entry.variantNumber}
-                      onInspect={openLightbox}
-                      onRetry={retryCharacterSheet}
-                      portraitUrl={sourceVariant?.imageUrl}
-                    />
-                  )
-                })}
-              </div>
-            </CharacterSheetTrayRoot>
-          </BurstMonitorStageRoot>
-        )}
-      </StudioShellMain>
-
-      <StudioShellStatusFooter
-        characterSheetsProgress={characterSheetsProgress}
-        selectedCount={selectedVariants.length}
-      />
+        <StudioCanvas />
+      </CanvasActionsProvider>
 
       <MediaLightboxRoot
         media={inspectedMedia}

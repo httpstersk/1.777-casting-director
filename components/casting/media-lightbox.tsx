@@ -17,7 +17,8 @@ export interface MediaLightboxRootProps {
 
 /**
  * Native HTML `<dialog>` modal lightbox for full-resolution inspection of 3:4
- * Nano Banana Pro portraits and 16:9 Three-Panel Body Composite character sheets.
+ * Nano Banana Pro portraits, 16:9 Three-Panel Body Composite character sheets,
+ * and 5-second Seedance 2.5 Draft burst videos.
  */
 export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
@@ -86,14 +87,29 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
                   : "aspect-video max-w-[1080px]"
               )}
             >
-              <Image
-                alt={media.title}
-                className="h-full w-full object-contain"
-                height={media.aspectRatio === "3:4" ? 1024 : 1152}
-                src={media.src}
-                unoptimized
-                width={media.aspectRatio === "3:4" ? 768 : 2048}
-              />
+              {media.kind === "video" ? (
+                <video
+                  autoPlay
+                  className="h-full w-full bg-black object-contain"
+                  controls
+                  height={720}
+                  loop
+                  playsInline
+                  poster={media.posterUrl ?? undefined}
+                  preload="metadata"
+                  src={media.src}
+                  width={1280}
+                />
+              ) : (
+                <Image
+                  alt={media.title}
+                  className="h-full w-full object-contain"
+                  height={media.aspectRatio === "3:4" ? 1024 : 1152}
+                  src={media.src}
+                  unoptimized
+                  width={media.aspectRatio === "3:4" ? 768 : 2048}
+                />
+              )}
             </div>
 
             {media.prompt && (

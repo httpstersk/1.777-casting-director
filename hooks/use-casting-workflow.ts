@@ -1,8 +1,8 @@
 "use client"
 
-import { useAtom, useSetAtom } from "jotai"
+import { useSetAtom } from "jotai"
 
-import { inspectedMediaAtom, workflowStageAtom } from "@/lib/atoms"
+import { inspectedMediaAtom, requestCanvasFocusAtom } from "@/lib/atoms"
 
 import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
@@ -10,16 +10,16 @@ import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
 
 /**
- * Facade hook composing the modular TanStack Query and IndexedDB thread hooks
- * for all 6 steps of the agentic casting and burst shooting workflow:
+ * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
+ * thread hooks for the 5-step canvas pipeline:
  * - {@link useCastingThreads} (IndexedDB multi-thread history & local media lifecycle)
- * - {@link useCastingVariantsMutation} (Steps 1 & 2)
- * - {@link useCharacterSheetsQueries} (Steps 3 & 5)
- * - {@link useBurstVideosMutation} (Steps 4 & 6)
+ * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 02 Casting)
+ * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
+ * - {@link useBurstVideosMutation} (Step 04 Scene & Step 05 Bursts)
  */
 export function useCastingWorkflow() {
-  const [workflowStage, setWorkflowStage] = useAtom(workflowStageAtom)
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
+  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const castingVariants = useCastingVariantsMutation()
   const characterSheets = useCharacterSheetsQueries()
@@ -35,15 +35,18 @@ export function useCastingWorkflow() {
   return {
     activeThreadId: threadHistory.activeThreadId,
     burstError: burstVideos.burstError,
-    burstResult: burstVideos.burstResult,
+    burstRun: burstVideos.burstRun,
     burstStatusMessage: burstVideos.burstStatusMessage,
     castingError: castingVariants.castingError,
-    castingResult: castingVariants.castingResult,
+    castingRun: castingVariants.castingRun,
     characterSheetsMap: characterSheets.characterSheetsMap,
     characterSheetsProgress: characterSheets.characterSheetsProgress,
     confirmCastAndProceedToScene: characterSheets.confirmCastAndProceedToScene,
     createNewThread: threadHistory.createNewThread,
     deleteThread: threadHistory.deleteThread,
+    focusStep: (
+      stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]
+    ) => requestCanvasFocus({ reason: "user", stepId }),
     handleSceneStillUpload: burstVideos.handleSceneStillUpload,
     handleSelfieUpload: castingVariants.handleSelfieUpload,
     isBurstLoading: burstVideos.isBurstLoading,
@@ -52,6 +55,8 @@ export function useCastingWorkflow() {
     openLightbox: setInspectedMedia,
     renameThread: threadHistory.renameThread,
     resetWorkflow: threadHistory.resetActiveThread,
+    retryBurstVideo: burstVideos.retryBurstVideo,
+    retryCastingVariant: castingVariants.retryCastingVariant,
     retryCharacterSheet: characterSheets.retryCharacterSheet,
     runBurstShooting: burstVideos.runBurstShooting,
     runCastingDirector: castingVariants.runCastingDirector,
@@ -66,10 +71,8 @@ export function useCastingWorkflow() {
     selfieImage: castingVariants.selfieImage,
     setSceneBrief: burstVideos.setSceneBrief,
     setSteeringNotes: castingVariants.setSteeringNotes,
-    setWorkflowStage,
     steeringNotes: castingVariants.steeringNotes,
     threads: threadHistory.threads,
     toggleVariantSelection: characterSheets.toggleVariantSelection,
-    workflowStage,
   }
 }

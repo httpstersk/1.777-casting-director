@@ -1,12 +1,25 @@
-import { atom } from "jotai"
+import { type Atom, atom } from "jotai"
+import { selectAtom } from "jotai/utils"
 
+import { BURST_DEFINITIONS, FACE_VARIANT_COUNT } from "@/lib/pipeline/constants"
 import type {
-  BurstVideosBatchOutput,
+  BurstId,
+  BurstRun,
+  BurstVideoResultItem,
+  CastingRun,
   CharacterSheetResult,
-  FaceVariantsBatchOutput,
-  WorkflowStage,
+  CharacterSheetStateEntry,
+  FaceVariantResultItem,
 } from "@/lib/pipeline/types"
 import type { CastingThread } from "@/lib/storage"
+
+/** Identifier for the five pipeline step groups on the React Flow canvas. */
+export type CanvasStepId =
+  | "bursts"
+  | "casting"
+  | "reference"
+  | "scene"
+  | "sheets"
 
 /** Summary metrics for background GPT Image 2.5 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -28,29 +41,45 @@ export interface InspectedMediaItem {
   aspectRatio: "16:9" | "3:4"
   /** Optional subtitle or metadata summary. */
   caption?: string
+  /** Media kind (`"image"` by default, or `"video"` for 5s Seedance bursts). */
+  kind?: "image" | "video"
+  /** Optional poster URL when `kind === "video"`. */
+  posterUrl?: string | null
   /** Optional prompt used to generate this asset. */
   prompt?: string
-  /** Image source URL or data URI. */
+  /** Image or video source URL / data URI. */
   src: string
   /** Primary title displayed in the lightbox header. */
   title: string
 }
 
+/** Programmatic camera focus target on the React Flow canvas. */
+export interface CanvasFocusRequest {
+  /** Reason for the focus request (`"auto"` respects recent user pan/zoom; `"user"` always glides). */
+  reason: "auto" | "user"
+  /** Monotonic sequence counter so repeated requests to the same step still trigger. */
+  seq: number
+  /** Target step group to frame in the viewport. */
+  stepId: CanvasStepId
+}
+
 /** Currently active thread ID in the studio sidebar. */
 export const activeThreadIdAtom = atom<string>("default-thread")
 
-/** Completed output from the Burst Shooting Director agent (`Burst A`–`Burst F`). */
-export const burstResultAtom = atom<BurstVideosBatchOutput | null>(null)
+/** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst F`). */
+export const burstRunAtom = atom<BurstRun | null>(null)
 
-/** Live progress label while waiting for character sheets or Seedance 2.5 bursts. */
-export const burstStatusMessageAtom = atom<string | null>(null)
-
-/** Completed output from the Face Variation Casting Director agent (10 variants). */
-export const castingResultAtom = atom<FaceVariantsBatchOutput | null>(null)
+/** Progressive state of the Face Variation Casting Director run (10 variants). */
+export const castingRunAtom = atom<CastingRun | null>(null)
 
 /** Persisted 16:9 Three-Panel Body Composite character sheets for the active thread, keyed by `variantNumber`. */
 export const characterSheetsRecordAtom = atom<
   Record<number, CharacterSheetResult>
+>({})
+
+/** Live character sheet query status entries keyed by `variantNumber`, populated by `useCharacterSheetsQueries`. */
+export const characterSheetsStateMapAtom = atom<
+  Record<number, CharacterSheetStateEntry>
 >({})
 
 /** Media item currently inspected in the full-screen modal lightbox. */
@@ -68,7 +97,7 @@ export const sceneStillFileNameAtom = atom<string | null>(null)
 /** Local `/generated/uploads/...` URL or base64 data URI of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
 export const sceneStillImageAtom = atom<string | null>(null)
 
-/** Ordered list of 1-based variant numbers selected by the user in Step 3. */
+/** Ordered list of 1-based variant numbers selected by the user in Step 2. */
 export const selectedVariantNumbersAtom = atom<number[]>([])
 
 /** Filename of the uploaded user selfie. */
@@ -83,5 +112,90 @@ export const steeringNotesAtom = atom<string>("")
 /** Ordered list of all saved generation threads loaded from IndexedDB. */
 export const threadsListAtom = atom<CastingThread[]>([])
 
-/** Active view stage in the 6-step casting and burst shooting studio. */
-export const workflowStageAtom = atom<WorkflowStage>("selfie")
+/** Latest programmatic viewport focus request on the canvas. */
+export const canvasFocusRequestAtom = atom<CanvasFocusRequest | null>(null)
+
+/** Write-only helper atom to enqueue a canvas focus request. */
+export const requestCanvasFocusAtom = atom(
+  null,
+  (
+    get,
+    set,
+    payload: { reason?: "auto" | "user"; stepId: CanvasStepId }
+  ) => {
+    const prev = get(canvasFocusRequestAtom)
+    set(canvasFocusRequestAtom, {
+      reason: payload.reason ?? "user",
+      seq: (prev?.seq ?? 0) + 1,
+      stepId: payload.stepId,
+    })
+  }
+)
+
+// ---------------------------------------------------------------------------
+// Per-tile selector atoms (prevent cross-tile re-renders during streaming)
+// ---------------------------------------------------------------------------
+
+const variantItemAtoms = new Map<number, Atom<FaceVariantResultItem | null>>()
+const variantSelectedAtoms = new Map<number, Atom<boolean>>()
+const sheetStateEntryAtoms = new Map<
+  number,
+  Atom<CharacterSheetStateEntry | undefined>
+>()
+const burstItemAtoms = new Map<BurstId, Atom<BurstVideoResultItem | null>>()
+
+for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
+  variantItemAtoms.set(
+    n,
+    selectAtom(
+      castingRunAtom,
+      (run) => run?.variants.find((item) => item.variantNumber === n) ?? null
+    )
+  )
+
+  variantSelectedAtoms.set(
+    n,
+    selectAtom(selectedVariantNumbersAtom, (nums) => nums.includes(n))
+  )
+
+  sheetStateEntryAtoms.set(
+    n,
+    selectAtom(characterSheetsStateMapAtom, (map) => map[n])
+  )
+}
+
+for (const def of BURST_DEFINITIONS) {
+  burstItemAtoms.set(
+    def.burstId,
+    selectAtom(
+      burstRunAtom,
+      (run) => run?.bursts.find((item) => item.burstId === def.burstId) ?? null
+    )
+  )
+}
+
+/** Returns a stable atom selecting a single variant (`1..10`) from `castingRunAtom`. */
+export function getVariantItemAtom(
+  variantNumber: number
+): Atom<FaceVariantResultItem | null> {
+  return variantItemAtoms.get(variantNumber) ?? variantItemAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting whether `variantNumber` is in `selectedVariantNumbersAtom`. */
+export function getVariantSelectedAtom(variantNumber: number): Atom<boolean> {
+  return variantSelectedAtoms.get(variantNumber) ?? variantSelectedAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting the character sheet status entry for `variantNumber`. */
+export function getSheetStateEntryAtom(
+  variantNumber: number
+): Atom<CharacterSheetStateEntry | undefined> {
+  return sheetStateEntryAtoms.get(variantNumber) ?? sheetStateEntryAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting a single burst clip (`A..F`) from `burstRunAtom`. */
+export function getBurstItemAtom(
+  burstId: BurstId
+): Atom<BurstVideoResultItem | null> {
+  return burstItemAtoms.get(burstId) ?? burstItemAtoms.get("A")!
+}

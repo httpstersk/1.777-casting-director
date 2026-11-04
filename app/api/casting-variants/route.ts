@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server"
 
 import {
+  type CastingStreamEvent,
   castingVariantsRequestSchema,
+  createNdjsonResponse,
+  generateFaceVariantImage,
+  regenerateVariantRequestSchema,
+  resolveMediaToDataUri,
   runFaceVariationCastingAgent,
 } from "@/lib/pipeline"
 
@@ -14,8 +19,9 @@ export const runtime = "nodejs"
 /**
  * `POST /api/casting-variants`
  *
- * Runs the Face Variation Casting Director agent on an uploaded selfie and returns
- * 10 character variants generated with Nano Banana Pro (`fal-ai/nano-banana-pro/edit`).
+ * Streams NDJSON events (`status`, `casting.plan`, `casting.variant`, `done`, `error`)
+ * as the Face Variation Casting Director agent plans and generates 10 character variants
+ * with Nano Banana Pro (`fal-ai/nano-banana-pro/edit`).
  */
 export async function POST(request: Request): Promise<Response> {
   let rawBody: unknown
@@ -39,19 +45,71 @@ export async function POST(request: Request): Promise<Response> {
     )
   }
 
+  return createNdjsonResponse<CastingStreamEvent>(
+    request.signal,
+    async (emit) => {
+      await runFaceVariationCastingAgent({
+        abortSignal: request.signal,
+        emit,
+        selfieDataUri: parsed.data.selfieDataUri,
+        steeringNotes: parsed.data.steeringNotes,
+      })
+      emit({ type: "done" })
+    }
+  )
+}
+
+/**
+ * `PUT /api/casting-variants`
+ *
+ * Regenerates a single 3:4 Nano Banana Pro character variant portrait from its
+ * stored specification without re-running the Casting Director agent.
+ */
+export async function PUT(request: Request): Promise<Response> {
+  let rawBody: unknown
   try {
-    const result = await runFaceVariationCastingAgent({
+    rawBody = await request.json()
+  } catch {
+    return NextResponse.json(
+      { error: "Request body must be valid JSON." },
+      { status: 400 }
+    )
+  }
+
+  const parsed = regenerateVariantRequestSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        details: parsed.error.flatten(),
+        error: "Invalid variant regeneration payload.",
+      },
+      { status: 400 }
+    )
+  }
+
+  try {
+    const resolvedSelfieDataUri = await resolveMediaToDataUri(
+      parsed.data.selfieDataUri
+    )
+    const result = await generateFaceVariantImage({
       abortSignal: request.signal,
-      selfieDataUri: parsed.data.selfieDataUri,
-      steeringNotes: parsed.data.steeringNotes,
+      selfieDataUri: resolvedSelfieDataUri,
+      variant: parsed.data.variant,
     })
+
+    if (result.status === "error") {
+      return NextResponse.json(
+        { error: result.error ?? "Variant portrait generation failed." },
+        { status: 500 }
+      )
+    }
 
     return NextResponse.json(result)
   } catch (error) {
     const message =
       error instanceof Error
         ? error.message
-        : "Face Variation Casting Director failed."
+        : "Variant portrait regeneration failed."
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

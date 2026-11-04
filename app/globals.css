@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@xyflow/react/dist/base.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -129,6 +130,7 @@
   body {
     @apply bg-background text-foreground;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
   h1,
   h2,
@@ -148,5 +150,163 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * React Flow canvas overrides & compositor-only shimmer / spinner animations
+ * -------------------------------------------------------------------------- */
+
+.react-flow__node {
+  cursor: default;
+}
+
+.react-flow__handle {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--background);
+  background: var(--border);
+  pointer-events: none;
+}
+
+.react-flow__attribution {
+  display: none;
+}
+
+@keyframes canvas-shimmer-sweep {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(110%, 0, 0);
+  }
+}
+
+.canvas-shimmer-sweep {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    color-mix(in oklch, var(--foreground) 7%, transparent) 46%,
+    color-mix(in oklch, var(--signal) 13%, transparent) 52%,
+    color-mix(in oklch, var(--foreground) 7%, transparent) 58%,
+    transparent 80%
+  );
+  animation: canvas-shimmer-sweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
+@keyframes canvas-edge-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.canvas-edge-animated {
+  stroke-dasharray: 6 6;
+  animation: canvas-edge-dash 0.9s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Native <progress> indeterminate ring spinner */
+@property --arc-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --arc-end {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@property --progress-dash-animation {
+  syntax: "*";
+  inherits: false;
+  initial-value: , progress-dash 3s ease-in-out infinite;
+}
+
+progress.loading-spinner:indeterminate::-webkit-progress-bar,
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 14px;
+  --thickness: 2px;
+  --spinner-color: var(--signal);
+  --track-color: color-mix(in oklch, var(--foreground) 14%, transparent);
+  --spinner-duration: 1.4s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  position: relative;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  border: 0;
+
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+
+  @supports (background-clip: border-area) {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+
+  @supports not (background-clip: border-area) {
+    --clip-boundary: calc(100% - var(--thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+
+  animation:
+    progress-spin var(--_used-spinner-duration) linear infinite
+    var(--progress-dash-animation, );
+
+  @media (prefers-reduced-motion: reduce) {
+    --_used-spinner-duration: 6s;
+  }
+}
+
+@keyframes progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes progress-dash {
+  from {
+    --arc-start: 0deg;
+    --arc-end: 3deg;
+  }
+  50% {
+    --arc-start: 100deg;
+    --arc-end: 358deg;
+  }
+  to {
+    --arc-start: 360deg;
+    --arc-end: 363deg;
   }
 }

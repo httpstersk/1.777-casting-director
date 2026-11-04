@@ -7,12 +7,13 @@ import { useCallback, useEffect, useRef } from "react"
 import { castingQueryKeys, deleteUploadedAndGeneratedMedia } from "@/lib/api"
 import {
   activeThreadIdAtom,
-  burstResultAtom,
-  burstStatusMessageAtom,
-  castingResultAtom,
+  burstRunAtom,
+  type CanvasStepId,
+  castingRunAtom,
   characterSheetsRecordAtom,
   inspectedMediaAtom,
   isThreadsHydratedAtom,
+  requestCanvasFocusAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
@@ -21,7 +22,6 @@ import {
   selfieImageAtom,
   steeringNotesAtom,
   threadsListAtom,
-  workflowStageAtom,
 } from "@/lib/atoms"
 import {
   type CastingThread,
@@ -39,10 +39,18 @@ import {
 
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
-  /** Resets the Step 6 Burst Shooting Director mutation state. */
+  /** Aborts any in-flight Step 5 Burst Shooting Director stream. */
   resetBurstMutation: () => void
-  /** Resets the Step 2 Face Variation Casting Director mutation state. */
+  /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
   resetCastingMutation: () => void
+}
+
+function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
+  if (thread.burstRun) return "bursts"
+  if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
+  if (thread.selectedVariantNumbers.length > 0) return "sheets"
+  if (thread.castingRun) return "casting"
+  return "reference"
 }
 
 /**
@@ -60,11 +68,10 @@ export function useCastingThreads({
     isThreadsHydratedAtom
   )
 
-  const [workflowStage, setWorkflowStage] = useAtom(workflowStageAtom)
   const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
-  const [castingResult, setCastingResult] = useAtom(castingResultAtom)
+  const [castingRun, setCastingRun] = useAtom(castingRunAtom)
   const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
     selectedVariantNumbersAtom
   )
@@ -76,9 +83,9 @@ export function useCastingThreads({
     sceneStillFileNameAtom
   )
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
-  const [burstResult, setBurstResult] = useAtom(burstResultAtom)
-  const setBurstStatusMessage = useSetAtom(burstStatusMessageAtom)
+  const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
+  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const isApplyingThreadRef = useRef(false)
   const hasInitializedRef = useRef(false)
@@ -104,28 +111,30 @@ export function useCastingThreads({
       resetCastingMutation()
       resetBurstMutation()
       setActiveThreadId(thread.id)
-      setWorkflowStage(thread.workflowStage)
       setSelfieImage(thread.selfieImage)
       setSelfieFileName(thread.selfieFileName)
       setSteeringNotes(thread.steeringNotes)
-      setCastingResult(thread.castingResult)
+      setCastingRun(thread.castingRun)
       setSelectedVariantNumbers(thread.selectedVariantNumbers)
       setCharacterSheetsRecord(thread.characterSheets)
       setSceneStillImage(thread.sceneStillImage)
       setSceneStillFileName(thread.sceneStillFileName)
       setSceneBrief(thread.sceneBrief)
-      setBurstResult(thread.burstResult)
-      setBurstStatusMessage(null)
+      setBurstRun(thread.burstRun)
       setInspectedMedia(null)
+      requestCanvasFocus({
+        reason: "user",
+        stepId: getFurthestThreadStep(thread),
+      })
     },
     [
       queryClient,
+      requestCanvasFocus,
       resetBurstMutation,
       resetCastingMutation,
       setActiveThreadId,
-      setBurstResult,
-      setBurstStatusMessage,
-      setCastingResult,
+      setBurstRun,
+      setCastingRun,
       setCharacterSheetsRecord,
       setInspectedMedia,
       setSceneBrief,
@@ -135,7 +144,6 @@ export function useCastingThreads({
       setSelfieFileName,
       setSelfieImage,
       setSteeringNotes,
-      setWorkflowStage,
     ]
   )
 
@@ -196,7 +204,7 @@ export function useCastingThreads({
     const nextTitle = existing?.titleManuallyEdited
       ? existing.title
       : deriveThreadTitle({
-          castingResult,
+          castingRun,
           sceneBrief,
           selectedVariantNumbers,
           selfieFileName,
@@ -204,14 +212,15 @@ export function useCastingThreads({
         })
 
     const updatedThread: CastingThread = {
-      burstResult,
-      castingResult,
+      burstRun,
+      castingRun,
       characterSheets: characterSheetsRecord,
       createdAt: existing?.createdAt ?? now,
       id: activeThreadId,
       sceneBrief,
       sceneStillFileName,
       sceneStillImage,
+      schemaVersion: 2,
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
@@ -219,7 +228,6 @@ export function useCastingThreads({
       title: nextTitle,
       titleManuallyEdited: existing?.titleManuallyEdited ?? false,
       updatedAt: now,
-      workflowStage,
     }
 
     setThreadsList((prev) => {
@@ -232,8 +240,8 @@ export function useCastingThreads({
     void saveThreadToDb(updatedThread).catch(() => undefined)
   }, [
     activeThreadId,
-    burstResult,
-    castingResult,
+    burstRun,
+    castingRun,
     characterSheetsRecord,
     isThreadsHydrated,
     sceneBrief,
@@ -244,7 +252,6 @@ export function useCastingThreads({
     selfieImage,
     setThreadsList,
     steeringNotes,
-    workflowStage,
   ])
 
   /**
@@ -255,7 +262,7 @@ export function useCastingThreads({
       (item) => item.id === activeThreadId
     )
     if (currentThread && isThreadEmpty(currentThread)) {
-      setWorkflowStage("selfie")
+      requestCanvasFocus({ reason: "user", stepId: "reference" })
       return currentThread.id
     }
 
@@ -267,7 +274,12 @@ export function useCastingThreads({
       setActiveThreadIdInDb(newThread.id),
     ]).catch(() => undefined)
     return newThread.id
-  }, [activeThreadId, applyThreadToStudio, setThreadsList, setWorkflowStage])
+  }, [
+    activeThreadId,
+    applyThreadToStudio,
+    requestCanvasFocus,
+    setThreadsList,
+  ])
 
   /**
    * Switches the active studio workspace to an existing thread from the sidebar.

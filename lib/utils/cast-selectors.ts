@@ -1,9 +1,9 @@
 import type { CharacterSheetsProgress } from "@/lib/atoms"
 import type {
+  CastingRun,
   CharacterSheetResult,
   CharacterSheetStateEntry,
   FaceVariantResultItem,
-  FaceVariantsBatchOutput,
 } from "@/lib/pipeline/types"
 
 /** Input snapshot for deriving a single variant's character sheet state entry. */
@@ -112,23 +112,23 @@ export function computeCharacterSheetsProgress(
 }
 
 /**
- * Filters a casting batch output down to the successfully generated variants
- * whose 1-based `variantNumber` is in `selectedNumbersSet`.
+ * Filters a casting run down to the ready variants whose 1-based `variantNumber`
+ * is in `selectedNumbersSet`.
  *
- * @param castingResult - Completed Face Variation Casting Director output, or null.
+ * @param castingRun - Progressive or completed Face Variation Casting Director run, or null.
  * @param selectedNumbersSet - Set of selected 1-based variant numbers.
  * @returns Ordered list of selected `FaceVariantResultItem` objects.
  */
 export function selectActiveVariants(
-  castingResult: FaceVariantsBatchOutput | null,
+  castingRun: CastingRun | null,
   selectedNumbersSet: ReadonlySet<number>
 ): FaceVariantResultItem[] {
-  if (!castingResult) return []
+  if (!castingRun) return []
 
-  return castingResult.variants.filter(
+  return castingRun.variants.filter(
     (variant) =>
       selectedNumbersSet.has(variant.variantNumber) &&
-      variant.success &&
+      variant.status === "ready" &&
       Boolean(variant.imageUrl)
   )
 }

@@ -1,22 +1,22 @@
 "use client"
 
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useAtom, useSetAtom } from "jotai"
+import { useCallback, useRef } from "react"
 
 import {
-  castingMutationKeys,
-  fetchBurstVideos,
   persistUploadedMedia,
+  regenerateBurstVideo,
+  streamBurstVideos,
 } from "@/lib/api"
 import {
-  burstResultAtom,
-  burstStatusMessageAtom,
+  burstRunAtom,
+  requestCanvasFocusAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
-  workflowStageAtom,
 } from "@/lib/atoms"
 import type {
+  BurstId,
   CharacterSheetResult,
   FaceVariantResultItem,
 } from "@/lib/pipeline/types"
@@ -26,114 +26,296 @@ import { readFileAsDataUri } from "@/lib/utils"
 export interface UseBurstVideosMutationOptions {
   /** Awaits all background character sheets for the currently selected variants. */
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
-  /** Currently selected character variants from Step 3. */
+  /** Currently selected character variants from Step 2. */
   selectedVariants: readonly FaceVariantResultItem[]
 }
 
 /**
  * Custom hook managing Step 4 (Scene Visual Still upload + optional brief) and
- * Step 6 (Burst Shooting Director mutation via TanStack Query).
+ * Step 5 (Streaming Burst Shooting Director run + per-clip regeneration).
  * Persists uploaded 16:9 scene stills to `public/generated/uploads/` on disk.
  */
 export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
   selectedVariants,
 }: UseBurstVideosMutationOptions) {
-  const queryClient = useQueryClient()
   const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
   const [sceneStillFileName, setSceneStillFileName] = useAtom(
     sceneStillFileNameAtom
   )
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
-  const [burstResult, setBurstResult] = useAtom(burstResultAtom)
-  const [burstStatusMessage, setBurstStatusMessage] = useAtom(
-    burstStatusMessageAtom
-  )
-  const setWorkflowStage = useSetAtom(workflowStageAtom)
+  const [burstRun, setBurstRun] = useAtom(burstRunAtom)
+  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
-  const mutation = useMutation({
-    mutationFn: async () => {
-      if (!sceneStillImage) {
-        throw new Error("Please upload a 16:9 Scene Visual Still first.")
-      }
+  const abortControllerRef = useRef<AbortController | null>(null)
 
-      setBurstStatusMessage(
-        "Synchronizing background GPT Image 2.5 Sunburst character sheets..."
-      )
-
-      const resolvedSheets = await ensureAllSelectedSheetsReady()
-
-      if (resolvedSheets.length !== selectedVariants.length) {
-        throw new Error(
-          "One or more character sheets failed to generate. Please retry the failed sheet in the tray above."
-        )
-      }
-
-      setBurstStatusMessage(
-        "Burst Shooting Director agent is staging 6 Seedance 2.5 Draft burst videos (5s each)..."
-      )
-
-      return fetchBurstVideos({
-        characterSheets: resolvedSheets.map((sheet) => ({
-          label: sheet.label,
-          sheetImageUrl: sheet.sheetImageUrl,
-          variantNumber: sheet.variantNumber,
-        })),
-        sceneBrief: sceneBrief.trim() || undefined,
-        sceneStillDataUri: sceneStillImage,
-      })
-    },
-    mutationKey: castingMutationKeys.burstVideos,
-    onSettled: () => {
-      setBurstStatusMessage(null)
-    },
-    onSuccess: (payload) => {
-      queryClient.setQueryData(castingMutationKeys.burstVideos, payload)
-      setBurstResult(payload)
-      setWorkflowStage("burst")
-    },
-  })
+  const resetBurstMutation = useCallback(() => {
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
+  }, [])
 
   /**
    * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
    * to `public/generated/uploads/` on the local filesystem.
    */
-  async function handleSceneStillUpload(file: File): Promise<void> {
-    const dataUri = await readFileAsDataUri(file)
-    setSceneStillFileName(file.name)
-    setSceneStillImage(dataUri)
-    mutation.reset()
+  const handleSceneStillUpload = useCallback(
+    async (file: File): Promise<void> => {
+      const dataUri = await readFileAsDataUri(file)
+      setSceneStillFileName(file.name)
+      setSceneStillImage(dataUri)
 
-    try {
-      const { url } = await persistUploadedMedia({
-        category: "uploads",
-        dataUri,
-        prefix: "scene-still",
-      })
-      setSceneStillImage(url)
-    } catch {
-      // Retain dataUri in memory if local upload persistence fails
-    }
-  }
+      try {
+        const { url } = await persistUploadedMedia({
+          category: "uploads",
+          dataUri,
+          prefix: "scene-still",
+        })
+        setSceneStillImage(url)
+      } catch {
+        // Retain dataUri in memory if local upload persistence fails
+      }
+    },
+    [setSceneStillFileName, setSceneStillImage]
+  )
+
+  const isBurstLoading =
+    burstRun?.status === "waiting" ||
+    burstRun?.status === "directing" ||
+    burstRun?.status === "generating"
 
   /**
-   * Step 5 & Step 6: Synchronizes background character sheets and runs the
-   * Burst Shooting Director mutation to generate six 5-second Seedance 2.5 bursts.
+   * Step 5: Synchronizes background character sheets and streams the Burst Shooting
+   * Director agent (`POST /api/burst-videos`) to generate six 5-second Seedance 2.5 bursts.
    */
-  async function runBurstShooting(): Promise<void> {
-    if (!sceneStillImage || selectedVariants.length === 0 || mutation.isPending)
+  const runBurstShooting = useCallback(async (): Promise<void> => {
+    if (!sceneStillImage || selectedVariants.length === 0 || isBurstLoading) {
       return
+    }
 
-    await mutation.mutateAsync().catch(() => undefined)
-  }
+    abortControllerRef.current?.abort()
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+
+    const startedAt = Date.now()
+    setBurstRun({
+      bursts: [],
+      message:
+        "Synchronizing background GPT Image 2.5 Sunburst character sheets…",
+      startedAt,
+      status: "waiting",
+    })
+
+    requestCanvasFocus({ reason: "auto", stepId: "bursts" })
+
+    try {
+      const resolvedSheets = await ensureAllSelectedSheetsReady()
+      if (controller.signal.aborted) return
+
+      if (resolvedSheets.length !== selectedVariants.length) {
+        throw new Error(
+          "One or more character sheets failed to generate. Retry the failed sheet in Group 03."
+        )
+      }
+
+      const characterSheets = resolvedSheets.map((sheet) => ({
+        label: sheet.label,
+        sheetImageUrl: sheet.sheetImageUrl,
+        variantNumber: sheet.variantNumber,
+      }))
+
+      const trimmedBrief = sceneBrief.trim() || undefined
+      const inputs = {
+        characterSheets,
+        sceneBrief: trimmedBrief,
+        sceneStillImage,
+      }
+
+      setBurstRun({
+        bursts: [],
+        inputs,
+        message:
+          "Burst Shooting Director is reading scene still & character sheets…",
+        startedAt,
+        status: "directing",
+      })
+
+      await streamBurstVideos(
+        {
+          characterSheets,
+          sceneBrief: trimmedBrief,
+          sceneStillDataUri: sceneStillImage,
+        },
+        (event) => {
+          if (controller.signal.aborted) return
+
+          if (event.type === "status") {
+            setBurstRun((prev) =>
+              prev ? { ...prev, message: event.message } : prev
+            )
+            return
+          }
+
+          if (event.type === "burst.plan") {
+            const clipStart = Date.now()
+            setBurstRun((prev) => ({
+              blockingDiagram: event.blockingDiagram,
+              bursts: event.bursts.map((spec) => ({
+                ...spec,
+                durationSeconds: 5,
+                startedAt: clipStart,
+                status: "generating",
+              })),
+              inputs: prev?.inputs ?? inputs,
+              message:
+                "Rendering 6 × 5s Seedance 2.5 Draft bursts in parallel…",
+              runOrder: event.runOrder,
+              sceneLock: event.sceneLock,
+              startedAt: prev?.startedAt ?? startedAt,
+              status: "generating",
+            }))
+            return
+          }
+
+          if (event.type === "burst.video") {
+            setBurstRun((prev) => {
+              if (!prev) return prev
+              return {
+                ...prev,
+                bursts: prev.bursts.map((item) =>
+                  item.burstId === event.burst.burstId ? event.burst : item
+                ),
+              }
+            })
+            return
+          }
+
+          if (event.type === "done") {
+            setBurstRun((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    message: undefined,
+                    status: "done",
+                  }
+                : prev
+            )
+          }
+        },
+        controller.signal
+      )
+    } catch (error) {
+      if (controller.signal.aborted) return
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Burst Shooting Director failed."
+
+      setBurstRun((prev) => ({
+        blockingDiagram: prev?.blockingDiagram,
+        bursts: (prev?.bursts ?? []).map((item) =>
+          item.status === "generating"
+            ? { ...item, error: message, status: "error" }
+            : item
+        ),
+        error: message,
+        inputs: prev?.inputs,
+        runOrder: prev?.runOrder,
+        sceneLock: prev?.sceneLock,
+        status: "error",
+      }))
+    }
+  }, [
+    ensureAllSelectedSheetsReady,
+    isBurstLoading,
+    requestCanvasFocus,
+    sceneBrief,
+    sceneStillImage,
+    selectedVariants.length,
+    setBurstRun,
+  ])
+
+  /**
+   * Regenerates a single 5-second burst clip in place from its stored specification.
+   */
+  const retryBurstVideo = useCallback(
+    async (burstId: BurstId): Promise<void> => {
+      if (!burstRun) return
+      const target = burstRun.bursts.find((item) => item.burstId === burstId)
+      if (!target || target.status === "generating") return
+
+      const resolvedSceneStill =
+        burstRun.inputs?.sceneStillImage ?? sceneStillImage
+      const resolvedSheets = burstRun.inputs?.characterSheets ?? []
+
+      if (!resolvedSceneStill || resolvedSheets.length === 0) return
+
+      const startedAt = Date.now()
+      setBurstRun((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          bursts: prev.bursts.map((item) =>
+            item.burstId === burstId
+              ? {
+                  ...item,
+                  error: undefined,
+                  startedAt,
+                  status: "generating",
+                }
+              : item
+          ),
+        }
+      })
+
+      try {
+        const refreshed = await regenerateBurstVideo({
+          burst: {
+            burstId: target.burstId,
+            grammar: target.grammar,
+            prompt: target.prompt,
+            title: target.title,
+          },
+          characterSheets: resolvedSheets,
+          sceneStillDataUri: resolvedSceneStill,
+        })
+
+        setBurstRun((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            bursts: prev.bursts.map((item) =>
+              item.burstId === burstId ? refreshed : item
+            ),
+          }
+        })
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Burst regeneration failed."
+
+        setBurstRun((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            bursts: prev.bursts.map((item) =>
+              item.burstId === burstId
+                ? { ...item, error: message, status: "error" }
+                : item
+            ),
+          }
+        })
+      }
+    },
+    [burstRun, sceneStillImage, setBurstRun]
+  )
 
   return {
-    burstError: mutation.error instanceof Error ? mutation.error.message : null,
-    burstResult,
-    burstStatusMessage,
+    burstError: burstRun?.status === "error" ? (burstRun.error ?? null) : null,
+    burstRun,
+    burstStatusMessage: burstRun?.message ?? null,
     handleSceneStillUpload,
-    isBurstLoading: mutation.isPending,
-    resetBurstMutation: mutation.reset,
+    isBurstLoading,
+    resetBurstMutation,
+    retryBurstVideo,
     runBurstShooting,
     sceneBrief,
     sceneStillFileName,

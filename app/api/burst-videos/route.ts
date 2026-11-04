@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server"
 
 import {
+  type BurstStreamEvent,
   burstVideosRequestSchema,
+  createNdjsonResponse,
+  generateBurstClip,
+  regenerateBurstVideoRequestSchema,
+  resolveMediaToDataUri,
   runBurstShootingDirectorAgent,
 } from "@/lib/pipeline"
 
@@ -14,9 +19,9 @@ export const runtime = "nodejs"
 /**
  * `POST /api/burst-videos`
  *
- * Runs the Burst Shooting Director agent using the uploaded 16:9 Scene Visual Still (`@Image 1`),
- * the background-generated 16:9 Three-Panel Body Composite character sheets (`@Image 2..N`),
- * and the optional scene brief to produce six 5-second Seedance 2.5 Draft burst videos.
+ * Streams NDJSON events (`status`, `burst.plan`, `burst.video`, `done`, `error`)
+ * as the Burst Shooting Director agent stages and generates six 5-second Seedance 2.5
+ * Draft burst videos (`Burst A`–`Burst F`).
  */
 export async function POST(request: Request): Promise<Response> {
   let rawBody: unknown
@@ -40,18 +45,76 @@ export async function POST(request: Request): Promise<Response> {
     )
   }
 
+  return createNdjsonResponse<BurstStreamEvent>(
+    request.signal,
+    async (emit) => {
+      await runBurstShootingDirectorAgent({
+        abortSignal: request.signal,
+        characterSheets: parsed.data.characterSheets,
+        emit,
+        sceneBrief: parsed.data.sceneBrief,
+        sceneStillDataUri: parsed.data.sceneStillDataUri,
+      })
+      emit({ type: "done" })
+    }
+  )
+}
+
+/**
+ * `PUT /api/burst-videos`
+ *
+ * Regenerates a single 5-second Seedance 2.5 Draft burst clip from its stored
+ * specification without re-running the Burst Shooting Director agent.
+ */
+export async function PUT(request: Request): Promise<Response> {
+  let rawBody: unknown
   try {
-    const result = await runBurstShootingDirectorAgent({
+    rawBody = await request.json()
+  } catch {
+    return NextResponse.json(
+      { error: "Request body must be valid JSON." },
+      { status: 400 }
+    )
+  }
+
+  const parsed = regenerateBurstVideoRequestSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        details: parsed.error.flatten(),
+        error: "Invalid burst clip regeneration payload.",
+      },
+      { status: 400 }
+    )
+  }
+
+  try {
+    const [resolvedSceneStill, ...resolvedSheets] = await Promise.all([
+      resolveMediaToDataUri(parsed.data.sceneStillDataUri),
+      ...parsed.data.characterSheets.map((sheet) =>
+        resolveMediaToDataUri(sheet.sheetImageUrl)
+      ),
+    ])
+
+    const result = await generateBurstClip({
       abortSignal: request.signal,
-      characterSheets: parsed.data.characterSheets,
-      sceneBrief: parsed.data.sceneBrief,
-      sceneStillDataUri: parsed.data.sceneStillDataUri,
+      burst: parsed.data.burst,
+      orderedReferenceImages: [resolvedSceneStill, ...resolvedSheets],
     })
+
+    if (result.status === "error") {
+      return NextResponse.json(
+        { error: result.error ?? "Burst video generation failed." },
+        { status: 500 }
+      )
+    }
 
     return NextResponse.json(result)
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Burst Shooting Director failed."
+      error instanceof Error
+        ? error.message
+        : "Burst video regeneration failed."
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

@@ -1,0 +1,189 @@
+import type { Rect } from "@xyflow/react"
+
+import type { CanvasStepId } from "@/lib/atoms"
+
+/** Metadata and geometry for each of the 5 pipeline step groups on the canvas. */
+export interface StepGroupLayoutSpec {
+  /** Two-digit step badge (`"01"`–`"05"`). */
+  code: string
+  /** Default height in canvas pixels. */
+  defaultHeight: number
+  /** React Flow group node ID. */
+  groupId: string
+  /** Short model or capability label shown in the group header. */
+  modelLabel: string
+  /** Step identifier. */
+  stepId: CanvasStepId
+  /** Short title shown in the group header and top navigation bar. */
+  title: string
+  /** Fixed width in canvas pixels. */
+  width: number
+  /** Fixed X coordinate in canvas space. */
+  x: number
+  /** Base Y coordinate in canvas space. */
+  y: number
+}
+
+export const GROUP_PADDING_X = 24
+export const GROUP_HEADER_OFFSET_Y = 84
+export const GROUP_PADDING_BOTTOM = 24
+
+export const VARIANT_TILE_WIDTH = 216
+export const VARIANT_TILE_HEIGHT = 344
+export const VARIANT_GRID_GAP = 16
+export const VARIANT_GRID_COLS = 5
+
+export const SHEET_TILE_WIDTH = 400
+export const SHEET_TILE_HEIGHT = 282
+export const SHEET_STACK_GAP = 16
+
+export const BURST_TILE_WIDTH = 352
+export const BURST_TILE_HEIGHT = 268
+export const BURST_GRID_GAP = 18
+export const BURST_GRID_COLS = 3
+
+/** Canonical ordered layout specifications for the 5 step groups. */
+export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
+  {
+    code: "01",
+    defaultHeight: 640,
+    groupId: "group-reference",
+    modelLabel: "Portrait Input",
+    stepId: "reference",
+    title: "Reference",
+    width: 360,
+    x: 0,
+    y: 110,
+  },
+  {
+    code: "02",
+    defaultHeight: 812,
+    groupId: "group-casting",
+    modelLabel: "Nano Banana Pro · 2K",
+    stepId: "casting",
+    title: "Casting",
+    width: 1192,
+    x: 480,
+    y: 24,
+  },
+  {
+    code: "03",
+    defaultHeight: 420,
+    groupId: "group-sheets",
+    modelLabel: "GPT Image 2.5 Sunburst",
+    stepId: "sheets",
+    title: "Character Sheets",
+    width: 448,
+    x: 1792,
+    y: 110,
+  },
+  {
+    code: "04",
+    defaultHeight: 640,
+    groupId: "group-scene",
+    modelLabel: "16:9 Visual Still",
+    stepId: "scene",
+    title: "Scene",
+    width: 448,
+    x: 2360,
+    y: 110,
+  },
+  {
+    code: "05",
+    defaultHeight: 662,
+    groupId: "group-bursts",
+    modelLabel: "Seedance 2.5 · 6 × 5s",
+    stepId: "bursts",
+    title: "Bursts",
+    width: 1140,
+    x: 2928,
+    y: 99,
+  },
+] as const
+
+const SPEC_BY_STEP_ID = new Map<CanvasStepId, StepGroupLayoutSpec>(
+  STEP_GROUP_SPECS.map((spec) => [spec.stepId, spec])
+)
+
+/**
+ * Computes the height of the `03 · Character Sheets` group for `selectedCount` cast members.
+ */
+export function computeSheetsGroupHeight(selectedCount: number): number {
+  const baseSpec = SPEC_BY_STEP_ID.get("sheets")!
+  if (selectedCount <= 1) {
+    return baseSpec.defaultHeight
+  }
+  return Math.max(
+    baseSpec.defaultHeight,
+    GROUP_HEADER_OFFSET_Y +
+      selectedCount * SHEET_TILE_HEIGHT +
+      (selectedCount - 1) * SHEET_STACK_GAP +
+      GROUP_PADDING_BOTTOM
+  )
+}
+
+/**
+ * Returns the bounding rectangle in canvas coordinates for a given step group,
+ * used by `fitBounds` when focusing a step.
+ */
+export function getStepGroupRect(
+  stepId: CanvasStepId,
+  selectedCount = 0
+): Rect {
+  const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
+  const height =
+    stepId === "sheets"
+      ? computeSheetsGroupHeight(selectedCount)
+      : spec.defaultHeight
+
+  return {
+    height,
+    width: spec.width,
+    x: spec.x,
+    y: spec.y,
+  }
+}
+
+/**
+ * Computes the child position of a variant tile (`1..10`) relative to `group-casting`.
+ */
+export function getVariantTilePosition(variantNumber: number): {
+  x: number
+  y: number
+} {
+  const index = Math.max(0, variantNumber - 1)
+  const col = index % VARIANT_GRID_COLS
+  const row = Math.floor(index / VARIANT_GRID_COLS)
+  return {
+    x: GROUP_PADDING_X + col * (VARIANT_TILE_WIDTH + VARIANT_GRID_GAP),
+    y: GROUP_HEADER_OFFSET_Y + row * (VARIANT_TILE_HEIGHT + VARIANT_GRID_GAP),
+  }
+}
+
+/**
+ * Computes the child position of a character sheet tile (`0..N-1`) relative to `group-sheets`.
+ */
+export function getSheetTilePosition(castIndex: number): {
+  x: number
+  y: number
+} {
+  return {
+    x: GROUP_PADDING_X,
+    y: GROUP_HEADER_OFFSET_Y + castIndex * (SHEET_TILE_HEIGHT + SHEET_STACK_GAP),
+  }
+}
+
+/**
+ * Computes the child position of a burst monitor tile (`0..5`) relative to `group-bursts`.
+ */
+export function getBurstTilePosition(burstIndex: number): {
+  x: number
+  y: number
+} {
+  const col = burstIndex % BURST_GRID_COLS
+  const row = Math.floor(burstIndex / BURST_GRID_COLS)
+  return {
+    x: GROUP_PADDING_X + col * (BURST_TILE_WIDTH + BURST_GRID_GAP),
+    y: GROUP_HEADER_OFFSET_Y + row * (BURST_TILE_HEIGHT + BURST_GRID_GAP),
+  }
+}

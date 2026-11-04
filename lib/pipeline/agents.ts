@@ -1,10 +1,15 @@
 import { openai } from "@ai-sdk/openai"
 import { stepCountIs, ToolLoopAgent } from "ai"
 
-import { getSkillTool } from "@/lib/skill-cache"
 import { createSkillBashToolkit } from "@/lib/skill-bash"
+import { getSkillTool } from "@/lib/skill-cache"
 
 import { AGENT_MAX_STEPS, AGENT_MODEL_ID, SkillName } from "./constants"
+import type {
+  BurstStreamEvent,
+  CastingStreamEvent,
+  EmitEvent,
+} from "./events"
 import { resolveMediaToDataUri } from "./media-storage"
 import {
   buildBurstShootingSystemPrompt,
@@ -26,6 +31,8 @@ export interface RunBurstShootingDirectorAgentOptions {
     sheetImageUrl: string
     variantNumber: number
   }[]
+  /** Optional stream event emitter for progressive NDJSON updates. */
+  emit?: EmitEvent<BurstStreamEvent>
   /** Optional scene description or dramatic action brief. */
   sceneBrief?: string
   /** Data URI or public URL of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
@@ -36,6 +43,8 @@ export interface RunBurstShootingDirectorAgentOptions {
 export interface RunFaceVariationCastingAgentOptions {
   /** Optional abort signal to cancel the agent and its image jobs. */
   abortSignal?: AbortSignal
+  /** Optional stream event emitter for progressive NDJSON updates. */
+  emit?: EmitEvent<CastingStreamEvent>
   /** Data URI or public URL of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional 1-line creative direction or world/era steering note. */
@@ -71,14 +80,19 @@ function extractToolResultFromSteps<TOutput>(
  * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
  * and generating six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
  *
- * @param options - Scene visual still, character sheets, and optional scene brief.
+ * @param options - Scene visual still, character sheets, optional scene brief, and optional `emit`.
  * @returns The six generated 5-second burst videos, scene lock, and run order.
  */
 export async function runBurstShootingDirectorAgent(
   options: RunBurstShootingDirectorAgentOptions
 ): Promise<BurstVideosBatchOutput> {
-  const { abortSignal, characterSheets, sceneBrief, sceneStillDataUri } =
+  const { abortSignal, characterSheets, emit, sceneBrief, sceneStillDataUri } =
     options
+
+  emit?.({
+    message: "Burst Shooting Director is reading scene still & character sheets…",
+    type: "status",
+  })
 
   const [
     resolvedSceneStillDataUri,
@@ -108,7 +122,13 @@ export async function runBurstShootingDirectorAgent(
 
   const generateBurstVideos = createGenerateBurstVideosTool({
     characterSheetDataUris: resolvedSheetDataUris,
+    emit,
     sceneStillDataUri: resolvedSceneStillDataUri,
+  })
+
+  emit?.({
+    message: "Staging 6 camera grammar bursts (Framing, Lens, Orbit, Occlusion, Rig, Angle)…",
+    type: "status",
   })
 
   const agent = new ToolLoopAgent({
@@ -203,13 +223,19 @@ export async function runBurstShootingDirectorAgent(
  * loading `.skills/face-variation-casting-director/SKILL.md` via `bash-tool` + `just-bash`
  * and generating 10 character variants with Nano Banana Pro (`fal-ai/nano-banana-pro/edit`).
  *
- * @param options - Uploaded selfie data URI and optional steering notes.
+ * @param options - Uploaded selfie data URI, optional steering notes, and optional `emit`.
  * @returns Reference read, identity anchor, coherence note, and 10 generated variants.
  */
 export async function runFaceVariationCastingAgent(
   options: RunFaceVariationCastingAgentOptions
 ): Promise<FaceVariantsBatchOutput> {
-  const { abortSignal, selfieDataUri, steeringNotes } = options
+  const { abortSignal, emit, selfieDataUri, steeringNotes } = options
+
+  emit?.({
+    message: "Casting Director is reading facial anatomy & lighting…",
+    type: "status",
+  })
+
   const [resolvedSelfieDataUri, { files, instructions, skill }] =
     await Promise.all([resolveMediaToDataUri(selfieDataUri), getSkillTool()])
   const { tools: bashTools } = await createSkillBashToolkit({
@@ -223,7 +249,13 @@ export async function runFaceVariationCastingAgent(
   })
 
   const generateFaceVariants = createGenerateFaceVariantsTool({
+    emit,
     selfieDataUri: resolvedSelfieDataUri,
+  })
+
+  emit?.({
+    message: "Writing Identity Anchor and 10 character archetypes…",
+    type: "status",
   })
 
   const agent = new ToolLoopAgent({

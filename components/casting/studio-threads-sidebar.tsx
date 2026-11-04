@@ -74,20 +74,20 @@ function formatRelativeTime(timestamp: number): string {
 }
 
 function getThreadPreviewThumbnail(thread: CastingThread): string | null {
-  if (thread.castingResult && thread.selectedVariantNumbers.length > 0) {
-    const firstSelected = thread.castingResult.variants.find(
+  if (thread.castingRun && thread.selectedVariantNumbers.length > 0) {
+    const firstSelected = thread.castingRun.variants.find(
       (v) =>
         v.variantNumber === thread.selectedVariantNumbers[0] &&
-        v.success &&
+        v.status === "ready" &&
         Boolean(v.imageUrl)
     )
     if (firstSelected?.imageUrl) return firstSelected.imageUrl
   }
 
-  const firstSuccessVariant = thread.castingResult?.variants.find(
-    (v) => v.success && Boolean(v.imageUrl)
+  const firstReadyVariant = thread.castingRun?.variants.find(
+    (v) => v.status === "ready" && Boolean(v.imageUrl)
   )
-  if (firstSuccessVariant?.imageUrl) return firstSuccessVariant.imageUrl
+  if (firstReadyVariant?.imageUrl) return firstReadyVariant.imageUrl
 
   if (thread.selfieImage) return thread.selfieImage
   if (thread.sceneStillImage) return thread.sceneStillImage
@@ -100,20 +100,28 @@ function getThreadStageSummary(thread: CastingThread): {
   label: string
 } {
   const completedBursts =
-    thread.burstResult?.bursts.filter((b) => b.success && Boolean(b.videoUrl))
-      .length ?? 0
+    thread.burstRun?.bursts.filter(
+      (b) => b.status === "ready" && Boolean(b.videoUrl)
+    ).length ?? 0
 
   if (completedBursts > 0) {
     return {
       dotClass: "bg-foreground",
-      label: `04 · ${completedBursts} burst${completedBursts === 1 ? "" : "s"}`,
+      label: `05 · ${completedBursts} burst${completedBursts === 1 ? "" : "s"}`,
     }
   }
 
   const sheetCount = Object.keys(thread.characterSheets).length
   const selectedCount = thread.selectedVariantNumbers.length
 
-  if (thread.workflowStage === "scene" || sheetCount > 0 || selectedCount > 0) {
+  if (thread.sceneStillImage || thread.sceneBrief.trim()) {
+    return {
+      dotClass: "bg-signal",
+      label: `04 · Scene staged · ${selectedCount} cast`,
+    }
+  }
+
+  if (sheetCount > 0 || selectedCount > 0) {
     return {
       dotClass: "bg-signal",
       label: `03 · ${selectedCount} cast${sheetCount > 0 ? ` · ${sheetCount} sheet${sheetCount === 1 ? "" : "s"}` : ""}`,
@@ -121,8 +129,8 @@ function getThreadStageSummary(thread: CastingThread): {
   }
 
   const variantCount =
-    thread.castingResult?.variants.filter(
-      (v) => v.success && Boolean(v.imageUrl)
+    thread.castingRun?.variants.filter(
+      (v) => v.status === "ready" && Boolean(v.imageUrl)
     ).length ?? 0
 
   if (variantCount > 0) {
@@ -135,7 +143,7 @@ function getThreadStageSummary(thread: CastingThread): {
   if (thread.selfieImage) {
     return {
       dotClass: "bg-muted-foreground",
-      label: "01 · Portrait",
+      label: "01 · Reference",
     }
   }
 
@@ -151,11 +159,11 @@ function matchesSearchQuery(thread: CastingThread, query: string): boolean {
   if (thread.title.toLowerCase().includes(normalized)) return true
   if (thread.steeringNotes.toLowerCase().includes(normalized)) return true
   if (thread.sceneBrief.toLowerCase().includes(normalized)) return true
-  if (thread.castingResult?.coherenceNote?.toLowerCase().includes(normalized)) {
+  if (thread.castingRun?.coherenceNote?.toLowerCase().includes(normalized)) {
     return true
   }
   return Boolean(
-    thread.castingResult?.variants.some((v) =>
+    thread.castingRun?.variants.some((v) =>
       v.label.toLowerCase().includes(normalized)
     )
   )

@@ -1,0 +1,67 @@
+"use client"
+
+import { useStore } from "@xyflow/react"
+import { createContext, useContext } from "react"
+
+import type { CanvasStepId, InspectedMediaItem } from "@/lib/atoms"
+import type { BurstId, FaceVariantResultItem } from "@/lib/pipeline/types"
+
+/** Stable callbacks exposed to custom React Flow nodes via context. */
+export interface CanvasActionsContextValue {
+  /** Confirms selected cast and glides viewport to Step 04 Scene. */
+  confirmCastAndProceedToScene: () => void
+  /** Smoothly pans & zooms the canvas viewport to a step group. */
+  focusStep: (stepId: CanvasStepId) => void
+  /** Uploads and persists the 16:9 Scene Visual Still (`@Image 1`). */
+  handleSceneStillUpload: (file: File) => Promise<void>
+  /** Uploads and persists the 3:4 reference portrait (`Image 1`). */
+  handleSelfieUpload: (file: File) => Promise<void>
+  /** Opens the full-resolution native `<dialog>` lightbox for an image or video. */
+  openLightbox: (media: InspectedMediaItem) => void
+  /** Pauses all 6 burst monitor `<video>` elements simultaneously. */
+  pauseAllBursts: () => void
+  /** Synchronizes and plays all 6 burst monitor `<video>` elements from `0:00`. */
+  playAllBursts: () => void
+  /** Regenerates a single 5s Seedance burst video in place. */
+  retryBurstVideo: (burstId: BurstId) => Promise<void>
+  /** Regenerates a single 3:4 Nano Banana Pro portrait in place. */
+  retryCastingVariant: (variantNumber: number) => Promise<void>
+  /** Retries a failed GPT Image 2.5 Sunburst character sheet query. */
+  retryCharacterSheet: (variantNumber: number) => void
+  /** Launches Step 05 Burst Shooting Director streaming run. */
+  runBurstShooting: () => Promise<void>
+  /** Launches Step 02 Face Variation Casting Director streaming run. */
+  runCastingDirector: () => Promise<void>
+  /** Toggles selection of a ready portrait variant into the cast. */
+  toggleVariantSelection: (variant: FaceVariantResultItem) => void
+}
+
+const CanvasActionsContext = createContext<CanvasActionsContextValue | null>(
+  null
+)
+
+export const CanvasActionsProvider = CanvasActionsContext.Provider
+
+/** Reads the stable studio action callbacks inside a custom React Flow node. */
+export function useCanvasActions(): CanvasActionsContextValue {
+  const ctx = useContext(CanvasActionsContext)
+  if (!ctx) {
+    throw new Error(
+      "useCanvasActions must be used within a CanvasActionsProvider."
+    )
+  }
+  return ctx
+}
+
+const DETAIL_ZOOM_THRESHOLD = 0.42
+const selectIsDetailVisible = (state: { transform: [number, number, number] }) =>
+  state.transform[2] >= DETAIL_ZOOM_THRESHOLD
+
+/**
+ * Level-of-detail hook that returns `true` when the canvas zoom is `>= 0.42`.
+ * Uses a boolean selector on the React Flow store so custom nodes only re-render
+ * when crossing the threshold, not on every zoom frame.
+ */
+export function useCanvasDetailVisible(): boolean {
+  return useStore(selectIsDetailVisible)
+}

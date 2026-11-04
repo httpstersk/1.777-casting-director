@@ -1,0 +1,258 @@
+import type { Edge, Node } from "@xyflow/react"
+
+import type { CanvasStepId } from "@/lib/atoms"
+import {
+  BURST_DEFINITIONS,
+  FACE_VARIANT_COUNT,
+} from "@/lib/pipeline/constants"
+import type { BurstId } from "@/lib/pipeline/types"
+
+import {
+  BURST_TILE_HEIGHT,
+  BURST_TILE_WIDTH,
+  computeSheetsGroupHeight,
+  getBurstTilePosition,
+  getSheetTilePosition,
+  getVariantTilePosition,
+  GROUP_PADDING_X,
+  SHEET_TILE_HEIGHT,
+  SHEET_TILE_WIDTH,
+  STEP_GROUP_SPECS,
+  VARIANT_TILE_HEIGHT,
+  VARIANT_TILE_WIDTH,
+} from "./layout"
+
+/** Data payload for a `stepGroup` container node. */
+export interface StepGroupNodeData extends Record<string, unknown> {
+  code: string
+  height: number
+  modelLabel: string
+  stepId: CanvasStepId
+  title: string
+  width: number
+}
+
+/** Data payload for a `variantTile` node (carries only the 1-based variant number). */
+export interface VariantTileNodeData extends Record<string, unknown> {
+  variantNumber: number
+}
+
+/** Data payload for a `sheetTile` node (carries only the 1-based variant number & cast index). */
+export interface SheetTileNodeData extends Record<string, unknown> {
+  castIndex: number
+  variantNumber: number
+}
+
+/** Data payload for a `burstTile` node (carries only the burst letter & canonical metadata). */
+export interface BurstTileNodeData extends Record<string, unknown> {
+  burstId: BurstId
+  defaultGrammar: string
+  defaultSubtitle: string
+  defaultTitle: string
+}
+
+/** Data payload for a `pipelineEdge` connecting steps on the canvas. */
+export interface PipelineEdgeData extends Record<string, unknown> {
+  fromStep: CanvasStepId
+  toStep: CanvasStepId
+}
+
+/** Structural inputs that determine the set of nodes and edges on the canvas. */
+export interface BuildCanvasGraphInput {
+  /** Ordered 1-based variant numbers currently selected by the user. */
+  selectedVariantNumbers: readonly number[]
+}
+
+/**
+ * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
+ *
+ * Performance invariant: depends ONLY on `selectedVariantNumbers` (structural state).
+ * Per-tile loading/ready/error updates flow directly through per-item Jotai atoms
+ * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
+ */
+export function buildCanvasGraph({
+  selectedVariantNumbers,
+}: BuildCanvasGraphInput): {
+  edges: Edge<PipelineEdgeData>[]
+  nodes: Node[]
+} {
+  const nodes: Node[] = []
+  const edges: Edge<PipelineEdgeData>[] = []
+
+  const sheetsGroupHeight = computeSheetsGroupHeight(
+    selectedVariantNumbers.length
+  )
+
+  // 1. Group container nodes
+  for (const spec of STEP_GROUP_SPECS) {
+    const height =
+      spec.stepId === "sheets" ? sheetsGroupHeight : spec.defaultHeight
+
+    nodes.push({
+      data: {
+        code: spec.code,
+        height,
+        modelLabel: spec.modelLabel,
+        stepId: spec.stepId,
+        title: spec.title,
+        width: spec.width,
+      } satisfies StepGroupNodeData,
+      draggable: false,
+      id: spec.groupId,
+      position: { x: spec.x, y: spec.y },
+      selectable: false,
+      style: {
+        height,
+        width: spec.width,
+      },
+      type: "stepGroup",
+      zIndex: 0,
+    })
+  }
+
+  // 2. Step 01 · Selfie input node inside group-reference
+  nodes.push({
+    data: {},
+    draggable: false,
+    extent: "parent",
+    id: "node-selfie-input",
+    parentId: "group-reference",
+    position: { x: GROUP_PADDING_X, y: 76 },
+    selectable: false,
+    style: { height: 540, width: 312 },
+    type: "selfieInput",
+    zIndex: 1,
+  })
+
+  // 3. Step 02 · 10 Variant tile nodes (5×2) inside group-casting
+  for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
+    nodes.push({
+      data: { variantNumber: n } satisfies VariantTileNodeData,
+      draggable: false,
+      extent: "parent",
+      id: `node-variant-${n}`,
+      parentId: "group-casting",
+      position: getVariantTilePosition(n),
+      selectable: false,
+      style: { height: VARIANT_TILE_HEIGHT, width: VARIANT_TILE_WIDTH },
+      type: "variantTile",
+      zIndex: 1,
+    })
+  }
+
+  // 4. Step 03 · Character Sheet tile nodes inside group-sheets (or empty placeholder)
+  if (selectedVariantNumbers.length === 0) {
+    nodes.push({
+      data: {},
+      draggable: false,
+      extent: "parent",
+      id: "node-sheets-empty",
+      parentId: "group-sheets",
+      position: { x: GROUP_PADDING_X, y: 84 },
+      selectable: false,
+      style: { height: 312, width: SHEET_TILE_WIDTH },
+      type: "sheetsEmpty",
+      zIndex: 1,
+    })
+  } else {
+    selectedVariantNumbers.forEach((variantNumber, castIndex) => {
+      nodes.push({
+        data: {
+          castIndex,
+          variantNumber,
+        } satisfies SheetTileNodeData,
+        draggable: false,
+        extent: "parent",
+        id: `node-sheet-${variantNumber}`,
+        parentId: "group-sheets",
+        position: getSheetTilePosition(castIndex),
+        selectable: false,
+        style: { height: SHEET_TILE_HEIGHT, width: SHEET_TILE_WIDTH },
+        type: "sheetTile",
+        zIndex: 1,
+      })
+    })
+  }
+
+  // 5. Step 04 · Scene input node inside group-scene
+  nodes.push({
+    data: {},
+    draggable: false,
+    extent: "parent",
+    id: "node-scene-input",
+    parentId: "group-scene",
+    position: { x: GROUP_PADDING_X, y: 76 },
+    selectable: false,
+    style: { height: 540, width: 400 },
+    type: "sceneInput",
+    zIndex: 1,
+  })
+
+  // 6. Step 05 · 6 Burst video monitor tile nodes (3×2) inside group-bursts
+  BURST_DEFINITIONS.forEach((def, index) => {
+    nodes.push({
+      data: {
+        burstId: def.burstId,
+        defaultGrammar: def.grammar,
+        defaultSubtitle: def.subtitle,
+        defaultTitle: def.title,
+      } satisfies BurstTileNodeData,
+      draggable: false,
+      extent: "parent",
+      id: `node-burst-${def.burstId}`,
+      parentId: "group-bursts",
+      position: getBurstTilePosition(index),
+      selectable: false,
+      style: { height: BURST_TILE_HEIGHT, width: BURST_TILE_WIDTH },
+      type: "burstTile",
+      zIndex: 1,
+    })
+  })
+
+  // 7. Pipeline edges between groups (and per selected variant -> sheet)
+  edges.push({
+    data: { fromStep: "reference", toStep: "casting" },
+    id: "edge-reference-to-casting",
+    source: "group-reference",
+    target: "group-casting",
+    type: "pipelineEdge",
+  })
+
+  if (selectedVariantNumbers.length === 0) {
+    edges.push({
+      data: { fromStep: "casting", toStep: "sheets" },
+      id: "edge-casting-to-sheets",
+      source: "group-casting",
+      target: "group-sheets",
+      type: "pipelineEdge",
+    })
+  } else {
+    for (const variantNumber of selectedVariantNumbers) {
+      edges.push({
+        data: { fromStep: "casting", toStep: "sheets" },
+        id: `edge-variant-${variantNumber}-to-sheet`,
+        source: `node-variant-${variantNumber}`,
+        target: `node-sheet-${variantNumber}`,
+        type: "pipelineEdge",
+      })
+    }
+  }
+
+  edges.push({
+    data: { fromStep: "sheets", toStep: "scene" },
+    id: "edge-sheets-to-scene",
+    source: "group-sheets",
+    target: "group-scene",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "scene", toStep: "bursts" },
+    id: "edge-scene-to-bursts",
+    source: "group-scene",
+    target: "group-bursts",
+    type: "pipelineEdge",
+  })
+
+  return { edges, nodes }
+}

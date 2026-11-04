@@ -1,0 +1,66 @@
+import type {
+  BurstVideoInputItem,
+  BurstVideoResultItem,
+  FaceVariantInputItem,
+  FaceVariantResultItem,
+} from "./types"
+
+/** Events shared by every NDJSON pipeline stream. */
+export type PipelineCommonEvent =
+  | {
+      /** Terminal event signalling that the run finished successfully. */
+      type: "done"
+    }
+  | {
+      /** Human-readable failure reason. */
+      message: string
+      /** Terminal event signalling that the run failed. */
+      type: "error"
+    }
+  | {
+      /** Keep-alive heartbeat emitted while the agent is thinking. */
+      type: "ping"
+    }
+  | {
+      /** Human-readable progress message. */
+      message: string
+      /** Non-terminal progress update. */
+      type: "status"
+    }
+
+/** NDJSON events streamed by `POST /api/casting-variants`. */
+export type CastingStreamEvent =
+  | PipelineCommonEvent
+  | {
+      coherenceNote: string
+      identityAnchor: string
+      referenceRead: string
+      /** Emitted once the agent submits its 10 variant specs (before images exist). */
+      type: "casting.plan"
+      variants: FaceVariantInputItem[]
+    }
+  | {
+      /** Emitted as soon as a single portrait finishes or fails. */
+      type: "casting.variant"
+      variant: FaceVariantResultItem
+    }
+
+/** NDJSON events streamed by `POST /api/burst-videos`. */
+export type BurstStreamEvent =
+  | PipelineCommonEvent
+  | {
+      blockingDiagram: string
+      bursts: BurstVideoInputItem[]
+      runOrder: string
+      sceneLock: string
+      /** Emitted once the agent submits its 6 burst specs (before videos exist). */
+      type: "burst.plan"
+    }
+  | {
+      /** Emitted as soon as a single burst clip finishes or fails. */
+      burst: BurstVideoResultItem
+      type: "burst.video"
+    }
+
+/** Callback used by server-side tools to push events into the response stream. */
+export type EmitEvent<TEvent> = (event: TEvent) => void

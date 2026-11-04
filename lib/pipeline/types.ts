@@ -1,6 +1,17 @@
 /** Identifier for one of the six 5-second Seedance 2.5 bursts. */
 export type BurstId = "A" | "B" | "C" | "D" | "E" | "F"
 
+/** Lifecycle status of a single generated asset (portrait, sheet, or video). */
+export type AssetStatus = "error" | "generating" | "ready"
+
+/**
+ * Lifecycle status of a multi-asset agent run.
+ * - `waiting`: blocked on upstream dependencies (e.g. character sheets).
+ * - `directing`: the agent is planning prompts (before the generation tool is called).
+ * - `generating`: the generation tool is running; per-asset results stream in.
+ */
+export type RunStatus = "directing" | "done" | "error" | "generating" | "waiting"
+
 /** Input item describing one of the six 5-second burst videos requested by the agent. */
 export interface BurstVideoInputItem {
   /** Burst letter (`A` through `F`). */
@@ -19,8 +30,10 @@ export interface BurstVideoResultItem extends BurstVideoInputItem {
   durationSeconds: number
   /** Error message if generation failed for this burst. */
   error?: string
-  /** Whether the video was generated and persisted successfully. */
-  success: boolean
+  /** Epoch milliseconds when generation of this clip started (client-side). */
+  startedAt?: number
+  /** Lifecycle status of this burst clip. */
+  status: AssetStatus
   /** Public or data-URI video URL for playback. */
   videoUrl?: string
 }
@@ -35,6 +48,48 @@ export interface BurstVideosBatchOutput {
   runOrder: string
   /** The 1-line scene lock summarizing subject, action, lighting, and atmosphere. */
   sceneLock: string
+}
+
+/** Reference to a generated character sheet passed to the Burst Shooting Director. */
+export interface BurstCharacterSheetRef {
+  /** Short archetype label for the character. */
+  label: string
+  /** Public URL or data URI of the 16:9 Three-Panel Body Composite. */
+  sheetImageUrl: string
+  /** 1-based variant index (`1` to `10`). */
+  variantNumber: number
+}
+
+/** Exact inputs used for a burst run, retained so single bursts can be regenerated. */
+export interface BurstRunInputs {
+  /** Ordered character sheets (`@Image 2..N`). */
+  characterSheets: BurstCharacterSheetRef[]
+  /** Optional scene brief. */
+  sceneBrief?: string
+  /** Scene Visual Still (`@Image 1`). */
+  sceneStillImage: string
+}
+
+/** Progressive client-side state of a Burst Shooting Director run. */
+export interface BurstRun {
+  /** Blocking diagram status line. */
+  blockingDiagram?: string
+  /** Ordered burst clips (empty until the agent submits its plan). */
+  bursts: BurstVideoResultItem[]
+  /** Run-level error message when `status` is `"error"`. */
+  error?: string
+  /** Inputs used for this run (scene still, sheets, brief). */
+  inputs?: BurstRunInputs
+  /** Latest human-readable progress message from the server. */
+  message?: string
+  /** Recommended run order. */
+  runOrder?: string
+  /** 1-line scene lock. */
+  sceneLock?: string
+  /** Epoch milliseconds when this run started. */
+  startedAt?: number
+  /** Run lifecycle status. */
+  status: RunStatus
 }
 
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
@@ -99,8 +154,10 @@ export interface FaceVariantResultItem extends FaceVariantInputItem {
   error?: string
   /** Public URL or data URI of the generated 3:4 portrait. */
   imageUrl?: string
-  /** Whether the portrait was generated successfully. */
-  success: boolean
+  /** Epoch milliseconds when generation of this portrait started (client-side). */
+  startedAt?: number
+  /** Lifecycle status of this portrait. */
+  status: AssetStatus
 }
 
 /** Complete output returned by the Face Variation Casting Director agent. */
@@ -115,5 +172,22 @@ export interface FaceVariantsBatchOutput {
   variants: FaceVariantResultItem[]
 }
 
-/** Active stage in the 6-step agentic casting and burst shooting workflow. */
-export type WorkflowStage = "burst" | "scene" | "selfie" | "variants"
+/** Progressive client-side state of a Face Variation Casting Director run. */
+export interface CastingRun {
+  /** 1-line summary of the shared world, era, and photographic treatment. */
+  coherenceNote?: string
+  /** Run-level error message when `status` is `"error"`. */
+  error?: string
+  /** Verbatim identity anchor block. */
+  identityAnchor?: string
+  /** Latest human-readable progress message from the server. */
+  message?: string
+  /** 1-line forensic read of the uploaded selfie. */
+  referenceRead?: string
+  /** Epoch milliseconds when this run started. */
+  startedAt?: number
+  /** Run lifecycle status. */
+  status: RunStatus
+  /** Ordered variants (empty until the agent submits its plan). */
+  variants: FaceVariantResultItem[]
+}

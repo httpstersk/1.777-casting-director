@@ -31,18 +31,23 @@ import {
 } from "./constants"
 import { falClient } from "./fal-client"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
+import type {
+  BurstStreamEvent,
+  CastingStreamEvent,
+  EmitEvent,
+} from "./events"
 import { buildThreePanelCharacterSheetPrompt } from "./prompts"
 import {
   generateBurstVideosInputSchema,
-  type GenerateBurstVideosInput,
   generateFaceVariantsInputSchema,
-  type GenerateFaceVariantsInput,
 } from "./schemas"
 import type {
+  BurstVideoInputItem,
   BurstVideoResultItem,
   BurstVideosBatchOutput,
   CharacterSheetInput,
   CharacterSheetResult,
+  FaceVariantInputItem,
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
 } from "./types"
@@ -53,14 +58,38 @@ const downloadVideo = createDownload({ maxBytes: MAX_VIDEO_DOWNLOAD_BYTES })
 export interface CreateGenerateBurstVideosToolOptions {
   /** Ordered data URIs for `@Image 2..N` (the generated Three-Panel Body Composite character sheets). */
   characterSheetDataUris: readonly string[]
+  /** Optional callback invoked with the plan and with each clip as it settles. */
+  emit?: EmitEvent<BurstStreamEvent>
   /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
 }
 
 /** Options for creating the `generateFaceVariants` agent tool. */
 export interface CreateGenerateFaceVariantsToolOptions {
+  /** Optional callback invoked with the plan and with each portrait as it settles. */
+  emit?: EmitEvent<CastingStreamEvent>
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+}
+
+/** Options for generating a single Seedance 2.5 burst clip. */
+export interface GenerateBurstClipOptions {
+  /** Optional abort signal to cancel the generation request. */
+  abortSignal?: AbortSignal
+  /** Burst specification (id, grammar, title, prompt). */
+  burst: BurstVideoInputItem
+  /** Ordered reference images: `@Image 1` scene still, then `@Image 2..N` character sheets. */
+  orderedReferenceImages: readonly string[]
+}
+
+/** Options for generating a single Nano Banana Pro face variant. */
+export interface GenerateFaceVariantImageOptions {
+  /** Optional abort signal to cancel the generation request. */
+  abortSignal?: AbortSignal
+  /** Data URI of the uploaded user selfie (`Image 1`). */
+  selfieDataUri: string
+  /** Variant specification designed by the Casting Director agent. */
+  variant: FaceVariantInputItem
 }
 
 /** Options for generating a single Three-Panel Body Composite character sheet. */
@@ -70,97 +99,164 @@ export interface GenerateCharacterSheetOptions extends CharacterSheetInput {
 }
 
 /**
+ * Generates a single 5-second Seedance 2.5 Draft burst clip with
+ * `experimental_generateVideo` (`@ai-sdk/fal`), falling back across
+ * {@link BURST_VIDEO_FALLBACK_MODEL_IDS} when an endpoint is unavailable.
+ *
+ * Never throws for generation failures (returns `status: "error"`), but
+ * re-throws when `abortSignal` is aborted.
+ *
+ * @param options - Burst spec, ordered reference images, and optional abort signal.
+ * @returns The settled burst clip result.
+ */
+export async function generateBurstClip(
+  options: GenerateBurstClipOptions
+): Promise<BurstVideoResultItem> {
+  const { abortSignal, burst, orderedReferenceImages } = options
+  const normalizedPrompt = normalizeSeedanceImageReferences(
+    burst.prompt,
+    orderedReferenceImages.length
+  )
+
+  let lastError: unknown
+
+  for (
+    let modelIndex = 0;
+    modelIndex < BURST_VIDEO_FALLBACK_MODEL_IDS.length;
+    modelIndex += 1
+  ) {
+    const modelId = BURST_VIDEO_FALLBACK_MODEL_IDS[modelIndex]
+    try {
+      const { video } = await generateVideo({
+        abortSignal,
+        aspectRatio: BURST_VIDEO_ASPECT_RATIO,
+        download: downloadVideo,
+        model: falClient.video(modelId),
+        poll: {
+          intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
+          timeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
+        },
+        prompt: normalizedPrompt,
+        providerOptions: {
+          fal: {
+            aspect_ratio: BURST_VIDEO_ASPECT_RATIO,
+            draft: true,
+            duration: String(BURST_VIDEO_DURATION_SECONDS),
+            generate_audio: true,
+            image_urls: [...orderedReferenceImages],
+            resolution: BURST_VIDEO_RESOLUTION,
+            task: "reference",
+          },
+        },
+      })
+
+      const videoUrl = await persistGeneratedMedia({
+        bytes: video.uint8Array,
+        category: "bursts",
+        extension: "mp4",
+        mediaType: video.mediaType || "video/mp4",
+        prefix: `burst-${burst.burstId.toLowerCase()}`,
+      })
+
+      return {
+        ...burst,
+        durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+        prompt: normalizedPrompt,
+        status: "ready",
+        videoUrl,
+      }
+    } catch (error) {
+      if (abortSignal?.aborted) {
+        throw abortSignal.reason
+      }
+      lastError = error
+      const hasFallback = modelIndex < BURST_VIDEO_FALLBACK_MODEL_IDS.length - 1
+      if (!hasFallback || !isNotFoundEndpointError(error)) {
+        break
+      }
+    }
+  }
+
+  return {
+    ...burst,
+    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+    error: lastError instanceof Error ? lastError.message : String(lastError),
+    prompt: normalizedPrompt,
+    status: "error",
+  }
+}
+
+/**
+ * Generates a single 3:4 Nano Banana Pro (`fal-ai/nano-banana-pro/edit`)
+ * portrait variant from the selfie reference and persists it locally.
+ *
+ * Never throws for generation failures (returns `status: "error"`), but
+ * re-throws when `abortSignal` is aborted.
+ *
+ * @param options - Selfie data URI, variant spec, and optional abort signal.
+ * @returns The settled face variant result.
+ */
+export async function generateFaceVariantImage(
+  options: GenerateFaceVariantImageOptions
+): Promise<FaceVariantResultItem> {
+  const { abortSignal, selfieDataUri, variant } = options
+  try {
+    const { image } = await generateImage({
+      abortSignal,
+      model: falClient.image(FACE_VARIANT_MODEL_ID),
+      prompt: {
+        images: [selfieDataUri],
+        text: variant.prompt,
+      },
+      providerOptions: {
+        fal: {
+          aspect_ratio: FACE_VARIANT_ASPECT_RATIO,
+          image_urls: [selfieDataUri],
+          resolution: FACE_VARIANT_RESOLUTION,
+          useMultipleImages: true,
+        },
+      },
+    })
+
+    const imageUrl = await persistGeneratedMedia({
+      bytes: image.uint8Array,
+      category: "variants",
+      extension: "jpg",
+      mediaType: image.mediaType || "image/jpeg",
+      prefix: `variant-${String(variant.variantNumber).padStart(2, "0")}`,
+    })
+
+    return {
+      ...variant,
+      imageUrl,
+      status: "ready",
+    }
+  } catch (error) {
+    if (abortSignal?.aborted) {
+      throw abortSignal.reason
+    }
+    return {
+      ...variant,
+      error: error instanceof Error ? error.message : String(error),
+      status: "error",
+    }
+  }
+}
+
+/**
  * Creates the `generateBurstVideos` AI SDK tool for the Burst Shooting Director agent.
  *
- * Calls `experimental_generateVideo` with `@ai-sdk/fal` (`bytedance/seedance-2.5/us/reference-to-video`)
- * across all six 5-second burst prompts (`Burst A` through `Burst F`).
+ * Emits a `burst.plan` event as soon as the agent submits its specs, then a
+ * `burst.video` event as each of the six clips (`Burst A`–`Burst F`) settles.
  *
- * @param options - Scene still data URI (`@Image 1`) and character sheet data URIs (`@Image 2..N`).
+ * @param options - Scene still data URI (`@Image 1`), character sheet data URIs (`@Image 2..N`), and `emit`.
  * @returns An AI SDK `tool` instance.
  */
 export function createGenerateBurstVideosTool(
   options: CreateGenerateBurstVideosToolOptions
 ) {
-  const { characterSheetDataUris, sceneStillDataUri } = options
+  const { characterSheetDataUris, emit, sceneStillDataUri } = options
   const orderedReferenceImages = [sceneStillDataUri, ...characterSheetDataUris]
-
-  async function generateSingleBurstClip(
-    burst: GenerateBurstVideosInput["bursts"][number],
-    abortSignal?: AbortSignal
-  ): Promise<BurstVideoResultItem> {
-    const normalizedPrompt = normalizeSeedanceImageReferences(
-      burst.prompt,
-      orderedReferenceImages.length
-    )
-
-    let lastError: unknown
-
-    for (
-      let modelIndex = 0;
-      modelIndex < BURST_VIDEO_FALLBACK_MODEL_IDS.length;
-      modelIndex += 1
-    ) {
-      const modelId = BURST_VIDEO_FALLBACK_MODEL_IDS[modelIndex]
-      try {
-        const { video } = await generateVideo({
-          abortSignal,
-          aspectRatio: BURST_VIDEO_ASPECT_RATIO,
-          download: downloadVideo,
-          model: falClient.video(modelId),
-          poll: {
-            intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
-            timeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
-          },
-          prompt: normalizedPrompt,
-          providerOptions: {
-            fal: {
-              aspect_ratio: BURST_VIDEO_ASPECT_RATIO,
-              draft: true,
-              duration: String(BURST_VIDEO_DURATION_SECONDS),
-              generate_audio: true,
-              image_urls: orderedReferenceImages,
-              resolution: BURST_VIDEO_RESOLUTION,
-              task: "reference",
-            },
-          },
-        })
-
-        const videoUrl = await persistGeneratedMedia({
-          bytes: video.uint8Array,
-          category: "bursts",
-          extension: "mp4",
-          mediaType: video.mediaType || "video/mp4",
-          prefix: `burst-${burst.burstId.toLowerCase()}`,
-        })
-
-        return {
-          ...burst,
-          durationSeconds: BURST_VIDEO_DURATION_SECONDS,
-          prompt: normalizedPrompt,
-          success: true,
-          videoUrl,
-        }
-      } catch (error) {
-        if (abortSignal?.aborted) {
-          throw abortSignal.reason
-        }
-        lastError = error
-        const hasFallback =
-          modelIndex < BURST_VIDEO_FALLBACK_MODEL_IDS.length - 1
-        if (!hasFallback || !isNotFoundEndpointError(error)) {
-          break
-        }
-      }
-    }
-
-    return {
-      ...burst,
-      durationSeconds: BURST_VIDEO_DURATION_SECONDS,
-      error: lastError instanceof Error ? lastError.message : String(lastError),
-      prompt: normalizedPrompt,
-      success: false,
-    }
-  }
 
   return tool({
     description:
@@ -169,14 +265,33 @@ export function createGenerateBurstVideosTool(
       { blockingDiagram, bursts, runOrder, sceneLock },
       { abortSignal }
     ): Promise<BurstVideosBatchOutput> => {
+      const resolvedBlockingDiagram =
+        blockingDiagram || "Blocking Diagram: skipped."
+
+      emit?.({
+        blockingDiagram: resolvedBlockingDiagram,
+        bursts,
+        runOrder,
+        sceneLock,
+        type: "burst.plan",
+      })
+
       const results = await runWithConcurrency(
         bursts,
         BURST_VIDEO_CONCURRENCY,
-        (burst) => generateSingleBurstClip(burst, abortSignal)
+        async (burst) => {
+          const result = await generateBurstClip({
+            abortSignal,
+            burst,
+            orderedReferenceImages,
+          })
+          emit?.({ burst: result, type: "burst.video" })
+          return result
+        }
       )
 
       return {
-        blockingDiagram: blockingDiagram || "Blocking Diagram: skipped.",
+        blockingDiagram: resolvedBlockingDiagram,
         bursts: results,
         runOrder,
         sceneLock,
@@ -189,63 +304,16 @@ export function createGenerateBurstVideosTool(
 /**
  * Creates the `generateFaceVariants` AI SDK tool for the Face Variation Casting Director agent.
  *
- * Calls `generateImage` with `@ai-sdk/fal` (`fal-ai/nano-banana-pro/edit`) in `3:4` aspect
- * ratio at `2K` resolution for all 10 character variants.
+ * Emits a `casting.plan` event as soon as the agent submits its 10 specs, then
+ * a `casting.variant` event as each Nano Banana Pro portrait settles.
  *
- * @param options - Uploaded selfie data URI (`Image 1`).
+ * @param options - Uploaded selfie data URI (`Image 1`) and `emit`.
  * @returns An AI SDK `tool` instance.
  */
 export function createGenerateFaceVariantsTool(
   options: CreateGenerateFaceVariantsToolOptions
 ) {
-  const { selfieDataUri } = options
-
-  async function generateSingleFaceVariant(
-    variant: GenerateFaceVariantsInput["variants"][number],
-    abortSignal?: AbortSignal
-  ): Promise<FaceVariantResultItem> {
-    try {
-      const { image } = await generateImage({
-        abortSignal,
-        model: falClient.image(FACE_VARIANT_MODEL_ID),
-        prompt: {
-          images: [selfieDataUri],
-          text: variant.prompt,
-        },
-        providerOptions: {
-          fal: {
-            aspect_ratio: FACE_VARIANT_ASPECT_RATIO,
-            image_urls: [selfieDataUri],
-            resolution: FACE_VARIANT_RESOLUTION,
-            useMultipleImages: true,
-          },
-        },
-      })
-
-      const imageUrl = await persistGeneratedMedia({
-        bytes: image.uint8Array,
-        category: "variants",
-        extension: "jpg",
-        mediaType: image.mediaType || "image/jpeg",
-        prefix: `variant-${String(variant.variantNumber).padStart(2, "0")}`,
-      })
-
-      return {
-        ...variant,
-        imageUrl,
-        success: true,
-      }
-    } catch (error) {
-      if (abortSignal?.aborted) {
-        throw abortSignal.reason
-      }
-      return {
-        ...variant,
-        error: error instanceof Error ? error.message : String(error),
-        success: false,
-      }
-    }
-  }
+  const { emit, selfieDataUri } = options
 
   return tool({
     description:
@@ -258,10 +326,26 @@ export function createGenerateFaceVariantsTool(
         (a, b) => a.variantNumber - b.variantNumber
       )
 
+      emit?.({
+        coherenceNote,
+        identityAnchor,
+        referenceRead,
+        type: "casting.plan",
+        variants: sortedVariants,
+      })
+
       const generatedVariants = await runWithConcurrency(
         sortedVariants,
         FACE_VARIANT_CONCURRENCY,
-        (variant) => generateSingleFaceVariant(variant, abortSignal)
+        async (variant) => {
+          const result = await generateFaceVariantImage({
+            abortSignal,
+            selfieDataUri,
+            variant,
+          })
+          emit?.({ type: "casting.variant", variant: result })
+          return result
+        }
       )
 
       return {

@@ -194,6 +194,33 @@ export const deleteMediaRequestSchema = z.object({
     .describe("Public /generated/... media paths to remove from disk."),
 })
 
+/** Schema for regenerating a single face variant portrait from its stored specification. */
+export const regenerateVariantRequestSchema = z.object({
+  selfieDataUri: z
+    .string()
+    .min(5)
+    .describe(
+      "Base64 data URI or local /generated/ URL of the uploaded user selfie."
+    ),
+  variant: faceVariantItemSchema,
+})
+
+/** Schema for regenerating a single 5-second burst video clip from its stored specification. */
+export const regenerateBurstVideoRequestSchema = z.object({
+  burst: burstVideoItemSchema,
+  characterSheets: z
+    .array(burstCharacterSheetRefSchema)
+    .min(1)
+    .max(FACE_VARIANT_COUNT)
+    .describe("Generated 16:9 Three-Panel Body Composite character sheets."),
+  sceneStillDataUri: z
+    .string()
+    .min(5)
+    .describe(
+      "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
+    ),
+})
+
 /** Inferred TypeScript type for `generateBurstVideosInputSchema`. */
 export type GenerateBurstVideosInput = z.infer<
   typeof generateBurstVideosInputSchema

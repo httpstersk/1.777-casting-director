@@ -1,25 +1,24 @@
 import { queryOptions } from "@tanstack/react-query"
 
+import type { BurstStreamEvent, CastingStreamEvent } from "@/lib/pipeline/events"
 import type {
-  BurstVideosBatchOutput,
+  BurstCharacterSheetRef,
+  BurstVideoInputItem,
+  BurstVideoResultItem,
   CharacterSheetInput,
   CharacterSheetResult,
+  FaceVariantInputItem,
   FaceVariantResultItem,
-  FaceVariantsBatchOutput,
 } from "@/lib/pipeline/types"
 import { readErrorMessageFromResponse } from "@/lib/utils"
 
-import { postJson } from "./http-client"
+import { postJson, postNdjsonStream, putJson } from "./http-client"
 import { castingQueryKeys } from "./query-keys"
 
-/** Request payload for Step 6 (`POST /api/burst-videos`). */
+/** Request payload for Step 5 (`POST /api/burst-videos`). */
 export interface FetchBurstVideosInput {
   /** Ordered character sheets (`@Image 2`, `@Image 3`, ...) for the selected cast. */
-  characterSheets: readonly {
-    label: string
-    sheetImageUrl: string
-    variantNumber: number
-  }[]
+  characterSheets: readonly BurstCharacterSheetRef[]
   /** Optional dramatic brief or dialogue direction for the scene. */
   sceneBrief?: string
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
@@ -34,6 +33,24 @@ export interface FetchCastingVariantsInput {
   steeringNotes?: string
 }
 
+/** Request payload for regenerating a single face variant (`PUT /api/casting-variants`). */
+export interface RegenerateCastingVariantInput {
+  /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
+  selfieDataUri: string
+  /** Stored variant specification to re-run on Nano Banana Pro. */
+  variant: FaceVariantInputItem
+}
+
+/** Request payload for regenerating a single burst clip (`PUT /api/burst-videos`). */
+export interface RegenerateBurstVideoInput {
+  /** Stored burst specification to re-run on Seedance 2.5. */
+  burst: BurstVideoInputItem
+  /** Ordered character sheets (`@Image 2..N`). */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
+  sceneStillDataUri: string
+}
+
 /** Request payload for persisting uploaded reference media (`POST /api/media`). */
 export interface PersistUploadedMediaInput {
   /** Subdirectory under `public/generated/`. Defaults to `"uploads"`. */
@@ -46,11 +63,11 @@ export interface PersistUploadedMediaInput {
 
 /**
  * Builds reusable TanStack Query `queryOptions` for generating or reading a
- * variant's 16:9 Three-Panel Body Composite character sheet (Step 5), scoped to `threadId`.
+ * variant's 16:9 Three-Panel Body Composite character sheet (Step 3), scoped to `threadId`.
  *
  * Configured with `staleTime: Infinity` and `gcTime: Infinity` so that sheets
- * prefetched in Step 3 or hydrated from IndexedDB remain cached and deduplicated
- * when Step 6 (`runBurstShooting`) calls `queryClient.ensureQueryData(...)`.
+ * prefetched when a variant is selected or hydrated from IndexedDB remain cached
+ * and deduplicated when Step 5 (`runBurstShooting`) calls `queryClient.ensureQueryData(...)`.
  *
  * @param threadId - Active generation thread ID.
  * @param variant - Selected face variant item from Step 2.
@@ -65,7 +82,7 @@ export function characterSheetQueryOptions(
   onSheetResolved?: (sheet: CharacterSheetResult) => void
 ) {
   return queryOptions({
-    enabled: Boolean(variant.success && variant.imageUrl),
+    enabled: Boolean(variant.status === "ready" && variant.imageUrl),
     gcTime: Infinity,
     initialData: initialSheet,
     queryFn: async ({ signal }) => {
@@ -118,52 +135,86 @@ export async function deleteUploadedAndGeneratedMedia(
 }
 
 /**
- * Calls `POST /api/burst-videos` to run the Burst Shooting Director agent and
- * generate six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
+ * Streams NDJSON events from `POST /api/burst-videos` as the Burst Shooting Director
+ * agent stages and generates six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
  *
  * @param payload - Scene still URL/data URI, resolved character sheets, and optional brief.
+ * @param onEvent - Callback invoked for each streamed `BurstStreamEvent`.
  * @param signal - Optional `AbortSignal`.
- * @returns Complete burst video batch output.
  */
-export function fetchBurstVideos(
+export function streamBurstVideos(
   payload: FetchBurstVideosInput,
+  onEvent: (event: BurstStreamEvent) => void,
   signal?: AbortSignal
-): Promise<BurstVideosBatchOutput> {
-  return postJson<FetchBurstVideosInput, BurstVideosBatchOutput>(
+): Promise<void> {
+  return postNdjsonStream<FetchBurstVideosInput, BurstStreamEvent>(
     "/api/burst-videos",
     payload,
     "Burst Shooting Director failed",
+    onEvent,
     signal
   )
 }
 
 /**
- * Calls `POST /api/casting-variants` to run the Face Variation Casting Director
- * agent and generate 10 Nano Banana Pro character variants.
+ * Streams NDJSON events from `POST /api/casting-variants` as the Face Variation
+ * Casting Director agent plans and generates 10 Nano Banana Pro character variants.
  *
  * @param payload - Selfie URL/data URI and optional steering notes.
+ * @param onEvent - Callback invoked for each streamed `CastingStreamEvent`.
  * @param signal - Optional `AbortSignal`.
- * @returns Complete face variants batch output.
  */
-export function fetchCastingVariants(
+export function streamCastingVariants(
   payload: FetchCastingVariantsInput,
+  onEvent: (event: CastingStreamEvent) => void,
   signal?: AbortSignal
-): Promise<FaceVariantsBatchOutput> {
-  return postJson<FetchCastingVariantsInput, FaceVariantsBatchOutput>(
+): Promise<void> {
+  return postNdjsonStream<FetchCastingVariantsInput, CastingStreamEvent>(
     "/api/casting-variants",
     payload,
-    "Casting Director failed",
+    "Face Variation Casting Director failed",
+    onEvent,
     signal
   )
 }
 
 /**
- * Calls `POST /api/character-sheets` to generate a 16:9 Three-Panel Body Composite
- * character sheet using GPT Image 2.5 Sunburst (`openai/gpt-image-2.5/sunburst/edit`).
+ * Calls `PUT /api/casting-variants` to regenerate a single 3:4 portrait from its stored prompt.
+ */
+export function regenerateCastingVariant(
+  payload: RegenerateCastingVariantInput,
+  signal?: AbortSignal
+): Promise<FaceVariantResultItem> {
+  return putJson<RegenerateCastingVariantInput, FaceVariantResultItem>(
+    "/api/casting-variants",
+    payload,
+    "Variant portrait regeneration failed",
+    signal
+  )
+}
+
+/**
+ * Calls `PUT /api/burst-videos` to regenerate a single 5-second burst clip from its stored prompt.
+ */
+export function regenerateBurstVideo(
+  payload: RegenerateBurstVideoInput,
+  signal?: AbortSignal
+): Promise<BurstVideoResultItem> {
+  return putJson<RegenerateBurstVideoInput, BurstVideoResultItem>(
+    "/api/burst-videos",
+    payload,
+    "Burst video regeneration failed",
+    signal
+  )
+}
+
+/**
+ * Calls `POST /api/character-sheets` to generate a single 16:9 Three-Panel Body
+ * Composite character sheet with GPT Image 2.5 Sunburst.
  *
- * @param payload - Selected variant portrait URL and metadata.
+ * @param payload - Variant label, transformation, wardrobe, and portrait URL.
  * @param signal - Optional `AbortSignal`.
- * @returns Generated character sheet result.
+ * @returns Generated character sheet URL and metadata.
  */
 export function fetchCharacterSheet(
   payload: CharacterSheetInput,
@@ -172,14 +223,14 @@ export function fetchCharacterSheet(
   return postJson<CharacterSheetInput, CharacterSheetResult>(
     "/api/character-sheets",
     payload,
-    "Character sheet failed",
+    "Character sheet generation failed",
     signal
   )
 }
 
 /**
- * Calls `POST /api/media` to persist an uploaded reference image (`data:` URI)
- * to `public/generated/uploads/` on the local filesystem.
+ * Calls `POST /api/media` to persist an uploaded base64 `data:` URI to `public/generated/uploads/`
+ * and returns its public `/generated/uploads/...` URL.
  */
 export function persistUploadedMedia(
   payload: PersistUploadedMediaInput,
@@ -188,7 +239,7 @@ export function persistUploadedMedia(
   return postJson<PersistUploadedMediaInput, { url: string }>(
     "/api/media",
     payload,
-    "Failed to save uploaded media to local filesystem",
+    "Failed to persist uploaded media",
     signal
   )
 }

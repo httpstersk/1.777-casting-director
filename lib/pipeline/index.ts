@@ -31,6 +31,12 @@ export {
   SkillName,
   type SkillNameValue,
 } from "./constants"
+export type {
+  BurstStreamEvent,
+  CastingStreamEvent,
+  EmitEvent,
+  PipelineCommonEvent,
+} from "./events"
 export { falClient, falQueueAwareFetch } from "./fal-client"
 export {
   deleteGeneratedMediaFiles,
@@ -63,25 +69,37 @@ export {
   generateFaceVariantsInputSchema,
   type GenerateFaceVariantsInput,
   persistMediaRequestSchema,
+  regenerateBurstVideoRequestSchema,
+  regenerateVariantRequestSchema,
 } from "./schemas"
+export { createNdjsonResponse } from "./stream"
 export {
   createGenerateBurstVideosTool,
   type CreateGenerateBurstVideosToolOptions,
   createGenerateFaceVariantsTool,
   type CreateGenerateFaceVariantsToolOptions,
+  generateBurstClip,
+  type GenerateBurstClipOptions,
   generateCharacterSheetWithSunburst,
   type GenerateCharacterSheetOptions,
+  generateFaceVariantImage,
+  type GenerateFaceVariantImageOptions,
 } from "./tools"
 export type {
+  AssetStatus,
+  BurstCharacterSheetRef,
   BurstId,
+  BurstRun,
+  BurstRunInputs,
   BurstVideoInputItem,
   BurstVideoResultItem,
   BurstVideosBatchOutput,
+  CastingRun,
   CharacterSheetInput,
   CharacterSheetResult,
   CharacterSheetStateEntry,
   FaceVariantInputItem,
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
-  WorkflowStage,
+  RunStatus,
 } from "./types"
