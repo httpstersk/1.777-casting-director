@@ -26,6 +26,8 @@ export interface FetchBurstVideosInput {
   sceneBrief?: string
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
+  /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
+  threadId?: string
 }
 
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
@@ -34,12 +36,16 @@ export interface FetchCastingVariantsInput {
   selfieDataUri: string
   /** Optional creative steering notes (world, era, or tonal direction). */
   steeringNotes?: string
+  /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
+  threadId?: string
 }
 
 /** Request payload for regenerating a single face variant (`PUT /api/casting-variants`). */
 export interface RegenerateCastingVariantInput {
   /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
   /** Stored variant specification to re-run on Nano Banana Pro. */
   variant: FaceVariantInputItem
 }
@@ -52,16 +58,28 @@ export interface RegenerateBurstVideoInput {
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
 }
 
 /** Request payload for persisting uploaded reference media (`POST /api/media`). */
 export interface PersistUploadedMediaInput {
-  /** Subdirectory under `public/generated/`. Defaults to `"uploads"`. */
-  category?: "bursts" | "sheets" | "uploads" | "variants"
+  /** Subdirectory under `public/generated/<threadId>/`. Defaults to `"01-uploads"`. */
+  category?:
+    | "bursts"
+    | "sheets"
+    | "uploads"
+    | "variants"
+    | "01-uploads"
+    | "02-variants"
+    | "03-sheets"
+    | "04-bursts"
   /** Base64 `data:` URI of the uploaded file. */
   dataUri: string
   /** Descriptive filename prefix. */
   prefix?: string
+  /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
+  threadId?: string
 }
 
 /**
@@ -92,6 +110,7 @@ export function characterSheetQueryOptions(
       const result = await fetchCharacterSheet(
         {
           label: variant.label,
+          threadId,
           transformation: variant.transformation,
           variantImageUrl: variant.imageUrl ?? "",
           variantNumber: variant.variantNumber,

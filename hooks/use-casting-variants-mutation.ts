@@ -21,6 +21,7 @@ import {
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
+import { DIRECT_CAST_VARIANT } from "@/lib/pipeline/constants"
 import { readFileAsDataUri } from "@/lib/utils"
 
 /**
@@ -49,7 +50,7 @@ export function useCastingVariantsMutation() {
 
   /**
    * Step 1: Reads the uploaded user selfie file and persists it to the local
-   * filesystem under `public/generated/uploads/`.
+   * filesystem under `public/generated/<threadId>/01-uploads/`.
    */
   const handleSelfieUpload = useCallback(
     async (file: File): Promise<void> => {
@@ -59,16 +60,17 @@ export function useCastingVariantsMutation() {
 
       try {
         const { url } = await persistUploadedMedia({
-          category: "uploads",
+          category: "01-uploads",
           dataUri,
           prefix: "selfie",
+          threadId: activeThreadId,
         })
         setSelfieImage(url)
       } catch {
         // Retain dataUri in memory if local upload persistence fails
       }
     },
-    [setSelfieFileName, setSelfieImage]
+    [activeThreadId, setSelfieFileName, setSelfieImage]
   )
 
   const isCastingLoading =
@@ -107,6 +109,7 @@ export function useCastingVariantsMutation() {
         {
           selfieDataUri: selfieImage,
           steeringNotes: steeringNotes.trim() || undefined,
+          threadId: activeThreadId,
         },
         (event) => {
           if (controller.signal.aborted) return
@@ -199,6 +202,51 @@ export function useCastingVariantsMutation() {
   ])
 
   /**
+   * Skip-casting path: synthesizes a single ready "Original Cast" variant
+   * directly from the uploaded selfie and auto-selects it, bypassing the
+   * Face Variation Casting Director entirely so Step 3 generates its
+   * character sheet straight from the uploaded photo.
+   */
+  const runDirectCast = useCallback((): void => {
+    if (!selfieImage || isCastingLoading) return
+
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
+
+    queryClient.removeQueries({
+      queryKey: castingQueryKeys.characterSheets(activeThreadId),
+    })
+    setCharacterSheetsRecord({})
+    setBurstRun(null)
+
+    setCastingRun({
+      isDirectCast: true,
+      startedAt: Date.now(),
+      status: "done",
+      variants: [
+        {
+          ...DIRECT_CAST_VARIANT,
+          imageUrl: selfieImage,
+          status: "ready",
+        },
+      ],
+    })
+    setSelectedVariantNumbers([DIRECT_CAST_VARIANT.variantNumber])
+
+    requestCanvasFocus({ reason: "auto", stepId: "sheets" })
+  }, [
+    activeThreadId,
+    isCastingLoading,
+    queryClient,
+    requestCanvasFocus,
+    selfieImage,
+    setBurstRun,
+    setCastingRun,
+    setCharacterSheetsRecord,
+    setSelectedVariantNumbers,
+  ])
+
+  /**
    * Regenerates a single portrait tile in place from its stored specification.
    */
   const retryCastingVariant = useCallback(
@@ -230,6 +278,7 @@ export function useCastingVariantsMutation() {
       try {
         const refreshed = await regenerateCastingVariant({
           selfieDataUri: selfieImage,
+          threadId: activeThreadId,
           variant: {
             label: target.label,
             prompt: target.prompt,
@@ -267,7 +316,7 @@ export function useCastingVariantsMutation() {
         })
       }
     },
-    [castingRun, selfieImage, setCastingRun]
+    [activeThreadId, castingRun, selfieImage, setCastingRun]
   )
 
   return {
@@ -279,6 +328,7 @@ export function useCastingVariantsMutation() {
     resetCastingMutation,
     retryCastingVariant,
     runCastingDirector,
+    runDirectCast,
     selfieFileName,
     selfieImage,
     setSteeringNotes,

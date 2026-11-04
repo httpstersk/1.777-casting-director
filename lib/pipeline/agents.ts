@@ -33,6 +33,8 @@ export interface RunBurstShootingDirectorAgentOptions {
   sceneBrief?: string
   /** Data URI or public URL of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
 }
 
 /** Options for running the Face Variation Casting Director agent. */
@@ -45,6 +47,8 @@ export interface RunFaceVariationCastingAgentOptions {
   selfieDataUri: string
   /** Optional 1-line creative direction or world/era steering note. */
   steeringNotes?: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
 }
 
 /**
@@ -121,6 +125,7 @@ export async function runBurstShootingDirectorAgent(
     characterSheetDataUris: resolvedSheetDataUris,
     emit,
     sceneStillDataUri: resolvedSceneStillDataUri,
+    threadId: options.threadId,
   })
 
   emit?.({
@@ -249,6 +254,7 @@ export async function runFaceVariationCastingAgent(
   const generateFaceVariants = createGenerateFaceVariantsTool({
     emit,
     selfieDataUri: resolvedSelfieDataUri,
+    threadId: options.threadId,
   })
 
   emit?.({

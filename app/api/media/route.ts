@@ -43,6 +43,7 @@ export async function POST(request: Request): Promise<Response> {
       category: parsed.data.category,
       dataUri: parsed.data.dataUri,
       prefix: parsed.data.prefix,
+      threadId: parsed.data.threadId,
     })
 
     return NextResponse.json({ url })

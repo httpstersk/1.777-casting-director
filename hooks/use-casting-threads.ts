@@ -11,6 +11,7 @@ import {
   type CanvasStepId,
   castingRunAtom,
   characterSheetsRecordAtom,
+  directCastModeAtom,
   inspectedMediaAtom,
   isThreadsHydratedAtom,
   requestCanvasFocusAtom,
@@ -84,6 +85,7 @@ export function useCastingThreads({
   )
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
+  const setDirectCastMode = useSetAtom(directCastModeAtom)
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -121,6 +123,7 @@ export function useCastingThreads({
       setSceneStillFileName(thread.sceneStillFileName)
       setSceneBrief(thread.sceneBrief)
       setBurstRun(thread.burstRun)
+      setDirectCastMode(thread.castingRun?.isDirectCast === true)
       setInspectedMedia(null)
       requestCanvasFocus({
         reason: "user",
@@ -136,6 +139,7 @@ export function useCastingThreads({
       setBurstRun,
       setCastingRun,
       setCharacterSheetsRecord,
+      setDirectCastMode,
       setInspectedMedia,
       setSceneBrief,
       setSceneStillFileName,

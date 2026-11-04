@@ -11,6 +11,7 @@ import {
   canvasFocusRequestAtom,
   castingRunAtom,
   characterSheetsStateMapAtom,
+  isDirectCastRunAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
@@ -43,6 +44,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
 }: CanvasTopBarProps) {
   const selfieImage = useAtomValue(selfieImageAtom)
   const castingRun = useAtomValue(castingRunAtom)
+  const isDirectCast = useAtomValue(isDirectCastRunAtom)
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
@@ -99,7 +101,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             ? `${readyVariantsCount}/10`
             : undefined,
         isBusy,
-        isCompleted: readyVariantsCount > 0 && !isBusy,
+        isCompleted: !isDirectCast && readyVariantsCount > 0 && !isBusy,
       }
     }
     if (stepId === "sheets") {

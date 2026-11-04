@@ -44,6 +44,7 @@ export async function POST(request: Request): Promise<Response> {
     const result = await generateCharacterSheetWithSunburst({
       abortSignal: request.signal,
       label: parsed.data.label,
+      threadId: parsed.data.threadId,
       transformation: parsed.data.transformation,
       variantImageUrl: parsed.data.variantImageUrl,
       variantNumber: parsed.data.variantNumber,

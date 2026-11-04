@@ -116,11 +116,27 @@ export const castingVariantsRequestSchema = z.object({
     .max(500)
     .optional()
     .describe("Optional 1-line creative direction or world/era steering note."),
+  threadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
+    ),
 })
 
 /** Schema for `POST /api/character-sheets` request body. */
 export const characterSheetRequestSchema = z.object({
   label: z.string().min(1).describe("Character archetype label."),
+  threadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
+    ),
   transformation: z
     .string()
     .min(1)
@@ -166,13 +182,34 @@ export const burstVideosRequestSchema = z.object({
     .describe(
       "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
     ),
+  threadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
+    ),
 })
+
+/** Allowed media subfolder categories for generated and uploaded media. */
+export const GENERATED_MEDIA_CATEGORIES = [
+  "bursts",
+  "sheets",
+  "uploads",
+  "variants",
+  "01-uploads",
+  "02-variants",
+  "03-sheets",
+  "04-bursts",
+] as const
 
 /** Schema for `POST /api/media` request body (persisting uploaded reference media to local filesystem). */
 export const persistMediaRequestSchema = z.object({
   category: z
-    .enum(["bursts", "sheets", "uploads", "variants"])
-    .default("uploads")
+    .enum(GENERATED_MEDIA_CATEGORIES)
+    .or(z.string())
+    .default("01-uploads")
     .describe("Target subdirectory under public/generated/."),
   dataUri: z
     .string()
@@ -184,6 +221,14 @@ export const persistMediaRequestSchema = z.object({
     .max(80)
     .default("upload")
     .describe("Descriptive filename prefix."),
+  threadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
+    ),
 })
 
 /** Schema for `DELETE /api/media` request body (cleaning up local filesystem media for a deleted thread). */
@@ -202,6 +247,14 @@ export const regenerateVariantRequestSchema = z.object({
     .describe(
       "Base64 data URI or local /generated/ URL of the uploaded user selfie."
     ),
+  threadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
+    ),
   variant: faceVariantItemSchema,
 })
 
@@ -218,6 +271,14 @@ export const regenerateBurstVideoRequestSchema = z.object({
     .min(5)
     .describe(
       "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
+    ),
+  threadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe(
+      "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
     ),
 })
 

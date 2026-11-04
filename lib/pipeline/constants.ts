@@ -1,3 +1,5 @@
+import type { FaceVariantInputItem } from "./types"
+
 /** Maximum number of tool-loop steps permitted per agent invocation. */
 export const AGENT_MAX_STEPS = 10
 
@@ -91,6 +93,23 @@ export const CHARACTER_SHEET_QUALITY = "high" as const
 
 /** Pixel width for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.5 Sunburst. */
 export const CHARACTER_SHEET_WIDTH = 2048
+
+/**
+ * Synthetic variant specification used when Step 2 (Face Variation Casting
+ * Director) is skipped. Stands in as the sole "variant" so the uploaded
+ * selfie flows unchanged through Step 3's existing character sheet query
+ * machinery, without agent-generated transformation or wardrobe notes.
+ */
+export const DIRECT_CAST_VARIANT: FaceVariantInputItem = {
+  label: "Original Cast",
+  prompt:
+    "Direct character sheet generation: casting was skipped, so the uploaded selfie is used as the sole reference portrait exactly as photographed.",
+  transformation:
+    "Facial structure, hairstyle, grooming, and skin exactly as photographed in the reference portrait — no transformation applied.",
+  variantNumber: 1,
+  wardrobe:
+    "Garments, collar, and outfit exactly as photographed in the reference portrait, extended naturally to matching footwear.",
+}
 
 /** Portrait aspect ratio used for the 10 Nano Banana Pro casting variants. */
 export const FACE_VARIANT_ASPECT_RATIO = "3:4" as const

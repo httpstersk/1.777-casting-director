@@ -59,6 +59,7 @@ export function useCastingWorkflow() {
     retryCharacterSheet: characterSheets.retryCharacterSheet,
     runBurstShooting: burstVideos.runBurstShooting,
     runCastingDirector: castingVariants.runCastingDirector,
+    runDirectCast: castingVariants.runDirectCast,
     sceneBrief: burstVideos.sceneBrief,
     sceneStillFileName: burstVideos.sceneStillFileName,
     sceneStillImage: burstVideos.sceneStillImage,

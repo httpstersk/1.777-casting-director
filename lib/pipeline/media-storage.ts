@@ -1,37 +1,72 @@
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rmdir, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 
 const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
 
 /** Supported local filesystem subdirectories under `public/generated/`. */
 export type GeneratedMediaCategory =
-  "bursts" | "sheets" | "uploads" | "variants"
+  | "bursts"
+  | "sheets"
+  | "uploads"
+  | "variants"
+  | "01-uploads"
+  | "02-variants"
+  | "03-sheets"
+  | "04-bursts"
 
 /** Supported binary file extensions for local media persistence. */
 export type GeneratedMediaExtension = "jpg" | "mp4" | "png" | "webp"
 
+/** Canonical mapping from logical categories to numbered subfolders. */
+export const CATEGORY_SUBDIRECTORY_MAP: Record<string, string> = {
+  bursts: "04-bursts",
+  casting: "02-variants",
+  sheets: "03-sheets",
+  uploads: "01-uploads",
+  variants: "02-variants",
+}
+
+/**
+ * Resolves a category string to its numbered subdirectory name
+ * (e.g. `"uploads"` -> `"01-uploads"`, `"sheets"` -> `"03-sheets"`).
+ */
+export function resolveCategorySubdirectory(category: string): string {
+  const normalized = category.toLowerCase().trim()
+  if (/^\d{2}-/.test(normalized)) {
+    return normalized.replace(/[^a-z0-9-_]+/g, "-")
+  }
+  return (
+    CATEGORY_SUBDIRECTORY_MAP[normalized] ??
+    (normalized.replace(/[^a-z0-9-_]+/g, "-") || "01-uploads")
+  )
+}
+
 /** Options for persisting a base64 `data:` URI to `public/generated/`. */
 export interface PersistDataUriMediaOptions {
-  /** Subdirectory under `public/generated/`. Defaults to `"uploads"`. */
-  category?: GeneratedMediaCategory
+  /** Subdirectory under `public/generated/<threadId>/`. Defaults to `"01-uploads"`. */
+  category?: GeneratedMediaCategory | string
   /** Base64 `data:` URI or existing `/generated/...` path. */
   dataUri: string
   /** Descriptive filename prefix. */
   prefix: string
+  /** Optional thread identifier (e.g. `YYYY-MM-DD-HHmmss`) for folder scoping. */
+  threadId?: string
 }
 
 /** Options for persisting generated binary media to `public/generated/`. */
 export interface PersistGeneratedMediaOptions {
   /** Raw binary contents of the generated image or video. */
   bytes: Uint8Array
-  /** Subdirectory under `public/generated/`. */
-  category: GeneratedMediaCategory
+  /** Subdirectory under `public/generated/<threadId>/`. */
+  category: GeneratedMediaCategory | string
   /** File extension without a leading dot. */
   extension: GeneratedMediaExtension
   /** Descriptive filename prefix. */
   mediaType?: string
   /** Descriptive filename prefix. */
   prefix: string
+  /** Optional thread identifier (e.g. `YYYY-MM-DD-HHmmss`) for folder scoping. */
+  threadId?: string
 }
 
 function resolveSafeGeneratedFilePath(publicUrl: string): string {
@@ -80,6 +115,20 @@ export async function deleteGeneratedMediaFiles(
         const resolvedPath = resolveSafeGeneratedFilePath(url)
         await unlink(resolvedPath)
         deletedCount += 1
+
+        // Attempt to clean up empty parent directories up to PUBLIC_GENERATED_ROOT
+        try {
+          let parentDir = path.dirname(resolvedPath)
+          while (
+            parentDir !== PUBLIC_GENERATED_ROOT &&
+            parentDir.startsWith(PUBLIC_GENERATED_ROOT)
+          ) {
+            await rmdir(parentDir)
+            parentDir = path.dirname(parentDir)
+          }
+        } catch {
+          // Parent dir is not empty or cannot be removed
+        }
       } catch {
         // Ignore missing files or already-cleaned paths
       }
@@ -91,16 +140,16 @@ export async function deleteGeneratedMediaFiles(
 
 /**
  * Persists a base64 `data:` URI (such as an uploaded selfie or scene visual still)
- * to `public/generated/<category>/` on the local filesystem and returns its
+ * to `public/generated/<threadId>/<subfolder>/` on the local filesystem and returns its
  * public `/generated/...` path.
  *
- * @param options - Data URI, target category folder, and filename prefix.
+ * @param options - Data URI, target category folder, filename prefix, and optional threadId.
  * @returns Public path (`/generated/...`).
  */
 export async function persistDataUriMedia(
   options: PersistDataUriMediaOptions
 ): Promise<string> {
-  const { category = "uploads", dataUri, prefix } = options
+  const { category = "01-uploads", dataUri, prefix, threadId } = options
 
   if (dataUri.startsWith("/generated/")) {
     return dataUri
@@ -122,33 +171,47 @@ export async function persistDataUriMedia(
     extension,
     mediaType: mimeType,
     prefix,
+    threadId,
   })
 }
 
 /**
- * Persists generated image or video bytes to `public/generated/<category>/`
+ * Persists generated image or video bytes to `public/generated/<threadId>/<subfolder>/`
  * on the local filesystem and returns the lightweight public URL path.
  *
- * @param options - Media bytes, category folder, extension, and prefix.
- * @returns Public path (`/generated/<category>/<filename>`).
+ * @param options - Media bytes, category folder, extension, prefix, and optional threadId.
+ * @returns Public path (`/generated/<threadId>/<subfolder>/<filename>` or `/generated/<subfolder>/<filename>`).
  */
 export async function persistGeneratedMedia(
   options: PersistGeneratedMediaOptions
 ): Promise<string> {
-  const { bytes, category, extension, prefix } = options
+  const { bytes, category, extension, prefix, threadId } = options
   const safePrefix =
     prefix
       .toLowerCase()
       .replace(/[^a-z0-9-_]+/g, "-")
-      .replace(/^-+|-+$/g, "") || category
+      .replace(/^-+|-+$/g, "") || "media"
   const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const filename = `${safePrefix}-${uniqueSuffix}.${extension}`
-  const directoryPath = path.join(PUBLIC_GENERATED_ROOT, category)
-  const absoluteFilePath = path.join(directoryPath, filename)
+
+  const subfolder = resolveCategorySubdirectory(category)
+  const safeThreadId = threadId
+    ? threadId.replace(/[^a-zA-Z0-9-_]+/g, "-").replace(/^-+|-+$/g, "")
+    : null
+
+  const directoryPath = safeThreadId
+    ? path.join(PUBLIC_GENERATED_ROOT, safeThreadId, subfolder)
+    : path.join(PUBLIC_GENERATED_ROOT, subfolder)
+
+  const publicUrl = safeThreadId
+    ? `/generated/${safeThreadId}/${subfolder}/${filename}`
+    : `/generated/${subfolder}/${filename}`
 
   await mkdir(directoryPath, { recursive: true })
+  const absoluteFilePath = path.join(directoryPath, filename)
   await writeFile(absoluteFilePath, bytes)
-  return `/generated/${category}/${filename}`
+
+  return publicUrl
 }
 
 /**

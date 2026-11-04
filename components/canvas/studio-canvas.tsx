@@ -15,6 +15,7 @@ import { memo, useEffect, useMemo, useRef } from "react"
 import {
   type CanvasStepId,
   canvasFocusRequestAtom,
+  isDirectCastRunAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
@@ -42,6 +43,7 @@ function StudioCanvasInner() {
   const { fitBounds, fitView } = useReactFlow()
 
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
+  const isDirectCast = useAtomValue(isDirectCastRunAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -54,8 +56,8 @@ function StudioCanvasInner() {
 
   // Build deterministic nodes & edges only when structural selection changes.
   const { edges, nodes } = useMemo(
-    () => buildCanvasGraph({ selectedVariantNumbers }),
-    [selectedVariantNumbers]
+    () => buildCanvasGraph({ isDirectCast, selectedVariantNumbers }),
+    [isDirectCast, selectedVariantNumbers]
   )
 
   // Glide camera when a step focus request arrives.

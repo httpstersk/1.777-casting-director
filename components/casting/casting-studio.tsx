@@ -40,6 +40,7 @@ export function CastingStudioRoot() {
     retryCharacterSheet,
     runBurstShooting,
     runCastingDirector,
+    runDirectCast,
     selectThread,
     threads,
     toggleVariantSelection,
@@ -85,6 +86,7 @@ export function CastingStudioRoot() {
       retryCharacterSheet,
       runBurstShooting,
       runCastingDirector,
+      runDirectCast,
       toggleVariantSelection,
     }),
     [
@@ -100,6 +102,7 @@ export function CastingStudioRoot() {
       retryCharacterSheet,
       runBurstShooting,
       runCastingDirector,
+      runDirectCast,
       toggleVariantSelection,
     ]
   )

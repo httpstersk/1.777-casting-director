@@ -56,6 +56,8 @@ export interface PipelineEdgeData extends Record<string, unknown> {
 
 /** Structural inputs that determine the set of nodes and edges on the canvas. */
 export interface BuildCanvasGraphInput {
+  /** True when Step 2 was skipped and casting synthesizes a single direct-cast variant. */
+  isDirectCast: boolean
   /** Ordered 1-based variant numbers currently selected by the user. */
   selectedVariantNumbers: readonly number[]
 }
@@ -68,6 +70,7 @@ export interface BuildCanvasGraphInput {
  * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
  */
 export function buildCanvasGraph({
+  isDirectCast,
   selectedVariantNumbers,
 }: BuildCanvasGraphInput): {
   edges: Edge<PipelineEdgeData>[]
@@ -117,7 +120,7 @@ export function buildCanvasGraph({
     parentId: "group-reference",
     position: { x: GROUP_PADDING_X, y: 76 },
     selectable: false,
-    style: { height: 540, pointerEvents: "all", width: 312 },
+    style: { height: 568, pointerEvents: "all", width: 312 },
     type: "selfieInput",
     zIndex: 1,
   })
@@ -228,7 +231,7 @@ export function buildCanvasGraph({
     type: "pipelineEdge",
   })
 
-  if (selectedVariantNumbers.length === 0) {
+  if (selectedVariantNumbers.length === 0 || isDirectCast) {
     edges.push({
       data: { fromStep: "casting", toStep: "sheets" },
       id: "edge-casting-to-sheets",

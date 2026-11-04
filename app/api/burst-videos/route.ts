@@ -54,6 +54,7 @@ export async function POST(request: Request): Promise<Response> {
         emit,
         sceneBrief: parsed.data.sceneBrief,
         sceneStillDataUri: parsed.data.sceneStillDataUri,
+        threadId: parsed.data.threadId,
       })
       emit({ type: "done" })
     }
@@ -100,6 +101,7 @@ export async function PUT(request: Request): Promise<Response> {
       abortSignal: request.signal,
       burst: parsed.data.burst,
       orderedReferenceImages: [resolvedSceneStill, ...resolvedSheets],
+      threadId: parsed.data.threadId,
     })
 
     if (result.status === "error") {

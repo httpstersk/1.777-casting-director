@@ -46,7 +46,7 @@ export const BURST_GRID_COLS = 3
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
   {
     code: "01",
-    defaultHeight: 640,
+    defaultHeight: 664,
     groupId: "group-reference",
     modelLabel: "Portrait Input",
     stepId: "reference",

@@ -39,6 +39,7 @@ export type {
 } from "./events"
 export { falClient, falQueueAwareFetch } from "./fal-client"
 export {
+  CATEGORY_SUBDIRECTORY_MAP,
   deleteGeneratedMediaFiles,
   type GeneratedMediaCategory,
   type GeneratedMediaExtension,
@@ -46,6 +47,7 @@ export {
   type PersistDataUriMediaOptions,
   persistGeneratedMedia,
   type PersistGeneratedMediaOptions,
+  resolveCategorySubdirectory,
   resolveMediaToDataUri,
 } from "./media-storage"
 export {
@@ -68,6 +70,7 @@ export {
   type GenerateBurstVideosInput,
   generateFaceVariantsInputSchema,
   type GenerateFaceVariantsInput,
+  GENERATED_MEDIA_CATEGORIES,
   persistMediaRequestSchema,
   regenerateBurstVideoRequestSchema,
   regenerateVariantRequestSchema,

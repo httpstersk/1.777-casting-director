@@ -68,6 +68,19 @@ export const burstRunAtom = atom<BurstRun | null>(null)
 /** Progressive state of the Face Variation Casting Director run (10 variants). */
 export const castingRunAtom = atom<CastingRun | null>(null)
 
+/**
+ * Session-level "Skip casting" switch state in the Step 1 reference card.
+ * Determines whether submitting calls `runCastingDirector` or `runDirectCast`,
+ * and is restored from `castingRun?.isDirectCast` when a thread is loaded.
+ */
+export const directCastModeAtom = atom<boolean>(false)
+
+/** Stable boolean selecting whether the active `castingRun` skipped Step 2. */
+export const isDirectCastRunAtom = selectAtom(
+  castingRunAtom,
+  (run) => run?.isDirectCast === true
+)
+
 /** Persisted 16:9 Three-Panel Body Composite character sheets for the active thread, keyed by `variantNumber`. */
 export const characterSheetsRecordAtom = atom<
   Record<number, CharacterSheetResult>

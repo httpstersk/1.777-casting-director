@@ -10,6 +10,7 @@ import {
   burstRunAtom,
   castingRunAtom,
   characterSheetsStateMapAtom,
+  isDirectCastRunAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
@@ -30,6 +31,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
 
   const selfieImage = useAtomValue(selfieImageAtom)
   const castingRun = useAtomValue(castingRunAtom)
+  const isDirectCast = useAtomValue(isDirectCastRunAtom)
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
@@ -57,6 +59,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   let isUnlocked = false
   let isBusy = false
   let statusPill: string | null = null
+  let isDimmed = false
 
   if (stepId === "reference") {
     isUnlocked = true
@@ -64,7 +67,10 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
     isUnlocked = Boolean(selfieImage || castingRun)
     isBusy =
       castingRun?.status === "directing" || castingRun?.status === "generating"
-    if (castingRun?.status === "directing") {
+    if (isDirectCast) {
+      statusPill = "SKIPPED"
+      isDimmed = true
+    } else if (castingRun?.status === "directing") {
       statusPill = "DIRECTING"
     } else if (castingRun?.status === "generating") {
       statusPill = `${readyVariantsCount}/10`
@@ -98,7 +104,9 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
     <div
       className={cn(
         "relative h-full w-full transition-opacity duration-200",
-        isUnlocked ? "studio-group-surface" : "studio-group-locked opacity-60"
+        isUnlocked && !isDimmed
+          ? "studio-group-surface"
+          : "studio-group-locked opacity-60"
       )}
     >
       {stepId !== "reference" && (
@@ -179,7 +187,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
             </details>
           )}
 
-          {stepId === "casting" && selectedCount > 0 && (
+          {stepId === "casting" && selectedCount > 0 && !isDirectCast && (
             <button
               className="inline-flex h-9 items-center gap-2 rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
               onClick={confirmCastAndProceedToScene}
@@ -195,6 +203,25 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
               </span>
             </button>
           )}
+
+          {stepId === "sheets" &&
+            selectedCount > 0 &&
+            readySheetsCount === selectedCount && (
+              <button
+                className="inline-flex h-9 items-center gap-2 rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
+                onClick={confirmCastAndProceedToScene}
+                type="button"
+              >
+                <span>Stage scene</span>
+                <span className="inline-flex size-6 items-center justify-center rounded-full bg-background text-foreground">
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="size-3.5"
+                    weight="bold"
+                  />
+                </span>
+              </button>
+            )}
 
           {stepId === "bursts" && burstRun?.sceneLock && (
             <details className="relative">

@@ -58,6 +58,8 @@ export interface CreateGenerateBurstVideosToolOptions {
   emit?: EmitEvent<BurstStreamEvent>
   /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
 }
 
 /** Options for creating the `generateFaceVariants` agent tool. */
@@ -66,6 +68,8 @@ export interface CreateGenerateFaceVariantsToolOptions {
   emit?: EmitEvent<CastingStreamEvent>
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
 }
 
 /** Options for generating a single Seedance 2.5 burst clip. */
@@ -76,6 +80,8 @@ export interface GenerateBurstClipOptions {
   burst: BurstVideoInputItem
   /** Ordered reference images: `@Image 1` scene still, then `@Image 2..N` character sheets. */
   orderedReferenceImages: readonly string[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
 }
 
 /** Options for generating a single Nano Banana Pro face variant. */
@@ -84,6 +90,8 @@ export interface GenerateFaceVariantImageOptions {
   abortSignal?: AbortSignal
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
   /** Variant specification designed by the Casting Director agent. */
   variant: FaceVariantInputItem
 }
@@ -148,10 +156,11 @@ export async function generateBurstClip(
 
       const videoUrl = await persistGeneratedMedia({
         bytes: video.uint8Array,
-        category: "bursts",
+        category: "04-bursts",
         extension: "mp4",
         mediaType: video.mediaType || "video/mp4",
         prefix: `burst-${burst.burstId.toLowerCase()}`,
+        threadId: options.threadId,
       })
 
       return {
@@ -216,10 +225,11 @@ export async function generateFaceVariantImage(
 
     const imageUrl = await persistGeneratedMedia({
       bytes: image.uint8Array,
-      category: "variants",
+      category: "02-variants",
       extension: "jpg",
       mediaType: image.mediaType || "image/jpeg",
       prefix: `variant-${String(variant.variantNumber).padStart(2, "0")}`,
+      threadId: options.threadId,
     })
 
     return {
@@ -280,6 +290,7 @@ export function createGenerateBurstVideosTool(
             abortSignal,
             burst,
             orderedReferenceImages,
+            threadId: options.threadId,
           })
           emit?.({ burst: result, type: "burst.video" })
           return result
@@ -337,6 +348,7 @@ export function createGenerateFaceVariantsTool(
           const result = await generateFaceVariantImage({
             abortSignal,
             selfieDataUri,
+            threadId: options.threadId,
             variant,
           })
           emit?.({ type: "casting.variant", variant: result })
@@ -405,10 +417,11 @@ export async function generateCharacterSheetWithSunburst(
 
   const sheetImageUrl = await persistGeneratedMedia({
     bytes: image.uint8Array,
-    category: "sheets",
+    category: "03-sheets",
     extension: "png",
     mediaType: image.mediaType || "image/png",
     prefix: `sheet-variant-${String(variantNumber).padStart(2, "0")}`,
+    threadId: options.threadId,
   })
 
   return {

@@ -335,16 +335,45 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
   return Array.from(new Set(urls))
 }
 
+let lastTimestampPrefix = ""
+let lastSequence = 0
+
+/**
+ * Generates a human-readable thread identifier in the format `YYYY-MM-DD-HHmmss`
+ * (e.g. `2026-11-04-113221`).
+ *
+ * Appends a sequence counter if multiple threads are created within the same second
+ * to ensure uniqueness.
+ */
+export function createReadableThreadId(
+  dateInput: Date | number = new Date()
+): string {
+  const date = typeof dateInput === "number" ? new Date(dateInput) : dateInput
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const yyyy = date.getFullYear()
+  const mm = pad(date.getMonth() + 1)
+  const dd = pad(date.getDate())
+  const hh = pad(date.getHours())
+  const min = pad(date.getMinutes())
+  const ss = pad(date.getSeconds())
+
+  const base = `${yyyy}-${mm}-${dd}-${hh}${min}${ss}`
+  if (base === lastTimestampPrefix) {
+    lastSequence += 1
+    return `${base}-${lastSequence}`
+  }
+
+  lastTimestampPrefix = base
+  lastSequence = 0
+  return base
+}
+
 /**
  * Creates a fresh default `CastingThread` instance.
  */
 export function createEmptyThread(id?: string): CastingThread {
   const now = Date.now()
-  const threadId =
-    id ??
-    (typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `thread-${now}-${Math.random().toString(36).slice(2, 8)}`)
+  const threadId = id ?? createReadableThreadId(new Date(now))
 
   return {
     burstRun: null,

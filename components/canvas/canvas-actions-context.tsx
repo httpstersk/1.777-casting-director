@@ -32,6 +32,8 @@ export interface CanvasActionsContextValue {
   runBurstShooting: () => Promise<void>
   /** Launches Step 02 Face Variation Casting Director streaming run. */
   runCastingDirector: () => Promise<void>
+  /** Skips Step 02 entirely and generates the character sheet directly from the selfie. */
+  runDirectCast: () => void
   /** Toggles selection of a ready portrait variant into the cast. */
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
 }

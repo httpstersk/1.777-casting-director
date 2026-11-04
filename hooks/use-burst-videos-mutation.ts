@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtom, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useRef } from "react"
 
 import {
@@ -9,6 +9,7 @@ import {
   streamBurstVideos,
 } from "@/lib/api"
 import {
+  activeThreadIdAtom,
   burstRunAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
@@ -39,6 +40,7 @@ export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
   selectedVariants,
 }: UseBurstVideosMutationOptions) {
+  const activeThreadId = useAtomValue(activeThreadIdAtom)
   const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
   const [sceneStillFileName, setSceneStillFileName] = useAtom(
     sceneStillFileNameAtom
@@ -56,7 +58,7 @@ export function useBurstVideosMutation({
 
   /**
    * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
-   * to `public/generated/uploads/` on the local filesystem.
+   * to `public/generated/<threadId>/01-uploads/` on the local filesystem.
    */
   const handleSceneStillUpload = useCallback(
     async (file: File): Promise<void> => {
@@ -66,16 +68,17 @@ export function useBurstVideosMutation({
 
       try {
         const { url } = await persistUploadedMedia({
-          category: "uploads",
+          category: "01-uploads",
           dataUri,
           prefix: "scene-still",
+          threadId: activeThreadId,
         })
         setSceneStillImage(url)
       } catch {
         // Retain dataUri in memory if local upload persistence fails
       }
     },
-    [setSceneStillFileName, setSceneStillImage]
+    [activeThreadId, setSceneStillFileName, setSceneStillImage]
   )
 
   const isBurstLoading =
@@ -144,6 +147,7 @@ export function useBurstVideosMutation({
           characterSheets,
           sceneBrief: trimmedBrief,
           sceneStillDataUri: sceneStillImage,
+          threadId: activeThreadId,
         },
         (event) => {
           if (controller.signal.aborted) return
@@ -225,6 +229,7 @@ export function useBurstVideosMutation({
       }))
     }
   }, [
+    activeThreadId,
     ensureAllSelectedSheetsReady,
     isBurstLoading,
     requestCanvasFocus,
@@ -277,6 +282,7 @@ export function useBurstVideosMutation({
           },
           characterSheets: resolvedSheets,
           sceneStillDataUri: resolvedSceneStill,
+          threadId: activeThreadId,
         })
 
         setBurstRun((prev) => {
@@ -305,7 +311,7 @@ export function useBurstVideosMutation({
         })
       }
     },
-    [burstRun, sceneStillImage, setBurstRun]
+    [activeThreadId, burstRun, sceneStillImage, setBurstRun]
   )
 
   return {

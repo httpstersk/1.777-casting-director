@@ -21,6 +21,7 @@ import {
   getSheetStateEntryAtom,
   getVariantItemAtom,
   getVariantSelectedAtom,
+  isDirectCastRunAtom,
   selfieImageAtom,
 } from "@/lib/atoms"
 import type { VariantTileNodeData } from "@/lib/canvas/build-graph"
@@ -54,14 +55,18 @@ export const VariantTileNode = memo(function VariantTileNode({
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
   const isSelected = useAtomValue(getVariantSelectedAtom(variantNumber))
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
+  const isDirectCast = useAtomValue(isDirectCastRunAtom)
   const { isDirecting, startedAt: directingStartedAt } = useAtomValue(
     selectCastingDirectingState
   )
   const selfieImage = useAtomValue(selfieImageAtom)
 
-  const isReady = Boolean(variant?.status === "ready" && variant.imageUrl)
-  const isGenerating = variant?.status === "generating"
-  const isError = variant?.status === "error"
+  // When casting was skipped, every tile (including the synthetic variant 1)
+  // renders idle and non-interactive — the real portrait grid never ran.
+  const isReady =
+    !isDirectCast && Boolean(variant?.status === "ready" && variant.imageUrl)
+  const isGenerating = !isDirectCast && variant?.status === "generating"
+  const isError = !isDirectCast && variant?.status === "error"
 
   function handleCardClick() {
     if (variant && isReady) {
@@ -84,7 +89,7 @@ export const VariantTileNode = memo(function VariantTileNode({
   return (
     <div
       aria-label={
-        variant
+        !isDirectCast && variant
           ? `${variant.label}${isSelected ? " (Selected)" : ""}`
           : `Slot ${paddedNumber}`
       }
@@ -92,7 +97,7 @@ export const VariantTileNode = memo(function VariantTileNode({
       className={cn(
         "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left transition-transform duration-150",
         isReady && "nodrag nopan cursor-pointer active:scale-[0.985]",
-        isSelected && "ring-2 ring-foreground"
+        !isDirectCast && isSelected && "ring-2 ring-foreground"
       )}
       onClick={handleCardClick}
       onDoubleClick={handleCardDoubleClick}

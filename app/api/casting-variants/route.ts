@@ -53,6 +53,7 @@ export async function POST(request: Request): Promise<Response> {
         emit,
         selfieDataUri: parsed.data.selfieDataUri,
         steeringNotes: parsed.data.steeringNotes,
+        threadId: parsed.data.threadId,
       })
       emit({ type: "done" })
     }
@@ -94,6 +95,7 @@ export async function PUT(request: Request): Promise<Response> {
     const result = await generateFaceVariantImage({
       abortSignal: request.signal,
       selfieDataUri: resolvedSelfieDataUri,
+      threadId: parsed.data.threadId,
       variant: parsed.data.variant,
     })
 

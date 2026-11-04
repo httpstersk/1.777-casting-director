@@ -97,6 +97,8 @@ export interface BurstRun {
 export interface CharacterSheetInput {
   /** Short archetype label from the selected casting variant. */
   label: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
   /** Physical facial/hair transformation notes from the casting variant. */
   transformation: string
   /** Public URL or data URI of the selected 3:4 casting variant portrait. */
@@ -181,6 +183,12 @@ export interface CastingRun {
   error?: string
   /** Verbatim identity anchor block. */
   identityAnchor?: string
+  /**
+   * True when Step 2 (Face Variation Casting Director) was skipped and this
+   * run instead synthesizes a single ready "Original Cast" variant directly
+   * from the uploaded selfie (see `DIRECT_CAST_VARIANT`).
+   */
+  isDirectCast?: boolean
   /** Latest human-readable progress message from the server. */
   message?: string
   /** 1-line forensic read of the uploaded selfie. */
