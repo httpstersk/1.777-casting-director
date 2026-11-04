@@ -15,7 +15,17 @@ import { DEFAULT_THREAD_TITLE } from "@/lib/storage"
 
 import { MediaLightboxRoot } from "./media-lightbox"
 import { StudioShellRoot } from "./studio-shell"
-import { StudioThreadsSidebar } from "./studio-threads-sidebar"
+import { ThreadsSidebar } from "./threads-sidebar/threads-sidebar"
+
+/** CSS selector matching every burst monitor `<video>` currently mounted on the canvas. */
+const BURST_MONITOR_VIDEO_SELECTOR = 'video[data-burst-monitor="true"]'
+
+/** Returns every burst monitor `<video>` element currently mounted on the canvas. */
+function queryBurstMonitorVideos(): NodeListOf<HTMLVideoElement> {
+  return document.querySelectorAll<HTMLVideoElement>(
+    BURST_MONITOR_VIDEO_SELECTOR
+  )
+}
 
 /**
  * Main interactive studio workspace orchestrating all 6 step groups of the
@@ -60,20 +70,14 @@ export function CastingStudioRoot() {
   }, [activeThreadId, threads])
 
   const playAllBursts = useCallback(() => {
-    const videos = document.querySelectorAll<HTMLVideoElement>(
-      'video[data-burst-monitor="true"]'
-    )
-    videos.forEach((video) => {
+    queryBurstMonitorVideos().forEach((video) => {
       video.currentTime = 0
       void video.play().catch(() => undefined)
     })
   }, [])
 
   const pauseAllBursts = useCallback(() => {
-    const videos = document.querySelectorAll<HTMLVideoElement>(
-      'video[data-burst-monitor="true"]'
-    )
-    videos.forEach((video) => {
+    queryBurstMonitorVideos().forEach((video) => {
       video.pause()
     })
   }, [])
@@ -128,7 +132,7 @@ export function CastingStudioRoot() {
   return (
     <StudioShellRoot
       sidebar={
-        <StudioThreadsSidebar
+        <ThreadsSidebar.Root
           activeThreadId={activeThreadId}
           isHydrated={isThreadsHydrated}
           onCreateThread={createNewThread}

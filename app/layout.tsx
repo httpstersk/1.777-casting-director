@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { DotGothic16, Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
+import { STUDIO_MAIN_CONTENT_ID } from "@/components/casting/studio-shell"
 import { QueryProvider } from "@/components/query-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -48,6 +49,12 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body>
+        <a
+          className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:rounded-full focus-visible:bg-foreground focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-medium focus-visible:text-background"
+          href={`#${STUDIO_MAIN_CONTENT_ID}`}
+        >
+          Skip to main content
+        </a>
         <ThemeProvider defaultTheme="dark">
           <QueryProvider>
             <TooltipProvider>{children}</TooltipProvider>
