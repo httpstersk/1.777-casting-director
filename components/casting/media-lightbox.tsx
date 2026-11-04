@@ -37,19 +37,19 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
   return (
     <dialog
       aria-label={media?.title ?? "Media preview"}
-      className="m-auto max-h-[92dvh] w-[min(94vw,1200px)] overflow-hidden rounded-md border border-border bg-card p-0 text-card-foreground backdrop:bg-black/60"
+      className="studio-flat-bar m-auto max-h-[92dvh] w-[min(94vw,1200px)] overflow-hidden rounded-[28px] p-0 text-card-foreground backdrop:bg-black/85"
       onClose={onClose}
       ref={dialogRef}
     >
       {media && (
         <div className="flex max-h-[92dvh] flex-col">
-          <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-3">
+          <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-medium text-foreground">
+              <h2 className="truncate text-lg font-bold tracking-[-0.03em] text-foreground">
                 {media.title}
               </h2>
               {media.caption && (
-                <p className="truncate font-mono text-xs text-muted-foreground">
+                <p className="truncate font-dot text-xs tracking-wider text-muted-foreground uppercase">
                   {media.caption}
                 </p>
               )}
@@ -57,7 +57,7 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
 
             <div className="flex items-center gap-2">
               <a
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-secondary"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-85"
                 download
                 href={media.src}
               >
@@ -68,7 +68,7 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
               <form method="dialog">
                 <button
                   aria-label="Close preview"
-                  className="inline-flex size-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  className="inline-flex size-9 items-center justify-center rounded-full bg-secondary text-foreground transition-colors hover:bg-accent"
                   type="submit"
                   value="close"
                 >
@@ -78,10 +78,10 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5">
+          <div className="flex-1 overflow-y-auto p-6">
             <div
               className={cn(
-                "mx-auto overflow-hidden rounded-md border border-border bg-secondary/40",
+                "mx-auto overflow-hidden rounded-[20px] bg-secondary",
                 media.aspectRatio === "3:4"
                   ? "aspect-[3/4] max-w-[520px]"
                   : "aspect-video max-w-[1080px]"
@@ -114,12 +114,12 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
             </div>
 
             {media.prompt && (
-              <details className="mt-4 rounded-md border border-border bg-secondary/30 p-3.5">
-                <summary className="cursor-pointer font-mono text-xs text-muted-foreground select-none hover:text-foreground">
+              <details className="mt-4 rounded-2xl bg-secondary p-4">
+                <summary className="cursor-pointer font-dot text-xs tracking-wider text-muted-foreground uppercase select-none hover:text-foreground">
                   Prompt
                 </summary>
                 <pre
-                  className="mt-2.5 overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground"
+                  className="mt-2.5 overflow-x-auto font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/90"
                   tabIndex={0}
                 >
                   <code>{media.prompt}</code>

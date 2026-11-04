@@ -1,6 +1,10 @@
 "use client"
 
-import { ArrowsOutSimple, FilmSlate, UploadSimple } from "@phosphor-icons/react"
+import {
+  ArrowsOutSimple,
+  ArrowUpRight,
+  UploadSimple,
+} from "@phosphor-icons/react"
 import { useAtom, useAtomValue } from "jotai"
 import {
   type ChangeEvent,
@@ -14,7 +18,6 @@ import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import {
   burstRunAtom,
-  characterSheetsStateMapAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
@@ -23,8 +26,8 @@ import {
 
 /**
  * Step 04 · Scene Setup node inside `group-scene`.
- * Houses the 16:9 Scene Visual Still (`@Image 1`) dropzone, dramatic brief textarea,
- * live character-sheet readiness indicator, and "Shoot 6 Bursts" button.
+ * Houses the 16:9 Scene Visual Still dropzone, dramatic brief textarea,
+ * and the burst shooting action button.
  */
 export const SceneInputNode = memo(function SceneInputNode() {
   const { handleSceneStillUpload, openLightbox, runBurstShooting } =
@@ -34,7 +37,6 @@ export const SceneInputNode = memo(function SceneInputNode() {
   const sceneStillFileName = useAtomValue(sceneStillFileNameAtom)
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
-  const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const burstRun = useAtomValue(burstRunAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -46,11 +48,6 @@ export const SceneInputNode = memo(function SceneInputNode() {
   const error = burstRun?.status === "error" ? (burstRun.error ?? null) : null
 
   const selectedCount = selectedVariantNumbers.length
-  const readySheetsCount = selectedVariantNumbers.filter(
-    (num) =>
-      sheetsMap[num]?.status === "ready" &&
-      Boolean(sheetsMap[num]?.sheetImageUrl)
-  ).length
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -84,7 +81,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
     >
       {/* 16:9 Scene Visual Still Dropzone */}
       <div
-        className="group relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-background transition-colors"
+        className="studio-tile group relative aspect-video w-full overflow-hidden"
         onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
@@ -107,58 +104,51 @@ export const SceneInputNode = memo(function SceneInputNode() {
               src={sceneStillImage}
               width={800}
             />
-            <div className="pointer-events-none absolute top-2.5 left-2.5">
-              <span className="inline-flex h-6 items-center rounded-sm bg-foreground px-1.5 font-mono text-[10px] font-medium text-background">
-                @Image 1
-              </span>
-            </div>
-            <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-1.5 rounded-md border border-border/80 bg-background/90 px-2.5 py-1.5 text-[11px] backdrop-blur-xs">
-              <span className="truncate font-mono text-muted-foreground">
-                {sceneStillFileName ?? "Scene visual still"}
-              </span>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  aria-label="Inspect scene visual still"
-                  className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  onClick={() =>
-                    openLightbox({
-                      aspectRatio: "16:9",
-                      caption: "Scene Visual Still · @Image 1",
-                      src: sceneStillImage,
-                      title: sceneStillFileName ?? "Scene Visual Still",
-                    })
-                  }
-                  type="button"
-                >
-                  <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-                </button>
-                <button
-                  className="font-medium text-foreground transition-colors hover:text-muted-foreground disabled:opacity-50"
-                  disabled={isLoading}
-                  onClick={() => fileInputRef.current?.click()}
-                  type="button"
-                >
-                  Replace
-                </button>
-              </div>
+            <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
+              <button
+                aria-label="Inspect scene visual still"
+                className="studio-flat-bar inline-flex size-8 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
+                onClick={() =>
+                  openLightbox({
+                    aspectRatio: "16:9",
+                    src: sceneStillImage,
+                    title: sceneStillFileName ?? "Scene Still",
+                  })
+                }
+                type="button"
+              >
+                <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
+              </button>
+              <button
+                className="inline-flex h-8 items-center rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96] disabled:opacity-50"
+                disabled={isLoading}
+                onClick={() => fileInputRef.current?.click()}
+                type="button"
+              >
+                Replace
+              </button>
             </div>
           </>
         ) : (
           <button
-            className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center transition-colors hover:bg-secondary/40"
+            className="flex h-full w-full flex-col items-center justify-center gap-3.5 bg-secondary p-6 text-center transition-colors hover:bg-accent"
             disabled={isLoading}
             onClick={() => fileInputRef.current?.click()}
             type="button"
           >
-            <div className="flex size-10 items-center justify-center rounded-md border border-border bg-secondary text-foreground">
-              <UploadSimple aria-hidden="true" className="size-4" />
+            <div className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
+              <UploadSimple
+                aria-hidden="true"
+                className="size-5"
+                weight="bold"
+              />
             </div>
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-foreground">
-                Drop 16:9 scene still (@Image 1)
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold tracking-[-0.02em] text-foreground">
+                Drop scene still
               </p>
-              <p className="font-mono text-[11px] text-muted-foreground">
-                JPEG, PNG, or WebP · 16:9
+              <p className="text-[11px] text-muted-foreground">
+                or click to browse
               </p>
             </div>
           </button>
@@ -166,28 +156,17 @@ export const SceneInputNode = memo(function SceneInputNode() {
       </div>
 
       {/* Dramatic Brief Textarea */}
-      <div className="flex flex-1 flex-col gap-1.5">
-        <div className="flex items-center justify-between">
-          <label
-            className="font-mono text-[10px] tracking-tight text-muted-foreground uppercase"
-            htmlFor="canvas-scene-brief"
-          >
-            Dramatic Beat / Dialogue Brief (Optional)
-          </label>
-          <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-            {selectedCount === 0
-              ? "Select cast in 02"
-              : `Sheets ${readySheetsCount}/${selectedCount}`}
-          </span>
-        </div>
-
+      <div className="flex flex-1 flex-col">
+        <label className="sr-only" htmlFor="canvas-scene-brief">
+          Action, camera movement, or dialogue brief (optional)
+        </label>
         <textarea
-          className="nowheel flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none disabled:opacity-50"
+          className="nowheel flex-1 resize-none rounded-2xl bg-secondary px-3.5 py-3 text-xs leading-relaxed font-medium text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
           disabled={isLoading}
           id="canvas-scene-brief"
           maxLength={1000}
           onChange={(event) => setSceneBrief(event.target.value)}
-          placeholder="Describe the physical action, blocking beat, or spoken line across the 5-second burst window…"
+          placeholder="Action, blocking, or dialogue notes (optional)…"
           value={sceneBrief}
         />
       </div>
@@ -196,7 +175,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
       <div className="space-y-2">
         {error && (
           <p
-            className="line-clamp-2 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 font-mono text-[11px] text-destructive"
+            className="line-clamp-2 rounded-2xl border border-destructive/40 bg-secondary px-3 py-2 text-[11px] font-medium text-destructive"
             role="alert"
           >
             {error}
@@ -204,31 +183,33 @@ export const SceneInputNode = memo(function SceneInputNode() {
         )}
 
         <button
-          className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-foreground px-3 text-xs font-medium text-background transition-transform hover:bg-foreground/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex h-10 w-full items-center justify-between rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35"
           disabled={!sceneStillImage || selectedCount === 0 || isLoading}
           type="submit"
         >
           {isLoading ? (
             <>
-              <progress
-                aria-label="Burst shooting in progress"
-                className="loading-spinner"
-              />
-              <span>
+              <span className="font-dot tracking-wider uppercase">
                 {burstRun?.status === "waiting"
-                  ? "Awaiting Character Sheets…"
-                  : "Shooting 6 Bursts…"}
+                  ? "Preparing sheets…"
+                  : "Shooting…"}
+              </span>
+              <span className="inline-flex size-7 items-center justify-center rounded-full bg-background">
+                <span
+                  aria-label="Burst shooting in progress"
+                  className="size-2 animate-pulse rounded-full bg-signal"
+                />
               </span>
             </>
           ) : (
             <>
-              <FilmSlate
-                aria-hidden="true"
-                className="size-3.5"
-                weight="fill"
-              />
-              <span>
-                {burstRun ? "Re-Shoot 6 Bursts (5s)" : "Shoot 6 Bursts (5s)"}
+              <span>{burstRun ? "Reshoot bursts" : "Shoot bursts"}</span>
+              <span className="inline-flex size-7 items-center justify-center rounded-full bg-background text-foreground">
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-3.5"
+                  weight="bold"
+                />
               </span>
             </>
           )}

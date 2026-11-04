@@ -1,14 +1,14 @@
 "use client"
 
-import { ArrowsCounterClockwise, Check, Plus } from "@phosphor-icons/react"
+import { ArrowsCounterClockwise, Plus } from "@phosphor-icons/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
 
-import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
   burstRunAtom,
   type CanvasStepId,
+  canvasFocusRequestAtom,
   castingRunAtom,
   characterSheetsStateMapAtom,
   sceneStillImageAtom,
@@ -32,8 +32,8 @@ export interface CanvasTopBarProps {
 
 /**
  * Floating single-row studio HUD bar over the React Flow canvas.
- * Provides sidebar toggle, active thread title, 5 step navigation pills
- * (`01`–`05`, each gliding the camera to its group), and thread actions.
+ * Provides sidebar toggle, active thread title, 5 step navigation pills,
+ * and quick thread actions.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
   activeThreadTitle,
@@ -47,6 +47,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const burstRun = useAtomValue(burstRunAtom)
+  const focusRequest = useAtomValue(canvasFocusRequestAtom)
 
   const selectedCount = selectedVariantNumbers.length
   const readyVariantsCount =
@@ -65,6 +66,18 @@ export const CanvasTopBar = memo(function CanvasTopBar({
     burstRun?.bursts.filter((b) => b.status === "ready" && Boolean(b.videoUrl))
       .length ?? 0
 
+  const activeStepId: CanvasStepId =
+    focusRequest?.stepId ??
+    (burstRun
+      ? "bursts"
+      : sceneStillImage
+        ? "scene"
+        : selectedCount > 0
+          ? "sheets"
+          : castingRun
+            ? "casting"
+            : "reference")
+
   function getStepStatus(stepId: CanvasStepId): {
     badge?: string
     isBusy: boolean
@@ -81,7 +94,10 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         castingRun?.status === "directing" ||
         castingRun?.status === "generating"
       return {
-        badge: readyVariantsCount > 0 ? `${readyVariantsCount}/10` : undefined,
+        badge:
+          isBusy && readyVariantsCount > 0
+            ? `${readyVariantsCount}/10`
+            : undefined,
         isBusy,
         isCompleted: readyVariantsCount > 0 && !isBusy,
       }
@@ -91,7 +107,9 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       return {
         badge:
           selectedCount > 0
-            ? `${readySheetsCount}/${selectedCount}`
+            ? isBusy
+              ? `${readySheetsCount}/${selectedCount}`
+              : `${selectedCount}`
             : undefined,
         isBusy,
         isCompleted: selectedCount > 0 && readySheetsCount === selectedCount,
@@ -108,25 +126,19 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       burstRun?.status === "directing" ||
       burstRun?.status === "generating"
     return {
-      badge: readyBurstsCount > 0 ? `${readyBurstsCount}/6` : undefined,
+      badge:
+        isBusy && readyBurstsCount > 0 ? `${readyBurstsCount}/6` : undefined,
       isBusy,
       isCompleted: readyBurstsCount > 0 && !isBusy,
     }
   }
 
   return (
-    <header className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
-      {/* Left Cluster: Sidebar Trigger + Brand + Thread Title */}
-      <div className="pointer-events-auto flex h-10 items-center gap-2 rounded-lg border border-border bg-card/90 px-2.5 shadow-xs backdrop-blur-md">
-        <SidebarTrigger className="-ml-0.5 text-muted-foreground hover:text-foreground" />
-        <Separator className="h-4" orientation="vertical" />
-        <span className="font-mono text-xs font-medium text-muted-foreground">
-          1.777
-        </span>
-        <span aria-hidden="true" className="text-border">
-          /
-        </span>
-        <span className="max-w-[180px] truncate text-xs font-medium text-foreground sm:max-w-[240px]">
+    <header className="pointer-events-none absolute top-4 right-4 left-4 z-20 flex flex-wrap items-center justify-between gap-2">
+      {/* Left Cluster: Sidebar Trigger + Thread Title */}
+      <div className="studio-flat-bar pointer-events-auto flex h-10 items-center gap-2 rounded-full pr-4 pl-1.5">
+        <SidebarTrigger className="size-7 rounded-full bg-secondary text-foreground transition-colors hover:bg-accent" />
+        <span className="max-w-[180px] truncate text-xs font-semibold tracking-tight text-foreground sm:max-w-[240px]">
           {activeThreadTitle}
         </span>
       </div>
@@ -134,41 +146,49 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       {/* Center Cluster: 5 Step Navigation Pills (1-5 hotkeys) */}
       <nav
         aria-label="Canvas pipeline step groups"
-        className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-card/90 p-1 shadow-xs backdrop-blur-md"
+        className="studio-flat-bar pointer-events-auto flex items-center gap-1 rounded-full p-1"
       >
         {STEP_GROUP_SPECS.map((spec) => {
           const { badge, isBusy, isCompleted } = getStepStatus(spec.stepId)
+          const isActive = activeStepId === spec.stepId
 
           return (
             <button
               className={cn(
-                "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs transition-all hover:bg-secondary active:scale-[0.97]",
-                isBusy ? "bg-signal/12 text-foreground" : "text-foreground"
+                "flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
+                isActive
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               )}
               key={spec.stepId}
               onClick={() => onFocusStep(spec.stepId)}
-              title={`Focus ${spec.code} · ${spec.title} (Shortcut: ${Number(spec.code)})`}
+              title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
               type="button"
             >
               {isBusy ? (
-                <progress
+                <span
                   aria-label={`${spec.title} in progress`}
-                  className="loading-spinner"
-                />
-              ) : isCompleted ? (
-                <Check
-                  aria-hidden="true"
-                  className="size-3 text-signal"
-                  weight="bold"
+                  className="size-2 animate-pulse rounded-full bg-signal"
                 />
               ) : (
-                <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  {spec.code}
-                </span>
+                isCompleted && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      isActive ? "bg-background" : "bg-foreground"
+                    )}
+                  />
+                )
               )}
-              <span className="font-medium">{spec.title}</span>
+              <span>{spec.title}</span>
               {badge && (
-                <span className="rounded-sm bg-secondary px-1 py-0.25 font-mono text-[10px] text-muted-foreground tabular-nums">
+                <span
+                  className={cn(
+                    "font-dot text-[11px] tracking-wider tabular-nums",
+                    isActive ? "text-background/75" : "text-muted-foreground"
+                  )}
+                >
                   {badge}
                 </span>
               )}
@@ -177,26 +197,26 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         })}
       </nav>
 
-      {/* Right Cluster: New Thread + Reset */}
-      <div className="pointer-events-auto flex h-10 items-center gap-1.5 rounded-lg border border-border bg-card/90 px-2 shadow-xs backdrop-blur-md">
+      {/* Right Cluster: Bold Flat Circular Controls */}
+      <div className="pointer-events-auto flex items-center gap-1.5">
         <button
-          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          onClick={onCreateThread}
+          aria-label="Reset current thread"
+          className="studio-flat-bar inline-flex size-10 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.96]"
+          onClick={onReset}
+          title="Reset current thread"
           type="button"
         >
-          <Plus aria-hidden="true" className="size-3.5" />
-          <span className="hidden sm:inline">New</span>
+          <ArrowsCounterClockwise aria-hidden="true" className="size-4" />
         </button>
 
-        <Separator className="h-4" orientation="vertical" />
-
         <button
-          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-          onClick={onReset}
+          aria-label="New thread"
+          className="inline-flex size-10 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96]"
+          onClick={onCreateThread}
+          title="New thread"
           type="button"
         >
-          <ArrowsCounterClockwise aria-hidden="true" className="size-3.5" />
-          <span className="hidden sm:inline">Reset</span>
+          <Plus aria-hidden="true" className="size-4" weight="bold" />
         </button>
       </div>
     </header>

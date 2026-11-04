@@ -14,7 +14,6 @@ import { type KeyboardEvent, useMemo, useState } from "react"
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -23,10 +22,9 @@ import {
   SidebarMenuItem,
   SidebarMenuSkeleton,
   SidebarRail,
-  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { collectThreadMediaUrls, type CastingThread } from "@/lib/storage"
+import type { CastingThread } from "@/lib/storage"
 import { cn } from "@/lib/utils"
 
 /** Props for {@link StudioThreadsSidebar}. */
@@ -106,8 +104,8 @@ function getThreadStageSummary(thread: CastingThread): {
 
   if (completedBursts > 0) {
     return {
-      dotClass: "bg-foreground",
-      label: `05 · ${completedBursts} burst${completedBursts === 1 ? "" : "s"}`,
+      dotClass: "bg-signal",
+      label: `${completedBursts} burst${completedBursts === 1 ? "" : "s"}`,
     }
   }
 
@@ -117,14 +115,14 @@ function getThreadStageSummary(thread: CastingThread): {
   if (thread.sceneStillImage || thread.sceneBrief.trim()) {
     return {
       dotClass: "bg-signal",
-      label: `04 · Scene staged · ${selectedCount} cast`,
+      label: "Scene",
     }
   }
 
   if (sheetCount > 0 || selectedCount > 0) {
     return {
       dotClass: "bg-signal",
-      label: `03 · ${selectedCount} cast${sheetCount > 0 ? ` · ${sheetCount} sheet${sheetCount === 1 ? "" : "s"}` : ""}`,
+      label: `${selectedCount} selected`,
     }
   }
 
@@ -136,20 +134,20 @@ function getThreadStageSummary(thread: CastingThread): {
   if (variantCount > 0) {
     return {
       dotClass: "bg-signal",
-      label: `02 · ${variantCount} variants`,
+      label: "Casting",
     }
   }
 
   if (thread.selfieImage) {
     return {
       dotClass: "bg-muted-foreground",
-      label: "01 · Reference",
+      label: "Reference",
     }
   }
 
   return {
     dotClass: "bg-muted-foreground/35",
-    label: "01 · Empty",
+    label: "Draft",
   }
 }
 
@@ -171,7 +169,7 @@ function matchesSearchQuery(thread: CastingThread, query: string): boolean {
 
 function ThreadThumbnail({ thumbnail }: { thumbnail: string | null }) {
   return (
-    <div className="relative size-9 shrink-0 overflow-hidden rounded-sm border border-border bg-secondary">
+    <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-secondary">
       {thumbnail ? (
         <Image
           alt=""
@@ -182,7 +180,7 @@ function ThreadThumbnail({ thumbnail }: { thumbnail: string | null }) {
           width={54}
         />
       ) : (
-        <div className="flex size-full items-center justify-center font-mono text-[10px] text-muted-foreground">
+        <div className="flex size-full items-center justify-center font-dot text-[10px] text-muted-foreground">
           —
         </div>
       )}
@@ -219,10 +217,10 @@ function StudioThreadsSidebarItem({
     <SidebarMenuItem>
       <div
         className={cn(
-          "group/thread relative flex items-center gap-2.5 rounded-md border p-2 transition-colors",
+          "group/thread relative flex items-center gap-2.5 rounded-2xl p-2 transition-colors",
           isActive
-            ? "border-border bg-card text-foreground"
-            : "border-transparent bg-transparent text-sidebar-foreground/85 hover:bg-secondary/60"
+            ? "bg-foreground/9 text-foreground"
+            : "bg-transparent text-sidebar-foreground/85 hover:bg-foreground/5"
         )}
       >
         {isEditing ? (
@@ -234,7 +232,7 @@ function StudioThreadsSidebarItem({
               </label>
               <input
                 autoFocus
-                className="h-6 w-full rounded-sm border border-foreground bg-background px-1.5 text-xs text-foreground outline-none"
+                className="h-6 w-full rounded-lg bg-background px-2 text-xs text-foreground ring-1 ring-ring outline-none"
                 id={`rename-thread-${thread.id}`}
                 maxLength={80}
                 onBlur={() => onCommitEditing(thread.id)}
@@ -243,7 +241,7 @@ function StudioThreadsSidebarItem({
                 type="text"
                 value={editingTitle}
               />
-              <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
                 <span
                   className={cn(
                     "size-1.5 shrink-0 rounded-full",
@@ -263,10 +261,10 @@ function StudioThreadsSidebarItem({
           >
             <ThreadThumbnail thumbnail={thumbnail} />
             <div className="min-w-0 flex-1 space-y-0.5 pr-10">
-              <p className="truncate text-xs font-medium text-sidebar-foreground">
+              <p className="truncate text-xs font-medium tracking-tight text-sidebar-foreground">
                 {thread.title}
               </p>
-              <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground tabular-nums">
                 <span
                   className={cn(
                     "size-1.5 shrink-0 rounded-full",
@@ -285,7 +283,7 @@ function StudioThreadsSidebarItem({
 
         <div
           className={cn(
-            "absolute top-2 right-2 flex items-center gap-0.5 transition-opacity",
+            "absolute top-2.5 right-2 flex items-center gap-0.5 transition-opacity",
             isEditing
               ? "opacity-100"
               : "opacity-0 group-focus-within/thread:opacity-100 group-hover/thread:opacity-100"
@@ -295,7 +293,7 @@ function StudioThreadsSidebarItem({
             <>
               <button
                 aria-label={`Save title for ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-sm text-foreground hover:bg-secondary"
+                className="flex size-6 items-center justify-center rounded-full text-foreground hover:bg-foreground/10"
                 onMouseDown={(event) => {
                   event.preventDefault()
                   onCommitEditing(thread.id)
@@ -306,7 +304,7 @@ function StudioThreadsSidebarItem({
               </button>
               <button
                 aria-label={`Cancel renaming ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
                 onMouseDown={(event) => {
                   event.preventDefault()
                   onCancelEditing()
@@ -320,7 +318,7 @@ function StudioThreadsSidebarItem({
             <>
               <button
                 aria-label={`Rename thread ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
                 onClick={() => onStartEditing(thread)}
                 type="button"
               >
@@ -328,7 +326,7 @@ function StudioThreadsSidebarItem({
               </button>
               <button
                 aria-label={`Delete thread ${thread.title}`}
-                className="flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
+                className="flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                 onClick={() => onDeleteThread(thread.id)}
                 type="button"
               >
@@ -344,8 +342,7 @@ function StudioThreadsSidebarItem({
 
 /**
  * Collapsible shadcn Sidebar displaying IndexedDB generation history threads
- * with thumbnail previews, stage badges, search filtering, inline renaming,
- * and local filesystem media cleanup on deletion.
+ * with thumbnail previews, search filtering, inline renaming, and deletion.
  */
 export function StudioThreadsSidebar({
   activeThreadId,
@@ -365,13 +362,6 @@ export function StudioThreadsSidebar({
     const trimmed = searchQuery.trim()
     return threads.filter((thread) => matchesSearchQuery(thread, trimmed))
   }, [searchQuery, threads])
-
-  const totalLocalMediaCount = useMemo(() => {
-    const allUrls = new Set(
-      threads.flatMap((thread) => collectThreadMediaUrls(thread))
-    )
-    return allUrls.size
-  }, [threads])
 
   function startEditing(thread: CastingThread) {
     setEditingThreadId(thread.id)
@@ -411,18 +401,9 @@ export function StudioThreadsSidebar({
       collapsible="offcanvas"
       variant="sidebar"
     >
-      <SidebarHeader className="gap-2.5 p-3">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs font-medium text-sidebar-foreground">
-            Threads
-          </span>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {threads.length}
-          </span>
-        </div>
-
+      <SidebarHeader className="gap-2.5 p-3.5 pb-2">
         <button
-          className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-foreground px-3 text-xs font-medium text-background transition-colors hover:bg-foreground/85"
+          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-foreground px-3 text-xs font-medium text-background transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.98]"
           onClick={handleCreateThreadClick}
           type="button"
         >
@@ -432,26 +413,24 @@ export function StudioThreadsSidebar({
 
         <div className="relative">
           <label className="sr-only" htmlFor="sidebar-thread-search">
-            Filter generation threads
+            Search threads
           </label>
           <MagnifyingGlass
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
           />
           <SidebarInput
-            className="h-8 rounded-md border-border bg-card pl-8 text-xs"
+            className="h-9 rounded-full border-0 bg-foreground/6 pl-8 text-xs focus-visible:ring-2 focus-visible:ring-ring"
             id="sidebar-thread-search"
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Filter threads..."
+            placeholder="Search…"
             type="search"
             value={searchQuery}
           />
         </div>
       </SidebarHeader>
 
-      <SidebarSeparator />
-
-      <SidebarContent className="px-1.5 py-2">
+      <SidebarContent className="px-2 py-1.5">
         <SidebarGroup className="p-1">
           <SidebarGroupContent>
             {!isHydrated ? (
@@ -461,7 +440,7 @@ export function StudioThreadsSidebar({
                 <SidebarMenuSkeleton showIcon />
               </div>
             ) : filteredThreads.length === 0 ? (
-              <div className="rounded-md border border-dashed border-sidebar-border px-3 py-6 text-center">
+              <div className="rounded-2xl px-3 py-8 text-center">
                 <p className="text-xs text-muted-foreground">
                   No matching threads.
                 </p>
@@ -488,15 +467,6 @@ export function StudioThreadsSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-
-      <SidebarSeparator />
-
-      <SidebarFooter className="px-4 py-3">
-        <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
-          <span>{threads.length} saved</span>
-          <span>{totalLocalMediaCount} files</span>
-        </div>
-      </SidebarFooter>
 
       <SidebarRail />
     </Sidebar>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { DotGothic16, Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
 import { QueryProvider } from "@/components/query-provider"
@@ -14,6 +14,12 @@ const fontMono = Geist_Mono({
   variable: "--font-mono",
 })
 
+const fontDot = DotGothic16({
+  subsets: ["latin"],
+  variable: "--font-dot",
+  weight: "400",
+})
+
 /** Application metadata for the Casting & Burst Shooting Studio. */
 export const metadata: Metadata = {
   description:
@@ -22,7 +28,7 @@ export const metadata: Metadata = {
 }
 
 /**
- * Root HTML layout with light-first studio theme and Geist typography.
+ * Root HTML layout with dark-first studio theme, bold Geist grotesque, and Nothing-style dot-matrix typography.
  */
 export default function RootLayout({
   children,
@@ -34,6 +40,7 @@ export default function RootLayout({
       className={cn(
         "antialiased",
         fontMono.variable,
+        fontDot.variable,
         "font-sans",
         geist.variable
       )}
@@ -41,7 +48,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body>
-        <ThemeProvider defaultTheme="light">
+        <ThemeProvider defaultTheme="dark">
           <QueryProvider>
             <TooltipProvider>{children}</TooltipProvider>
           </QueryProvider>

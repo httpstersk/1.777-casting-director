@@ -1,10 +1,6 @@
 "use client"
 
-import {
-  ArrowCounterClockwise,
-  ArrowsOutSimple,
-  Code,
-} from "@phosphor-icons/react"
+import { ArrowCounterClockwise, ArrowsOutSimple } from "@phosphor-icons/react"
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
@@ -40,8 +36,8 @@ const selectBurstPrePlanState = selectAtom(
 )
 
 /**
- * Step 05 · Single 16:9 5-second Seedance 2.5 Draft burst monitor tile node
- * (`Burst A` through `Burst F`) inside `group-bursts`.
+ * Step 05 · Single 16:9 5-second burst monitor tile node (`A` through `F`)
+ * inside `group-bursts`.
  *
  * Subscribes only to its own `burstId` atom slice so streaming video completions
  * re-render only the finished monitor tile.
@@ -72,7 +68,7 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
     if (!burst?.videoUrl) return
     openLightbox({
       aspectRatio: "16:9",
-      caption: `Burst ${burstId} · ${grammar} · 5s Seedance 2.5 Draft`,
+      caption: `${burstId} · ${grammar}`,
       kind: "video",
       posterUrl: sceneStillImage,
       prompt: burst.prompt,
@@ -82,19 +78,21 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   }
 
   return (
-    <div className="group relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-border bg-card text-left">
-      {/* 16:9 Video / Placeholder Area */}
-      <div className="relative aspect-video w-full overflow-hidden">
-        {isReady && burst?.videoUrl ? (
-          <>
+    <div
+      className="studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left"
+      onDoubleClick={isReady ? handleInspect : undefined}
+    >
+      {isReady && burst?.videoUrl ? (
+        <>
+          {/* 16:9 Video Area */}
+          <div className="relative aspect-video w-full overflow-hidden">
             <CanvasVideo posterUrl={sceneStillImage} src={burst.videoUrl} />
 
-            <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
-              <span className="inline-flex h-6 items-center rounded-sm bg-black/80 px-1.5 font-mono text-[10px] font-medium text-white tabular-nums backdrop-blur-xs">
-                BURST {burstId}
-              </span>
-              <span className="inline-flex h-6 items-center rounded-sm bg-black/70 px-1.5 font-mono text-[10px] text-white/90 backdrop-blur-xs">
-                {grammar}
+            <div className="pointer-events-none absolute top-2.5 left-2.5">
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-foreground px-2.5 font-dot text-[11px] tracking-wider text-background uppercase">
+                <span>{burstId}</span>
+                <span className="opacity-45">·</span>
+                <span>{grammar}</span>
               </span>
             </div>
 
@@ -102,12 +100,12 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
               <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
                 <button
                   aria-label={`Regenerate Burst ${burstId}`}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-white/15 bg-black/75 text-white backdrop-blur-xs transition-transform hover:bg-black active:scale-[0.96]"
+                  className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
                   onClick={(event) => {
                     event.stopPropagation()
                     void retryBurstVideo(burstId)
                   }}
-                  title="Regenerate 5s burst clip"
+                  title="Regenerate clip"
                   type="button"
                 >
                   <ArrowCounterClockwise
@@ -116,91 +114,88 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
                   />
                 </button>
                 <button
-                  aria-label={`Inspect Burst ${burstId} in lightbox`}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-white/15 bg-black/75 text-white backdrop-blur-xs transition-transform hover:bg-black active:scale-[0.96]"
+                  aria-label={`Inspect Burst ${burstId}`}
+                  className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
                   onClick={(event) => {
                     event.stopPropagation()
                     handleInspect()
                   }}
-                  title="Expand monitor & prompt"
+                  title="Expand"
                   type="button"
                 >
                   <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
                 </button>
               </div>
             )}
-          </>
-        ) : isGenerating && burst ? (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-video"
-            backdropImageUrl={sceneStillImage}
-            code={`BURST ${burstId}`}
-            isDetailVisible={isDetailVisible}
-            mode="generating"
-            modelBadge="Seedance 2.5 · 5s"
-            startedAt={burst.startedAt}
-            subtitle={defaultSubtitle}
-            title={title}
-          />
-        ) : isPrePlan ? (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-video"
-            backdropImageUrl={sceneStillImage}
-            code={`BURST ${burstId}`}
-            isDetailVisible={isDetailVisible}
-            mode="directing"
-            modelBadge="Burst Director"
-            startedAt={prePlanStartedAt}
-            subtitle={prePlanMessage ?? defaultSubtitle}
-            title={defaultTitle}
-          />
-        ) : isError && burst ? (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-video"
-            code={`BURST ${burstId}`}
-            error={burst.error}
-            isDetailVisible={isDetailVisible}
-            mode="error"
-            onRetry={() => void retryBurstVideo(burstId)}
-            title={title}
-          />
-        ) : (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-video"
-            code={`BURST ${burstId}`}
-            isDetailVisible={isDetailVisible}
-            mode="idle"
-            subtitle={defaultSubtitle}
-            title={defaultTitle}
-          />
-        )}
-      </div>
+          </div>
 
-      {/* Monitor Footer Bar */}
-      <div className="flex flex-1 items-center justify-between gap-2 border-t border-border/70 px-3 py-2">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-foreground">
-            {title}
-          </p>
-          {isDetailVisible && (
-            <p className="truncate font-mono text-[10px] text-muted-foreground">
-              {defaultSubtitle}
-            </p>
-          )}
-        </div>
+          {/* Minimal Monitor Footer */}
+          <div className="flex flex-1 items-center justify-between gap-2 px-3.5 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold tracking-[-0.02em] text-foreground">
+                {title}
+              </p>
+              {isDetailVisible && (
+                <p className="truncate text-[11px] text-muted-foreground">
+                  {defaultSubtitle}
+                </p>
+              )}
+            </div>
 
-        {isDetailVisible && burst?.prompt && (
-          <button
-            className="nodrag nopan inline-flex h-6 shrink-0 items-center gap-1 rounded-sm border border-border bg-secondary/60 px-2 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            onClick={handleInspect}
-            title="View full Seedance prompt"
-            type="button"
-          >
-            <Code aria-hidden="true" className="size-3" />
-            <span>Prompt</span>
-          </button>
-        )}
-      </div>
+            {isDetailVisible && burst?.prompt && (
+              <button
+                className="nodrag nopan inline-flex h-6 shrink-0 items-center rounded-full bg-card px-2.5 font-dot text-[10px] tracking-wider text-foreground uppercase transition-colors hover:bg-accent"
+                onClick={handleInspect}
+                title="View prompt"
+                type="button"
+              >
+                Prompt
+              </button>
+            )}
+          </div>
+        </>
+      ) : isGenerating && burst ? (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          backdropImageUrl={sceneStillImage}
+          code={burstId}
+          isDetailVisible={isDetailVisible}
+          mode="generating"
+          startedAt={burst.startedAt}
+          subtitle={defaultSubtitle}
+          title={title}
+        />
+      ) : isPrePlan ? (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          backdropImageUrl={sceneStillImage}
+          code={burstId}
+          isDetailVisible={isDetailVisible}
+          mode="directing"
+          startedAt={prePlanStartedAt}
+          subtitle={prePlanMessage ?? defaultSubtitle}
+          title={defaultTitle}
+        />
+      ) : isError && burst ? (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          code={burstId}
+          error={burst.error}
+          isDetailVisible={isDetailVisible}
+          mode="error"
+          onRetry={() => void retryBurstVideo(burstId)}
+          title={title}
+        />
+      ) : (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          code={burstId}
+          isDetailVisible={isDetailVisible}
+          mode="idle"
+          subtitle={defaultSubtitle}
+          title={defaultTitle}
+        />
+      )}
     </div>
   )
 })

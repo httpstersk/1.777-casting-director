@@ -72,7 +72,7 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
     groupId: "group-sheets",
     modelLabel: "GPT Image 2.5 Sunburst",
     stepId: "sheets",
-    title: "Character Sheets",
+    title: "Sheets",
     width: 448,
     x: 1792,
     y: 110,

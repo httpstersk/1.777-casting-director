@@ -36,7 +36,7 @@ const selectCastingDirectingState = selectAtom(
 )
 
 /**
- * Step 02 · Single 3:4 portrait tile node (`Variant 01`–`Variant 10`) inside `group-casting`.
+ * Step 02 · Single 3:4 portrait tile node (`01`–`10`) inside `group-casting`.
  *
  * Subscribes only to its own `variantNumber` atom slice so streaming completions
  * re-render only the finished tile.
@@ -76,7 +76,7 @@ export const VariantTileNode = memo(function VariantTileNode({
         caption: `${variant.transformation} · ${variant.wardrobe}`,
         prompt: variant.prompt,
         src: variant.imageUrl,
-        title: `Variant ${paddedNumber} — ${variant.label}`,
+        title: variant.label,
       })
     }
   }
@@ -85,16 +85,14 @@ export const VariantTileNode = memo(function VariantTileNode({
     <div
       aria-label={
         variant
-          ? `Variant ${paddedNumber}: ${variant.label}${isSelected ? " (Selected)" : ""}`
-          : `Variant ${paddedNumber}`
+          ? `${variant.label}${isSelected ? " (Selected)" : ""}`
+          : `Slot ${paddedNumber}`
       }
       aria-pressed={isReady ? isSelected : undefined}
       className={cn(
-        "group relative flex h-full w-full flex-col overflow-hidden rounded-lg bg-card text-left transition-transform duration-150",
+        "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left transition-transform duration-150",
         isReady && "nodrag nopan cursor-pointer active:scale-[0.985]",
-        isSelected
-          ? "ring-2 ring-foreground"
-          : "border border-border hover:border-foreground/40"
+        isSelected && "ring-2 ring-foreground"
       )}
       onClick={handleCardClick}
       onDoubleClick={handleCardDoubleClick}
@@ -115,12 +113,12 @@ export const VariantTileNode = memo(function VariantTileNode({
         type="source"
       />
 
-      {/* 3:4 Portrait Area */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden">
-        {isReady && variant?.imageUrl ? (
-          <>
+      {isReady && variant?.imageUrl ? (
+        <>
+          {/* 3:4 Portrait Area */}
+          <div className="relative aspect-[3/4] w-full overflow-hidden">
             <ProgressiveImage
-              alt={`Variant ${paddedNumber}: ${variant.label}`}
+              alt={variant.label}
               height={576}
               sizes="240px"
               src={variant.imageUrl}
@@ -131,10 +129,10 @@ export const VariantTileNode = memo(function VariantTileNode({
             <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
               <span
                 className={cn(
-                  "inline-flex h-6 items-center gap-1 rounded-sm px-1.5 font-mono text-[10px] font-medium tabular-nums transition-colors",
+                  "inline-flex h-6 items-center gap-1 rounded-full px-2.5 font-dot text-[11px] tracking-wider uppercase tabular-nums",
                   isSelected
                     ? "bg-foreground text-background"
-                    : "bg-background/85 text-foreground backdrop-blur-xs"
+                    : "studio-flat-bar text-foreground"
                 )}
               >
                 {isSelected && (
@@ -144,10 +142,10 @@ export const VariantTileNode = memo(function VariantTileNode({
               </span>
 
               {sheetEntry && sheetEntry.status !== "idle" && (
-                <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-background/85 px-1.5 font-mono text-[10px] text-foreground backdrop-blur-xs">
+                <span className="studio-flat-bar inline-flex size-6 items-center justify-center rounded-full">
                   <span
                     className={cn(
-                      "size-1.5 rounded-full",
+                      "size-2 rounded-full",
                       sheetEntry.status === "ready"
                         ? "bg-foreground"
                         : sheetEntry.status === "error"
@@ -155,13 +153,6 @@ export const VariantTileNode = memo(function VariantTileNode({
                           : "animate-pulse bg-signal"
                     )}
                   />
-                  <span>
-                    {sheetEntry.status === "ready"
-                      ? "Sheet"
-                      : sheetEntry.status === "error"
-                        ? "Err"
-                        : "3-Panel…"}
-                  </span>
                 </span>
               )}
             </div>
@@ -170,8 +161,8 @@ export const VariantTileNode = memo(function VariantTileNode({
             {isDetailVisible && (
               <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
                 <button
-                  aria-label={`Regenerate Variant ${paddedNumber}`}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-border/80 bg-background/90 text-foreground backdrop-blur-xs transition-transform hover:bg-secondary active:scale-[0.96]"
+                  aria-label={`Regenerate ${variant.label}`}
+                  className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
                   onClick={(event) => {
                     event.stopPropagation()
                     void retryCastingVariant(variantNumber)
@@ -185,8 +176,8 @@ export const VariantTileNode = memo(function VariantTileNode({
                   />
                 </button>
                 <button
-                  aria-label={`Inspect Variant ${paddedNumber} full resolution`}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-border/80 bg-background/90 text-foreground backdrop-blur-xs transition-transform hover:bg-secondary active:scale-[0.96]"
+                  aria-label={`Inspect ${variant.label}`}
+                  className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
                   onClick={(event) => {
                     event.stopPropagation()
                     if (!variant.imageUrl) return
@@ -195,74 +186,69 @@ export const VariantTileNode = memo(function VariantTileNode({
                       caption: `${variant.transformation} · ${variant.wardrobe}`,
                       prompt: variant.prompt,
                       src: variant.imageUrl,
-                      title: `Variant ${paddedNumber} — ${variant.label}`,
+                      title: variant.label,
                     })
                   }}
-                  title="Inspect full resolution"
+                  title="Expand"
                   type="button"
                 >
                   <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
                 </button>
               </div>
             )}
-          </>
-        ) : isGenerating && variant ? (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-[3/4]"
-            backdropImageUrl={selfieImage}
-            code={paddedNumber}
-            isDetailVisible={isDetailVisible}
-            mode="generating"
-            modelBadge="Nano Banana Pro"
-            startedAt={variant.startedAt}
-            subtitle={variant.transformation}
-            title={variant.label}
-          />
-        ) : isDirecting ? (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-[3/4]"
-            backdropImageUrl={selfieImage}
-            code={paddedNumber}
-            isDetailVisible={isDetailVisible}
-            mode="directing"
-            modelBadge="Casting Director"
-            startedAt={directingStartedAt}
-            subtitle="Writing Identity Anchor & archetype…"
-            title={`Variant ${paddedNumber}`}
-          />
-        ) : isError && variant ? (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-[3/4]"
-            code={paddedNumber}
-            error={variant.error}
-            isDetailVisible={isDetailVisible}
-            mode="error"
-            onRetry={() => void retryCastingVariant(variantNumber)}
-            title={variant.label}
-          />
-        ) : (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-[3/4]"
-            code={paddedNumber}
-            isDetailVisible={isDetailVisible}
-            mode="idle"
-            subtitle="3:4 Portrait Slot"
-            title={`Variant ${paddedNumber}`}
-          />
-        )}
-      </div>
+          </div>
 
-      {/* Caption Footer */}
-      <div className="flex flex-1 flex-col justify-center border-t border-border/70 px-3 py-2">
-        <p className="truncate text-xs font-medium text-foreground">
-          {variant?.label ?? `Variant ${paddedNumber}`}
-        </p>
-        {isDetailVisible && (
-          <p className="truncate font-mono text-[10px] text-muted-foreground">
-            {variant?.wardrobe ?? "Awaiting casting run"}
-          </p>
-        )}
-      </div>
+          {/* Minimal Caption Footer */}
+          <div className="flex flex-1 flex-col justify-center px-3.5 py-2">
+            <p className="truncate text-xs font-bold tracking-[-0.02em] text-foreground">
+              {variant.label}
+            </p>
+            {isDetailVisible && (
+              <p className="truncate text-[11px] text-muted-foreground">
+                {variant.wardrobe}
+              </p>
+            )}
+          </div>
+        </>
+      ) : isGenerating && variant ? (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          backdropImageUrl={selfieImage}
+          code={paddedNumber}
+          isDetailVisible={isDetailVisible}
+          mode="generating"
+          startedAt={variant.startedAt}
+          subtitle={variant.transformation}
+          title={variant.label}
+        />
+      ) : isDirecting ? (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          backdropImageUrl={selfieImage}
+          code={paddedNumber}
+          isDetailVisible={isDetailVisible}
+          mode="directing"
+          startedAt={directingStartedAt}
+          subtitle="Designing look…"
+        />
+      ) : isError && variant ? (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          code={paddedNumber}
+          error={variant.error}
+          isDetailVisible={isDetailVisible}
+          mode="error"
+          onRetry={() => void retryCastingVariant(variantNumber)}
+          title={variant.label}
+        />
+      ) : (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          code={paddedNumber}
+          isDetailVisible={isDetailVisible}
+          mode="idle"
+        />
+      )}
     </div>
   )
 })

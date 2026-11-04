@@ -104,10 +104,10 @@ export const CanvasVideo = memo(function CanvasVideo({
         {...({ loading: "lazy" } as Record<string, unknown>)}
       />
 
-      <div className="nodrag nopan absolute right-2 bottom-2 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/video:opacity-100 focus-within:opacity-100">
+      <div className="nodrag nopan absolute right-2.5 bottom-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/video:opacity-100 focus-within:opacity-100">
         <button
           aria-label={isPlaying ? "Pause burst clip" : "Play burst clip"}
-          className="inline-flex size-7 items-center justify-center rounded-md border border-white/15 bg-black/75 text-white backdrop-blur-xs transition-transform hover:bg-black active:scale-[0.97]"
+          className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
           onClick={(event) => {
             event.stopPropagation()
             togglePlay()
@@ -115,15 +115,15 @@ export const CanvasVideo = memo(function CanvasVideo({
           type="button"
         >
           {isPlaying ? (
-            <Pause aria-hidden="true" className="size-3.5" weight="fill" />
+            <Pause aria-hidden="true" className="size-3" weight="fill" />
           ) : (
-            <Play aria-hidden="true" className="size-3.5" weight="fill" />
+            <Play aria-hidden="true" className="size-3" weight="fill" />
           )}
         </button>
 
         <button
           aria-label={isMuted ? "Unmute burst audio" : "Mute burst audio"}
-          className="inline-flex size-7 items-center justify-center rounded-md border border-white/15 bg-black/75 text-white backdrop-blur-xs transition-transform hover:bg-black active:scale-[0.97]"
+          className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
           onClick={(event) => {
             event.stopPropagation()
             toggleMute()

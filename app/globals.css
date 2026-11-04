@@ -9,6 +9,7 @@
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --font-dot: var(--font-dot);
   --color-signal: var(--signal);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -52,79 +53,79 @@
 
 :root {
   color-scheme: light;
-  --background: oklch(0.968 0.002 90);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.82 0 0);
+  --foreground: oklch(0.11 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.11 0 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.145 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.935 0.002 90);
-  --secondary-foreground: oklch(0.145 0 0);
-  --muted: oklch(0.935 0.002 90);
-  --muted-foreground: oklch(0.45 0 0);
-  --accent: oklch(0.935 0.002 90);
-  --accent-foreground: oklch(0.145 0 0);
-  --signal: oklch(0.64 0.22 36);
-  --destructive: oklch(0.56 0.22 27);
-  --border: oklch(0.875 0.002 90);
-  --input: oklch(0.875 0.002 90);
-  --ring: oklch(0.145 0 0);
-  --chart-1: oklch(0.64 0.22 36);
-  --chart-2: oklch(0.45 0 0);
-  --chart-3: oklch(0.35 0 0);
-  --chart-4: oklch(0.25 0 0);
-  --chart-5: oklch(0.145 0 0);
-  --radius: 0.375rem;
-  --sidebar: oklch(0.952 0.002 90);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.145 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(1 0 0);
-  --sidebar-accent-foreground: oklch(0.145 0 0);
-  --sidebar-border: oklch(0.875 0.002 90);
-  --sidebar-ring: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.11 0 0);
+  --primary: oklch(0.11 0 0);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.94 0 0);
+  --secondary-foreground: oklch(0.11 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.46 0 0);
+  --accent: oklch(0.91 0 0);
+  --accent-foreground: oklch(0.11 0 0);
+  --signal: oklch(0.57 0.23 27);
+  --destructive: oklch(0.57 0.23 27);
+  --border: oklch(0.11 0 0 / 11%);
+  --input: oklch(0.11 0 0 / 12%);
+  --ring: oklch(0.11 0 0);
+  --chart-1: oklch(0.11 0 0);
+  --chart-2: oklch(0.35 0 0);
+  --chart-3: oklch(0.55 0 0);
+  --chart-4: oklch(0.75 0 0);
+  --chart-5: oklch(0.57 0.23 27);
+  --radius: 1rem;
+  --sidebar: oklch(0.98 0 0);
+  --sidebar-foreground: oklch(0.11 0 0);
+  --sidebar-primary: oklch(0.11 0 0);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.93 0 0);
+  --sidebar-accent-foreground: oklch(0.11 0 0);
+  --sidebar-border: oklch(0.11 0 0 / 11%);
+  --sidebar-ring: oklch(0.11 0 0);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.13 0 0);
-  --foreground: oklch(0.96 0 0);
-  --card: oklch(0.165 0 0);
-  --card-foreground: oklch(0.96 0 0);
-  --popover: oklch(0.165 0 0);
-  --popover-foreground: oklch(0.96 0 0);
-  --primary: oklch(0.96 0 0);
-  --primary-foreground: oklch(0.13 0 0);
+  --background: oklch(0.11 0 0);
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(0.155 0 0);
+  --card-foreground: oklch(0.97 0 0);
+  --popover: oklch(0.155 0 0);
+  --popover-foreground: oklch(0.97 0 0);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.11 0 0);
   --secondary: oklch(0.205 0 0);
-  --secondary-foreground: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.97 0 0);
   --muted: oklch(0.205 0 0);
-  --muted-foreground: oklch(0.65 0 0);
-  --accent: oklch(0.205 0 0);
-  --accent-foreground: oklch(0.96 0 0);
-  --signal: oklch(0.66 0.21 36);
-  --destructive: oklch(0.65 0.2 25);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.7 0 0);
-  --chart-1: oklch(0.66 0.21 36);
-  --chart-2: oklch(0.65 0 0);
-  --chart-3: oklch(0.5 0 0);
+  --muted-foreground: oklch(0.62 0 0);
+  --accent: oklch(0.24 0 0);
+  --accent-foreground: oklch(0.97 0 0);
+  --signal: oklch(0.6 0.23 27);
+  --destructive: oklch(0.6 0.23 27);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.97 0 0);
+  --chart-1: oklch(0.97 0 0);
+  --chart-2: oklch(0.75 0 0);
+  --chart-3: oklch(0.55 0 0);
   --chart-4: oklch(0.35 0 0);
-  --chart-5: oklch(0.25 0 0);
-  --sidebar: oklch(0.115 0 0);
-  --sidebar-foreground: oklch(0.96 0 0);
-  --sidebar-primary: oklch(0.96 0 0);
-  --sidebar-primary-foreground: oklch(0.13 0 0);
-  --sidebar-accent: oklch(0.18 0 0);
-  --sidebar-accent-foreground: oklch(0.96 0 0);
-  --sidebar-border: oklch(1 0 0 / 11%);
-  --sidebar-ring: oklch(0.7 0 0);
+  --chart-5: oklch(0.6 0.23 27);
+  --sidebar: oklch(0.13 0 0);
+  --sidebar-foreground: oklch(0.97 0 0);
+  --sidebar-primary: oklch(0.97 0 0);
+  --sidebar-primary-foreground: oklch(0.11 0 0);
+  --sidebar-accent: oklch(0.205 0 0);
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.97 0 0);
 }
 
 @layer base {
-  * {
+  :where(div, section, header, footer, nav, aside, main, article, dialog, details, input, textarea, select, button, hr) {
     @apply border-border outline-ring/50;
   }
   body {
@@ -154,6 +155,50 @@
 }
 
 /* --------------------------------------------------------------------------
+ * Flat Matte Architectural Surfaces (Zero Shadows, Zero Gradients)
+ * -------------------------------------------------------------------------- */
+
+.studio-flat-bar {
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.studio-group-surface {
+  border-radius: 28px;
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.studio-group-locked {
+  border-radius: 28px;
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
+  background: color-mix(in oklab, var(--card) 55%, var(--background));
+  border: 1px solid var(--border);
+}
+
+.studio-tile {
+  border-radius: 22px;
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+  }
+  background: var(--secondary);
+}
+
+.dot-matrix-grid {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--foreground) 14%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 14px 14px;
+}
+
+/* --------------------------------------------------------------------------
  * React Flow canvas overrides & compositor-only shimmer / spinner animations
  * -------------------------------------------------------------------------- */
 
@@ -163,11 +208,11 @@
 }
 
 .react-flow__handle {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 9999px;
-  border: 1.5px solid var(--background);
-  background: var(--border);
+  border: 2px solid var(--background);
+  background: color-mix(in oklab, var(--foreground) 28%, transparent);
   pointer-events: none;
 }
 

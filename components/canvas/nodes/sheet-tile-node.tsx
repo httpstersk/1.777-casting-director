@@ -19,23 +19,21 @@ import { getSheetStateEntryAtom, getVariantItemAtom } from "@/lib/atoms"
 import type { SheetTileNodeData } from "@/lib/canvas/build-graph"
 
 /**
- * Empty-state card rendered inside `03 · Character Sheets` when no cast members
- * have been selected yet in Group 02.
+ * Empty-state card rendered inside `Sheets` when no cast members
+ * have been selected yet in Casting.
  */
 export const SheetsEmptyNode = memo(function SheetsEmptyNode() {
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border bg-background/40 p-6 text-center select-none">
-      <div className="flex size-10 items-center justify-center rounded-md border border-border bg-secondary text-muted-foreground">
-        <UsersThree aria-hidden="true" className="size-4" />
+    <div className="studio-tile flex h-full w-full flex-col items-center justify-center gap-3.5 p-6 text-center select-none">
+      <div className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
+        <UsersThree aria-hidden="true" className="size-5" weight="bold" />
       </div>
-      <div className="max-w-[280px] space-y-1">
-        <p className="text-xs font-medium text-foreground">
-          Select cast members in Group 02
+      <div className="max-w-[240px] space-y-1">
+        <p className="text-sm font-bold tracking-[-0.02em] text-foreground">
+          Select your cast
         </p>
-        <p className="font-mono text-[11px] leading-relaxed text-muted-foreground">
-          Clicking any portrait variant immediately dispatches a background 16:9
-          Three-Panel Body Composite (Front · Rear · Portrait) with GPT Image
-          2.5 Sunburst.
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          Pick portraits in Casting to generate full-body turnarounds.
         </p>
       </div>
     </div>
@@ -44,7 +42,6 @@ export const SheetsEmptyNode = memo(function SheetsEmptyNode() {
 
 /**
  * Step 03 · 16:9 Three-Panel Body Composite character sheet tile node inside `group-sheets`.
- * Uses the selected variant's 3:4 portrait as a blurred backdrop while generating.
  */
 export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   const { castIndex, variantNumber } = data as SheetTileNodeData
@@ -62,22 +59,22 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
     sheetEntry?.status === "ready" && sheetEntry.sheetImageUrl
   )
   const isError = sheetEntry?.status === "error"
-  const label = sheetEntry?.label ?? variant?.label ?? `Variant ${paddedNumber}`
+  const label = sheetEntry?.label ?? variant?.label ?? `Cast ${castIndex + 1}`
 
   function handleInspect() {
     if (!sheetEntry?.sheetImageUrl) return
     openLightbox({
       aspectRatio: "16:9",
-      caption: `${imageRefTag} · Three-Panel Body Composite (Variant ${paddedNumber})`,
+      caption: imageRefTag,
       prompt: sheetEntry.prompt,
       src: sheetEntry.sheetImageUrl,
-      title: `${label} — Character Sheet`,
+      title: label,
     })
   }
 
   return (
     <div
-      className="group relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-border bg-card text-left"
+      className="studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left"
       onDoubleClick={isReady ? handleInspect : undefined}
     >
       <Handle
@@ -87,10 +84,10 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
         type="target"
       />
 
-      {/* 16:9 Three-Panel Composite Area */}
-      <div className="relative aspect-video w-full overflow-hidden">
-        {isReady && sheetEntry?.sheetImageUrl ? (
-          <>
+      {isReady && sheetEntry?.sheetImageUrl ? (
+        <>
+          {/* 16:9 Three-Panel Composite Area */}
+          <div className="relative aspect-video w-full overflow-hidden">
             <ProgressiveImage
               alt={`Character sheet for ${label}`}
               height={450}
@@ -99,12 +96,9 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
               width={800}
             />
 
-            <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
-              <span className="inline-flex h-6 items-center rounded-sm bg-foreground px-1.5 font-mono text-[10px] font-medium text-background tabular-nums">
+            <div className="pointer-events-none absolute top-2.5 left-2.5">
+              <span className="inline-flex h-6 items-center rounded-full bg-foreground px-2.5 font-dot text-[11px] tracking-wider text-background uppercase tabular-nums">
                 {imageRefTag}
-              </span>
-              <span className="inline-flex h-6 items-center rounded-sm bg-background/85 px-1.5 font-mono text-[10px] text-foreground backdrop-blur-xs">
-                Variant {paddedNumber}
               </span>
             </div>
 
@@ -112,13 +106,13 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
               <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
                 <button
                   aria-label={`Regenerate character sheet for ${label}`}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-border/80 bg-background/90 text-foreground backdrop-blur-xs transition-transform hover:bg-secondary active:scale-[0.96]"
+                  className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
                   onClick={(event) => {
                     event.stopPropagation()
                     startedAtRef.current = Date.now()
                     retryCharacterSheet(variantNumber)
                   }}
-                  title="Regenerate character sheet"
+                  title="Regenerate sheet"
                   type="button"
                 >
                   <ArrowCounterClockwise
@@ -128,67 +122,55 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
                 </button>
                 <button
                   aria-label={`Inspect character sheet for ${label}`}
-                  className="inline-flex size-7 items-center justify-center rounded-md border border-border/80 bg-background/90 text-foreground backdrop-blur-xs transition-transform hover:bg-secondary active:scale-[0.96]"
+                  className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
                   onClick={(event) => {
                     event.stopPropagation()
                     handleInspect()
                   }}
-                  title="Inspect full resolution"
+                  title="Expand"
                   type="button"
                 >
                   <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
                 </button>
               </div>
             )}
-          </>
-        ) : isError ? (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-video"
-            code={imageRefTag}
-            error={sheetEntry?.error}
-            isDetailVisible={isDetailVisible}
-            mode="error"
-            onRetry={() => {
-              startedAtRef.current = Date.now()
-              retryCharacterSheet(variantNumber)
-            }}
-            title={label}
-          />
-        ) : (
-          <GeneratingPlaceholder
-            aspectClassName="aspect-video"
-            backdropImageUrl={variant?.imageUrl}
-            code={imageRefTag}
-            isDetailVisible={isDetailVisible}
-            mode="generating"
-            modelBadge="GPT Image 2.5 Sunburst"
-            startedAt={startedAtRef.current}
-            subtitle="Compositing Body Front · Rear · Portrait…"
-            title={label}
-          />
-        )}
-      </div>
+          </div>
 
-      {/* Footer Bar */}
-      <div className="flex flex-1 items-center justify-between gap-2 border-t border-border/70 px-3 py-2">
-        <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-foreground">
-            {label}
-          </p>
-          {isDetailVisible && (
-            <p className="truncate font-mono text-[10px] text-muted-foreground">
-              {isReady
-                ? "16:9 Three-Panel Composite · Ready"
-                : isError
-                  ? "Composite failed — click Retry"
-                  : "Generating 2048×1152 composite…"}
+          {/* Minimal Footer Bar */}
+          <div className="flex flex-1 items-center justify-between gap-2 px-3.5 py-2">
+            <p className="truncate text-xs font-bold tracking-[-0.02em] text-foreground">
+              {label}
             </p>
-          )}
-        </div>
-        <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
-          #{paddedNumber}
-        </span>
-      </div>
+            <span className="shrink-0 font-dot text-[11px] tracking-wider text-muted-foreground tabular-nums">
+              {paddedNumber}
+            </span>
+          </div>
+        </>
+      ) : isError ? (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          code={imageRefTag}
+          error={sheetEntry?.error}
+          isDetailVisible={isDetailVisible}
+          mode="error"
+          onRetry={() => {
+            startedAtRef.current = Date.now()
+            retryCharacterSheet(variantNumber)
+          }}
+          title={label}
+        />
+      ) : (
+        <GeneratingPlaceholder
+          aspectClassName="h-full"
+          backdropImageUrl={variant?.imageUrl}
+          code={imageRefTag}
+          isDetailVisible={isDetailVisible}
+          mode="generating"
+          startedAt={startedAtRef.current}
+          subtitle="Compositing turnaround…"
+          title={label}
+        />
+      )}
     </div>
   )
 })

@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils"
 
 /** Props for {@link GeneratingPlaceholder}. */
 export interface GeneratingPlaceholderProps {
-  /** Aspect ratio container class (`"aspect-[3/4]"` or `"aspect-video"`). */
+  /** Aspect ratio container class (`"aspect-[3/4]"`, `"aspect-video"`, or `"h-full"`). */
   aspectClassName?: string
-  /** Optional blur-up source image URL (e.g. source portrait for a sheet, or scene still for a burst). */
+  /** Optional source image URL. */
   backdropImageUrl?: string | null
-  /** Short code badge (`"01"`, `"A"`, `"CAST 1"`). */
+  /** Short code badge (`"01"`, `"A"`). */
   code: string
   /** Error message when `mode === "error"`. */
   error?: string
@@ -19,7 +19,7 @@ export interface GeneratingPlaceholderProps {
   isDetailVisible?: boolean
   /** Visual state of the placeholder tile. */
   mode: "directing" | "error" | "generating" | "idle"
-  /** Short model badge shown during generation. */
+  /** Optional model badge (unused in minimal UI, kept for prop compatibility). */
   modelBadge?: string
   /** Callback to retry a failed asset. */
   onRetry?: () => void
@@ -28,7 +28,7 @@ export interface GeneratingPlaceholderProps {
   /** Secondary subtitle or status hint. */
   subtitle?: string
   /** Primary title or archetype label. */
-  title: string
+  title?: string
 }
 
 function ElapsedTimer({ startedAt }: { startedAt?: number }) {
@@ -49,25 +49,22 @@ function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   }, [startedAt])
 
   return (
-    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+    <span className="font-dot text-xs tracking-wider text-muted-foreground uppercase tabular-nums">
       {elapsedSeconds}s
     </span>
   )
 }
 
 /**
- * Theme-aware canvas tile placeholder supporting idle ghost framing,
- * agent-directing shimmer, blur-up asset generation with elapsed timer,
- * and inline error recovery.
+ * Flat matte architectural placeholder with Nothing-style dot-matrix typography,
+ * crimson active indicator dot, and bold grotesque titles (zero gradients, zero shadows).
  */
 export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
   aspectClassName = "aspect-[3/4]",
-  backdropImageUrl,
   code,
   error,
   isDetailVisible = true,
   mode,
-  modelBadge,
   onRetry,
   startedAt,
   subtitle,
@@ -78,53 +75,28 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden bg-secondary/45 select-none",
+        "relative w-full overflow-hidden bg-secondary select-none",
+        isBusy && "dot-matrix-grid",
         aspectClassName
       )}
     >
-      {/* Optional blur-up reference backdrop during sheet or burst generation */}
-      {backdropImageUrl && isBusy && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-xl"
-          decoding="async"
-          src={backdropImageUrl}
-        />
-      )}
-
-      {/* Subtle photographic viewfinder corner marks */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-2.5 border border-dashed border-foreground/10"
-      />
-
-      {/* Compositor-only diagonal shimmer sweep when active */}
-      {isBusy && (
-        <div
-          aria-hidden="true"
-          className="canvas-shimmer-sweep pointer-events-none absolute inset-0"
-        />
-      )}
-
       {/* Top status bar inside the media frame */}
-      <div className="relative z-10 flex h-full flex-col justify-between p-3">
-        <div className="flex items-center justify-between gap-1.5">
+      <div className="relative z-10 flex h-full flex-col justify-between p-4">
+        <div className="flex items-center justify-between gap-2">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums",
+              "inline-flex items-center gap-2 font-dot text-sm tracking-[0.1em] uppercase tabular-nums",
               isBusy
-                ? "bg-background/85 text-foreground backdrop-blur-xs"
+                ? "text-foreground"
                 : mode === "error"
-                  ? "bg-destructive/15 text-destructive"
-                  : "bg-background/60 text-muted-foreground"
+                  ? "text-destructive"
+                  : "text-muted-foreground/65"
             )}
           >
             {isBusy && (
-              <progress
-                aria-label={`Generating ${title}`}
-                className="loading-spinner"
+              <span
+                aria-label={`Generating ${title ?? code}`}
+                className="size-2 animate-pulse rounded-full bg-signal"
               />
             )}
             <span>{code}</span>
@@ -133,21 +105,21 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
           {isDetailVisible && isBusy && <ElapsedTimer startedAt={startedAt} />}
         </div>
 
-        {/* Center state message or error action */}
+        {/* Center error state or bottom caption */}
         {mode === "error" ? (
-          <div className="my-auto flex flex-col items-center justify-center gap-2 px-2 text-center">
+          <div className="my-auto flex flex-col items-center justify-center gap-2.5 px-3 text-center">
             <WarningCircle
               aria-hidden="true"
               className="size-5 text-destructive"
             />
             {isDetailVisible && (
               <>
-                <p className="line-clamp-2 font-mono text-[11px] text-destructive">
+                <p className="line-clamp-2 text-[11px] font-medium text-destructive">
                   {error ?? "Generation failed"}
                 </p>
                 {onRetry && (
                   <button
-                    className="nodrag nopan inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-[11px] font-medium text-foreground transition-transform hover:bg-secondary active:scale-[0.97]"
+                    className="nodrag nopan inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96]"
                     onClick={(event) => {
                       event.stopPropagation()
                       onRetry()
@@ -156,7 +128,7 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
                   >
                     <ArrowCounterClockwise
                       aria-hidden="true"
-                      className="size-3"
+                      className="size-3.5"
                     />
                     <span>Retry</span>
                   </button>
@@ -165,23 +137,21 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
             )}
           </div>
         ) : (
-          isDetailVisible && (
-            <div className="space-y-1">
-              {modelBadge && isBusy && (
-                <span className="inline-block rounded-sm bg-background/80 px-1.5 py-0.5 font-mono text-[9px] tracking-tight text-muted-foreground uppercase backdrop-blur-xs">
-                  {modelBadge}
-                </span>
+          isDetailVisible &&
+          (title || subtitle) && (
+            <div className="space-y-0.5">
+              {title && (
+                <p
+                  className={cn(
+                    "truncate text-sm font-bold tracking-[-0.02em]",
+                    isBusy ? "text-foreground" : "text-foreground/85"
+                  )}
+                >
+                  {title}
+                </p>
               )}
-              <p
-                className={cn(
-                  "truncate text-xs font-medium",
-                  isBusy ? "text-foreground" : "text-muted-foreground/75"
-                )}
-              >
-                {title}
-              </p>
               {subtitle && (
-                <p className="line-clamp-2 font-mono text-[10px] leading-snug text-muted-foreground">
+                <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
                   {subtitle}
                 </p>
               )}

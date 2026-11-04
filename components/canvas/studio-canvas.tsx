@@ -137,10 +137,10 @@ function StudioCanvasInner() {
         zoomOnPinch
       >
         <Background
-          color="color-mix(in oklch, var(--foreground) 18%, transparent)"
-          gap={24}
-          size={1.25}
-          variant={BackgroundVariant.Dots}
+          color="color-mix(in oklab, var(--foreground) 8%, transparent)"
+          gap={160}
+          lineWidth={1}
+          variant={BackgroundVariant.Lines}
         />
         <CanvasZoomControls />
       </ReactFlow>

@@ -1,6 +1,6 @@
 "use client"
 
-import { CornersOut, Minus, Plus } from "@phosphor-icons/react"
+import { Minus, Plus } from "@phosphor-icons/react"
 import { useReactFlow, useStore } from "@xyflow/react"
 import { memo } from "react"
 
@@ -15,20 +15,20 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
   const zoomPercent = useStore(selectZoomPercent)
 
   return (
-    <div className="pointer-events-auto absolute right-3 bottom-3 z-20 flex h-9 items-center gap-0.5 rounded-lg border border-border bg-card/90 p-1 shadow-xs backdrop-blur-md">
+    <div className="pointer-events-auto absolute right-4 bottom-4 z-20 flex items-center gap-1.5">
       <button
         aria-label="Zoom out"
-        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        className="studio-flat-bar inline-flex size-10 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
         onClick={() => void zoomOut({ duration: 200 })}
         title="Zoom out"
         type="button"
       >
-        <Minus aria-hidden="true" className="size-3.5" />
+        <Minus aria-hidden="true" className="size-4" />
       </button>
 
       <button
         aria-label="Fit entire pipeline in view"
-        className="inline-flex h-7 min-w-[52px] items-center justify-center rounded-md px-1.5 font-mono text-[11px] text-foreground tabular-nums transition-colors hover:bg-secondary"
+        className="inline-flex size-10 items-center justify-center rounded-full bg-foreground font-dot text-[11px] tracking-wider text-background tabular-nums transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96]"
         onClick={() => void fitView({ duration: 450, padding: 0.08 })}
         title="Fit entire pipeline (F)"
         type="button"
@@ -38,22 +38,12 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
 
       <button
         aria-label="Zoom in"
-        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+        className="studio-flat-bar inline-flex size-10 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
         onClick={() => void zoomIn({ duration: 200 })}
         title="Zoom in"
         type="button"
       >
-        <Plus aria-hidden="true" className="size-3.5" />
-      </button>
-
-      <button
-        aria-label="Fit pipeline bounds"
-        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-        onClick={() => void fitView({ duration: 450, padding: 0.08 })}
-        title="Fit all groups (F)"
-        type="button"
-      >
-        <CornersOut aria-hidden="true" className="size-3.5" />
+        <Plus aria-hidden="true" className="size-4" />
       </button>
     </div>
   )

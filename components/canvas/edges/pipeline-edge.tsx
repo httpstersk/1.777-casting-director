@@ -40,7 +40,7 @@ export const PipelineEdge = memo(function PipelineEdge({
   const burstRun = useAtomValue(burstRunAtom)
 
   const [edgePath] = getSmoothStepPath({
-    borderRadius: 16,
+    borderRadius: 24,
     sourcePosition,
     sourceX,
     sourceY,
