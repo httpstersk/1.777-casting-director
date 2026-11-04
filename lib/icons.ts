@@ -2,7 +2,8 @@
  * Semantic icon names. Components import the job an icon does, never the glyph,
  * so one action always wears the same icon everywhere.
  *
- * Weight policy: every icon is Phosphor "regular". Only glyphs whose meaning is
+ * Weight policy: every icon is Phosphor "light" (hairline), applied globally
+ * through the `IconContext` in `app/layout.tsx`. Only glyphs whose meaning is
  * a solid shape (play, pause) use `weight="fill"`.
  * Size policy: icons take their size from the enclosing Button; set `size-*`
  * only in empty or error states (`size-5`).

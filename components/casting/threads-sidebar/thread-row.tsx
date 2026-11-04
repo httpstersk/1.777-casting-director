@@ -165,7 +165,7 @@ function ThreadRenameForm({ rename, thread }: ThreadRenameFormProps) {
       </label>
       <Input
         autoFocus
-        className="h-8 flex-1 bg-card"
+        className="h-8 flex-1 bg-raised"
         id={inputId}
         maxLength={80}
         onBlur={handleBlur}

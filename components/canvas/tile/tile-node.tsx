@@ -123,7 +123,7 @@ function TileNodeFooter({ children, layout = "row" }: TileNodeFooterProps) {
   return (
     <div
       className={cn(
-        "flex flex-1 px-3.5 py-2",
+        "flex flex-1 px-3 py-1.5",
         layout === "row"
           ? "items-center justify-between gap-2"
           : "flex-col justify-center"

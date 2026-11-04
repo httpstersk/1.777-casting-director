@@ -34,13 +34,13 @@ export interface StepGroupLayoutSpec {
 
 /** Shared top edge for every step group so the row reads as one baseline. */
 export const GROUP_BASELINE_Y = 24
-export const GROUP_PADDING_X = 24
-export const GROUP_HEADER_OFFSET_Y = 56
-export const GROUP_PADDING_BOTTOM = 24
+export const GROUP_PADDING_X = 16
+export const GROUP_HEADER_OFFSET_Y = 44
+export const GROUP_PADDING_BOTTOM = 16
 
 /** The one gap between sibling tiles, used by every group. */
-export const TILE_GAP = 16
-const STEP_GROUP_GAP = 120
+export const TILE_GAP = 10
+const STEP_GROUP_GAP = 72
 
 export const SELFIE_INPUT_WIDTH = 312
 export const SELFIE_INPUT_HEIGHT = 568

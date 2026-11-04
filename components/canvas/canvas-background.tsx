@@ -36,8 +36,8 @@ const NUMPAD_CODE_TO_VARIANT_ID: Record<string, number> = {
   Numpad0: 10,
 }
 
-function foregroundMix(percent: number): string {
-  return `color-mix(in oklab, var(--foreground) ${percent}%, transparent)`
+function whiteMix(percent: number): string {
+  return `color-mix(in oklab, white ${percent}%, transparent)`
 }
 
 function lines(
@@ -45,7 +45,7 @@ function lines(
   percent: number
 ): CanvasBackgroundLayer {
   return {
-    color: foregroundMix(percent),
+    color: whiteMix(percent),
     gap,
     lineWidth: 1,
     variant: BackgroundVariant.Lines,
@@ -58,7 +58,7 @@ function dots(
   percent: number
 ): CanvasBackgroundLayer {
   return {
-    color: foregroundMix(percent),
+    color: whiteMix(percent),
     gap,
     size,
     variant: BackgroundVariant.Dots,
@@ -71,7 +71,7 @@ function crosses(
   percent: number
 ): CanvasBackgroundLayer {
   return {
-    color: foregroundMix(percent),
+    color: whiteMix(percent),
     gap,
     lineWidth: 1,
     size,
@@ -81,11 +81,12 @@ function crosses(
 
 /**
  * Numpad 1–9 select variants 1–9. Numpad 0 selects variant 10.
- * Variant 1 is the original wide line field.
+ * Variant 1 is the default grid-paper field: fine minor lines with a
+ * stronger line every fifth.
  */
 const CANVAS_BACKGROUND_VARIANTS: readonly CanvasBackgroundVariant[] = [
+  { label: "Grid", layers: [lines(24, 5), lines(120, 9)] },
   { label: "Field", layers: [lines(160, 8)] },
-  { label: "Graph", layers: [lines(48, 6)] },
   { label: "Drafting", layers: [lines(40, 4), lines(160, 9)] },
   { label: "Matrix", layers: [dots(22, 1, 10)] },
   { label: "Dust", layers: [dots(48, 1.4, 8)] },
@@ -114,8 +115,8 @@ export function canvasBackgroundVariantIdFromNumpad(
 }
 
 /**
- * Subtle monochrome field behind the pipeline canvas. Strokes follow the
- * theme foreground, and each pattern pans and zooms with the viewport.
+ * Subtle field behind the pipeline canvas. Strokes are white at low alpha on
+ * the dark frame, and each pattern pans and zooms with the viewport.
  */
 export const CanvasBackground = memo(function CanvasBackground({
   variantId,

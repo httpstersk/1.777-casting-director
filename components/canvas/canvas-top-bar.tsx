@@ -9,7 +9,6 @@ import {
 } from "@/components/canvas/use-pipeline-counts"
 import { resolveStepGroupStatus } from "@/components/canvas/nodes/step-group-node"
 import { Button } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { type CanvasStepId, canvasFocusRequestAtom } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
@@ -17,7 +16,7 @@ import { AddIcon, ResetIcon } from "@/lib/icons"
 import { DIRECTOR_VIDEO_COUNT } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
-/** Progress badge and busy/completed state for one top-bar step pill. */
+/** Progress badge and busy/completed state for one dock step pill. */
 interface TopBarStepStatus {
   /** Compact numeric badge (e.g. `"4/10"`), or `undefined` when nothing to show. */
   badge?: string
@@ -25,7 +24,7 @@ interface TopBarStepStatus {
   isCompleted: boolean
 }
 
-/** Resolves a top-bar step pill's badge and busy/completed state from the shared pipeline counts. */
+/** Resolves a dock step pill's badge and busy/completed state from the shared pipeline counts. */
 function resolveTopBarStepStatus(
   stepId: CanvasStepId,
   counts: PipelineCounts
@@ -124,7 +123,7 @@ function resolveActiveStepId(
 
 /** Props for {@link CanvasTopBar}. */
 export interface CanvasTopBarProps {
-  /** Active thread title shown in the left cluster. */
+  /** Active thread title shown in the top-left label. */
   activeThreadTitle: string
   /** Callback to create a new empty casting thread. */
   onCreateThread: () => void
@@ -135,11 +134,15 @@ export interface CanvasTopBarProps {
 }
 
 /**
- * Floating single-row studio HUD bar over the React Flow canvas.
- * Provides sidebar toggle, active thread title, 8 step navigation pills,
- * and quick thread actions. Each pill prefixes the step name with its number
- * and an em dash. The active step is a solid signal-red pill; unlocked steps
- * tint their number red and locked ones leave it muted.
+ * Floating studio chrome over the React Flow canvas, in two pieces:
+ *
+ * - A quiet wordmark + thread title drawn directly on the frame, top-left.
+ * - One dark pill dock at the bottom center: sidebar toggle, the 8 step
+ *   navigation pills (1–8 hotkeys), and the reset / new-thread actions.
+ *
+ * The active step is a filled pill; locked steps stay dimmed. A busy step
+ * carries the studio's only red marker, a small dot at its corner. Step
+ * titles hide below the `xl` breakpoint so the dock stays one row.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
   activeThreadTitle,
@@ -152,96 +155,97 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const activeStepId = resolveActiveStepId(counts, focusRequest?.stepId)
 
   return (
-    <header className="pointer-events-none absolute top-4 right-4 left-4 z-20 flex flex-wrap items-center justify-between gap-2">
-      {/* Left Cluster: Sidebar Trigger + Thread Title */}
-      <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-card p-1">
-        <SidebarTrigger />
-        <span className="max-w-[180px] truncate pr-3 pl-1 text-xs font-medium text-foreground sm:max-w-[240px]">
-          {activeThreadTitle}
+    <header className="pointer-events-none absolute inset-0 z-20">
+      {/* Top-left: wordmark + active thread title, directly on the frame */}
+      <div className="absolute top-4 left-4 flex max-w-[60vw] items-baseline gap-2 text-xs">
+        <span className="shrink-0 font-medium text-frame-foreground">
+          Casting Director
         </span>
+        <span className="truncate text-frame-muted">{activeThreadTitle}</span>
       </div>
 
-      {/* Center Cluster: 8 Step Navigation Pills (1-8 hotkeys) */}
-      <nav
-        aria-label="Canvas pipeline step groups"
-        className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-card p-1"
-      >
-        {STEP_GROUP_SPECS.map((spec) => {
-          const { badge, isBusy } = resolveTopBarStepStatus(spec.stepId, counts)
-          const { isDimmed, isUnlocked } = resolveStepGroupStatus(
-            spec.stepId,
-            counts
-          )
-          const isActive = activeStepId === spec.stepId
+      {/* Bottom center: the dock */}
+      <div className="absolute inset-x-0 bottom-4 flex justify-center px-4">
+        <div className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-hud p-1">
+          <SidebarTrigger
+            className="shrink-0"
+            size="icon"
+            title="Toggle thread history (⌘B)"
+            variant="hud-active"
+          />
 
-          return (
-            <Button
-              aria-current={isActive ? "step" : undefined}
-              className="px-2.5"
-              key={spec.stepId}
-              onClick={() => onFocusStep(spec.stepId)}
-              size="sm"
-              title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
-              variant={isActive ? "signal" : "ghost"}
-            >
-              <span>
-                <span
-                  className={cn(
-                    !isActive &&
-                      (isUnlocked && !isDimmed
-                        ? "text-signal"
-                        : "text-muted-foreground")
-                  )}
-                >
-                  {spec.code}—
-                </span>
-                {spec.title}
-              </span>
-              {badge && (
-                <span
-                  className={cn(
-                    "text-xs tabular-nums",
-                    isActive
-                      ? "text-signal-foreground/90"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {badge}
-                </span>
-              )}
-              {isBusy && (
-                <LiveDot
-                  className={isActive ? "bg-signal-foreground" : undefined}
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/12" />
+
+          <nav
+            aria-label="Canvas pipeline step groups"
+            className="flex items-center gap-0.5"
+          >
+            {STEP_GROUP_SPECS.map((spec) => {
+              const { badge, isBusy } = resolveTopBarStepStatus(
+                spec.stepId,
+                counts
+              )
+              const { isDimmed } = resolveStepGroupStatus(spec.stepId, counts)
+              const isActive = activeStepId === spec.stepId
+
+              return (
+                <Button
+                  aria-current={isActive ? "step" : undefined}
+                  className={cn("relative px-2.5", isDimmed && "opacity-45")}
+                  key={spec.stepId}
+                  onClick={() => onFocusStep(spec.stepId)}
                   size="sm"
-                />
-              )}
-            </Button>
-          )
-        })}
-      </nav>
+                  title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
+                  variant={isActive ? "hud-active" : "hud"}
+                >
+                  <span className={cn(!isActive && "opacity-60")}>
+                    {spec.code}
+                  </span>
+                  <span className={cn(isActive ? "inline" : "hidden xl:inline")}>
+                    {spec.title}
+                  </span>
+                  {badge && (
+                    <span className="text-xs tabular-nums opacity-70">
+                      {badge}
+                    </span>
+                  )}
+                  {isBusy && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1 right-1 size-1.5 rounded-full bg-signal motion-safe:animate-pulse"
+                      />
+                      <span className="sr-only">(running)</span>
+                    </>
+                  )}
+                </Button>
+              )
+            })}
+          </nav>
 
-      {/* Right Cluster: thread actions */}
-      <div className="pointer-events-auto flex items-center gap-1.5">
-        <Button
-          aria-label="Reset current thread"
-          className="hover:text-destructive"
-          onClick={onReset}
-          size="icon-lg"
-          title="Reset current thread"
-          variant="raised"
-        >
-          <ResetIcon aria-hidden="true" />
-        </Button>
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/12" />
 
-        <Button
-          aria-label="New thread"
-          className="hover:bg-signal hover:text-signal-foreground"
-          onClick={onCreateThread}
-          size="icon-lg"
-          title="New thread"
-        >
-          <AddIcon aria-hidden="true" />
-        </Button>
+          <Button
+            aria-label="Reset current thread"
+            className="hover:text-destructive"
+            onClick={onReset}
+            size="icon"
+            title="Reset current thread"
+            variant="hud"
+          >
+            <ResetIcon aria-hidden="true" />
+          </Button>
+
+          <Button
+            aria-label="New thread"
+            onClick={onCreateThread}
+            size="icon"
+            title="New thread"
+            variant="hud"
+          >
+            <AddIcon aria-hidden="true" />
+          </Button>
+        </div>
       </div>
     </header>
   )

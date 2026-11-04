@@ -137,7 +137,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
       </InputNode.Dropzone>
 
       {/* Skip Casting Switch + Notes/Explainer + Submit Button */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         {/* Skip-casting mode toggle */}
         <div className="flex h-9 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">

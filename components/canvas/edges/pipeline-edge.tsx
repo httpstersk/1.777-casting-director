@@ -65,9 +65,10 @@ function resolveEdgeStatus(
 
 /**
  * Custom smoothstep edge connecting pipeline steps and selected variants to
- * their character sheets. Three states, one hue family: locked connections are
- * faint and dashed, unlocked ones are a solid neutral line, and only an edge
- * feeding a running step turns signal red and flows toward its target.
+ * their character sheets. Edges cross the dark frame, so all three states are
+ * white at rising alpha: locked connections are faint and dashed, unlocked
+ * ones are a solid line, and an edge feeding a running step brightens and
+ * flows toward its target.
  */
 export const PipelineEdge = memo(function PipelineEdge({
   data,
@@ -102,7 +103,7 @@ export const PipelineEdge = memo(function PipelineEdge({
         id={id}
         path={edgePath}
         style={{
-          stroke: "var(--signal)",
+          stroke: "var(--edge-active)",
           strokeDasharray: "6 6",
           strokeLinecap: "round",
           strokeWidth: 2,

@@ -10,29 +10,32 @@ const selectZoomPercent = (state: { transform: [number, number, number] }) =>
   Math.round(state.transform[2] * 100)
 
 /**
- * Floating bottom-right zoom & viewport control pill on the React Flow canvas.
+ * Floating bottom-right zoom control: one dark pill with minus, the live zoom
+ * percentage (click to fit the whole pipeline), and plus.
  */
 export const CanvasZoomControls = memo(function CanvasZoomControls() {
   const { fitView, zoomIn, zoomOut } = useReactFlow()
   const zoomPercent = useStore(selectZoomPercent)
 
   return (
-    <div className="pointer-events-auto absolute right-4 bottom-4 z-20 flex items-center gap-1.5">
+    <div className="pointer-events-auto absolute right-4 bottom-4 z-20 flex items-center gap-0.5 rounded-full bg-hud p-1">
       <Button
         aria-label="Zoom out"
         onClick={() => void zoomOut({ duration: 200 })}
-        size="icon-lg"
+        size="icon-sm"
         title="Zoom out"
-        variant="raised"
+        variant="hud"
       >
         <ZoomOutIcon aria-hidden="true" />
       </Button>
 
       <Button
         aria-label="Fit entire pipeline in view"
+        className="min-w-11 px-2"
         onClick={() => void fitView({ duration: 450, padding: 0.08 })}
-        size="icon-lg"
+        size="sm"
         title="Fit entire pipeline (F)"
+        variant="hud"
       >
         <span className="text-xs tabular-nums">{zoomPercent}%</span>
       </Button>
@@ -40,9 +43,9 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
       <Button
         aria-label="Zoom in"
         onClick={() => void zoomIn({ duration: 200 })}
-        size="icon-lg"
+        size="icon-sm"
         title="Zoom in"
-        variant="raised"
+        variant="hud"
       >
         <ZoomInIcon aria-hidden="true" />
       </Button>

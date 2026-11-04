@@ -7,14 +7,20 @@
 
 /*
  * Design system rules
- * - Surfaces are separated by tone and space, never by borders, dividers or shadows.
- * - Red is the only accent. --signal marks what is active, unlocked or running
- *   (including the 01-08 step numbers); --destructive, the same red, marks errors and deletion.
- * - One type size: 12px Geist (text-xs) for every title, label, control and caption.
- *   Hierarchy is weight (500 for titles and controls, 400 for the rest) and tone
- *   (foreground, then muted-foreground). Nothing is uppercase, letter-spaced or
- *   bolder than 500. Geist Mono appears only for prompts.
+ * - One fixed palette: a near-black frame carries light warm-grey tiles.
+ *   Everything inside a tile is ink on grey; chrome that sits on the frame
+ *   (the dock, the zoom pill, corner labels) is light on dark. Surfaces are
+ *   separated by tone and space, never by borders, dividers or shadows.
+ * - Controls are solid ink pills and circles with hairline (Phosphor light)
+ *   icons. Only play/pause keep a solid fill.
+ * - Red exists only as a dot: --signal marks live, busy or running work;
+ *   --destructive marks errors and deletion. Nothing else is red.
+ * - One type size: 12px Geist (text-xs) for every title, label, control and
+ *   caption. Hierarchy is weight (500 for titles and controls, 400 for the
+ *   rest) and tone (foreground, then muted-foreground). Nothing is uppercase,
+ *   letter-spaced or bolder than 500.
  * - States step through the tonal ladder: card -> secondary -> accent.
+ * - A static noise texture (grain) lives in the frame and every tile surface.
  */
 
 @theme inline {
@@ -22,13 +28,16 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
-
   --color-signal: var(--signal);
-  --color-signal-hover: var(--signal-hover);
-  --color-signal-soft: var(--signal-soft);
   --color-signal-foreground: var(--signal-foreground);
   --color-scrim: var(--scrim);
   --color-media: var(--media);
+  --color-raised: var(--raised);
+  --color-frame-foreground: var(--frame-foreground);
+  --color-frame-muted: var(--frame-muted);
+  --color-hud: var(--hud);
+  --color-hud-active: var(--hud-active);
+  --color-hud-foreground: var(--hud-foreground);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
@@ -60,59 +69,70 @@
   --radius-2xl: calc(var(--radius) * 1.75);
   --radius-3xl: calc(var(--radius) * 2);
   --radius-4xl: calc(var(--radius) * 2.25);
-  --radius-field: 1rem;
-  --radius-tile: 1.375rem;
-  --radius-group: 1.75rem;
+  --radius-field: 0.75rem;
+  --radius-tile: 1rem;
+  --radius-group: 1.5rem;
 }
 
 :root {
-  color-scheme: light dark;
-  --background: light-dark(oklch(0.82 0 0), oklch(0.11 0 0));
-  --foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --card: light-dark(oklch(1 0 0), oklch(0.17 0 0));
-  --card-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --popover: light-dark(oklch(1 0 0), oklch(0.2 0 0));
-  --popover-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --primary: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --primary-hover: light-dark(oklch(0.27 0 0), oklch(0.86 0 0));
-  --primary-foreground: light-dark(oklch(1 0 0), oklch(0.11 0 0));
-  --secondary: light-dark(oklch(0.94 0 0), oklch(0.22 0 0));
-  --secondary-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --muted: light-dark(oklch(0.94 0 0), oklch(0.22 0 0));
-  --muted-foreground: light-dark(oklch(0.44 0 0), oklch(0.68 0 0));
-  --accent: light-dark(oklch(0.9 0 0), oklch(0.27 0 0));
-  --accent-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
+  color-scheme: dark;
 
-  /*
-   * Dark value is the red sampled from the reference art. The light value is
-   * the same hue deepened so white text and red step numbers on white cards
-   * still clear 4.5:1.
-   */
-  --signal: light-dark(#d10a0a, #fa0d0d);
-  --signal-hover: color-mix(in oklab, var(--signal) 88%, white);
-  --signal-soft: color-mix(in oklab, var(--signal) 14%, transparent);
+  /* Frame: the near-black field everything floats on. */
+  --background: oklch(0.155 0 0);
+  --frame-foreground: oklch(0.92 0 0);
+  --frame-muted: oklch(0.6 0 0);
+
+  /* Tiles: light warm-grey surfaces, ink text. */
+  --card: oklch(0.88 0.005 95);
+  --card-foreground: oklch(0.21 0 0);
+  --popover: oklch(0.88 0.005 95);
+  --popover-foreground: oklch(0.21 0 0);
+  --foreground: oklch(0.21 0 0);
+  --secondary: oklch(0.825 0.005 95);
+  --secondary-foreground: oklch(0.21 0 0);
+  --muted: oklch(0.825 0.005 95);
+  --muted-foreground: oklch(0.42 0.005 95);
+  --accent: oklch(0.77 0.005 95);
+  --accent-foreground: oklch(0.21 0 0);
+
+  /* Raised: the near-white chip for fields and overlay actions on grey. */
+  --raised: oklch(0.965 0.004 95);
+
+  /* Ink controls. */
+  --primary: oklch(0.21 0 0);
+  --primary-hover: oklch(0.32 0 0);
+  --primary-foreground: oklch(0.96 0 0);
+
+  /* HUD: the dark dock and zoom pill resting on the frame. */
+  --hud: oklch(0.21 0 0);
+  --hud-active: oklch(0.34 0 0);
+  --hud-foreground: oklch(0.95 0 0);
+
+  /* Red is a dot: live, busy, error, deletion. */
+  --signal: #e5484d;
   --signal-foreground: oklch(1 0 0);
-  --destructive: var(--signal);
+  --destructive: #d10a0a;
 
-  --ring: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --scrim: light-dark(oklch(0.15 0 0 / 55%), oklch(0 0 0 / 70%));
-  --media: oklch(0.1 0 0);
+  --ring: var(--foreground);
+  --scrim: oklch(0 0 0 / 70%);
+  --media: oklch(0.12 0 0);
 
-  --edge-idle: color-mix(in oklab, var(--foreground) 14%, transparent);
-  --edge-linked: color-mix(in oklab, var(--foreground) 38%, transparent);
+  /* Edges cross the dark frame, so they are white at low alpha. */
+  --edge-idle: oklch(1 0 0 / 12%);
+  --edge-linked: oklch(1 0 0 / 38%);
+  --edge-active: oklch(1 0 0 / 60%);
 
   --radius: 1rem;
 
-  --sidebar: light-dark(oklch(0.98 0 0), oklch(0.15 0 0));
-  --sidebar-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --sidebar-primary: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-  --sidebar-primary-foreground: light-dark(oklch(1 0 0), oklch(0.11 0 0));
-  --sidebar-accent: light-dark(oklch(0.93 0 0), oklch(0.22 0 0));
-  --sidebar-accent-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
-}
+  /* Static film grain layered into the frame and every tile surface. */
+  --noise-texture: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E");
 
-.light {
-  color-scheme: light;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
 }
 
 .dark {
@@ -122,6 +142,7 @@
 @layer base {
   body {
     @apply bg-background text-foreground;
+    background-image: var(--noise-texture);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
@@ -145,7 +166,7 @@
     @apply font-sans;
   }
   ::selection {
-    background: color-mix(in oklab, var(--signal) 30%, transparent);
+    background: color-mix(in oklab, var(--foreground) 22%, transparent);
   }
   /* The studio is a full-viewport canvas; stop trackpad pans from triggering browser back/forward swipes. */
   html,
@@ -158,7 +179,7 @@
  * Shared type, focus and selection treatments
  * -------------------------------------------------------------------------- */
 
-/* Keyboard focus halo, offset from the control so it never reads as a border. */
+/* Keyboard focus halo on grey tiles: an ink outline offset from the control. */
 @utility focus-ring {
   outline: none;
   &:focus-visible {
@@ -167,9 +188,18 @@
   }
 }
 
+/* Keyboard focus halo on the dark frame (dock, zoom pill): white instead of ink. */
+@utility focus-ring-hud {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid oklch(1 0 0 / 70%);
+    outline-offset: 2px;
+  }
+}
+
 /* Selected-state halo. Same language as focus-ring, but always on. */
 @utility halo-selected {
-  outline: 2px solid var(--signal);
+  outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
 
@@ -183,6 +213,17 @@
   @supports (corner-shape: squircle) {
     corner-shape: squircle;
   }
+  background-image: var(--noise-texture);
+}
+
+/* Grey surfaces keep light chrome (scrollbars, form controls) on the dark page. */
+.studio-group-surface,
+.studio-group-locked,
+.studio-tile,
+[data-slot="sidebar-inner"],
+[data-slot="sheet-content"],
+[data-slot="tooltip-content"] {
+  color-scheme: light;
 }
 
 .studio-group-surface,
@@ -191,22 +232,22 @@
 }
 
 .studio-group-surface {
-  background: var(--card);
+  background-color: var(--card);
 }
 
 .studio-group-locked {
-  background: color-mix(in oklab, var(--card) 45%, var(--background));
+  background-color: color-mix(in oklab, var(--card) 40%, var(--background));
 }
 
 .studio-tile {
   @apply rounded-tile;
-  background: var(--secondary);
+  background-color: var(--secondary);
 }
 
 .dot-matrix-grid {
   background-image: radial-gradient(
     circle,
-    color-mix(in oklab, var(--foreground) 14%, transparent) 1px,
+    color-mix(in oklab, var(--foreground) 12%, transparent) 1px,
     transparent 1px
   );
   background-size: 14px 14px;
@@ -249,9 +290,9 @@
   background: linear-gradient(
     105deg,
     transparent 20%,
-    color-mix(in oklch, var(--foreground) 7%, transparent) 46%,
-    color-mix(in oklch, var(--signal) 13%, transparent) 52%,
-    color-mix(in oklch, var(--foreground) 7%, transparent) 58%,
+    color-mix(in oklch, var(--foreground) 6%, transparent) 44%,
+    color-mix(in oklch, white 30%, transparent) 52%,
+    color-mix(in oklch, var(--foreground) 6%, transparent) 60%,
     transparent 80%
   );
   animation: canvas-shimmer-sweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
@@ -323,7 +364,7 @@ progress.loading-spinner:indeterminate {
   --_to: calc(90deg + var(--arc-end, 158deg));
   --size: 14px;
   --thickness: 2px;
-  --spinner-color: var(--signal);
+  --spinner-color: var(--foreground);
   --track-color: color-mix(in oklch, var(--foreground) 14%, transparent);
   --spinner-duration: 1.4s;
   --_used-spinner-duration: var(--spinner-duration);

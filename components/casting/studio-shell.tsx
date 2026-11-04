@@ -32,7 +32,7 @@ const SIDEBAR_STYLE: CSSProperties = {
 export function StudioShellRoot({ children, sidebar }: StudioShellRootProps) {
   return (
     <SidebarProvider
-      className="bg-background text-foreground selection:bg-foreground selection:text-background"
+      className="bg-background text-frame-foreground"
       defaultOpen={false}
       style={SIDEBAR_STYLE}
     >

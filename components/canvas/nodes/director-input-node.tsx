@@ -103,7 +103,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
         </div>
 
         {frames.length === 0 ? (
-          <p className="flex h-[110px] items-center justify-center rounded-field bg-secondary px-6 text-center text-xs leading-snug text-muted-foreground">
+          <p className="flex h-[110px] items-center justify-center rounded-field bg-secondary px-4 text-center text-xs leading-snug text-muted-foreground">
             Use the + on any still in 07 · Selects to add it here as a
             reference.
           </p>

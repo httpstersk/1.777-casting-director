@@ -135,10 +135,10 @@ export function resolveStepGroupStatus(
 
 /**
  * Container node framing one of the 8 pipeline steps on the React Flow canvas.
- * A medium-weight title, prefixed by its step number and an em dash, with a
- * muted status beside it, sits on a tonal surface (never a border). The number
- * turns signal red once the step is unlocked. Locked steps dim their title
- * instead of fading the group.
+ * A medium-weight ink title, prefixed by its muted step number and an em dash,
+ * with a muted status beside it, sits on a tonal surface (never a border).
+ * A busy step shows the red live dot; locked steps dim their title instead of
+ * fading the group.
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { code, stepId, title } = data as StepGroupNodeData
@@ -171,7 +171,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         <Handle
           isConnectable={false}
           position={Position.Left}
-          style={{ top: 22 }}
+          style={{ top: 20 }}
           type="target"
         />
       )}
@@ -179,12 +179,12 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         <Handle
           isConnectable={false}
           position={Position.Right}
-          style={{ top: 22 }}
+          style={{ top: 20 }}
           type="source"
         />
       )}
 
-      <div className="flex h-11 items-center justify-between gap-4 px-6">
+      <div className="flex h-10 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-baseline gap-2.5">
           <h2
             className={cn(
@@ -192,9 +192,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
               isActiveSurface ? "text-foreground" : "text-muted-foreground"
             )}
           >
-            <span className={cn(isActiveSurface && "text-signal")}>
-              {code}—
-            </span>
+            <span className="text-muted-foreground">{code}—</span>
             {title}
           </h2>
 
@@ -222,20 +220,20 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
               <Button
                 aria-label="Play all bursts"
                 onClick={playAllBursts}
-                size="sm"
+                size="icon-sm"
+                title="Play all bursts"
                 variant="secondary"
               >
                 <PlayIcon aria-hidden="true" weight="fill" />
-                <span>Play</span>
               </Button>
               <Button
                 aria-label="Pause all bursts"
                 onClick={pauseAllBursts}
-                size="sm"
+                size="icon-sm"
+                title="Pause all bursts"
                 variant="secondary"
               >
                 <PauseIcon aria-hidden="true" weight="fill" />
-                <span>Pause</span>
               </Button>
             </div>
           )}

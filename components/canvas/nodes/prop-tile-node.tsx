@@ -134,7 +134,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         </TileNode.Actions>
       </TileNode.Media>
 
-      <div className="nodrag nopan flex flex-1 flex-col justify-center gap-2 px-3.5 py-2.5">
+      <div className="nodrag nopan flex flex-1 flex-col justify-center gap-2 px-3 py-2">
         <label className="sr-only" htmlFor={labelInputId}>
           Prop name
         </label>
@@ -202,7 +202,7 @@ export const PropAddNode = memo(function PropAddNode() {
       />
       <button
         className={cn(
-          "nodrag nopan studio-tile flex h-full w-full items-center justify-center gap-3.5 p-5 text-center transition-colors hover:bg-accent focus-ring disabled:cursor-not-allowed disabled:opacity-40",
+          "nodrag nopan studio-tile flex h-full w-full items-center justify-center gap-2.5 p-4 text-center transition-colors hover:bg-accent focus-ring disabled:cursor-not-allowed disabled:opacity-40",
           isEmpty ? "flex-col" : "flex-row text-left",
           isDragActive && "bg-accent"
         )}
@@ -219,7 +219,7 @@ export const PropAddNode = memo(function PropAddNode() {
         <span
           className={cn(
             "flex shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground",
-            isEmpty ? "size-14" : "size-10"
+            isEmpty ? "size-12" : "size-9"
           )}
         >
           <AddIcon

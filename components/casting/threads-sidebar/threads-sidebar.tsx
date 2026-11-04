@@ -82,8 +82,8 @@ function ThreadsSidebarRoot({
   }
 
   return (
-    <Sidebar aria-label="Generation history threads" collapsible="offcanvas">
-      <SidebarHeader className="gap-3 p-4 pb-2">
+    <Sidebar aria-label="Generation history threads" collapsible="offcanvas" variant="floating">
+      <SidebarHeader className="gap-2.5 p-3 pb-1.5">
         <div className="flex items-center justify-between gap-3 pl-2">
           <h2 className="flex items-baseline gap-2 text-xs font-medium text-foreground">
             Threads
@@ -125,7 +125,7 @@ function ThreadsSidebarRoot({
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="gap-0 px-3 pb-4">
+      <SidebarContent className="gap-0 px-2 pb-3">
         {!isHydrated ? (
           <ul className="mt-2 flex flex-col gap-0.5">
             {SKELETON_TITLE_WIDTHS.map((width) => (
@@ -139,7 +139,7 @@ function ThreadsSidebarRoot({
         ) : (
           groups.map((group) => (
             <section aria-label={group.label} key={group.label}>
-              <h3 className="px-3 pt-4 pb-1.5 text-xs text-muted-foreground">
+              <h3 className="px-2.5 pt-3 pb-1 text-xs text-muted-foreground">
                 {group.label}
               </h3>
               <ul className="flex flex-col gap-0.5">

@@ -42,8 +42,8 @@ function resolveSheetTileStatus(
  */
 export const SheetsEmptyNode = memo(function SheetsEmptyNode() {
   return (
-    <div className="studio-tile flex h-full w-full flex-col items-center justify-center gap-3.5 p-6 text-center select-none">
-      <div className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+    <div className="studio-tile flex h-full w-full flex-col items-center justify-center gap-2.5 p-4 text-center select-none">
+      <div className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
         <CastIcon aria-hidden="true" className="size-5" />
       </div>
       <div className="max-w-[240px] space-y-0.5">

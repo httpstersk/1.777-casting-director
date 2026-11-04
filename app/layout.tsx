@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
 import { STUDIO_MAIN_CONTENT_ID } from "@/components/casting/studio-shell"
+import { IconProvider } from "@/components/icon-provider"
 import { QueryProvider } from "@/components/query-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -23,7 +24,9 @@ export const metadata: Metadata = {
 }
 
 /**
- * Root HTML layout with the dark-first studio theme. Geist carries text; Geist Mono carries labels and counters.
+ * Root HTML layout with the fixed dark studio theme: a near-black frame carrying
+ * light grey tiles. Geist carries text; Geist Mono carries prompts. Phosphor
+ * icons default to the hairline "light" weight everywhere.
  */
 export default function RootLayout({
   children,
@@ -48,9 +51,11 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <ThemeProvider defaultTheme="dark">
+        <ThemeProvider defaultTheme="dark" forcedTheme="dark">
           <QueryProvider>
-            <TooltipProvider>{children}</TooltipProvider>
+            <TooltipProvider>
+              <IconProvider>{children}</IconProvider>
+            </TooltipProvider>
           </QueryProvider>
         </ThemeProvider>
       </body>

@@ -163,7 +163,7 @@ export const DirectorBriefField = memo(function DirectorBriefField({
           </Button>
         </div>
       ) : canSuggest ? (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-field bg-secondary px-6 text-center">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-field bg-secondary px-4 text-center">
           <p className="text-xs leading-snug text-muted-foreground">
             Get {DIRECTOR_STORY_IDEA_COUNT} story ideas from your bursts.
           </p>
@@ -178,7 +178,7 @@ export const DirectorBriefField = memo(function DirectorBriefField({
           </Button>
         </div>
       ) : (
-        <p className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-secondary px-6 text-center text-xs leading-snug text-muted-foreground">
+        <p className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-secondary px-4 text-center text-xs leading-snug text-muted-foreground">
           Story ideas appear here once 06 · Bursts finish.
         </p>
       )}

@@ -118,7 +118,9 @@ function StudioCanvasInner() {
     }
   })
 
-  const colorMode: ColorMode = resolvedTheme === "dark" ? "dark" : "light"
+  // The studio forces the dark theme, so "dark" is also the right SSR default;
+  // treating only an explicit "light" as light avoids a hydration class mismatch.
+  const colorMode: ColorMode = resolvedTheme === "light" ? "light" : "dark"
 
   return (
     <div className="relative h-full w-full flex-1 overflow-hidden">

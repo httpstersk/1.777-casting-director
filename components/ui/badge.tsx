@@ -10,9 +10,8 @@ const badgeVariants = cva(
     variants: {
       variant: {
         solid: "h-6 rounded-full bg-primary px-2.5 text-primary-foreground",
-        flat: "h-6 rounded-full bg-card px-2.5 text-foreground",
+        flat: "h-6 rounded-full bg-raised px-2.5 text-foreground",
         quiet: "h-6 rounded-full bg-secondary px-2.5 text-muted-foreground",
-        signal: "h-6 rounded-full bg-signal px-2.5 text-signal-foreground",
         plain: "text-muted-foreground",
       },
     },
