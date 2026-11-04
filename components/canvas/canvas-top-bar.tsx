@@ -1,8 +1,13 @@
 "use client"
 
-import { ArrowsCounterClockwise, Plus } from "@phosphor-icons/react"
+import {
+  ArrowRightIcon,
+  ArrowsCounterClockwise,
+  Plus,
+} from "@phosphor-icons/react"
 import { useAtomValue } from "jotai"
-import { memo } from "react"
+import { selectAtom } from "jotai/utils"
+import { Fragment, memo } from "react"
 
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
@@ -12,12 +17,18 @@ import {
   castingRunAtom,
   characterSheetsStateMapAtom,
   directCastModeAtom,
+  propSheetsAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
 } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
 import { cn } from "@/lib/utils"
+
+const includedPropCountAtom = selectAtom(
+  propSheetsAtom,
+  (sheets) => sheets.filter((sheet) => sheet.isIncluded).length
+)
 
 /** Props for {@link CanvasTopBar}. */
 export interface CanvasTopBarProps {
@@ -33,7 +44,7 @@ export interface CanvasTopBarProps {
 
 /**
  * Floating single-row studio HUD bar over the React Flow canvas.
- * Provides sidebar toggle, active thread title, 5 step navigation pills,
+ * Provides sidebar toggle, active thread title, 6 step navigation pills,
  * and quick thread actions.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
@@ -48,6 +59,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
+  const includedPropCount = useAtomValue(includedPropCountAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
 
@@ -123,6 +135,13 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         isCompleted: Boolean(sceneStillImage && selectedCount > 0),
       }
     }
+    if (stepId === "props") {
+      return {
+        badge: includedPropCount > 0 ? `${includedPropCount}` : undefined,
+        isBusy: false,
+        isCompleted: includedPropCount > 0,
+      }
+    }
     const isBusy =
       burstRun?.status === "waiting" ||
       burstRun?.status === "directing" ||
@@ -145,56 +164,63 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         </span>
       </div>
 
-      {/* Center Cluster: 5 Step Navigation Pills (1-5 hotkeys) */}
+      {/* Center Cluster: 6 Step Navigation Pills (1-6 hotkeys) */}
       <nav
         aria-label="Canvas pipeline step groups"
         className="studio-flat-bar pointer-events-auto flex items-center gap-1 rounded-full p-1"
       >
-        {STEP_GROUP_SPECS.map((spec) => {
+        {STEP_GROUP_SPECS.map((spec, index) => {
           const { badge, isBusy, isCompleted } = getStepStatus(spec.stepId)
           const isActive = activeStepId === spec.stepId
 
           return (
-            <button
-              className={cn(
-                "flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
-                isActive
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-              )}
-              key={spec.stepId}
-              onClick={() => onFocusStep(spec.stepId)}
-              title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
-              type="button"
-            >
-              {isBusy ? (
-                <span
-                  aria-label={`${spec.title} in progress`}
-                  className="size-2 animate-pulse rounded-full bg-signal"
+            <Fragment key={spec.stepId}>
+              {index > 0 && (
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="size-3 shrink-0 text-muted-foreground/60"
                 />
-              ) : (
-                isCompleted && (
+              )}
+              <button
+                className={cn(
+                  "flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
+                  isActive
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                )}
+                onClick={() => onFocusStep(spec.stepId)}
+                title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
+                type="button"
+              >
+                {isBusy ? (
                   <span
-                    aria-hidden="true"
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      isActive ? "bg-background" : "bg-foreground"
-                    )}
+                    aria-label={`${spec.title} in progress`}
+                    className="size-2 animate-pulse rounded-full bg-signal"
                   />
-                )
-              )}
-              <span>{spec.title}</span>
-              {badge && (
-                <span
-                  className={cn(
-                    "font-dot text-[11px] tracking-wider tabular-nums",
-                    isActive ? "text-background/75" : "text-muted-foreground"
-                  )}
-                >
-                  {badge}
-                </span>
-              )}
-            </button>
+                ) : (
+                  isCompleted && (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        isActive ? "bg-background" : "bg-foreground"
+                      )}
+                    />
+                  )
+                )}
+                <span>{spec.title}</span>
+                {badge && (
+                  <span
+                    className={cn(
+                      "font-dot text-[11px] tracking-wider tabular-nums",
+                      isActive ? "text-background/75" : "text-muted-foreground"
+                    )}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </button>
+            </Fragment>
           )
         })}
       </nav>

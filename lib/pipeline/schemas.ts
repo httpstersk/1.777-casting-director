@@ -1,6 +1,10 @@
 import { z } from "zod"
 
-import { BURST_VIDEO_COUNT, FACE_VARIANT_COUNT } from "./constants"
+import {
+  BURST_VIDEO_COUNT,
+  FACE_VARIANT_COUNT,
+  MAX_PROP_SHEETS,
+} from "./constants"
 
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
 export const burstVideoItemSchema = z.object({
@@ -17,7 +21,7 @@ export const burstVideoItemSchema = z.object({
     .string()
     .min(20)
     .describe(
-      "Complete 5-second Seedance 2.5 prompt with @Image 1+ references, 4 stage intervals, and Audio block."
+      "Complete 5-second Seedance 2.5 prompt with @Image 1+ references (scene, character sheets, and any prop sheets), 4 stage intervals, and Audio block."
     ),
   title: z
     .string()
@@ -150,6 +154,20 @@ export const burstCharacterSheetRefSchema = z.object({
   variantNumber: z.number().int().min(1).max(FACE_VARIANT_COUNT),
 })
 
+/** Schema for a single prop sheet reference passed to `POST /api/burst-videos`. */
+export const burstPropSheetRefSchema = z.object({
+  imageUrl: z.string().min(1),
+  label: z.string().trim().min(1).max(80),
+})
+
+const propSheetsFieldSchema = z
+  .array(burstPropSheetRefSchema)
+  .max(MAX_PROP_SHEETS)
+  .optional()
+  .describe(
+    "Optional user-uploaded prop sheets, appended after the character sheets."
+  )
+
 /** Schema for `POST /api/burst-videos` request body. */
 export const burstVideosRequestSchema = z.object({
   characterSheets: z
@@ -157,6 +175,7 @@ export const burstVideosRequestSchema = z.object({
     .min(1)
     .max(FACE_VARIANT_COUNT)
     .describe("Generated 16:9 Three-Panel Body Composite character sheets."),
+  propSheets: propSheetsFieldSchema,
   sceneBrief: z
     .string()
     .max(1000)
@@ -225,6 +244,20 @@ export const deleteMediaRequestSchema = z.object({
     .describe("Public /generated/... media paths to remove from disk."),
 })
 
+/** Schema for `PATCH /api/media` request body (thread media folder rename). */
+export const renameThreadMediaRequestSchema = z.object({
+  fromThreadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .describe("Existing thread identifier whose media folder is renamed."),
+  toThreadId: z
+    .string()
+    .min(1)
+    .max(120)
+    .describe("New thread identifier (e.g. YYYY-MM-DD-HHmmss)."),
+})
+
 /** Schema for regenerating a single face variant portrait from its stored specification. */
 export const regenerateVariantRequestSchema = z.object({
   selfieDataUri: z
@@ -252,6 +285,7 @@ export const regenerateBurstVideoRequestSchema = z.object({
     .min(1)
     .max(FACE_VARIANT_COUNT)
     .describe("Generated 16:9 Three-Panel Body Composite character sheets."),
+  propSheets: propSheetsFieldSchema,
   sceneStillDataUri: z
     .string()
     .min(5)

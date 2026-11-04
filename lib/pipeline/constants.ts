@@ -133,6 +133,12 @@ export const FACE_VARIANT_MODEL_ID = "fal-ai/nano-banana-pro/edit" as const
 /** Resolution tier passed to Nano Banana Pro. */
 export const FACE_VARIANT_RESOLUTION = "2K" as const
 
+/** Maximum number of prop sheets a thread can hold in the `Props` canvas group. */
+export const MAX_PROP_SHEETS = 6
+
+/** Maximum reference images accepted by the Seedance 2.0 fallback endpoint. */
+export const SEEDANCE_2_0_MAX_REFERENCE_IMAGES = 9
+
 /** Maximum byte size permitted when downloading a generated video asset (150 MiB). */
 export const MAX_VIDEO_DOWNLOAD_BYTES = 150 * 1024 * 1024
 

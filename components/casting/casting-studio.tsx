@@ -18,13 +18,14 @@ import { StudioShellRoot } from "./studio-shell"
 import { StudioThreadsSidebar } from "./studio-threads-sidebar"
 
 /**
- * Main interactive studio workspace orchestrating all 5 step groups of the
+ * Main interactive studio workspace orchestrating all 6 step groups of the
  * Face Variation Casting Director and Burst Shooting Director pipeline on a
  * full-bleed React Flow canvas, with IndexedDB multi-thread history in the sidebar.
  */
 export function CastingStudioRoot() {
   const {
     activeThreadId,
+    addPropSheets,
     confirmCastAndProceedToScene,
     createNewThread,
     deleteThread,
@@ -33,7 +34,10 @@ export function CastingStudioRoot() {
     handleSelfieUpload,
     isThreadsHydrated,
     openLightbox,
+    removePropSheet,
+    renamePropSheet,
     renameThread,
+    replacePropSheet,
     resetWorkflow,
     retryBurstVideo,
     retryCastingVariant,
@@ -43,6 +47,7 @@ export function CastingStudioRoot() {
     runDirectCast,
     selectThread,
     threads,
+    togglePropSheetIncluded,
     toggleVariantSelection,
   } = useCastingWorkflow()
 
@@ -74,6 +79,7 @@ export function CastingStudioRoot() {
 
   const actionsContextValue = useMemo<CanvasActionsContextValue>(
     () => ({
+      addPropSheets,
       confirmCastAndProceedToScene,
       focusStep,
       handleSceneStillUpload,
@@ -81,15 +87,20 @@ export function CastingStudioRoot() {
       openLightbox,
       pauseAllBursts,
       playAllBursts,
+      removePropSheet,
+      renamePropSheet,
+      replacePropSheet,
       retryBurstVideo,
       retryCastingVariant,
       retryCharacterSheet,
       runBurstShooting,
       runCastingDirector,
       runDirectCast,
+      togglePropSheetIncluded,
       toggleVariantSelection,
     }),
     [
+      addPropSheets,
       confirmCastAndProceedToScene,
       focusStep,
       handleSceneStillUpload,
@@ -97,12 +108,16 @@ export function CastingStudioRoot() {
       openLightbox,
       pauseAllBursts,
       playAllBursts,
+      removePropSheet,
+      renamePropSheet,
+      replacePropSheet,
       retryBurstVideo,
       retryCastingVariant,
       retryCharacterSheet,
       runBurstShooting,
       runCastingDirector,
       runDirectCast,
+      togglePropSheetIncluded,
       toggleVariantSelection,
     ]
   )

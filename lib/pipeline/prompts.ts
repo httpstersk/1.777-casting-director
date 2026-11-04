@@ -4,6 +4,8 @@ import { SkillName } from "./constants"
 export interface BuildBurstShootingSystemPromptOptions {
   /** Ordered list of selected character labels corresponding to `@Image 2..N`. */
   characterLabels: readonly string[]
+  /** Ordered list of included prop labels, referenced after the character sheets. */
+  propLabels?: readonly string[]
   /** Optional scene description or dramatic action brief from the user. */
   sceneBrief?: string
   /** Dynamic skill discovery instructions from `bash-tool`. */
@@ -37,7 +39,13 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
 export function buildBurstShootingSystemPrompt(
   options: BuildBurstShootingSystemPromptOptions
 ): string {
-  const { characterLabels, sceneBrief, skillInstructions } = options
+  const {
+    characterLabels,
+    propLabels = [],
+    sceneBrief,
+    skillInstructions,
+  } = options
+  const firstPropImageIndex = characterLabels.length + 2
 
   const imageMappingLines = [
     "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere).",
@@ -45,7 +53,16 @@ export function buildBurstShootingSystemPrompt(
       (label, index) =>
         `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}".`
     ),
+    ...propLabels.map(
+      (label, index) =>
+        `- \`@Image ${firstPropImageIndex + index}\` -> Prop Sheet for "${label}".`
+    ),
   ].join("\n")
+
+  const propsRule =
+    propLabels.length > 0
+      ? `\n   - Prop sheets (\`@Image ${firstPropImageIndex}\`${propLabels.length > 1 ? `..@Image ${firstPropImageIndex + propLabels.length - 1}` : ""}) are optional set dressing and hand props: feature each prop only in bursts where it fits the action naturally, reference it by its \`@Image\` tag when it appears, and keep its exact design, materials, color, and real-world scale from the sheet. Never treat a prop sheet as a character or as the environment.`
+      : ""
 
   const briefSection = sceneBrief?.trim()
     ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into all 6 bursts.`
@@ -60,7 +77,7 @@ ${imageMappingLines}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
-   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.
+   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.${propsRule}
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
    - \`bursts\`: All 6 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`, \`D\`, \`E\`, \`F\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.

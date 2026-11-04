@@ -5,6 +5,7 @@ import type {
   CastingRun,
   CharacterSheetResult,
   FaceVariantResultItem,
+  PropSheet,
 } from "@/lib/pipeline/types"
 
 const DB_NAME = "1777-casting-director-db"
@@ -28,6 +29,8 @@ export interface CastingThread {
   createdAt: number
   /** Unique thread UUID. */
   id: string
+  /** Prop sheets uploaded into the `05 · Props` group. */
+  propSheets: PropSheet[]
   /** Schema version (`2` for canvas-based normalized run records). */
   schemaVersion: 2
   /** Optional user-provided scene brief for Step 4. */
@@ -77,6 +80,7 @@ interface LegacyOrV2ThreadRecord {
   characterSheets?: Record<number, CharacterSheetResult>
   createdAt?: number
   id: string
+  propSheets?: PropSheet[]
   sceneBrief?: string
   sceneStillFileName?: string | null
   sceneStillImage?: string | null
@@ -293,6 +297,7 @@ export function migrateThreadRecord(
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     createdAt: raw.createdAt ?? now,
     id: raw.id,
+    propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
     sceneStillFileName: raw.sceneStillFileName ?? null,
     sceneStillImage: raw.sceneStillImage ?? null,
@@ -318,6 +323,11 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
   }
   if (thread.sceneStillImage?.startsWith("/generated/")) {
     urls.push(thread.sceneStillImage)
+  }
+  for (const prop of thread.propSheets) {
+    if (prop.imageUrl.startsWith("/generated/")) {
+      urls.push(prop.imageUrl)
+    }
   }
 
   if (thread.castingRun) {
@@ -378,6 +388,92 @@ export function createReadableThreadId(
   return base
 }
 
+const READABLE_THREAD_ID_PATTERN = /^\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?$/
+
+/**
+ * Returns true if the ID follows the `YYYY-MM-DD-HHmmss` (optionally `-N`) format.
+ */
+export function isReadableThreadId(id: string): boolean {
+  return READABLE_THREAD_ID_PATTERN.test(id)
+}
+
+/**
+ * Builds a `YYYY-MM-DD-HHmmss` thread ID from `createdAt` that does not collide
+ * with any ID in `takenIds`, appending `-1`, `-2`, ... when needed.
+ */
+export function createUniqueReadableThreadId(
+  createdAt: number,
+  takenIds: ReadonlySet<string>
+): string {
+  const date = new Date(createdAt)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const base = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+
+  if (!takenIds.has(base)) return base
+
+  let sequence = 1
+  while (takenIds.has(`${base}-${sequence}`)) sequence += 1
+  return `${base}-${sequence}`
+}
+
+/**
+ * Returns a copy of the thread with `id` set to `newId` and every
+ * `/generated/<oldId>/...` media URL rewritten to `/generated/<newId>/...`.
+ */
+export function rebaseThreadMediaUrls(
+  thread: CastingThread,
+  oldId: string,
+  newId: string
+): CastingThread {
+  const oldPrefix = `/generated/${oldId}/`
+  const newPrefix = `/generated/${newId}/`
+
+  function rebase<T extends string | null | undefined>(url: T): T {
+    if (typeof url !== "string" || !url.startsWith(oldPrefix)) return url
+    return `${newPrefix}${url.slice(oldPrefix.length)}` as T
+  }
+
+  const characterSheets: Record<number, CharacterSheetResult> = {}
+  for (const [key, sheet] of Object.entries(thread.characterSheets)) {
+    characterSheets[Number(key)] = {
+      ...sheet,
+      sheetImageUrl: rebase(sheet.sheetImageUrl),
+    }
+  }
+
+  return {
+    ...thread,
+    burstRun: thread.burstRun
+      ? {
+          ...thread.burstRun,
+          bursts: thread.burstRun.bursts.map((burst) => ({
+            ...burst,
+            videoUrl: rebase(burst.videoUrl),
+          })),
+        }
+      : null,
+    castingRun: thread.castingRun
+      ? {
+          ...thread.castingRun,
+          variants: thread.castingRun.variants.map((variant) => ({
+            ...variant,
+            imageUrl: rebase(variant.imageUrl),
+          })),
+        }
+      : null,
+    characterSheets,
+    id: newId,
+    propSheets: thread.propSheets.map((prop) => ({
+      ...prop,
+      imageUrl: rebase(prop.imageUrl),
+    })),
+    sceneStillImage: rebase(thread.sceneStillImage),
+    selfieImage: rebase(thread.selfieImage),
+  }
+}
+
 /**
  * Creates a fresh default `CastingThread` instance.
  */
@@ -391,6 +487,7 @@ export function createEmptyThread(id?: string): CastingThread {
     characterSheets: {},
     createdAt: now,
     id: threadId,
+    propSheets: [],
     sceneBrief: "",
     sceneStillFileName: null,
     sceneStillImage: null,
@@ -479,6 +576,7 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.castingRun &&
     !thread.sceneStillImage &&
     !thread.sceneBrief.trim() &&
+    thread.propSheets.length === 0 &&
     !thread.burstRun &&
     Object.keys(thread.characterSheets).length === 0
   )

@@ -1,4 +1,12 @@
-import { mkdir, readFile, rmdir, unlink, writeFile } from "node:fs/promises"
+import {
+  mkdir,
+  readFile,
+  rename,
+  rmdir,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises"
 import path from "node:path"
 
 const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
@@ -82,6 +90,64 @@ function resolveSafeGeneratedFilePath(publicUrl: string): string {
   }
 
   return resolvedPath
+}
+
+function sanitizeThreadId(threadId: string): string {
+  return threadId.replace(/[^a-zA-Z0-9-_]+/g, "-").replace(/^-+|-+$/g, "")
+}
+
+function resolveSafeThreadDirectory(threadId: string): string {
+  const safeThreadId = sanitizeThreadId(threadId)
+  if (!safeThreadId) {
+    throw new Error(`Invalid thread identifier: ${threadId}`)
+  }
+
+  const resolvedPath = path.resolve(PUBLIC_GENERATED_ROOT, safeThreadId)
+  const relativeFromRoot = path.relative(PUBLIC_GENERATED_ROOT, resolvedPath)
+  if (
+    !relativeFromRoot ||
+    relativeFromRoot.startsWith("..") ||
+    path.isAbsolute(relativeFromRoot)
+  ) {
+    throw new Error("Invalid generated media path traversal attempt.")
+  }
+
+  return resolvedPath
+}
+
+async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await stat(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Renames a thread's media folder `public/generated/<fromThreadId>/` to
+ * `public/generated/<toThreadId>/`. No-op when the source folder does not exist.
+ *
+ * @throws When the target folder already exists.
+ * @returns True if a folder was renamed on disk.
+ */
+export async function renameThreadMediaFolder(
+  fromThreadId: string,
+  toThreadId: string
+): Promise<boolean> {
+  const fromPath = resolveSafeThreadDirectory(fromThreadId)
+  const toPath = resolveSafeThreadDirectory(toThreadId)
+
+  if (fromPath === toPath) return false
+  if (!(await pathExists(fromPath))) return false
+  if (await pathExists(toPath)) {
+    throw new Error(
+      `Target media folder already exists for thread ${toThreadId}.`
+    )
+  }
+
+  await rename(fromPath, toPath)
+  return true
 }
 
 function inferExtensionFromMimeType(mimeType: string): GeneratedMediaExtension {
@@ -195,9 +261,7 @@ export async function persistGeneratedMedia(
   const filename = `${safePrefix}-${uniqueSuffix}.${extension}`
 
   const subfolder = resolveCategorySubdirectory(category)
-  const safeThreadId = threadId
-    ? threadId.replace(/[^a-zA-Z0-9-_]+/g, "-").replace(/^-+|-+$/g, "")
-    : null
+  const safeThreadId = threadId ? sanitizeThreadId(threadId) : null
 
   const directoryPath = safeThreadId
     ? path.join(PUBLIC_GENERATED_ROOT, safeThreadId, subfolder)

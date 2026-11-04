@@ -8,6 +8,8 @@ import type { BurstId, FaceVariantResultItem } from "@/lib/pipeline/types"
 
 /** Stable callbacks exposed to custom React Flow nodes via context. */
 export interface CanvasActionsContextValue {
+  /** Adds one Step 05 prop node per uploaded image file (up to the prop cap). */
+  addPropSheets: (files: readonly File[]) => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
   /** Smoothly pans & zooms the canvas viewport to a step group. */
@@ -22,18 +24,26 @@ export interface CanvasActionsContextValue {
   pauseAllBursts: () => void
   /** Synchronizes and plays all 6 burst monitor `<video>` elements from `0:00`. */
   playAllBursts: () => void
+  /** Removes a prop node from Step 05. */
+  removePropSheet: (id: string) => void
+  /** Updates the display label of a prop node. */
+  renamePropSheet: (id: string, label: string) => void
+  /** Replaces the image of an existing prop node. */
+  replacePropSheet: (id: string, file: File) => Promise<void>
   /** Regenerates a single 5s Seedance burst video in place. */
   retryBurstVideo: (burstId: BurstId) => Promise<void>
   /** Regenerates a single 3:4 Nano Banana Pro portrait in place. */
   retryCastingVariant: (variantNumber: number) => Promise<void>
   /** Retries a failed GPT Image 2.5 Sunburst character sheet query. */
   retryCharacterSheet: (variantNumber: number) => void
-  /** Launches Step 05 Burst Shooting Director streaming run. */
+  /** Launches Step 06 Burst Shooting Director streaming run. */
   runBurstShooting: () => Promise<void>
   /** Launches Step 02 Face Variation Casting Director streaming run. */
   runCastingDirector: () => Promise<void>
   /** Skips Step 02 entirely and generates the character sheet directly from the selfie. */
   runDirectCast: () => void
+  /** Toggles whether a prop is included in the burst run. */
+  togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
 }

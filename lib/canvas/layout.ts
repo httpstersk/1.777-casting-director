@@ -1,10 +1,11 @@
 import type { Rect } from "@xyflow/react"
 
 import type { CanvasStepId } from "@/lib/atoms"
+import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
 
-/** Metadata and geometry for each of the 5 pipeline step groups on the canvas. */
+/** Metadata and geometry for each of the 6 pipeline step groups on the canvas. */
 export interface StepGroupLayoutSpec {
-  /** Two-digit step badge (`"01"`–`"05"`). */
+  /** Two-digit step badge (`"01"`–`"06"`). */
   code: string
   /** Default height in canvas pixels. */
   defaultHeight: number
@@ -39,12 +40,18 @@ export const SHEET_TILE_WIDTH = 400
 export const SHEET_TILE_HEIGHT = 282
 export const SHEET_STACK_GAP = 16
 
+export const PROP_TILE_WIDTH = 400
+export const PROP_TILE_HEIGHT = 304
+export const PROP_STACK_GAP = 16
+export const PROP_ADD_TILE_HEIGHT = 120
+export const PROP_ADD_TILE_EMPTY_HEIGHT = 312
+
 export const BURST_TILE_WIDTH = 352
 export const BURST_TILE_HEIGHT = 268
 export const BURST_GRID_GAP = 18
 export const BURST_GRID_COLS = 3
 
-/** Canonical ordered layout specifications for the 5 step groups. */
+/** Canonical ordered layout specifications for the 6 step groups. */
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
   {
     code: "01",
@@ -92,13 +99,24 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = [
   },
   {
     code: "05",
+    defaultHeight: 420,
+    groupId: "group-props",
+    modelLabel: `Optional · Up to ${MAX_PROP_SHEETS}`,
+    stepId: "props",
+    title: "Props",
+    width: 448,
+    x: 2928,
+    y: GROUP_BASELINE_Y,
+  },
+  {
+    code: "06",
     defaultHeight: 662,
     groupId: "group-bursts",
     modelLabel: "Seedance 2.5 · 6 × 5s",
     stepId: "bursts",
     title: "Bursts",
     width: 1140,
-    x: 2928,
+    x: 3496,
     y: GROUP_BASELINE_Y,
   },
 ] as const
@@ -125,18 +143,56 @@ export function computeSheetsGroupHeight(selectedCount: number): number {
 }
 
 /**
+ * Computes the height of the `05 · Props` group for `propCount` prop nodes
+ * plus the trailing "Add props" tile (hidden once the cap is reached).
+ */
+export function computePropsGroupHeight(propCount: number): number {
+  const baseSpec = SPEC_BY_STEP_ID.get("props")!
+  const addTileHeight =
+    propCount >= MAX_PROP_SHEETS
+      ? 0
+      : propCount === 0
+        ? PROP_ADD_TILE_EMPTY_HEIGHT
+        : PROP_ADD_TILE_HEIGHT + PROP_STACK_GAP
+  return Math.max(
+    baseSpec.defaultHeight,
+    GROUP_HEADER_OFFSET_Y +
+      propCount * (PROP_TILE_HEIGHT + PROP_STACK_GAP) +
+      addTileHeight +
+      GROUP_PADDING_BOTTOM
+  )
+}
+
+/**
+ * Computes the child position of a prop tile (`0..N-1`) relative to `group-props`.
+ * Index `N` positions the trailing "Add props" tile.
+ */
+export function getPropTilePosition(propIndex: number): {
+  x: number
+  y: number
+} {
+  return {
+    x: GROUP_PADDING_X,
+    y: GROUP_HEADER_OFFSET_Y + propIndex * (PROP_TILE_HEIGHT + PROP_STACK_GAP),
+  }
+}
+
+/**
  * Returns the bounding rectangle in canvas coordinates for a given step group,
  * used by `fitBounds` when focusing a step.
  */
 export function getStepGroupRect(
   stepId: CanvasStepId,
-  selectedCount = 0
+  selectedCount = 0,
+  propCount = 0
 ): Rect {
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
   const height =
     stepId === "sheets"
       ? computeSheetsGroupHeight(selectedCount)
-      : spec.defaultHeight
+      : stepId === "props"
+        ? computePropsGroupHeight(propCount)
+        : spec.defaultHeight
 
   return {
     height,

@@ -16,6 +16,7 @@ import {
   type CanvasStepId,
   canvasFocusRequestAtom,
   directCastModeAtom,
+  propSheetIdsAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
@@ -44,20 +45,27 @@ function StudioCanvasInner() {
 
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const isDirectCast = useAtomValue(directCastModeAtom)
+  const propSheetIds = useAtomValue(propSheetIdsAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const selectedCountRef = useRef(selectedVariantNumbers.length)
+  const propCountRef = useRef(propSheetIds.length)
   const lastUserMoveAtRef = useRef(0)
 
   useEffect(() => {
     selectedCountRef.current = selectedVariantNumbers.length
   }, [selectedVariantNumbers.length])
 
+  useEffect(() => {
+    propCountRef.current = propSheetIds.length
+  }, [propSheetIds.length])
+
   // Build deterministic nodes & edges only when structural selection changes.
   const { edges, nodes } = useMemo(
-    () => buildCanvasGraph({ isDirectCast, selectedVariantNumbers }),
-    [isDirectCast, selectedVariantNumbers]
+    () =>
+      buildCanvasGraph({ isDirectCast, propSheetIds, selectedVariantNumbers }),
+    [isDirectCast, propSheetIds, selectedVariantNumbers]
   )
 
   // Glide camera when a step focus request arrives.
@@ -70,7 +78,11 @@ function StudioCanvasInner() {
       return
     }
 
-    const rect = getStepGroupRect(focusRequest.stepId, selectedCountRef.current)
+    const rect = getStepGroupRect(
+      focusRequest.stepId,
+      selectedCountRef.current,
+      propCountRef.current
+    )
 
     const rafId = window.requestAnimationFrame(() => {
       void fitBounds(rect, {
@@ -82,7 +94,7 @@ function StudioCanvasInner() {
     return () => window.cancelAnimationFrame(rafId)
   }, [fitBounds, focusRequest])
 
-  // Keyboard shortcuts: 1-5 focus steps 01-05, F fits entire pipeline.
+  // Keyboard shortcuts: 1-6 focus steps 01-06, F fits entire pipeline.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat) return
@@ -151,8 +163,8 @@ function StudioCanvasInner() {
 }
 
 /**
- * Full-bleed React Flow pipeline canvas hosting all 5 step groups (`01 · Reference`
- * through `05 · Bursts`) with trackpad-native pan/zoom and smooth step focus.
+ * Full-bleed React Flow pipeline canvas hosting all 6 step groups (`01 · Reference`
+ * through `06 · Bursts`) with trackpad-native pan/zoom and smooth step focus.
  */
 export const StudioCanvas = memo(function StudioCanvas() {
   return (

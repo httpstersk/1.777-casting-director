@@ -11,6 +11,7 @@ import {
 import {
   activeThreadIdAtom,
   burstRunAtom,
+  isThreadsHydratedAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
@@ -20,6 +21,7 @@ import type {
   BurstId,
   CharacterSheetResult,
   FaceVariantResultItem,
+  PropSheet,
 } from "@/lib/pipeline/types"
 import { readFileAsDataUri } from "@/lib/utils"
 
@@ -27,6 +29,8 @@ import { readFileAsDataUri } from "@/lib/utils"
 export interface UseBurstVideosMutationOptions {
   /** Awaits all background character sheets for the currently selected variants. */
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
+  /** Prop sheets from Step 05; only those with `isIncluded` are sent. */
+  propSheets: readonly PropSheet[]
   /** Currently selected character variants from Step 2. */
   selectedVariants: readonly FaceVariantResultItem[]
 }
@@ -38,9 +42,11 @@ export interface UseBurstVideosMutationOptions {
  */
 export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
+  propSheets,
   selectedVariants,
 }: UseBurstVideosMutationOptions) {
   const activeThreadId = useAtomValue(activeThreadIdAtom)
+  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
   const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
   const [sceneStillFileName, setSceneStillFileName] = useAtom(
     sceneStillFileNameAtom
@@ -65,6 +71,8 @@ export function useBurstVideosMutation({
       const dataUri = await readFileAsDataUri(file)
       setSceneStillFileName(file.name)
       setSceneStillImage(dataUri)
+      // Before hydration the thread ID is a placeholder; keep the data URI in memory.
+      if (!isThreadsHydrated) return
 
       try {
         const { url } = await persistUploadedMedia({
@@ -78,7 +86,12 @@ export function useBurstVideosMutation({
         // Retain dataUri in memory if local upload persistence fails
       }
     },
-    [activeThreadId, setSceneStillFileName, setSceneStillImage]
+    [
+      activeThreadId,
+      isThreadsHydrated,
+      setSceneStillFileName,
+      setSceneStillImage,
+    ]
   )
 
   const isBurstLoading =
@@ -87,8 +100,9 @@ export function useBurstVideosMutation({
     burstRun?.status === "generating"
 
   /**
-   * Step 5: Synchronizes background character sheets and streams the Burst Shooting
-   * Director agent (`POST /api/burst-videos`) to generate six 5-second Seedance 2.5 bursts.
+   * Step 6: Synchronizes background character sheets and streams the Burst Shooting
+   * Director agent (`POST /api/burst-videos`) to generate six 5-second Seedance 2.5 bursts,
+   * passing along any Step 05 props that are switched on.
    */
   const runBurstShooting = useCallback(async (): Promise<void> => {
     if (!sceneStillImage || selectedVariants.length === 0 || isBurstLoading) {
@@ -126,9 +140,17 @@ export function useBurstVideosMutation({
         variantNumber: sheet.variantNumber,
       }))
 
+      const includedPropSheets = propSheets
+        .filter((prop) => prop.isIncluded)
+        .map((prop) => ({
+          imageUrl: prop.imageUrl,
+          label: prop.label.trim() || "Prop",
+        }))
+
       const trimmedBrief = sceneBrief.trim() || undefined
       const inputs = {
         characterSheets,
+        propSheets: includedPropSheets,
         sceneBrief: trimmedBrief,
         sceneStillImage,
       }
@@ -137,7 +159,9 @@ export function useBurstVideosMutation({
         bursts: [],
         inputs,
         message:
-          "Burst Shooting Director is reading scene still & character sheets…",
+          includedPropSheets.length > 0
+            ? "Burst Shooting Director is reading scene still, character sheets & props…"
+            : "Burst Shooting Director is reading scene still & character sheets…",
         startedAt,
         status: "directing",
       })
@@ -145,6 +169,7 @@ export function useBurstVideosMutation({
       await streamBurstVideos(
         {
           characterSheets,
+          propSheets: includedPropSheets,
           sceneBrief: trimmedBrief,
           sceneStillDataUri: sceneStillImage,
           threadId: activeThreadId,
@@ -226,6 +251,7 @@ export function useBurstVideosMutation({
     activeThreadId,
     ensureAllSelectedSheetsReady,
     isBurstLoading,
+    propSheets,
     requestCanvasFocus,
     sceneBrief,
     sceneStillImage,
@@ -275,6 +301,7 @@ export function useBurstVideosMutation({
             title: target.title,
           },
           characterSheets: resolvedSheets,
+          propSheets: burstRun.inputs?.propSheets ?? [],
           sceneStillDataUri: resolvedSceneStill,
           threadId: activeThreadId,
         })

@@ -3,6 +3,7 @@
 import { ArrowUpRight, Pause, Play } from "@phosphor-icons/react"
 import { Handle, type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
+import { selectAtom } from "jotai/utils"
 import { memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
@@ -11,6 +12,7 @@ import {
   castingRunAtom,
   characterSheetsStateMapAtom,
   directCastModeAtom,
+  propSheetsAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
@@ -18,8 +20,17 @@ import {
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import { cn } from "@/lib/utils"
 
+const propCountsAtom = selectAtom(
+  propSheetsAtom,
+  (sheets) => ({
+    included: sheets.filter((sheet) => sheet.isIncluded).length,
+    total: sheets.length,
+  }),
+  (a, b) => a.included === b.included && a.total === b.total
+)
+
 /**
- * Container node framing one of the 5 pipeline steps on the React Flow canvas.
+ * Container node framing one of the 6 pipeline steps on the React Flow canvas.
  * Combines bold oversized grotesque typography with Nothing-style dot-matrix
  * status tags and flat matte surfaces (zero shadows, zero gradients).
  */
@@ -35,6 +46,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
+  const propCounts = useAtomValue(propCountsAtom)
   const burstRun = useAtomValue(burstRunAtom)
 
   const readyVariantsCount =
@@ -87,6 +99,12 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
     }
   } else if (stepId === "scene") {
     isUnlocked = selectedCount > 0 || Boolean(sceneStillImage)
+  } else if (stepId === "props") {
+    isUnlocked =
+      selectedCount > 0 || Boolean(sceneStillImage) || propCounts.total > 0
+    if (propCounts.total > 0) {
+      statusPill = `${propCounts.included}/${propCounts.total} INCLUDED`
+    }
   } else if (stepId === "bursts") {
     isUnlocked = Boolean((selectedCount > 0 && sceneStillImage) || burstRun)
     isBusy =

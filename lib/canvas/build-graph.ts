@@ -1,17 +1,27 @@
 import type { Edge, Node } from "@xyflow/react"
 
 import type { CanvasStepId } from "@/lib/atoms"
-import { BURST_DEFINITIONS, FACE_VARIANT_COUNT } from "@/lib/pipeline/constants"
+import {
+  BURST_DEFINITIONS,
+  FACE_VARIANT_COUNT,
+  MAX_PROP_SHEETS,
+} from "@/lib/pipeline/constants"
 import type { BurstId } from "@/lib/pipeline/types"
 
 import {
   BURST_TILE_HEIGHT,
   BURST_TILE_WIDTH,
+  computePropsGroupHeight,
   computeSheetsGroupHeight,
   getBurstTilePosition,
+  getPropTilePosition,
   getSheetTilePosition,
   getVariantTilePosition,
   GROUP_PADDING_X,
+  PROP_ADD_TILE_EMPTY_HEIGHT,
+  PROP_ADD_TILE_HEIGHT,
+  PROP_TILE_HEIGHT,
+  PROP_TILE_WIDTH,
   SHEET_TILE_HEIGHT,
   SHEET_TILE_WIDTH,
   STEP_GROUP_SPECS,
@@ -40,6 +50,11 @@ export interface SheetTileNodeData extends Record<string, unknown> {
   variantNumber: number
 }
 
+/** Data payload for a `propTile` node (carries only the prop sheet ID). */
+export interface PropTileNodeData extends Record<string, unknown> {
+  propId: string
+}
+
 /** Data payload for a `burstTile` node (carries only the burst letter & canonical metadata). */
 export interface BurstTileNodeData extends Record<string, unknown> {
   burstId: BurstId
@@ -58,6 +73,8 @@ export interface PipelineEdgeData extends Record<string, unknown> {
 export interface BuildCanvasGraphInput {
   /** True when the "Skip casting" switch is on — live UI state, not tied to a run. */
   isDirectCast: boolean
+  /** Ordered IDs of the prop sheets in the `05 · Props` group. */
+  propSheetIds: readonly string[]
   /** Ordered 1-based variant numbers currently selected by the user. */
   selectedVariantNumbers: readonly number[]
 }
@@ -65,13 +82,14 @@ export interface BuildCanvasGraphInput {
 /**
  * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
  *
- * Performance invariant: depends ONLY on `selectedVariantNumbers` and `isDirectCast`
- * (structural state).
+ * Performance invariant: depends ONLY on `selectedVariantNumbers`, `isDirectCast`,
+ * and `propSheetIds` (structural state).
  * Per-tile loading/ready/error updates flow directly through per-item Jotai atoms
  * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
  */
 export function buildCanvasGraph({
   isDirectCast,
+  propSheetIds,
   selectedVariantNumbers,
 }: BuildCanvasGraphInput): {
   edges: Edge<PipelineEdgeData>[]
@@ -84,10 +102,16 @@ export function buildCanvasGraph({
     selectedVariantNumbers.length
   )
 
+  const propsGroupHeight = computePropsGroupHeight(propSheetIds.length)
+
   // 1. Group container nodes
   for (const spec of STEP_GROUP_SPECS) {
     const height =
-      spec.stepId === "sheets" ? sheetsGroupHeight : spec.defaultHeight
+      spec.stepId === "sheets"
+        ? sheetsGroupHeight
+        : spec.stepId === "props"
+          ? propsGroupHeight
+          : spec.defaultHeight
 
     nodes.push({
       data: {
@@ -198,7 +222,49 @@ export function buildCanvasGraph({
     zIndex: 1,
   })
 
-  // 6. Step 05 · 6 Burst video monitor tile nodes (3×2) inside group-bursts
+  // 6. Step 05 · Prop sheet nodes + trailing "Add props" tile inside group-props
+  propSheetIds.forEach((propId, index) => {
+    nodes.push({
+      data: { propId } satisfies PropTileNodeData,
+      draggable: false,
+      extent: "parent",
+      id: `node-prop-${propId}`,
+      parentId: "group-props",
+      position: getPropTilePosition(index),
+      selectable: false,
+      style: {
+        height: PROP_TILE_HEIGHT,
+        pointerEvents: "all",
+        width: PROP_TILE_WIDTH,
+      },
+      type: "propTile",
+      zIndex: 1,
+    })
+  })
+
+  if (propSheetIds.length < MAX_PROP_SHEETS) {
+    nodes.push({
+      data: {},
+      draggable: false,
+      extent: "parent",
+      id: "node-prop-add",
+      parentId: "group-props",
+      position: getPropTilePosition(propSheetIds.length),
+      selectable: false,
+      style: {
+        height:
+          propSheetIds.length === 0
+            ? PROP_ADD_TILE_EMPTY_HEIGHT
+            : PROP_ADD_TILE_HEIGHT,
+        pointerEvents: "all",
+        width: PROP_TILE_WIDTH,
+      },
+      type: "propAdd",
+      zIndex: 1,
+    })
+  }
+
+  // 7. Step 06 · 6 Burst video monitor tile nodes (3×2) inside group-bursts
   BURST_DEFINITIONS.forEach((def, index) => {
     nodes.push({
       data: {
@@ -223,7 +289,7 @@ export function buildCanvasGraph({
     })
   })
 
-  // 7. Pipeline edges between groups (and per selected variant -> sheet)
+  // 8. Pipeline edges between groups (and per selected variant -> sheet)
   edges.push({
     data: { fromStep: "reference", toStep: "casting" },
     id: "edge-reference-to-casting",
@@ -261,9 +327,17 @@ export function buildCanvasGraph({
   })
 
   edges.push({
-    data: { fromStep: "scene", toStep: "bursts" },
-    id: "edge-scene-to-bursts",
+    data: { fromStep: "scene", toStep: "props" },
+    id: "edge-scene-to-props",
     source: "group-scene",
+    target: "group-props",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "props", toStep: "bursts" },
+    id: "edge-props-to-bursts",
+    source: "group-props",
     target: "group-bursts",
     type: "pipelineEdge",
   })

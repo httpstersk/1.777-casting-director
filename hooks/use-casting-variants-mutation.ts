@@ -15,6 +15,7 @@ import {
   burstRunAtom,
   castingRunAtom,
   characterSheetsRecordAtom,
+  isThreadsHydratedAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
@@ -32,6 +33,7 @@ import { readFileAsDataUri } from "@/lib/utils"
 export function useCastingVariantsMutation() {
   const queryClient = useQueryClient()
   const activeThreadId = useAtomValue(activeThreadIdAtom)
+  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
   const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
@@ -57,6 +59,8 @@ export function useCastingVariantsMutation() {
       const dataUri = await readFileAsDataUri(file)
       setSelfieFileName(file.name)
       setSelfieImage(dataUri)
+      // Before hydration the thread ID is a placeholder; keep the data URI in memory.
+      if (!isThreadsHydrated) return
 
       try {
         const { url } = await persistUploadedMedia({
@@ -70,7 +74,7 @@ export function useCastingVariantsMutation() {
         // Retain dataUri in memory if local upload persistence fails
       }
     },
-    [activeThreadId, setSelfieFileName, setSelfieImage]
+    [activeThreadId, isThreadsHydrated, setSelfieFileName, setSelfieImage]
   )
 
   const isCastingLoading =

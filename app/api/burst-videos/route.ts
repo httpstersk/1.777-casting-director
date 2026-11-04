@@ -52,6 +52,7 @@ export async function POST(request: Request): Promise<Response> {
         abortSignal: request.signal,
         characterSheets: parsed.data.characterSheets,
         emit,
+        propSheets: parsed.data.propSheets ?? [],
         sceneBrief: parsed.data.sceneBrief,
         sceneStillDataUri: parsed.data.sceneStillDataUri,
         threadId: parsed.data.threadId,
@@ -90,17 +91,29 @@ export async function PUT(request: Request): Promise<Response> {
   }
 
   try {
-    const [resolvedSceneStill, ...resolvedSheets] = await Promise.all([
-      resolveMediaToDataUri(parsed.data.sceneStillDataUri),
-      ...parsed.data.characterSheets.map((sheet) =>
-        resolveMediaToDataUri(sheet.sheetImageUrl)
-      ),
-    ])
+    const [resolvedSceneStill, resolvedSheets, resolvedProps] =
+      await Promise.all([
+        resolveMediaToDataUri(parsed.data.sceneStillDataUri),
+        Promise.all(
+          parsed.data.characterSheets.map((sheet) =>
+            resolveMediaToDataUri(sheet.sheetImageUrl)
+          )
+        ),
+        Promise.all(
+          (parsed.data.propSheets ?? []).map((prop) =>
+            resolveMediaToDataUri(prop.imageUrl)
+          )
+        ),
+      ])
 
     const result = await generateBurstClip({
       abortSignal: request.signal,
       burst: parsed.data.burst,
-      orderedReferenceImages: [resolvedSceneStill, ...resolvedSheets],
+      orderedReferenceImages: [
+        resolvedSceneStill,
+        ...resolvedSheets,
+        ...resolvedProps,
+      ],
       threadId: parsed.data.threadId,
     })
 

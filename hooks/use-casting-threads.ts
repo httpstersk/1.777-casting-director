@@ -4,7 +4,11 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useAtom, useSetAtom } from "jotai"
 import { useCallback, useEffect, useRef } from "react"
 
-import { castingQueryKeys, deleteUploadedAndGeneratedMedia } from "@/lib/api"
+import {
+  castingQueryKeys,
+  deleteUploadedAndGeneratedMedia,
+  renameThreadMediaFolder,
+} from "@/lib/api"
 import {
   activeThreadIdAtom,
   burstRunAtom,
@@ -14,6 +18,7 @@ import {
   directCastModeAtom,
   inspectedMediaAtom,
   isThreadsHydratedAtom,
+  propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
@@ -28,12 +33,15 @@ import {
   type CastingThread,
   collectThreadMediaUrls,
   createEmptyThread,
+  createUniqueReadableThreadId,
   DEFAULT_THREAD_TITLE,
   deleteThreadFromDb,
   deriveThreadTitle,
   getActiveThreadIdFromDb,
+  isReadableThreadId,
   isThreadEmpty,
   listThreadsFromDb,
+  rebaseThreadMediaUrls,
   saveThreadToDb,
   setActiveThreadIdInDb,
 } from "@/lib/storage"
@@ -48,10 +56,61 @@ export interface UseCastingThreadsOptions {
 
 function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   if (thread.burstRun) return "bursts"
+  if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
   if (thread.selectedVariantNumbers.length > 0) return "sheets"
   if (thread.castingRun) return "casting"
   return "reference"
+}
+
+/**
+ * Migrates legacy (e.g. UUID) thread IDs to `YYYY-MM-DD-HHmmss`, renaming each
+ * thread's `public/generated/<id>/` folder and rewriting its stored media URLs.
+ * Threads whose folder rename fails are kept unchanged.
+ */
+async function migrateLegacyThreadIds(
+  threads: CastingThread[],
+  activeId: string | null
+): Promise<{ activeId: string | null; threads: CastingThread[] }> {
+  const takenIds = new Set(threads.map((thread) => thread.id))
+  let nextActiveId = activeId
+  const migrated: CastingThread[] = []
+
+  for (const thread of threads) {
+    if (isReadableThreadId(thread.id)) {
+      migrated.push(thread)
+      continue
+    }
+
+    const oldId = thread.id
+    const newId = createUniqueReadableThreadId(thread.createdAt, takenIds)
+
+    let didRenameFolder = false
+    try {
+      const { renamed } = await renameThreadMediaFolder({
+        fromThreadId: oldId,
+        toThreadId: newId,
+      })
+      didRenameFolder = renamed
+      const nextThread = rebaseThreadMediaUrls(thread, oldId, newId)
+      await saveThreadToDb(nextThread)
+      await deleteThreadFromDb(oldId)
+
+      takenIds.add(newId)
+      if (nextActiveId === oldId) nextActiveId = newId
+      migrated.push(nextThread)
+    } catch {
+      if (didRenameFolder) {
+        await renameThreadMediaFolder({
+          fromThreadId: newId,
+          toThreadId: oldId,
+        }).catch(() => undefined)
+      }
+      migrated.push(thread)
+    }
+  }
+
+  return { activeId: nextActiveId, threads: migrated }
 }
 
 /**
@@ -84,6 +143,7 @@ export function useCastingThreads({
     sceneStillFileNameAtom
   )
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
+  const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const setDirectCastMode = useSetAtom(directCastModeAtom)
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
@@ -122,6 +182,7 @@ export function useCastingThreads({
       setSceneStillImage(thread.sceneStillImage)
       setSceneStillFileName(thread.sceneStillFileName)
       setSceneBrief(thread.sceneBrief)
+      setPropSheets(thread.propSheets)
       setBurstRun(thread.burstRun)
       setDirectCastMode(thread.castingRun?.isDirectCast === true)
       setInspectedMedia(null)
@@ -141,6 +202,7 @@ export function useCastingThreads({
       setCharacterSheetsRecord,
       setDirectCastMode,
       setInspectedMedia,
+      setPropSheets,
       setSceneBrief,
       setSceneStillFileName,
       setSceneStillImage,
@@ -158,10 +220,12 @@ export function useCastingThreads({
 
     void (async () => {
       try {
-        const [savedThreads, savedActiveId] = await Promise.all([
+        const [storedThreads, storedActiveId] = await Promise.all([
           listThreadsFromDb(),
           getActiveThreadIdFromDb(),
         ])
+        const { activeId: savedActiveId, threads: savedThreads } =
+          await migrateLegacyThreadIds(storedThreads, storedActiveId)
 
         if (savedThreads.length === 0) {
           const initialThread = createEmptyThread()
@@ -220,6 +284,7 @@ export function useCastingThreads({
       characterSheets: characterSheetsRecord,
       createdAt: existing?.createdAt ?? now,
       id: activeThreadId,
+      propSheets,
       sceneBrief,
       sceneStillFileName,
       sceneStillImage,
@@ -247,6 +312,7 @@ export function useCastingThreads({
     castingRun,
     characterSheetsRecord,
     isThreadsHydrated,
+    propSheets,
     sceneBrief,
     sceneStillFileName,
     sceneStillImage,

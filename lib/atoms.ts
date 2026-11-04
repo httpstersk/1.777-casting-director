@@ -10,12 +10,13 @@ import type {
   CharacterSheetResult,
   CharacterSheetStateEntry,
   FaceVariantResultItem,
+  PropSheet,
 } from "@/lib/pipeline/types"
 import type { CastingThread } from "@/lib/storage"
 
-/** Identifier for the five pipeline step groups on the React Flow canvas. */
+/** Identifier for the six pipeline step groups on the React Flow canvas. */
 export type CanvasStepId =
-  "bursts" | "casting" | "reference" | "scene" | "sheets"
+  "bursts" | "casting" | "props" | "reference" | "scene" | "sheets"
 
 /** Summary metrics for background GPT Image 2.5 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -94,6 +95,16 @@ export const inspectedMediaAtom = atom<InspectedMediaItem | null>(null)
 
 /** Whether IndexedDB thread history has finished its initial client hydration. */
 export const isThreadsHydratedAtom = atom<boolean>(false)
+
+/** Ordered prop sheets uploaded into the `05 · Props` group for the active thread. */
+export const propSheetsAtom = atom<PropSheet[]>([])
+
+/** Ordered prop sheet IDs; only changes when props are added, removed, or reordered. */
+export const propSheetIdsAtom = selectAtom(
+  propSheetsAtom,
+  (sheets) => sheets.map((sheet) => sheet.id),
+  (a, b) => a.length === b.length && a.every((id, index) => id === b[index])
+)
 
 /** Optional user-provided scene description / dramatic brief for Step 4. */
 export const sceneBriefAtom = atom<string>("")
@@ -194,6 +205,21 @@ export function getSheetStateEntryAtom(
   variantNumber: number
 ): Atom<CharacterSheetStateEntry | undefined> {
   return sheetStateEntryAtoms.get(variantNumber) ?? sheetStateEntryAtoms.get(1)!
+}
+
+const propSheetAtoms = new Map<string, Atom<PropSheet | null>>()
+
+/** Returns a stable atom selecting a single prop sheet by `id` from `propSheetsAtom`. */
+export function getPropSheetAtom(id: string): Atom<PropSheet | null> {
+  let cached = propSheetAtoms.get(id)
+  if (!cached) {
+    cached = selectAtom(
+      propSheetsAtom,
+      (sheets) => sheets.find((sheet) => sheet.id === id) ?? null
+    )
+    propSheetAtoms.set(id, cached)
+  }
+  return cached
 }
 
 /** Returns a stable atom selecting a single burst clip (`A..F`) from `burstRunAtom`. */

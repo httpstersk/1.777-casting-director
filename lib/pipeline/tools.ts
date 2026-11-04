@@ -29,6 +29,7 @@ import {
   FACE_VARIANT_RESOLUTION,
   formatCharacterLabel,
   MAX_VIDEO_DOWNLOAD_BYTES,
+  SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
 } from "./constants"
 import { falClient } from "./fal-client"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
@@ -57,6 +58,8 @@ export interface CreateGenerateBurstVideosToolOptions {
   characterSheetDataUris: readonly string[]
   /** Optional callback invoked with the plan and with each clip as it settles. */
   emit?: EmitEvent<BurstStreamEvent>
+  /** Ordered data URIs for the included prop sheets, appended after the character sheets. */
+  propSheetDataUris?: readonly string[]
   /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -79,7 +82,7 @@ export interface GenerateBurstClipOptions {
   abortSignal?: AbortSignal
   /** Burst specification (id, grammar, title, prompt). */
   burst: BurstVideoInputItem
-  /** Ordered reference images: `@Image 1` scene still, then `@Image 2..N` character sheets. */
+  /** Ordered reference images: `@Image 1` scene still, then character sheets, then prop sheets. */
   orderedReferenceImages: readonly string[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
@@ -125,12 +128,18 @@ export async function generateBurstClip(
 
   let lastError: unknown
 
+  const candidateModelIds = BURST_VIDEO_FALLBACK_MODEL_IDS.filter(
+    (modelId) =>
+      !modelId.startsWith("bytedance/seedance-2.0/") ||
+      orderedReferenceImages.length <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES
+  )
+
   for (
     let modelIndex = 0;
-    modelIndex < BURST_VIDEO_FALLBACK_MODEL_IDS.length;
+    modelIndex < candidateModelIds.length;
     modelIndex += 1
   ) {
-    const modelId = BURST_VIDEO_FALLBACK_MODEL_IDS[modelIndex]
+    const modelId = candidateModelIds[modelIndex]
     try {
       const { video } = await generateVideo({
         abortSignal,
@@ -176,7 +185,7 @@ export async function generateBurstClip(
         throw abortSignal.reason
       }
       lastError = error
-      const hasFallback = modelIndex < BURST_VIDEO_FALLBACK_MODEL_IDS.length - 1
+      const hasFallback = modelIndex < candidateModelIds.length - 1
       if (!hasFallback || !isNotFoundEndpointError(error)) {
         break
       }
@@ -260,18 +269,27 @@ export async function generateFaceVariantImage(
  * Emits a `burst.plan` event as soon as the agent submits its specs, then a
  * `burst.video` event as each of the six clips (`Burst A`–`Burst F`) settles.
  *
- * @param options - Scene still data URI (`@Image 1`), character sheet data URIs (`@Image 2..N`), and `emit`.
+ * @param options - Scene still data URI (`@Image 1`), character sheet data URIs (`@Image 2..N`), optional prop sheet data URIs, and `emit`.
  * @returns An AI SDK `tool` instance.
  */
 export function createGenerateBurstVideosTool(
   options: CreateGenerateBurstVideosToolOptions
 ) {
-  const { characterSheetDataUris, emit, sceneStillDataUri } = options
-  const orderedReferenceImages = [sceneStillDataUri, ...characterSheetDataUris]
+  const {
+    characterSheetDataUris,
+    emit,
+    propSheetDataUris = [],
+    sceneStillDataUri,
+  } = options
+  const orderedReferenceImages = [
+    sceneStillDataUri,
+    ...characterSheetDataUris,
+    ...propSheetDataUris,
+  ]
 
   return tool({
     description:
-      "Generate six 5-second Seedance 2.5 Draft burst videos (Burst A through Burst F) anchored to @Image 1 (Scene Visual Still) and @Image 2+ (Character Sheets). Call this tool exactly once.",
+      "Generate six 5-second Seedance 2.5 Draft burst videos (Burst A through Burst F) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.",
     execute: async (
       { bursts },
       { abortSignal }

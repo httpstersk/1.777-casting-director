@@ -71,6 +71,9 @@ export const PipelineEdge = memo(function PipelineEdge({
   } else if (toStep === "scene") {
     isAnimated = false
     isUnlocked = selectedVariantNumbers.length > 0
+  } else if (toStep === "props") {
+    isAnimated = false
+    isUnlocked = selectedVariantNumbers.length > 0 || Boolean(sceneStillImage)
   } else if (toStep === "bursts") {
     isAnimated =
       burstRun?.status === "waiting" ||
@@ -146,6 +149,7 @@ const GRADIENT_PERIOD = 180
 const EDGE_HUE_BY_STEP: Record<CanvasStepId, string> = {
   bursts: "var(--edge-bursts)",
   casting: "var(--edge-casting)",
+  props: "var(--edge-props)",
   reference: "var(--edge-reference)",
   scene: "var(--edge-scene)",
   sheets: "var(--edge-sheets)",

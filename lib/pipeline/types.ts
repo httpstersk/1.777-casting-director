@@ -55,10 +55,34 @@ export interface BurstCharacterSheetRef {
   variantNumber: number
 }
 
+/** User-uploaded prop reference sheet shown as a node in the `Props` canvas group. */
+export interface PropSheet {
+  /** Original filename of the uploaded image. */
+  fileName: string
+  /** Stable client-generated identifier. */
+  id: string
+  /** Local `/generated/...` URL or data URI of the uploaded prop sheet. */
+  imageUrl: string
+  /** True when the prop should be passed to the Burst Shooting Director. */
+  isIncluded: boolean
+  /** Short display name describing the prop (e.g. "Brass pocket watch"). */
+  label: string
+}
+
+/** Reference to an included prop sheet passed to the Burst Shooting Director. */
+export interface BurstPropSheetRef {
+  /** Public URL or data URI of the prop sheet image. */
+  imageUrl: string
+  /** Short display name describing the prop. */
+  label: string
+}
+
 /** Exact inputs used for a burst run, retained so single bursts can be regenerated. */
 export interface BurstRunInputs {
   /** Ordered character sheets (`@Image 2..N`). */
   characterSheets: BurstCharacterSheetRef[]
+  /** Ordered included prop sheets (`@Image N+1..`), appended after the character sheets. */
+  propSheets?: BurstPropSheetRef[]
   /** Optional scene brief. */
   sceneBrief?: string
   /** Scene Visual Still (`@Image 1`). */

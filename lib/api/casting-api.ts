@@ -6,6 +6,7 @@ import type {
 } from "@/lib/pipeline/events"
 import type {
   BurstCharacterSheetRef,
+  BurstPropSheetRef,
   BurstVideoInputItem,
   BurstVideoResultItem,
   CharacterSheetInput,
@@ -22,6 +23,8 @@ import { castingQueryKeys } from "./query-keys"
 export interface FetchBurstVideosInput {
   /** Ordered character sheets (`@Image 2`, `@Image 3`, ...) for the selected cast. */
   characterSheets: readonly BurstCharacterSheetRef[]
+  /** Optional included prop sheets, referenced after the character sheets. */
+  propSheets?: readonly BurstPropSheetRef[]
   /** Optional dramatic brief or dialogue direction for the scene. */
   sceneBrief?: string
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
@@ -56,6 +59,8 @@ export interface RegenerateBurstVideoInput {
   burst: BurstVideoInputItem
   /** Ordered character sheets (`@Image 2..N`). */
   characterSheets: readonly BurstCharacterSheetRef[]
+  /** Prop sheets used by the original run, referenced after the character sheets. */
+  propSheets?: readonly BurstPropSheetRef[]
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -154,6 +159,32 @@ export async function deleteUploadedAndGeneratedMedia(
   }
 
   return (await response.json()) as { deletedCount: number }
+}
+
+/**
+ * Calls `PATCH /api/media` to rename a thread's `public/generated/<threadId>/`
+ * folder when a legacy thread is migrated to a readable identifier.
+ */
+export async function renameThreadMediaFolder(payload: {
+  fromThreadId: string
+  toThreadId: string
+}): Promise<{ renamed: boolean }> {
+  const response = await fetch("/api/media", {
+    body: JSON.stringify(payload),
+    headers: { "Content-Type": "application/json" },
+    method: "PATCH",
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessageFromResponse(
+        response,
+        "Failed to rename thread media folder"
+      )
+    )
+  }
+
+  return (await response.json()) as { renamed: boolean }
 }
 
 /**

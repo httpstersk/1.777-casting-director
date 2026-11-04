@@ -48,6 +48,7 @@ export {
   type PersistDataUriMediaOptions,
   persistGeneratedMedia,
   type PersistGeneratedMediaOptions,
+  renameThreadMediaFolder,
   resolveCategorySubdirectory,
   resolveMediaToDataUri,
 } from "./media-storage"
@@ -75,6 +76,7 @@ export {
   persistMediaRequestSchema,
   regenerateBurstVideoRequestSchema,
   regenerateVariantRequestSchema,
+  renameThreadMediaRequestSchema,
 } from "./schemas"
 export { createNdjsonResponse } from "./stream"
 export {

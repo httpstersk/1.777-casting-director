@@ -20,7 +20,11 @@ import {
   createGenerateBurstVideosTool,
   createGenerateFaceVariantsTool,
 } from "./tools"
-import type { BurstVideosBatchOutput, FaceVariantsBatchOutput } from "./types"
+import type {
+  BurstPropSheetRef,
+  BurstVideosBatchOutput,
+  FaceVariantsBatchOutput,
+} from "./types"
 
 /** Options for running the Burst Shooting Director agent. */
 export interface RunBurstShootingDirectorAgentOptions {
@@ -34,6 +38,8 @@ export interface RunBurstShootingDirectorAgentOptions {
   }[]
   /** Optional stream event emitter for progressive NDJSON updates. */
   emit?: EmitEvent<BurstStreamEvent>
+  /** Optional included prop sheets, referenced after the character sheets. */
+  propSheets?: readonly BurstPropSheetRef[]
   /** Optional scene description or dramatic action brief. */
   sceneBrief?: string
   /** Data URI or public URL of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
@@ -91,24 +97,34 @@ function extractToolResultFromSteps<TOutput>(
 export async function runBurstShootingDirectorAgent(
   options: RunBurstShootingDirectorAgentOptions
 ): Promise<BurstVideosBatchOutput> {
-  const { abortSignal, characterSheets, emit, sceneBrief, sceneStillDataUri } =
-    options
+  const {
+    abortSignal,
+    characterSheets,
+    emit,
+    propSheets = [],
+    sceneBrief,
+    sceneStillDataUri,
+  } = options
 
   emit?.({
     message:
-      "Burst Shooting Director is reading scene still & character sheets…",
+      propSheets.length > 0
+        ? "Burst Shooting Director is reading scene still, character sheets & props…"
+        : "Burst Shooting Director is reading scene still & character sheets…",
     type: "status",
   })
 
   const [
     resolvedSceneStillDataUri,
     resolvedSheetDataUris,
+    resolvedPropDataUris,
     { files, instructions, skill },
   ] = await Promise.all([
     resolveMediaToDataUri(sceneStillDataUri),
     Promise.all(
       characterSheets.map((sheet) => resolveMediaToDataUri(sheet.sheetImageUrl))
     ),
+    Promise.all(propSheets.map((prop) => resolveMediaToDataUri(prop.imageUrl))),
     getSkillTool(),
   ])
   const { tools: bashTools } = await createSkillBashToolkit({
@@ -120,8 +136,12 @@ export async function runBurstShootingDirectorAgent(
     formatCharacterLabel(sheet.variantNumber)
   )
 
+  const propLabels = propSheets.map((prop) => prop.label)
+  const firstPropImageIndex = resolvedSheetDataUris.length + 2
+
   const systemPrompt = buildBurstShootingSystemPrompt({
     characterLabels,
+    propLabels,
     sceneBrief,
     skillInstructions: instructions,
   })
@@ -129,6 +149,7 @@ export async function runBurstShootingDirectorAgent(
   const generateBurstVideos = createGenerateBurstVideosTool({
     characterSheetDataUris: resolvedSheetDataUris,
     emit,
+    propSheetDataUris: resolvedPropDataUris,
     sceneStillDataUri: resolvedSceneStillDataUri,
     threadId: options.threadId,
   })
@@ -159,9 +180,22 @@ export async function runBurstShootingDirectorAgent(
       image: sheetUri,
       type: "image" as const,
     })),
+    ...resolvedPropDataUris.map((propUri) => ({
+      image: propUri,
+      type: "image" as const,
+    })),
     {
       text: [
-        `Load the "${SkillName.BurstShootingDirector}" skill first, inspect @Image 1 (Scene Visual Still) and ${resolvedSheetDataUris.map((_, i) => `@Image ${i + 2} (${characterLabels[i]})`).join(", ")}, and then call generateBurstVideos with all 6 5-second Seedance 2.5 Draft bursts (A through F).`,
+        `Load the "${SkillName.BurstShootingDirector}" skill first, inspect @Image 1 (Scene Visual Still), ${[
+          ...resolvedSheetDataUris.map(
+            (_, i) => `@Image ${i + 2} (${characterLabels[i]})`
+          ),
+          ...propLabels.map(
+            (label, i) => `@Image ${firstPropImageIndex + i} (Prop: ${label})`
+          ),
+        ].join(
+          ", "
+        )}, and then call generateBurstVideos with all 6 5-second Seedance 2.5 Draft bursts (A through F).`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         sceneBrief?.trim()
           ? `Scene Brief: ${sceneBrief.trim()}`

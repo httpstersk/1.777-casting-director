@@ -8,14 +8,16 @@ import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
+import { usePropSheets } from "./use-prop-sheets"
 
 /**
  * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
- * thread hooks for the 5-step canvas pipeline:
+ * thread hooks for the 6-step canvas pipeline:
  * - {@link useCastingThreads} (IndexedDB multi-thread history & local media lifecycle)
  * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 02 Casting)
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
- * - {@link useBurstVideosMutation} (Step 04 Scene & Step 05 Bursts)
+ * - {@link usePropSheets} (Step 05 Props)
+ * - {@link useBurstVideosMutation} (Step 04 Scene & Step 06 Bursts)
  */
 export function useCastingWorkflow() {
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
@@ -23,8 +25,10 @@ export function useCastingWorkflow() {
 
   const castingVariants = useCastingVariantsMutation()
   const characterSheets = useCharacterSheetsQueries()
+  const propSheets = usePropSheets()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
+    propSheets: propSheets.propSheets,
     selectedVariants: characterSheets.selectedVariants,
   })
   const threadHistory = useCastingThreads({
@@ -34,6 +38,7 @@ export function useCastingWorkflow() {
 
   return {
     activeThreadId: threadHistory.activeThreadId,
+    addPropSheets: propSheets.addPropSheets,
     burstError: burstVideos.burstError,
     burstRun: burstVideos.burstRun,
     burstStatusMessage: burstVideos.burstStatusMessage,
@@ -52,7 +57,11 @@ export function useCastingWorkflow() {
     isCastingLoading: castingVariants.isCastingLoading,
     isThreadsHydrated: threadHistory.isThreadsHydrated,
     openLightbox: setInspectedMedia,
+    propSheets: propSheets.propSheets,
+    removePropSheet: propSheets.removePropSheet,
+    renamePropSheet: propSheets.renamePropSheet,
     renameThread: threadHistory.renameThread,
+    replacePropSheet: propSheets.replacePropSheet,
     resetWorkflow: threadHistory.resetActiveThread,
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,
@@ -73,6 +82,7 @@ export function useCastingWorkflow() {
     setSteeringNotes: castingVariants.setSteeringNotes,
     steeringNotes: castingVariants.steeringNotes,
     threads: threadHistory.threads,
+    togglePropSheetIncluded: propSheets.togglePropSheetIncluded,
     toggleVariantSelection: characterSheets.toggleVariantSelection,
   }
 }
