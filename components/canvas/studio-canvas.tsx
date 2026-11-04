@@ -8,7 +8,7 @@ import {
 } from "@xyflow/react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useTheme } from "next-themes"
-import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useEffectEvent, useRef, useState } from "react"
 
 import {
   burstSelectCountsAtom,
@@ -22,6 +22,7 @@ import {
 import { buildCanvasGraph } from "@/lib/canvas/build-graph"
 import { getStepGroupRect, STEP_GROUP_SPECS } from "@/lib/canvas/layout"
 import { CANVAS_EDGE_TYPES, CANVAS_NODE_TYPES } from "@/lib/canvas/node-types"
+import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import { isGlobalShortcutEvent } from "@/lib/utils"
 
 import {
@@ -46,32 +47,20 @@ function StudioCanvasInner() {
 
   const [backgroundVariantId, setBackgroundVariantId] = useState(1)
 
-  const selectedCountRef = useRef(selectedVariantNumbers.length)
-  const propCountRef = useRef(propSheetIds.length)
   const lastUserMoveAtRef = useRef(0)
 
-  // Mirrored into refs (rather than read directly) so the focus-glide effect
-  // below can read the latest count when a focus request arrives without
-  // re-running itself every time a count changes.
-  useEffect(() => {
-    selectedCountRef.current = selectedVariantNumbers.length
-  }, [selectedVariantNumbers.length])
-
-  useEffect(() => {
-    propCountRef.current = propSheetIds.length
-  }, [propSheetIds.length])
-
-  // Build deterministic nodes & edges only when structural selection changes.
-  const { edges, nodes } = useMemo(
-    () =>
-      buildCanvasGraph({
-        burstSelectCounts,
-        isDirectCast,
-        propSheetIds,
-        selectedVariantNumbers,
-      }),
-    [burstSelectCounts, isDirectCast, propSheetIds, selectedVariantNumbers]
+  // An Effect Event reads the latest counts when a focus request arrives
+  // without the glide effect re-running every time a count changes.
+  const getFocusRect = useEffectEvent((stepId: CanvasStepId) =>
+    getStepGroupRect(stepId, selectedVariantNumbers.length, propSheetIds.length)
   )
+
+  const { edges, nodes } = buildCanvasGraph({
+    burstSelectCounts,
+    isDirectCast,
+    propSheetIds,
+    selectedVariantNumbers,
+  })
 
   // Glide camera when a step focus request arrives.
   useEffect(() => {
@@ -83,11 +72,7 @@ function StudioCanvasInner() {
       return
     }
 
-    const rect = getStepGroupRect(
-      focusRequest.stepId,
-      selectedCountRef.current,
-      propCountRef.current
-    )
+    const rect = getFocusRect(focusRequest.stepId)
 
     const rafId = window.requestAnimationFrame(() => {
       void fitBounds(rect, {
@@ -101,42 +86,37 @@ function StudioCanvasInner() {
 
   // Keyboard shortcuts: numpad 0–9 switches the field (0 is variant 10),
   // top-row 1–8 focus steps 01–08, F fits the entire pipeline.
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (!isGlobalShortcutEvent(event)) return
+  useWindowKeydown((event) => {
+    if (!isGlobalShortcutEvent(event)) return
 
-      const numpadVariantId = canvasBackgroundVariantIdFromNumpad(
-        event.code,
-        event.key
-      )
-      if (numpadVariantId !== undefined) {
-        event.preventDefault()
-        setBackgroundVariantId(numpadVariantId)
-        return
-      }
-
-      if (event.key.toLowerCase() === "f") {
-        event.preventDefault()
-        void fitView({ duration: 450, padding: 0.08 })
-        return
-      }
-
-      const stepNumber = Number(event.key)
-      if (stepNumber >= 1 && stepNumber <= STEP_GROUP_SPECS.length) {
-        const spec = STEP_GROUP_SPECS[stepNumber - 1]
-        if (spec) {
-          event.preventDefault()
-          requestCanvasFocus({
-            reason: "user",
-            stepId: spec.stepId as CanvasStepId,
-          })
-        }
-      }
+    const numpadVariantId = canvasBackgroundVariantIdFromNumpad(
+      event.code,
+      event.key
+    )
+    if (numpadVariantId !== undefined) {
+      event.preventDefault()
+      setBackgroundVariantId(numpadVariantId)
+      return
     }
 
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [fitView, requestCanvasFocus, setBackgroundVariantId])
+    if (event.key.toLowerCase() === "f") {
+      event.preventDefault()
+      void fitView({ duration: 450, padding: 0.08 })
+      return
+    }
+
+    const stepNumber = Number(event.key)
+    if (stepNumber >= 1 && stepNumber <= STEP_GROUP_SPECS.length) {
+      const spec = STEP_GROUP_SPECS[stepNumber - 1]
+      if (spec) {
+        event.preventDefault()
+        requestCanvasFocus({
+          reason: "user",
+          stepId: spec.stepId as CanvasStepId,
+        })
+      }
+    }
+  })
 
   const colorMode: ColorMode = resolvedTheme === "dark" ? "dark" : "light"
 

@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
-  useContext,
+  use,
 } from "react"
 
 import {
@@ -27,7 +27,7 @@ const TileNodeContext = createContext<TileNodeContextValue | null>(null)
 
 /** Reads the nearest {@link TileNodeRoot}'s render state. Throws outside a `TileNode.Root`. */
 function useTileNodeContext(): TileNodeContextValue {
-  const context = useContext(TileNodeContext)
+  const context = use(TileNodeContext)
   if (!context) {
     throw new Error("TileNode parts must be rendered within <TileNode.Root>.")
   }
@@ -90,7 +90,7 @@ function TileNodeActions({ children }: TileNodeActionsProps) {
   if (!isDetailVisible) return null
 
   return (
-    <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+    <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
       {children}
     </div>
   )
@@ -290,7 +290,7 @@ function TileNodeRoot({
   ...props
 }: TileNodeRootProps) {
   return (
-    <TileNodeContext.Provider value={{ isDetailVisible }}>
+    <TileNodeContext value={{ isDetailVisible }}>
       <div
         className={cn(
           "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left",
@@ -300,7 +300,7 @@ function TileNodeRoot({
       >
         {children}
       </div>
-    </TileNodeContext.Provider>
+    </TileNodeContext>
   )
 }
 

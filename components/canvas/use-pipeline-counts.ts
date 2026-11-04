@@ -2,7 +2,6 @@
 
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
-import { useMemo } from "react"
 
 import {
   burstRunAtom,
@@ -88,79 +87,65 @@ export function usePipelineCounts(): PipelineCounts {
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
 
-  return useMemo(() => {
-    const selectedCount = selectedVariantNumbers.length
-    const readyVariantsCount =
-      castingRun?.variants.filter(
-        (variant) => variant.status === "ready" && Boolean(variant.imageUrl)
-      ).length ?? 0
-    const readySheetsCount = selectedVariantNumbers.filter(
-      (num) =>
-        sheetsMap[num]?.status === "ready" &&
-        Boolean(sheetsMap[num]?.sheetImageUrl)
-    ).length
-    const pendingSheetsCount = selectedVariantNumbers.filter(
-      (num) => sheetsMap[num]?.status === "pending"
-    ).length
-    const readyBurstsCount =
-      burstRun?.bursts.filter(
-        (burst) => burst.status === "ready" && Boolean(burst.videoUrl)
-      ).length ?? 0
-    const readyDirectorVideosCount =
-      directorRun?.videos.filter(
-        (video) => video.status === "ready" && Boolean(video.videoUrl)
-      ).length ?? 0
-    const selectSets = Object.values(burstRun?.selects ?? {})
-    const analysingSelectsCount = selectSets.filter(
-      (set) => set?.status === "generating"
-    ).length
-    const selectedFramesCount = selectSets.reduce(
-      (total, set) => total + (set?.frames.length ?? 0),
-      0
-    )
+  const selectedCount = selectedVariantNumbers.length
+  const readyVariantsCount =
+    castingRun?.variants.filter(
+      (variant) => variant.status === "ready" && Boolean(variant.imageUrl)
+    ).length ?? 0
+  const readySheetsCount = selectedVariantNumbers.filter(
+    (num) =>
+      sheetsMap[num]?.status === "ready" &&
+      Boolean(sheetsMap[num]?.sheetImageUrl)
+  ).length
+  const pendingSheetsCount = selectedVariantNumbers.filter(
+    (num) => sheetsMap[num]?.status === "pending"
+  ).length
+  const readyBurstsCount =
+    burstRun?.bursts.filter(
+      (burst) => burst.status === "ready" && Boolean(burst.videoUrl)
+    ).length ?? 0
+  const readyDirectorVideosCount =
+    directorRun?.videos.filter(
+      (video) => video.status === "ready" && Boolean(video.videoUrl)
+    ).length ?? 0
+  const selectSets = Object.values(burstRun?.selects ?? {})
+  const analysingSelectsCount = selectSets.filter(
+    (set) => set?.status === "generating"
+  ).length
+  const selectedFramesCount = selectSets.reduce(
+    (total, set) => total + (set?.frames.length ?? 0),
+    0
+  )
 
-    return {
-      analysingSelectsCount,
-      burstRun,
-      burstsIsBusy:
-        burstRun?.status === "waiting" ||
-        burstRun?.status === "directing" ||
-        burstRun?.status === "generating",
-      castingIsBusy:
-        castingRun?.status === "directing" ||
-        castingRun?.status === "generating",
-      castingRun,
-      directorFramesCount: directorFrames.length,
-      directorIsBusy:
-        directorRun?.status === "waiting" ||
-        directorRun?.status === "directing" ||
-        directorRun?.status === "generating",
-      directorRun,
-      isDirectCast,
-      pendingSheetsCount,
-      propCounts,
-      readyBurstsCount,
-      readyDirectorVideosCount,
-      readySheetsCount,
-      readyVariantsCount,
-      sceneStillImage,
-      selectedCount,
-      selectedFramesCount,
-      selectSets,
-      selectsIsBusy: analysingSelectsCount > 0,
-      selfieImage,
-      sheetsIsBusy: pendingSheetsCount > 0,
-    }
-  }, [
+  return {
+    analysingSelectsCount,
     burstRun,
+    burstsIsBusy:
+      burstRun?.status === "waiting" ||
+      burstRun?.status === "directing" ||
+      burstRun?.status === "generating",
+    castingIsBusy:
+      castingRun?.status === "directing" || castingRun?.status === "generating",
     castingRun,
-    directorFrames.length,
+    directorFramesCount: directorFrames.length,
+    directorIsBusy:
+      directorRun?.status === "waiting" ||
+      directorRun?.status === "directing" ||
+      directorRun?.status === "generating",
     directorRun,
     isDirectCast,
+    pendingSheetsCount,
     propCounts,
+    readyBurstsCount,
+    readyDirectorVideosCount,
+    readySheetsCount,
+    readyVariantsCount,
     sceneStillImage,
-    selectedVariantNumbers,
+    selectedCount,
+    selectedFramesCount,
+    selectSets,
+    selectsIsBusy: analysingSelectsCount > 0,
     selfieImage,
-    sheetsMap,
-  ])
+    sheetsIsBusy: pendingSheetsCount > 0,
+  }
 }

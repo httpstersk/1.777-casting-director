@@ -128,7 +128,7 @@ export const CanvasVideo = memo(function CanvasVideo({
         {...({ loading: "lazy" } as Record<string, unknown>)}
       />
 
-      <div className="nodrag nopan absolute right-2.5 bottom-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/video:opacity-100 focus-within:opacity-100">
+      <div className="nodrag nopan absolute right-2.5 bottom-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/video:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
         <button
           aria-label={isPlaying ? `Pause ${label} clip` : `Play ${label} clip`}
           className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"

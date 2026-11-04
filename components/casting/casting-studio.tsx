@@ -1,7 +1,6 @@
 "use client"
 
 import { useAtom } from "jotai"
-import { useCallback, useMemo } from "react"
 
 import {
   CanvasActionsProvider,
@@ -67,76 +66,48 @@ export function CastingStudioRoot() {
 
   const [inspectedMedia, setInspectedMedia] = useAtom(inspectedMediaAtom)
 
-  const activeThreadTitle = useMemo(() => {
-    const active = threads.find((thread) => thread.id === activeThreadId)
-    return active?.title ?? DEFAULT_THREAD_TITLE
-  }, [activeThreadId, threads])
+  const activeThreadTitle =
+    threads.find((thread) => thread.id === activeThreadId)?.title ??
+    DEFAULT_THREAD_TITLE
 
-  const playAllBursts = useCallback(() => {
+  function playAllBursts() {
     queryBurstMonitorVideos().forEach((video) => {
       video.currentTime = 0
       void video.play().catch(() => undefined)
     })
-  }, [])
+  }
 
-  const pauseAllBursts = useCallback(() => {
+  function pauseAllBursts() {
     queryBurstMonitorVideos().forEach((video) => {
       video.pause()
     })
-  }, [])
+  }
 
-  const actionsContextValue = useMemo<CanvasActionsContextValue>(
-    () => ({
-      addPropSheets,
-      confirmCastAndProceedToScene,
-      focusStep,
-      handleSceneStillUpload,
-      handleSelfieUpload,
-      openLightbox,
-      pauseAllBursts,
-      playAllBursts,
-      removePropSheet,
-      renamePropSheet,
-      replacePropSheet,
-      retryBurstFrames,
-      retryBurstVideo,
-      retryCastingVariant,
-      retryCharacterSheet,
-      retryDirectorVideo,
-      runBurstShooting,
-      runCastingDirector,
-      runDirectCast,
-      runDirector,
-      toggleDirectorFrame,
-      togglePropSheetIncluded,
-      toggleVariantSelection,
-    }),
-    [
-      addPropSheets,
-      confirmCastAndProceedToScene,
-      focusStep,
-      handleSceneStillUpload,
-      handleSelfieUpload,
-      openLightbox,
-      pauseAllBursts,
-      playAllBursts,
-      removePropSheet,
-      renamePropSheet,
-      replacePropSheet,
-      retryBurstFrames,
-      retryBurstVideo,
-      retryCastingVariant,
-      retryCharacterSheet,
-      retryDirectorVideo,
-      runBurstShooting,
-      runCastingDirector,
-      runDirectCast,
-      runDirector,
-      toggleDirectorFrame,
-      togglePropSheetIncluded,
-      toggleVariantSelection,
-    ]
-  )
+  const actionsContextValue: CanvasActionsContextValue = {
+    addPropSheets,
+    confirmCastAndProceedToScene,
+    focusStep,
+    handleSceneStillUpload,
+    handleSelfieUpload,
+    openLightbox,
+    pauseAllBursts,
+    playAllBursts,
+    removePropSheet,
+    renamePropSheet,
+    replacePropSheet,
+    retryBurstFrames,
+    retryBurstVideo,
+    retryCastingVariant,
+    retryCharacterSheet,
+    retryDirectorVideo,
+    runBurstShooting,
+    runCastingDirector,
+    runDirectCast,
+    runDirector,
+    toggleDirectorFrame,
+    togglePropSheetIncluded,
+    toggleVariantSelection,
+  }
 
   return (
     <StudioShellRoot

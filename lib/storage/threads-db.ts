@@ -120,6 +120,25 @@ interface MetaRecord {
   value: string
 }
 
+/** Resolves with the request's result, or rejects with its error (or `message` when it has none). */
+function requestToPromise<T>(
+  request: IDBRequest<T>,
+  message: string
+): Promise<T> {
+  const { promise, reject, resolve } = Promise.withResolvers<T>()
+  request.onsuccess = () => resolve(request.result)
+  request.onerror = () => reject(request.error ?? new Error(message))
+  return promise
+}
+
+/** Resolves once the transaction commits, or rejects with its error (or `message` when it has none). */
+function transactionDone(tx: IDBTransaction, message: string): Promise<void> {
+  const { promise, reject, resolve } = Promise.withResolvers<void>()
+  tx.oncomplete = () => resolve()
+  tx.onerror = tx.onabort = () => reject(tx.error ?? new Error(message))
+  return promise
+}
+
 let dbPromise: Promise<IDBDatabase> | null = null
 
 function openCastingDatabase(): Promise<IDBDatabase> {
@@ -129,37 +148,29 @@ function openCastingDatabase(): Promise<IDBDatabase> {
     )
   }
 
-  if (dbPromise) {
-    return dbPromise
-  }
-
-  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains(THREADS_STORE)) {
-        const store = db.createObjectStore(THREADS_STORE, { keyPath: "id" })
-        store.createIndex("updatedAt", "updatedAt", { unique: false })
-      }
-      if (!db.objectStoreNames.contains(META_STORE)) {
-        db.createObjectStore(META_STORE, { keyPath: "key" })
-      }
-    }
-
-    request.onsuccess = () => {
-      resolve(request.result)
-    }
-
-    request.onerror = () => {
-      dbPromise = null
-      reject(
-        request.error ?? new Error("Failed to open IndexedDB casting database.")
-      )
-    }
+  dbPromise ??= openDatabase().catch((error: unknown) => {
+    dbPromise = null
+    throw error
   })
 
   return dbPromise
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+  const request = indexedDB.open(DB_NAME, DB_VERSION)
+
+  request.onupgradeneeded = () => {
+    const db = request.result
+    if (!db.objectStoreNames.contains(THREADS_STORE)) {
+      const store = db.createObjectStore(THREADS_STORE, { keyPath: "id" })
+      store.createIndex("updatedAt", "updatedAt", { unique: false })
+    }
+    if (!db.objectStoreNames.contains(META_STORE)) {
+      db.createObjectStore(META_STORE, { keyPath: "key" })
+    }
+  }
+
+  return requestToPromise(request, "Failed to open IndexedDB casting database.")
 }
 
 function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
@@ -462,7 +473,15 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     }
   }
 
-  return Array.from(new Set(urls))
+  return [...new Set(urls)]
+}
+
+/** Formats `date` in local time as `YYYY-MM-DD-HHmmss`. */
+function formatThreadTimestamp(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+  return `${day}-${time}`
 }
 
 let lastTimestampPrefix = ""
@@ -478,16 +497,7 @@ let lastSequence = 0
 export function createReadableThreadId(
   dateInput: Date | number = new Date()
 ): string {
-  const date = typeof dateInput === "number" ? new Date(dateInput) : dateInput
-  const pad = (n: number) => String(n).padStart(2, "0")
-  const yyyy = date.getFullYear()
-  const mm = pad(date.getMonth() + 1)
-  const dd = pad(date.getDate())
-  const hh = pad(date.getHours())
-  const min = pad(date.getMinutes())
-  const ss = pad(date.getSeconds())
-
-  const base = `${yyyy}-${mm}-${dd}-${hh}${min}${ss}`
+  const base = formatThreadTimestamp(new Date(dateInput))
   if (base === lastTimestampPrefix) {
     lastSequence += 1
     return `${base}-${lastSequence}`
@@ -515,11 +525,7 @@ export function createUniqueReadableThreadId(
   createdAt: number,
   takenIds: ReadonlySet<string>
 ): string {
-  const date = new Date(createdAt)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  const base = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate()
-  )}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+  const base = formatThreadTimestamp(new Date(createdAt))
 
   if (!takenIds.has(base)) return base
 
@@ -696,14 +702,9 @@ export function deriveThreadTitle(
  */
 export async function deleteThreadFromDb(id: string): Promise<void> {
   const db = await openCastingDatabase()
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(THREADS_STORE, "readwrite")
-    const store = tx.objectStore(THREADS_STORE)
-    store.delete(id)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () =>
-      reject(tx.error ?? new Error(`Failed to delete thread ${id}.`))
-  })
+  const tx = db.transaction(THREADS_STORE, "readwrite")
+  tx.objectStore(THREADS_STORE).delete(id)
+  return transactionDone(tx, `Failed to delete thread ${id}.`)
 }
 
 /**
@@ -711,19 +712,12 @@ export async function deleteThreadFromDb(id: string): Promise<void> {
  */
 export async function getActiveThreadIdFromDb(): Promise<string | null> {
   const db = await openCastingDatabase()
-  return new Promise<string | null>((resolve, reject) => {
-    const tx = db.transaction(META_STORE, "readonly")
-    const store = tx.objectStore(META_STORE)
-    const req = store.get(ACTIVE_THREAD_META_KEY)
-    req.onsuccess = () => {
-      const record = req.result as MetaRecord | undefined
-      resolve(record?.value ?? null)
-    }
-    req.onerror = () =>
-      reject(
-        req.error ?? new Error("Failed to read activeThreadId from IndexedDB.")
-      )
-  })
+  const store = db.transaction(META_STORE, "readonly").objectStore(META_STORE)
+  const record: MetaRecord | undefined = await requestToPromise(
+    store.get(ACTIVE_THREAD_META_KEY),
+    "Failed to read activeThreadId from IndexedDB."
+  )
+  return record?.value ?? null
 }
 
 /**
@@ -748,20 +742,16 @@ export function isThreadEmpty(thread: CastingThread): boolean {
  */
 export async function listThreadsFromDb(): Promise<CastingThread[]> {
   const db = await openCastingDatabase()
-  return new Promise<CastingThread[]>((resolve, reject) => {
-    const tx = db.transaction(THREADS_STORE, "readonly")
-    const store = tx.objectStore(THREADS_STORE)
-    const req = store.getAll()
-    req.onsuccess = () => {
-      const records = (req.result as LegacyOrV2ThreadRecord[] | undefined) ?? []
-      const normalized = records
-        .map((item) => migrateThreadRecord(item))
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-      resolve(normalized)
-    }
-    req.onerror = () =>
-      reject(req.error ?? new Error("Failed to list threads from IndexedDB."))
-  })
+  const store = db
+    .transaction(THREADS_STORE, "readonly")
+    .objectStore(THREADS_STORE)
+  const records: LegacyOrV2ThreadRecord[] | undefined = await requestToPromise(
+    store.getAll(),
+    "Failed to list threads from IndexedDB."
+  )
+  return (records ?? [])
+    .map((item) => migrateThreadRecord(item))
+    .toSorted((a, b) => b.updatedAt - a.updatedAt)
 }
 
 /**
@@ -769,14 +759,9 @@ export async function listThreadsFromDb(): Promise<CastingThread[]> {
  */
 export async function saveThreadToDb(thread: CastingThread): Promise<void> {
   const db = await openCastingDatabase()
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(THREADS_STORE, "readwrite")
-    const store = tx.objectStore(THREADS_STORE)
-    store.put(thread)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () =>
-      reject(tx.error ?? new Error(`Failed to save thread ${thread.id}.`))
-  })
+  const tx = db.transaction(THREADS_STORE, "readwrite")
+  tx.objectStore(THREADS_STORE).put(thread)
+  return transactionDone(tx, `Failed to save thread ${thread.id}.`)
 }
 
 /**
@@ -784,14 +769,10 @@ export async function saveThreadToDb(thread: CastingThread): Promise<void> {
  */
 export async function setActiveThreadIdInDb(id: string): Promise<void> {
   const db = await openCastingDatabase()
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(META_STORE, "readwrite")
-    const store = tx.objectStore(META_STORE)
-    store.put({ key: ACTIVE_THREAD_META_KEY, value: id } satisfies MetaRecord)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () =>
-      reject(
-        tx.error ?? new Error("Failed to save activeThreadId in IndexedDB.")
-      )
-  })
+  const tx = db.transaction(META_STORE, "readwrite")
+  tx.objectStore(META_STORE).put({
+    key: ACTIVE_THREAD_META_KEY,
+    value: id,
+  } satisfies MetaRecord)
+  return transactionDone(tx, "Failed to save activeThreadId in IndexedDB.")
 }

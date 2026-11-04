@@ -20,7 +20,10 @@ import {
   MAX_UPLOAD_BYTES,
   MEDIA_MIME_BY_EXTENSION,
 } from "./constants"
-import { assertAllowedRemoteMediaUrl, detectExtensionFromBytes } from "./media-security"
+import {
+  assertAllowedRemoteMediaUrl,
+  detectExtensionFromBytes,
+} from "./media-security"
 
 const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
 
@@ -224,8 +227,12 @@ export async function deleteGeneratedMediaFiles(
 export async function persistDataUriMedia(
   options: PersistDataUriMediaOptions
 ): Promise<string> {
-  const { category = DEFAULT_MEDIA_CATEGORY, dataUri, prefix, threadId } =
-    options
+  const {
+    category = DEFAULT_MEDIA_CATEGORY,
+    dataUri,
+    prefix,
+    threadId,
+  } = options
 
   if (dataUri.startsWith("/generated/")) {
     return dataUri
@@ -283,7 +290,7 @@ export async function persistGeneratedMedia(
   }
 
   const safePrefix = slugify(prefix, "media")
-  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const uniqueSuffix = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`
   const filename = `${safePrefix}-${uniqueSuffix}.${extension}`
 
   const subfolder = resolveCategorySubdirectory(category)

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query"
 import { useAtom, useSetAtom } from "jotai"
-import { useCallback, useEffect, useMemo, useRef } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef } from "react"
 
 import {
   castingQueryKeys,
@@ -180,6 +180,35 @@ async function migrateLegacyThreadIds(
   return { activeId: nextActiveId, threads: migrated }
 }
 
+/** Loads every stored thread plus the saved active ID, migrating legacy thread IDs. */
+async function loadStoredThreads(): Promise<{
+  activeId: string | null
+  threads: CastingThread[]
+}> {
+  const [storedThreads, storedActiveId] = await Promise.all([
+    listThreadsFromDb(),
+    getActiveThreadIdFromDb(),
+  ])
+  return migrateLegacyThreadIds(storedThreads, storedActiveId)
+}
+
+/** Picks the saved active thread, falling back to the most recently updated one. */
+function pickInitialThread(
+  threads: CastingThread[],
+  activeId: string | null
+): CastingThread {
+  return threads.find((item) => item.id === activeId) ?? threads[0]!
+}
+
+/** URLs used only by `target` and by none of `others`, safe to delete from disk. */
+function collectOrphanedMediaUrls(
+  target: CastingThread,
+  others: readonly CastingThread[]
+): string[] {
+  const usedByOthers = new Set(others.flatMap(collectThreadMediaUrls))
+  return [...new Set(collectThreadMediaUrls(target)).difference(usedByOthers)]
+}
+
 /**
  * Manages multi-thread studio history backed by IndexedDB (`1777-casting-director-db`)
  * and cleans up local filesystem media (`public/generated/`) when threads are deleted or reset.
@@ -241,114 +270,84 @@ export function useCastingThreads({
     threadsListRef.current = threadsList
   }, [threadsList])
 
-  const applyThreadToStudio = useCallback(
-    (thread: CastingThread) => {
-      lastSyncedThreadRef.current = thread
+  function applyThreadToStudio(thread: CastingThread) {
+    lastSyncedThreadRef.current = thread
 
-      for (const sheet of Object.values(thread.characterSheets)) {
-        if (sheet) {
-          queryClient.setQueryData(
-            castingQueryKeys.characterSheet(thread.id, sheet.variantNumber),
-            sheet
-          )
-        }
+    for (const sheet of Object.values(thread.characterSheets)) {
+      if (sheet) {
+        queryClient.setQueryData(
+          castingQueryKeys.characterSheet(thread.id, sheet.variantNumber),
+          sheet
+        )
+      }
+    }
+
+    resetCastingMutation()
+    resetBurstMutation()
+    resetDirectorMutation()
+    setActiveThreadId(thread.id)
+    setSelfieImage(thread.selfieImage)
+    setSelfieFileName(thread.selfieFileName)
+    setSteeringNotes(thread.steeringNotes)
+    setCastingRun(thread.castingRun)
+    setSelectedVariantNumbers(thread.selectedVariantNumbers)
+    setCharacterSheetsRecord(thread.characterSheets)
+    setSceneStillImage(thread.sceneStillImage)
+    setSceneStillFileName(thread.sceneStillFileName)
+    setSceneBrief(thread.sceneBrief)
+    setPropSheets(thread.propSheets)
+    setBurstRun(thread.burstRun)
+    setDirectorRun(thread.directorRun)
+    setDirectorBrief(thread.directorBrief)
+    setDirectorDurationSeconds(thread.directorDurationSeconds)
+    setDirectorFrameUrls(thread.directorFrameUrls)
+    setDirectCastMode(thread.castingRun?.isDirectCast === true)
+    setInspectedMedia(null)
+    requestCanvasFocus({
+      reason: "user",
+      stepId: getFurthestThreadStep(thread),
+    })
+  }
+
+  // An Effect Event so the one-time hydration below always runs the latest
+  // `applyThreadToStudio` without it becoming an effect dependency.
+  const hydrateFromDb = useEffectEvent(async () => {
+    try {
+      const { activeId: savedActiveId, threads: savedThreads } =
+        await loadStoredThreads()
+
+      if (savedThreads.length === 0) {
+        const initialThread = createEmptyThread()
+        await Promise.all([
+          saveThreadToDb(initialThread),
+          setActiveThreadIdInDb(initialThread.id),
+        ])
+        setThreadsList([initialThread])
+        applyThreadToStudio(initialThread)
+        setIsThreadsHydrated(true)
+        return
       }
 
-      resetCastingMutation()
-      resetBurstMutation()
-      resetDirectorMutation()
-      setActiveThreadId(thread.id)
-      setSelfieImage(thread.selfieImage)
-      setSelfieFileName(thread.selfieFileName)
-      setSteeringNotes(thread.steeringNotes)
-      setCastingRun(thread.castingRun)
-      setSelectedVariantNumbers(thread.selectedVariantNumbers)
-      setCharacterSheetsRecord(thread.characterSheets)
-      setSceneStillImage(thread.sceneStillImage)
-      setSceneStillFileName(thread.sceneStillFileName)
-      setSceneBrief(thread.sceneBrief)
-      setPropSheets(thread.propSheets)
-      setBurstRun(thread.burstRun)
-      setDirectorRun(thread.directorRun)
-      setDirectorBrief(thread.directorBrief)
-      setDirectorDurationSeconds(thread.directorDurationSeconds)
-      setDirectorFrameUrls(thread.directorFrameUrls)
-      setDirectCastMode(thread.castingRun?.isDirectCast === true)
-      setInspectedMedia(null)
-      requestCanvasFocus({
-        reason: "user",
-        stepId: getFurthestThreadStep(thread),
-      })
-    },
-    [
-      queryClient,
-      requestCanvasFocus,
-      resetBurstMutation,
-      resetCastingMutation,
-      resetDirectorMutation,
-      setActiveThreadId,
-      setBurstRun,
-      setCastingRun,
-      setCharacterSheetsRecord,
-      setDirectCastMode,
-      setDirectorBrief,
-      setDirectorDurationSeconds,
-      setDirectorFrameUrls,
-      setDirectorRun,
-      setInspectedMedia,
-      setPropSheets,
-      setSceneBrief,
-      setSceneStillFileName,
-      setSceneStillImage,
-      setSelectedVariantNumbers,
-      setSelfieFileName,
-      setSelfieImage,
-      setSteeringNotes,
-    ]
-  )
+      const targetThread = pickInitialThread(savedThreads, savedActiveId)
+
+      setThreadsList(savedThreads)
+      applyThreadToStudio(targetThread)
+      await setActiveThreadIdInDb(targetThread.id)
+      setIsThreadsHydrated(true)
+    } catch {
+      const fallbackThread = createEmptyThread()
+      setThreadsList([fallbackThread])
+      applyThreadToStudio(fallbackThread)
+      setIsThreadsHydrated(true)
+    }
+  })
 
   // Initial hydration from IndexedDB
   useEffect(() => {
     if (hasInitializedRef.current) return
     hasInitializedRef.current = true
-
-    void (async () => {
-      try {
-        const [storedThreads, storedActiveId] = await Promise.all([
-          listThreadsFromDb(),
-          getActiveThreadIdFromDb(),
-        ])
-        const { activeId: savedActiveId, threads: savedThreads } =
-          await migrateLegacyThreadIds(storedThreads, storedActiveId)
-
-        if (savedThreads.length === 0) {
-          const initialThread = createEmptyThread()
-          await Promise.all([
-            saveThreadToDb(initialThread),
-            setActiveThreadIdInDb(initialThread.id),
-          ])
-          setThreadsList([initialThread])
-          applyThreadToStudio(initialThread)
-          setIsThreadsHydrated(true)
-          return
-        }
-
-        const targetThread =
-          savedThreads.find((item) => item.id === savedActiveId) ??
-          savedThreads[0]!
-
-        setThreadsList(savedThreads)
-        applyThreadToStudio(targetThread)
-        await setActiveThreadIdInDb(targetThread.id)
-        setIsThreadsHydrated(true)
-      } catch {
-        const fallbackThread = createEmptyThread()
-        setThreadsList([fallbackThread])
-        applyThreadToStudio(fallbackThread)
-        setIsThreadsHydrated(true)
-      }
-    })()
-  }, [applyThreadToStudio, setIsThreadsHydrated, setThreadsList])
+    void hydrateFromDb()
+  }, [])
 
   // Pure projection of the studio atoms onto the fields that should trigger
   // an auto-save. Deliberately does not read refs or compute timestamps (both
@@ -420,7 +419,9 @@ export function useCastingThreads({
 
     setThreadsList((prev) => {
       const others = prev.filter((item) => item.id !== nextThread.id)
-      return [nextThread, ...others].sort((a, b) => b.updatedAt - a.updatedAt)
+      return [nextThread, ...others].toSorted(
+        (a, b) => b.updatedAt - a.updatedAt
+      )
     })
 
     void saveThreadToDb(nextThread).catch(() => undefined)
@@ -429,7 +430,7 @@ export function useCastingThreads({
   /**
    * Creates a new empty casting thread (or focuses the current thread if already empty).
    */
-  const createNewThread = useCallback(() => {
+  function createNewThread() {
     const currentThread = threadsListRef.current.find(
       (item) => item.id === activeThreadId
     )
@@ -446,101 +447,86 @@ export function useCastingThreads({
       setActiveThreadIdInDb(newThread.id),
     ]).catch(() => undefined)
     return newThread.id
-  }, [activeThreadId, applyThreadToStudio, requestCanvasFocus, setThreadsList])
+  }
 
   /**
    * Switches the active studio workspace to an existing thread from the sidebar.
    */
-  const selectThread = useCallback(
-    (threadId: string) => {
-      if (threadId === activeThreadId) return
-      const target = threadsListRef.current.find((item) => item.id === threadId)
-      if (!target) return
+  function selectThread(threadId: string) {
+    if (threadId === activeThreadId) return
+    const target = threadsListRef.current.find((item) => item.id === threadId)
+    if (!target) return
 
-      applyThreadToStudio(target)
-      void setActiveThreadIdInDb(target.id).catch(() => undefined)
-    },
-    [activeThreadId, applyThreadToStudio]
-  )
+    applyThreadToStudio(target)
+    void setActiveThreadIdInDb(target.id).catch(() => undefined)
+  }
 
   /**
    * Renames a thread in the sidebar and persists the custom title in IndexedDB.
    */
-  const renameThread = useCallback(
-    (threadId: string, nextTitle: string) => {
-      const target = threadsListRef.current.find((item) => item.id === threadId)
-      if (!target) return
+  function renameThread(threadId: string, nextTitle: string) {
+    const target = threadsListRef.current.find((item) => item.id === threadId)
+    if (!target) return
 
-      const trimmed = nextTitle.trim()
-      const updated: CastingThread = {
-        ...target,
-        title: trimmed || DEFAULT_THREAD_TITLE,
-        titleManuallyEdited: Boolean(trimmed),
-        updatedAt: Date.now(),
-      }
+    const trimmed = nextTitle.trim()
+    const updated: CastingThread = {
+      ...target,
+      title: trimmed || DEFAULT_THREAD_TITLE,
+      titleManuallyEdited: Boolean(trimmed),
+      updatedAt: Date.now(),
+    }
 
-      setThreadsList((prev) =>
-        prev
-          .map((item) => (item.id === threadId ? updated : item))
-          .sort((a, b) => b.updatedAt - a.updatedAt)
-      )
-      void saveThreadToDb(updated).catch(() => undefined)
-    },
-    [setThreadsList]
-  )
+    setThreadsList((prev) =>
+      prev
+        .map((item) => (item.id === threadId ? updated : item))
+        .toSorted((a, b) => b.updatedAt - a.updatedAt)
+    )
+    void saveThreadToDb(updated).catch(() => undefined)
+  }
 
   /**
    * Deletes a thread from IndexedDB and removes its orphaned `/generated/...` media files from disk.
    */
-  const deleteThread = useCallback(
-    (threadId: string) => {
-      const target = threadsListRef.current.find((item) => item.id === threadId)
-      const remaining = threadsListRef.current.filter(
-        (item) => item.id !== threadId
-      )
+  function deleteThread(threadId: string) {
+    const target = threadsListRef.current.find((item) => item.id === threadId)
+    const remaining = threadsListRef.current.filter(
+      (item) => item.id !== threadId
+    )
 
-      if (target) {
-        const usedByRemaining = new Set(
-          remaining.flatMap((item) => collectThreadMediaUrls(item))
-        )
-        const orphanedUrls = collectThreadMediaUrls(target).filter(
-          (url) => !usedByRemaining.has(url)
-        )
-        void deleteUploadedAndGeneratedMedia(orphanedUrls).catch(
-          () => undefined
-        )
-      }
+    if (target) {
+      void deleteUploadedAndGeneratedMedia(
+        collectOrphanedMediaUrls(target, remaining)
+      ).catch(() => undefined)
+    }
 
-      queryClient.removeQueries({
-        queryKey: castingQueryKeys.characterSheets(threadId),
-      })
-      void deleteThreadFromDb(threadId).catch(() => undefined)
+    queryClient.removeQueries({
+      queryKey: castingQueryKeys.characterSheets(threadId),
+    })
+    void deleteThreadFromDb(threadId).catch(() => undefined)
 
-      if (remaining.length === 0) {
-        const freshThread = createEmptyThread()
-        setThreadsList([freshThread])
-        applyThreadToStudio(freshThread)
-        void Promise.all([
-          saveThreadToDb(freshThread),
-          setActiveThreadIdInDb(freshThread.id),
-        ]).catch(() => undefined)
-        return
-      }
+    if (remaining.length === 0) {
+      const freshThread = createEmptyThread()
+      setThreadsList([freshThread])
+      applyThreadToStudio(freshThread)
+      void Promise.all([
+        saveThreadToDb(freshThread),
+        setActiveThreadIdInDb(freshThread.id),
+      ]).catch(() => undefined)
+      return
+    }
 
-      setThreadsList(remaining)
-      if (threadId === activeThreadId) {
-        const nextActive = remaining[0]!
-        applyThreadToStudio(nextActive)
-        void setActiveThreadIdInDb(nextActive.id).catch(() => undefined)
-      }
-    },
-    [activeThreadId, applyThreadToStudio, queryClient, setThreadsList]
-  )
+    setThreadsList(remaining)
+    if (threadId === activeThreadId) {
+      const nextActive = remaining[0]!
+      applyThreadToStudio(nextActive)
+      void setActiveThreadIdInDb(nextActive.id).catch(() => undefined)
+    }
+  }
 
   /**
    * Resets the currently active thread back to a blank Step 1 state and cleans up its local media files.
    */
-  const resetActiveThread = useCallback(() => {
+  function resetActiveThread() {
     const current = threadsListRef.current.find(
       (item) => item.id === activeThreadId
     )
@@ -548,13 +534,9 @@ export function useCastingThreads({
       const others = threadsListRef.current.filter(
         (item) => item.id !== activeThreadId
       )
-      const usedByOthers = new Set(
-        others.flatMap((item) => collectThreadMediaUrls(item))
-      )
-      const orphanedUrls = collectThreadMediaUrls(current).filter(
-        (url) => !usedByOthers.has(url)
-      )
-      void deleteUploadedAndGeneratedMedia(orphanedUrls).catch(() => undefined)
+      void deleteUploadedAndGeneratedMedia(
+        collectOrphanedMediaUrls(current, others)
+      ).catch(() => undefined)
     }
 
     queryClient.removeQueries({
@@ -565,11 +547,11 @@ export function useCastingThreads({
     setThreadsList((prev) =>
       prev
         .map((item) => (item.id === activeThreadId ? resetThread : item))
-        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .toSorted((a, b) => b.updatedAt - a.updatedAt)
     )
     applyThreadToStudio(resetThread)
     void saveThreadToDb(resetThread).catch(() => undefined)
-  }, [activeThreadId, applyThreadToStudio, queryClient, setThreadsList])
+  }
 
   return {
     activeThreadId,

@@ -43,7 +43,7 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
   return (
     <dialog
       aria-labelledby={titleId}
-      className="studio-flat-bar m-auto max-h-[92dvh] w-[min(94vw,1200px)] overflow-hidden rounded-[28px] p-0 text-card-foreground backdrop:bg-black/85"
+      className="studio-flat-bar studio-lightbox m-auto max-h-[92dvh] w-[min(94vw,1200px)] overflow-hidden rounded-[28px] p-0 text-card-foreground backdrop:bg-black/85"
       onClick={(event) => {
         // Clicking the backdrop (outside the dialog's own content box) closes it,
         // matching the expected modal behavior for a native `<dialog>`.

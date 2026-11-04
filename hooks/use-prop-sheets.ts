@@ -1,7 +1,6 @@
 "use client"
 
 import { useAtom, useAtomValue } from "jotai"
-import { useCallback } from "react"
 
 import {
   activeThreadIdAtom,
@@ -23,98 +22,80 @@ export function usePropSheets() {
   const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
   const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
 
-  const updatePropSheet = useCallback(
-    (id: string, patch: Partial<Omit<PropSheet, "id">>) => {
-      setPropSheets((prev) =>
-        prev.map((sheet) => (sheet.id === id ? { ...sheet, ...patch } : sheet))
-      )
-    },
-    [setPropSheets]
-  )
+  function updatePropSheet(id: string, patch: Partial<Omit<PropSheet, "id">>) {
+    setPropSheets((prev) =>
+      prev.map((sheet) => (sheet.id === id ? { ...sheet, ...patch } : sheet))
+    )
+  }
 
-  const persistPropImage = useCallback(
-    (id: string, dataUri: string): Promise<void> =>
-      persistDataUriAndApply({
-        activeThreadId,
-        dataUri,
-        isThreadsHydrated,
-        onPersisted: (url) => updatePropSheet(id, { imageUrl: url }),
-        prefix: "prop-sheet",
-      }),
-    [activeThreadId, isThreadsHydrated, updatePropSheet]
-  )
+  function persistPropImage(id: string, dataUri: string): Promise<void> {
+    return persistDataUriAndApply({
+      activeThreadId,
+      dataUri,
+      isThreadsHydrated,
+      onPersisted: (url) => updatePropSheet(id, { imageUrl: url }),
+      prefix: "prop-sheet",
+    })
+  }
 
   /** Adds one prop node per image file, up to {@link MAX_PROP_SHEETS} in total. */
-  const addPropSheets = useCallback(
-    async (files: readonly File[]): Promise<void> => {
-      const remainingSlots = MAX_PROP_SHEETS - propSheets.length
-      const imageFiles = files
-        .filter((file) => file.type.startsWith("image/"))
-        .slice(0, Math.max(0, remainingSlots))
-      if (imageFiles.length === 0) return
+  async function addPropSheets(files: readonly File[]): Promise<void> {
+    const remainingSlots = MAX_PROP_SHEETS - propSheets.length
+    const imageFiles = files
+      .filter((file) => file.type.startsWith("image/"))
+      .slice(0, Math.max(0, remainingSlots))
+    if (imageFiles.length === 0) return
 
-      const added = await Promise.all(
-        imageFiles.map(async (file) => ({
-          dataUri: await readFileAsDataUri(file),
-          sheet: {
-            fileName: file.name,
-            id: crypto.randomUUID(),
-            isIncluded: true,
-            label: deriveLabelFromFileName(file.name),
-          },
-        }))
-      )
+    const added = await Promise.all(
+      imageFiles.map(async (file) => ({
+        dataUri: await readFileAsDataUri(file),
+        sheet: {
+          fileName: file.name,
+          id: crypto.randomUUID(),
+          isIncluded: true,
+          label: deriveLabelFromFileName(file.name),
+        },
+      }))
+    )
 
-      setPropSheets((prev) =>
-        [
-          ...prev,
-          ...added.map(({ dataUri, sheet }) => ({
-            ...sheet,
-            imageUrl: dataUri,
-          })),
-        ].slice(0, MAX_PROP_SHEETS)
-      )
+    setPropSheets((prev) =>
+      [
+        ...prev,
+        ...added.map(({ dataUri, sheet }) => ({
+          ...sheet,
+          imageUrl: dataUri,
+        })),
+      ].slice(0, MAX_PROP_SHEETS)
+    )
 
-      await Promise.all(
-        added.map(({ dataUri, sheet }) => persistPropImage(sheet.id, dataUri))
-      )
-    },
-    [persistPropImage, propSheets.length, setPropSheets]
-  )
+    await Promise.all(
+      added.map(({ dataUri, sheet }) => persistPropImage(sheet.id, dataUri))
+    )
+  }
 
   /** Replaces the image of an existing prop node while keeping its label. */
-  const replacePropSheet = useCallback(
-    async (id: string, file: File): Promise<void> => {
-      if (!file.type.startsWith("image/")) return
-      const dataUri = await readFileAsDataUri(file)
-      updatePropSheet(id, { fileName: file.name, imageUrl: dataUri })
-      await persistPropImage(id, dataUri)
-    },
-    [persistPropImage, updatePropSheet]
-  )
+  async function replacePropSheet(id: string, file: File): Promise<void> {
+    if (!file.type.startsWith("image/")) return
+    const dataUri = await readFileAsDataUri(file)
+    updatePropSheet(id, { fileName: file.name, imageUrl: dataUri })
+    await persistPropImage(id, dataUri)
+  }
 
-  const removePropSheet = useCallback(
-    (id: string) => {
-      setPropSheets((prev) => prev.filter((sheet) => sheet.id !== id))
-    },
-    [setPropSheets]
-  )
+  function removePropSheet(id: string) {
+    setPropSheets((prev) => prev.filter((sheet) => sheet.id !== id))
+  }
 
-  const renamePropSheet = useCallback(
-    (id: string, label: string) => updatePropSheet(id, { label }),
-    [updatePropSheet]
-  )
+  function renamePropSheet(id: string, label: string) {
+    updatePropSheet(id, { label })
+  }
 
-  const togglePropSheetIncluded = useCallback(
-    (id: string) => {
-      setPropSheets((prev) =>
-        prev.map((sheet) =>
-          sheet.id === id ? { ...sheet, isIncluded: !sheet.isIncluded } : sheet
-        )
+  function togglePropSheetIncluded(id: string) {
+    setPropSheets((prev) =>
+      prev.map((sheet) =>
+        sheet.id === id ? { ...sheet, isIncluded: !sheet.isIncluded } : sheet
       )
-    },
-    [setPropSheets]
-  )
+    )
+  }
 
   return {
     addPropSheets,

@@ -2,7 +2,6 @@
 
 import { useQueryClient } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback } from "react"
 
 import {
   castingQueryKeys,
@@ -61,15 +60,13 @@ export function useCastingVariantsMutation() {
    * Step 1: Reads the uploaded user selfie file and persists it to the local
    * filesystem under `public/generated/<threadId>/01-uploads/`.
    */
-  const handleSelfieUpload = useCallback(
-    (file: File): Promise<void> =>
-      uploadAndPersist(file, {
-        onFileName: setSelfieFileName,
-        onImage: setSelfieImage,
-        prefix: "selfie",
-      }),
-    [setSelfieFileName, setSelfieImage, uploadAndPersist]
-  )
+  function handleSelfieUpload(file: File): Promise<void> {
+    return uploadAndPersist(file, {
+      onFileName: setSelfieFileName,
+      onImage: setSelfieImage,
+      prefix: "selfie",
+    })
+  }
 
   const isCastingLoading =
     castingRun?.status === "directing" || castingRun?.status === "generating"
@@ -78,7 +75,7 @@ export function useCastingVariantsMutation() {
    * Step 2: Streams the Face Variation Casting Director agent (`POST /api/casting-variants`),
    * updating `castingRunAtom` progressively as the plan and each of the 10 portraits arrive.
    */
-  const runCastingDirector = useCallback(async (): Promise<void> => {
+  async function runCastingDirector(): Promise<void> {
     if (!selfieImage || isCastingLoading) return
 
     const threadId = activeThreadId
@@ -101,11 +98,15 @@ export function useCastingVariantsMutation() {
 
     requestCanvasFocus({ reason: "auto", stepId: "casting" })
 
+    // Computed before the `try` because the React Compiler cannot compile
+    // conditional expressions directly inside a try/catch block.
+    const trimmedSteeringNotes = steeringNotes.trim() || undefined
+
     try {
       await streamCastingVariants(
         {
           selfieDataUri: selfieImage,
-          steeringNotes: steeringNotes.trim() || undefined,
+          steeringNotes: trimmedSteeringNotes,
           threadId,
         },
         (event) => {
@@ -187,19 +188,7 @@ export function useCastingVariantsMutation() {
         }))
       })
     }
-  }, [
-    activeThreadId,
-    castingDirectorRun,
-    isCastingLoading,
-    queryClient,
-    requestCanvasFocus,
-    selfieImage,
-    setBurstRun,
-    setCastingRun,
-    setCharacterSheetsRecord,
-    setSelectedVariantNumbers,
-    steeringNotes,
-  ])
+  }
 
   /**
    * Skip-casting path: synthesizes a single ready Character 01 variant
@@ -207,7 +196,7 @@ export function useCastingVariantsMutation() {
    * Face Variation Casting Director entirely so Step 3 generates its
    * character sheet straight from the uploaded photo.
    */
-  const runDirectCast = useCallback((): void => {
+  function runDirectCast(): void {
     if (!selfieImage || isCastingLoading) return
 
     castingDirectorRun.reset()
@@ -233,96 +222,82 @@ export function useCastingVariantsMutation() {
     setSelectedVariantNumbers([DIRECT_CAST_VARIANT.variantNumber])
 
     requestCanvasFocus({ reason: "auto", stepId: "sheets" })
-  }, [
-    activeThreadId,
-    castingDirectorRun,
-    isCastingLoading,
-    queryClient,
-    requestCanvasFocus,
-    selfieImage,
-    setBurstRun,
-    setCastingRun,
-    setCharacterSheetsRecord,
-    setSelectedVariantNumbers,
-  ])
+  }
 
   /**
    * Regenerates a single portrait tile in place from its stored specification.
    */
-  const retryCastingVariant = useCallback(
-    async (variantNumber: number): Promise<void> => {
-      if (!selfieImage || !castingRun) return
-      const target = castingRun.variants.find(
-        (item) => item.variantNumber === variantNumber
-      )
-      if (!target || target.status === "generating") return
+  async function retryCastingVariant(variantNumber: number): Promise<void> {
+    if (!selfieImage || !castingRun) return
+    const target = castingRun.variants.find(
+      (item) => item.variantNumber === variantNumber
+    )
+    if (!target || target.status === "generating") return
 
-      const threadId = activeThreadId
-      const startedAt = Date.now()
-      setCastingRun((prev) =>
-        prev
-          ? {
-              ...prev,
-              variants: updateItemBy(
-                prev.variants,
-                (item) => item.variantNumber,
-                variantNumber,
-                (item) => markGenerating(item, startedAt)
-              ),
-            }
-          : prev
-      )
+    const threadId = activeThreadId
+    const startedAt = Date.now()
+    setCastingRun((prev) =>
+      prev
+        ? {
+            ...prev,
+            variants: updateItemBy(
+              prev.variants,
+              (item) => item.variantNumber,
+              variantNumber,
+              (item) => markGenerating(item, startedAt)
+            ),
+          }
+        : prev
+    )
 
-      try {
-        const refreshed = await regenerateCastingVariant({
-          selfieDataUri: selfieImage,
-          threadId,
-          variant: {
-            label: target.label,
-            prompt: target.prompt,
-            transformation: target.transformation,
-            variantNumber: target.variantNumber,
-            wardrobe: target.wardrobe,
-          },
-        })
+    try {
+      const refreshed = await regenerateCastingVariant({
+        selfieDataUri: selfieImage,
+        threadId,
+        variant: {
+          label: target.label,
+          prompt: target.prompt,
+          transformation: target.transformation,
+          variantNumber: target.variantNumber,
+          wardrobe: target.wardrobe,
+        },
+      })
 
-        writeIfActiveThread(threadId, () => {
-          setCastingRun((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  variants: updateItemBy(
-                    prev.variants,
-                    (item) => item.variantNumber,
-                    variantNumber,
-                    () => refreshed
-                  ),
-                }
-              : prev
-          )
-        })
-      } catch (error) {
-        const message = getErrorMessage(error, "Portrait regeneration failed.")
+      writeIfActiveThread(threadId, () => {
+        setCastingRun((prev) =>
+          prev
+            ? {
+                ...prev,
+                variants: updateItemBy(
+                  prev.variants,
+                  (item) => item.variantNumber,
+                  variantNumber,
+                  () => refreshed
+                ),
+              }
+            : prev
+        )
+      })
+    } catch (error) {
+      const message = getErrorMessage(error, "Portrait regeneration failed.")
 
-        writeIfActiveThread(threadId, () => {
-          setCastingRun((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  variants: updateItemBy(
-                    prev.variants,
-                    (item) => item.variantNumber,
-                    variantNumber,
-                    (item) => markError(item, message)
-                  ),
-                }
-              : prev
-          )
-        })
-      }
-    },
-    [activeThreadId, castingRun, selfieImage, setCastingRun]
-  )
+      writeIfActiveThread(threadId, () => {
+        setCastingRun((prev) =>
+          prev
+            ? {
+                ...prev,
+                variants: updateItemBy(
+                  prev.variants,
+                  (item) => item.variantNumber,
+                  variantNumber,
+                  (item) => markError(item, message)
+                ),
+              }
+            : prev
+        )
+      })
+    }
+  }
 
   return {
     castingError:

@@ -1,7 +1,6 @@
 "use client"
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback } from "react"
 
 import { regenerateDirectorVideo, streamDirectorVideos } from "@/lib/api"
 import {
@@ -69,7 +68,7 @@ export function useDirectorVideosMutation() {
    * write three variations and render each as a Seedance 2.5 480p draft from
    * the character sheets, selected stills, and brief.
    */
-  const runDirector = useCallback(async (): Promise<void> => {
+  async function runDirector(): Promise<void> {
     if (!canRunDirector) return
 
     const threadId = activeThreadId
@@ -169,91 +168,80 @@ export function useDirectorVideosMutation() {
         }))
       })
     }
-  }, [
-    activeThreadId,
-    canRunDirector,
-    characterSheets,
-    directorBrief,
-    directorDuration,
-    directorFrames,
-    directorRunControl,
-    requestCanvasFocus,
-    setDirectorRun,
-  ])
+  }
 
   /** Regenerates a single draft in place from its stored variation prompt. */
-  const retryDirectorVideo = useCallback(
-    async (variationNumber: DirectorVariationNumber): Promise<void> => {
-      const inputs = directorRun?.inputs
-      const target = directorRun?.videos.find(
-        (item) => item.variationNumber === variationNumber
-      )
-      if (!inputs || !target || target.status === "generating") return
+  async function retryDirectorVideo(
+    variationNumber: DirectorVariationNumber
+  ): Promise<void> {
+    const inputs = directorRun?.inputs
+    const target = directorRun?.videos.find(
+      (item) => item.variationNumber === variationNumber
+    )
+    if (!inputs || !target || target.status === "generating") return
 
-      const threadId = activeThreadId
-      const startedAt = Date.now()
-      setDirectorRun((prev) => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          videos: updateItemBy(
-            prev.videos,
-            (item) => item.variationNumber,
-            variationNumber,
-            (item) => markGenerating(item, startedAt)
-          ),
-        }
+    const threadId = activeThreadId
+    const startedAt = Date.now()
+    setDirectorRun((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        videos: updateItemBy(
+          prev.videos,
+          (item) => item.variationNumber,
+          variationNumber,
+          (item) => markGenerating(item, startedAt)
+        ),
+      }
+    })
+
+    try {
+      const refreshed = await regenerateDirectorVideo({
+        characterSheets: inputs.characterSheets,
+        durationSeconds: inputs.durationSeconds,
+        frames: inputs.frames,
+        threadId,
+        video: {
+          prompt: target.prompt,
+          stageArchitecture: target.stageArchitecture,
+          styleLabel: target.styleLabel,
+          variationNumber: target.variationNumber,
+        },
       })
 
-      try {
-        const refreshed = await regenerateDirectorVideo({
-          characterSheets: inputs.characterSheets,
-          durationSeconds: inputs.durationSeconds,
-          frames: inputs.frames,
-          threadId,
-          video: {
-            prompt: target.prompt,
-            stageArchitecture: target.stageArchitecture,
-            styleLabel: target.styleLabel,
-            variationNumber: target.variationNumber,
-          },
+      writeIfActiveThread(threadId, () => {
+        setDirectorRun((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            videos: updateItemBy(
+              prev.videos,
+              (item) => item.variationNumber,
+              variationNumber,
+              () => refreshed
+            ),
+          }
         })
+      })
+    } catch (error) {
+      const message = getErrorMessage(error, "Director regeneration failed.")
 
-        writeIfActiveThread(threadId, () => {
-          setDirectorRun((prev) => {
-            if (!prev) return prev
-            return {
-              ...prev,
-              videos: updateItemBy(
-                prev.videos,
-                (item) => item.variationNumber,
-                variationNumber,
-                () => refreshed
-              ),
-            }
-          })
+      writeIfActiveThread(threadId, () => {
+        setDirectorRun((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            videos: updateItemBy(
+              prev.videos,
+              (item) => item.variationNumber,
+              variationNumber,
+              (item) => markError(item, message)
+            ),
+          }
         })
-      } catch (error) {
-        const message = getErrorMessage(error, "Director regeneration failed.")
-
-        writeIfActiveThread(threadId, () => {
-          setDirectorRun((prev) => {
-            if (!prev) return prev
-            return {
-              ...prev,
-              videos: updateItemBy(
-                prev.videos,
-                (item) => item.variationNumber,
-                variationNumber,
-                (item) => markError(item, message)
-              ),
-            }
-          })
-        })
-      }
-    },
-    [activeThreadId, directorRun, setDirectorRun]
-  )
+      })
+    }
+  }
 
   return {
     canRunDirector,

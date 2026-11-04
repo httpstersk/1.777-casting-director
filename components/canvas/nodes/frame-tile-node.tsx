@@ -3,7 +3,7 @@
 import { Plus } from "@phosphor-icons/react"
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
-import { type CSSProperties, memo } from "react"
+import { memo } from "react"
 
 import {
   useCanvasActions,
@@ -53,11 +53,9 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
         "frame-tile-enter nodrag nopan studio-tile group relative h-full w-full overflow-hidden transition-shadow duration-150",
         isDirectorSelected && "ring-2 ring-foreground"
       )}
-      style={
-        {
-          "--enter-delay": `${frameIndex * FRAME_ENTER_STAGGER_MS}ms`,
-        } as CSSProperties
-      }
+      style={{
+        "--enter-delay": `${frameIndex * FRAME_ENTER_STAGGER_MS}ms`,
+      }}
     >
       <button
         aria-label={`${title} at ${timestampLabel}: ${frame.caption}`}
@@ -103,7 +101,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
             "absolute top-1.5 right-1.5 inline-flex size-6 items-center justify-center rounded-full font-dot text-[10px] tabular-nums transition-[background-color,opacity,transform] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.92] disabled:cursor-not-allowed disabled:opacity-40",
             isDirectorSelected
               ? "bg-foreground text-background"
-              : "studio-flat-bar text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              : "studio-flat-bar text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40"
           )}
           disabled={isToggleDisabled}
           onClick={() => toggleDirectorFrame(frame.imageUrl)}

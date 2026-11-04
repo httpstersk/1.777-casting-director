@@ -1,7 +1,7 @@
 "use client"
 
 import { useStore } from "@xyflow/react"
-import { createContext, useContext } from "react"
+import { createContext, use } from "react"
 
 import type { CanvasStepId, InspectedMediaItem } from "@/lib/atoms"
 import type {
@@ -66,11 +66,11 @@ const CanvasActionsContext = createContext<CanvasActionsContextValue | null>(
   null
 )
 
-export const CanvasActionsProvider = CanvasActionsContext.Provider
+export const CanvasActionsProvider = CanvasActionsContext
 
 /** Reads the stable studio action callbacks inside a custom React Flow node. */
 export function useCanvasActions(): CanvasActionsContextValue {
-  const ctx = useContext(CanvasActionsContext)
+  const ctx = use(CanvasActionsContext)
   if (!ctx) {
     throw new Error(
       "useCanvasActions must be used within a CanvasActionsProvider."

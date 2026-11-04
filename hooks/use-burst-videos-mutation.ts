@@ -1,7 +1,7 @@
 "use client"
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback, useRef } from "react"
+import { useRef } from "react"
 
 import {
   regenerateBurstVideo,
@@ -84,94 +84,86 @@ export function useBurstVideosMutation({
    * if the burst's `videoUrl` changed, or the active thread changed, while the
    * request was in flight.
    */
-  const pickBurstFrames = useCallback(
-    async (
-      threadId: string,
-      burst: BurstVideoResultItem,
-      characterSheets: readonly BurstCharacterSheetRef[]
-    ): Promise<void> => {
-      const { burstId, videoUrl } = burst
-      if (burst.status !== "ready" || !videoUrl) return
+  async function pickBurstFrames(
+    threadId: string,
+    burst: BurstVideoResultItem,
+    characterSheets: readonly BurstCharacterSheetRef[]
+  ): Promise<void> {
+    const { burstId, videoUrl } = burst
+    if (burst.status !== "ready" || !videoUrl) return
 
-      writeIfActiveThread(threadId, () => {
-        setBurstRun((prev) => {
-          if (!prev) return prev
-          const current = prev.bursts.find((item) => item.burstId === burstId)
-          if (current?.videoUrl !== videoUrl) return prev
-          return withBurstSelects(prev, {
-            burstId,
-            frames: [],
-            sourceVideoUrl: videoUrl,
-            status: "generating",
-          })
-        })
-      })
-
-      let result: BurstFrameSet
-      try {
-        result = await runSelectsRef.current(() =>
-          selectBurstFrames({
-            burst: {
-              burstId,
-              grammar: burst.grammar,
-              prompt: burst.prompt,
-              title: burst.title,
-            },
-            characterSheets,
-            threadId,
-            videoUrl,
-          })
-        )
-      } catch (error) {
-        result = {
+    writeIfActiveThread(threadId, () => {
+      setBurstRun((prev) => {
+        if (!prev) return prev
+        const current = prev.bursts.find((item) => item.burstId === burstId)
+        if (current?.videoUrl !== videoUrl) return prev
+        return withBurstSelects(prev, {
           burstId,
-          error: getErrorMessage(error, "Frame selection failed."),
           frames: [],
           sourceVideoUrl: videoUrl,
-          status: "error",
-        }
-      }
-
-      writeIfActiveThread(threadId, () => {
-        setBurstRun((prev) => {
-          if (!prev) return prev
-          const current = prev.bursts.find((item) => item.burstId === burstId)
-          if (current?.videoUrl !== videoUrl) return prev
-          return withBurstSelects(prev, result)
+          status: "generating",
         })
       })
-    },
-    [setBurstRun]
-  )
+    })
+
+    let result: BurstFrameSet
+    try {
+      result = await runSelectsRef.current(() =>
+        selectBurstFrames({
+          burst: {
+            burstId,
+            grammar: burst.grammar,
+            prompt: burst.prompt,
+            title: burst.title,
+          },
+          characterSheets,
+          threadId,
+          videoUrl,
+        })
+      )
+    } catch (error) {
+      result = {
+        burstId,
+        error: getErrorMessage(error, "Frame selection failed."),
+        frames: [],
+        sourceVideoUrl: videoUrl,
+        status: "error",
+      }
+    }
+
+    writeIfActiveThread(threadId, () => {
+      setBurstRun((prev) => {
+        if (!prev) return prev
+        const current = prev.bursts.find((item) => item.burstId === burstId)
+        if (current?.videoUrl !== videoUrl) return prev
+        return withBurstSelects(prev, result)
+      })
+    })
+  }
 
   /** Re-runs the Frame Selects Editor for a single ready burst clip. */
-  const retryBurstFrames = useCallback(
-    async (burstId: BurstId): Promise<void> => {
-      const target = burstRun?.bursts.find((item) => item.burstId === burstId)
-      if (!target) return
-      if (burstRun?.selects?.[burstId]?.status === "generating") return
-      await pickBurstFrames(
-        activeThreadId,
-        target,
-        burstRun?.inputs?.characterSheets ?? []
-      )
-    },
-    [activeThreadId, burstRun, pickBurstFrames]
-  )
+  async function retryBurstFrames(burstId: BurstId): Promise<void> {
+    const target = burstRun?.bursts.find((item) => item.burstId === burstId)
+    if (!target) return
+    if (burstRun?.selects?.[burstId]?.status === "generating") return
+    await pickBurstFrames(
+      activeThreadId,
+      target,
+      burstRun?.inputs?.characterSheets ?? []
+    )
+  }
 
   /**
    * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
    * to `public/generated/<threadId>/01-uploads/` on the local filesystem.
    */
-  const handleSceneStillUpload = useCallback(
-    (file: File): Promise<void> =>
-      uploadAndPersist(file, {
-        onFileName: setSceneStillFileName,
-        onImage: setSceneStillImage,
-        prefix: "scene-still",
-      }),
-    [setSceneStillFileName, setSceneStillImage, uploadAndPersist]
-  )
+  function handleSceneStillUpload(file: File): Promise<void> {
+    return uploadAndPersist(file, {
+      onFileName: setSceneStillFileName,
+      onImage: setSceneStillImage,
+      prefix: "scene-still",
+    })
+  }
 
   const isBurstLoading =
     burstRun?.status === "waiting" ||
@@ -183,7 +175,7 @@ export function useBurstVideosMutation({
    * Director agent (`POST /api/burst-videos`) to generate six 5-second Seedance 2.5 bursts,
    * passing along any Step 05 props that are switched on.
    */
-  const runBurstShooting = useCallback(async (): Promise<void> => {
+  async function runBurstShooting(): Promise<void> {
     if (!sceneStillImage || selectedVariants.length === 0 || isBurstLoading) {
       return
     }
@@ -202,15 +194,21 @@ export function useBurstVideosMutation({
 
     requestCanvasFocus({ reason: "auto", stepId: "bursts" })
 
+    // Computed before the `try` because the React Compiler cannot compile
+    // conditional expressions directly inside a try/catch block.
+    const includedPropSheets = propSheets
+      .filter((prop) => prop.isIncluded)
+      .map((prop) => ({
+        imageUrl: prop.imageUrl,
+        label: prop.label.trim() || "Prop",
+      }))
+    const trimmedBrief = sceneBrief.trim() || undefined
+
     try {
       const resolvedSheets = await ensureAllSelectedSheetsReady()
       if (controller.signal.aborted) return
 
-      if (resolvedSheets.length !== selectedVariants.length) {
-        throw new Error(
-          "One or more character sheets failed to generate. Retry the failed sheet in Group 03."
-        )
-      }
+      assertAllSheetsResolved(resolvedSheets.length, selectedVariants.length)
 
       const characterSheets = resolvedSheets.map((sheet) => ({
         label: sheet.label,
@@ -218,14 +216,6 @@ export function useBurstVideosMutation({
         variantNumber: sheet.variantNumber,
       }))
 
-      const includedPropSheets = propSheets
-        .filter((prop) => prop.isIncluded)
-        .map((prop) => ({
-          imageUrl: prop.imageUrl,
-          label: prop.label.trim() || "Prop",
-        }))
-
-      const trimmedBrief = sceneBrief.trim() || undefined
       const inputs = {
         characterSheets,
         propSheets: includedPropSheets,
@@ -328,100 +318,86 @@ export function useBurstVideosMutation({
         }))
       })
     }
-  }, [
-    activeThreadId,
-    burstShootingRun,
-    ensureAllSelectedSheetsReady,
-    isBurstLoading,
-    pickBurstFrames,
-    propSheets,
-    requestCanvasFocus,
-    sceneBrief,
-    sceneStillImage,
-    selectedVariants.length,
-    setBurstRun,
-  ])
+  }
 
   /**
    * Regenerates a single 5-second burst clip in place from its stored specification.
    */
-  const retryBurstVideo = useCallback(
-    async (burstId: BurstId): Promise<void> => {
-      if (!burstRun) return
-      const target = burstRun.bursts.find((item) => item.burstId === burstId)
-      if (!target || target.status === "generating") return
+  async function retryBurstVideo(burstId: BurstId): Promise<void> {
+    if (!burstRun) return
+    const target = burstRun.bursts.find((item) => item.burstId === burstId)
+    if (!target || target.status === "generating") return
 
-      const resolvedSceneStill =
-        burstRun.inputs?.sceneStillImage ?? sceneStillImage
-      const resolvedSheets = burstRun.inputs?.characterSheets ?? []
+    const resolvedSceneStill =
+      burstRun.inputs?.sceneStillImage ?? sceneStillImage
+    const resolvedSheets = burstRun.inputs?.characterSheets ?? []
+    const resolvedPropSheets = burstRun.inputs?.propSheets ?? []
 
-      if (!resolvedSceneStill || resolvedSheets.length === 0) return
+    if (!resolvedSceneStill || resolvedSheets.length === 0) return
 
-      const threadId = activeThreadId
-      const startedAt = Date.now()
-      setBurstRun((prev) => {
-        if (!prev) return prev
-        return {
-          ...withoutBurstSelects(prev, burstId),
-          bursts: updateItemBy(
-            prev.bursts,
-            (item) => item.burstId,
-            burstId,
-            (item) => markGenerating(item, startedAt)
-          ),
-        }
+    const threadId = activeThreadId
+    const startedAt = Date.now()
+    setBurstRun((prev) => {
+      if (!prev) return prev
+      return {
+        ...withoutBurstSelects(prev, burstId),
+        bursts: updateItemBy(
+          prev.bursts,
+          (item) => item.burstId,
+          burstId,
+          (item) => markGenerating(item, startedAt)
+        ),
+      }
+    })
+
+    try {
+      const refreshed = await regenerateBurstVideo({
+        burst: {
+          burstId: target.burstId,
+          grammar: target.grammar,
+          prompt: target.prompt,
+          title: target.title,
+        },
+        characterSheets: resolvedSheets,
+        propSheets: resolvedPropSheets,
+        sceneStillDataUri: resolvedSceneStill,
+        threadId,
       })
 
-      try {
-        const refreshed = await regenerateBurstVideo({
-          burst: {
-            burstId: target.burstId,
-            grammar: target.grammar,
-            prompt: target.prompt,
-            title: target.title,
-          },
-          characterSheets: resolvedSheets,
-          propSheets: burstRun.inputs?.propSheets ?? [],
-          sceneStillDataUri: resolvedSceneStill,
-          threadId,
+      writeIfActiveThread(threadId, () => {
+        setBurstRun((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            bursts: updateItemBy(
+              prev.bursts,
+              (item) => item.burstId,
+              burstId,
+              () => refreshed
+            ),
+          }
         })
+      })
+      void pickBurstFrames(threadId, refreshed, resolvedSheets)
+    } catch (error) {
+      const message = getErrorMessage(error, "Burst regeneration failed.")
 
-        writeIfActiveThread(threadId, () => {
-          setBurstRun((prev) => {
-            if (!prev) return prev
-            return {
-              ...prev,
-              bursts: updateItemBy(
-                prev.bursts,
-                (item) => item.burstId,
-                burstId,
-                () => refreshed
-              ),
-            }
-          })
+      writeIfActiveThread(threadId, () => {
+        setBurstRun((prev) => {
+          if (!prev) return prev
+          return {
+            ...prev,
+            bursts: updateItemBy(
+              prev.bursts,
+              (item) => item.burstId,
+              burstId,
+              (item) => markError(item, message)
+            ),
+          }
         })
-        void pickBurstFrames(threadId, refreshed, resolvedSheets)
-      } catch (error) {
-        const message = getErrorMessage(error, "Burst regeneration failed.")
-
-        writeIfActiveThread(threadId, () => {
-          setBurstRun((prev) => {
-            if (!prev) return prev
-            return {
-              ...prev,
-              bursts: updateItemBy(
-                prev.bursts,
-                (item) => item.burstId,
-                burstId,
-                (item) => markError(item, message)
-              ),
-            }
-          })
-        })
-      }
-    },
-    [activeThreadId, burstRun, pickBurstFrames, sceneStillImage, setBurstRun]
-  )
+      })
+    }
+  }
 
   return {
     burstError: burstRun?.status === "error" ? (burstRun.error ?? null) : null,
@@ -437,6 +413,14 @@ export function useBurstVideosMutation({
     sceneStillFileName,
     sceneStillImage,
     setSceneBrief,
+  }
+}
+
+function assertAllSheetsResolved(resolvedCount: number, expectedCount: number) {
+  if (resolvedCount !== expectedCount) {
+    throw new Error(
+      "One or more character sheets failed to generate. Retry the failed sheet in Group 03."
+    )
   }
 }
 

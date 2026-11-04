@@ -13,8 +13,7 @@ import {
   createContext,
   type FocusEvent,
   type KeyboardEvent,
-  useContext,
-  useMemo,
+  use,
   useState,
 } from "react"
 
@@ -61,7 +60,7 @@ const ThreadsSidebarContext = createContext<ThreadsSidebarContextValue | null>(
 
 /** Reads the shared {@link ThreadsSidebarContextValue}; throws outside `ThreadsSidebar.Root`. */
 function useThreadsSidebarContext(): ThreadsSidebarContextValue {
-  const context = useContext(ThreadsSidebarContext)
+  const context = use(ThreadsSidebarContext)
   if (!context) {
     throw new Error(
       "ThreadsSidebar parts must be rendered inside ThreadsSidebar.Root"
@@ -289,7 +288,7 @@ function ThreadsSidebarItemActions({
         "absolute top-2.5 right-2 flex items-center gap-0.5 transition-opacity",
         isEditing
           ? "opacity-100"
-          : "opacity-0 group-focus-within/thread:opacity-100 group-hover/thread:opacity-100"
+          : "opacity-0 group-focus-within/thread:opacity-100 group-hover/thread:opacity-100 pointer-coarse:opacity-100"
       )}
     >
       {isEditing ? (
@@ -484,10 +483,10 @@ function ThreadsSidebarRoot({
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null)
   const [editingTitle, setEditingTitle] = useState("")
 
-  const filteredThreads = useMemo(() => {
-    const trimmed = searchQuery.trim()
-    return threads.filter((thread) => matchesSearchQuery(thread, trimmed))
-  }, [searchQuery, threads])
+  const trimmedQuery = searchQuery.trim()
+  const filteredThreads = threads.filter((thread) =>
+    matchesSearchQuery(thread, trimmedQuery)
+  )
 
   function cancelEditing() {
     setEditingThreadId(null)
@@ -535,7 +534,7 @@ function ThreadsSidebarRoot({
       collapsible="offcanvas"
       variant="sidebar"
     >
-      <ThreadsSidebarContext.Provider value={contextValue}>
+      <ThreadsSidebarContext value={contextValue}>
         <ThreadsSidebarHeader
           onCreateThread={handleCreateThreadClick}
           onSearchQueryChange={setSearchQuery}
@@ -545,7 +544,7 @@ function ThreadsSidebarRoot({
           isHydrated={isHydrated}
           threads={filteredThreads}
         />
-      </ThreadsSidebarContext.Provider>
+      </ThreadsSidebarContext>
       <SidebarRail />
     </Sidebar>
   )

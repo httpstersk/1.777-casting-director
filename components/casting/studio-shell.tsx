@@ -20,7 +20,7 @@ export interface StudioShellRootProps {
 
 const SIDEBAR_STYLE: CSSProperties = {
   "--sidebar-width": "17.5rem",
-} as CSSProperties
+}
 
 /**
  * Root full-viewport studio shell wrapping the shadcn `SidebarProvider`

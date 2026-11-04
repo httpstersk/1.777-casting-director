@@ -132,7 +132,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
                 </span>
                 <button
                   aria-label={`Remove still ${index + 1} (Burst ${frame.burstId})`}
-                  className="absolute top-0.5 right-0.5 inline-flex size-4 items-center justify-center rounded-full bg-foreground/85 text-background opacity-0 transition-[opacity,transform] duration-150 group-hover/still:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.92] disabled:hidden"
+                  className="absolute top-0.5 right-0.5 inline-flex size-4 items-center justify-center rounded-full bg-foreground/85 text-background opacity-0 transition-[opacity,transform] duration-150 group-hover/still:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.92] disabled:hidden pointer-coarse:opacity-100"
                   disabled={isLoading}
                   onClick={() => toggleDirectorFrame(frame.imageUrl)}
                   type="button"

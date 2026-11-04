@@ -3,7 +3,7 @@
 import { UsersThree } from "@phosphor-icons/react"
 import { type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
-import { memo, useRef } from "react"
+import { memo, useState } from "react"
 
 import {
   useCanvasActions,
@@ -73,14 +73,14 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
   // Lazily seeded once; there is no server-tracked start time for this query,
   // only how long this tile has been mounted and showing a busy state.
-  const startedAtRef = useRef<number>(Date.now())
+  const [startedAt, setStartedAt] = useState(() => Date.now())
 
   const status = resolveSheetTileStatus(sheetEntry)
   const label =
     sheetEntry?.label ?? variant?.label ?? formatCharacterLabel(variantNumber)
 
   function handleRetry() {
-    startedAtRef.current = Date.now()
+    setStartedAt(Date.now())
     retryCharacterSheet(variantNumber)
   }
 
@@ -155,7 +155,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
           backdropImageUrl={variant?.imageUrl}
           code={imageRefTag}
           mode="generating"
-          startedAt={startedAtRef.current}
+          startedAt={startedAt}
           subtitle="Compositing turnaround…"
           title={label}
         />

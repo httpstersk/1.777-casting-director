@@ -1,6 +1,33 @@
 import { readErrorMessageFromResponse } from "@/lib/utils"
 
 /**
+ * Sends `body` as JSON and throws a descriptive `Error` if the response
+ * status is not OK (`2xx`).
+ */
+async function fetchJson<TRequest>(
+  method: "POST" | "PUT",
+  url: string,
+  body: TRequest,
+  fallbackErrorLabel: string,
+  signal?: AbortSignal
+): Promise<Response> {
+  const response = await fetch(url, {
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+    method,
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessageFromResponse(response, fallbackErrorLabel)
+    )
+  }
+
+  return response
+}
+
+/**
  * Executes a typed JSON `POST` request and throws a descriptive `Error` if the
  * response status is not OK (`2xx`).
  *
@@ -16,20 +43,33 @@ export async function postJson<TRequest, TResponse>(
   fallbackErrorLabel: string,
   signal?: AbortSignal
 ): Promise<TResponse> {
-  const response = await fetch(url, {
-    body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-    signal,
-  })
-
-  if (!response.ok) {
-    throw new Error(
-      await readErrorMessageFromResponse(response, fallbackErrorLabel)
-    )
-  }
-
+  const response = await fetchJson(
+    "POST",
+    url,
+    body,
+    fallbackErrorLabel,
+    signal
+  )
   return (await response.json()) as TResponse
+}
+
+/**
+ * Splits a decoded text stream into complete lines, holding back any trailing
+ * partial line until more text arrives (or the stream ends).
+ */
+function createLineSplitter(): TransformStream<string, string> {
+  let buffer = ""
+
+  return new TransformStream({
+    transform(chunk, controller) {
+      const lines = (buffer + chunk).split("\n")
+      buffer = lines.pop() ?? ""
+      for (const line of lines) controller.enqueue(line)
+    },
+    flush(controller) {
+      if (buffer) controller.enqueue(buffer)
+    },
+  })
 }
 
 /**
@@ -55,26 +95,22 @@ export async function postNdjsonStream<
   onEvent: (event: TEvent) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  const response = await fetch(url, {
-    body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" },
-    method: "POST",
-    signal,
-  })
-
-  if (!response.ok) {
-    throw new Error(
-      await readErrorMessageFromResponse(response, fallbackErrorLabel)
-    )
-  }
+  const response = await fetchJson(
+    "POST",
+    url,
+    body,
+    fallbackErrorLabel,
+    signal
+  )
 
   if (!response.body) {
     throw new Error(`${fallbackErrorLabel}: empty response stream.`)
   }
 
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ""
+  const reader = response.body
+    .pipeThrough(new TextDecoderStream())
+    .pipeThrough(createLineSplitter())
+    .getReader()
 
   function processLine(rawLine: string) {
     const trimmed = rawLine.trim()
@@ -92,19 +128,7 @@ export async function postNdjsonStream<
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split("\n")
-      buffer = lines.pop() ?? ""
-
-      for (const line of lines) {
-        processLine(line)
-      }
-    }
-
-    buffer += decoder.decode()
-    if (buffer.trim()) {
-      processLine(buffer)
+      processLine(value)
     }
   } catch (error) {
     // `processLine` can throw mid-stream (a `{ type: "error" }` event, or an
@@ -133,18 +157,6 @@ export async function putJson<TRequest, TResponse>(
   fallbackErrorLabel: string,
   signal?: AbortSignal
 ): Promise<TResponse> {
-  const response = await fetch(url, {
-    body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" },
-    method: "PUT",
-    signal,
-  })
-
-  if (!response.ok) {
-    throw new Error(
-      await readErrorMessageFromResponse(response, fallbackErrorLabel)
-    )
-  }
-
+  const response = await fetchJson("PUT", url, body, fallbackErrorLabel, signal)
   return (await response.json()) as TResponse
 }

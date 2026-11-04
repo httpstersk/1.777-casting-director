@@ -1,9 +1,10 @@
 "use client"
 
-import { useCallback } from "react"
-
 import { persistUploadedMedia } from "@/lib/api"
-import { MediaCategory, type MediaCategoryValue } from "@/lib/pipeline/constants"
+import {
+  MediaCategory,
+  type MediaCategoryValue,
+} from "@/lib/pipeline/constants"
 import { readFileAsDataUri } from "@/lib/utils"
 
 /** Options for {@link persistDataUriAndApply}. */
@@ -89,25 +90,30 @@ export interface UploadAndPersistOptions {
 export function useMediaUploadPersistence(
   activeThreadId: string,
   isThreadsHydrated: boolean
-): { uploadAndPersist: (file: File, options: UploadAndPersistOptions) => Promise<void> } {
-  const uploadAndPersist = useCallback(
-    async (file: File, options: UploadAndPersistOptions): Promise<void> => {
-      const { category, onFileName, onImage, prefix } = options
-      const dataUri = await readFileAsDataUri(file)
-      onFileName?.(file.name)
-      onImage(dataUri)
+): {
+  uploadAndPersist: (
+    file: File,
+    options: UploadAndPersistOptions
+  ) => Promise<void>
+} {
+  async function uploadAndPersist(
+    file: File,
+    options: UploadAndPersistOptions
+  ): Promise<void> {
+    const { category, onFileName, onImage, prefix } = options
+    const dataUri = await readFileAsDataUri(file)
+    onFileName?.(file.name)
+    onImage(dataUri)
 
-      await persistDataUriAndApply({
-        activeThreadId,
-        category,
-        dataUri,
-        isThreadsHydrated,
-        onPersisted: onImage,
-        prefix,
-      })
-    },
-    [activeThreadId, isThreadsHydrated]
-  )
+    await persistDataUriAndApply({
+      activeThreadId,
+      category,
+      dataUri,
+      isThreadsHydrated,
+      onPersisted: onImage,
+      prefix,
+    })
+  }
 
   return { uploadAndPersist }
 }
