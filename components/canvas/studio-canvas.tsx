@@ -24,21 +24,12 @@ import {
 import { buildCanvasGraph } from "@/lib/canvas/build-graph"
 import { getStepGroupRect, STEP_GROUP_SPECS } from "@/lib/canvas/layout"
 import { CANVAS_EDGE_TYPES, CANVAS_NODE_TYPES } from "@/lib/canvas/node-types"
+import { isGlobalShortcutEvent } from "@/lib/utils"
 
 import { CanvasZoomControls } from "./canvas-zoom-controls"
 
 const USER_PAN_GUARD_MS = 4_000
 const PRO_OPTIONS = { hideAttribution: true } as const
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return (
-    target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
-  )
-}
 
 function StudioCanvasInner() {
   const { resolvedTheme } = useTheme()
@@ -55,6 +46,9 @@ function StudioCanvasInner() {
   const propCountRef = useRef(propSheetIds.length)
   const lastUserMoveAtRef = useRef(0)
 
+  // Mirrored into refs (rather than read directly) so the focus-glide effect
+  // below can read the latest count when a focus request arrives without
+  // re-running itself every time a count changes.
   useEffect(() => {
     selectedCountRef.current = selectedVariantNumbers.length
   }, [selectedVariantNumbers.length])
@@ -104,9 +98,7 @@ function StudioCanvasInner() {
   // Keyboard shortcuts: 1-7 focus steps 01-07, F fits entire pipeline.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat) return
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      if (isTypingTarget(event.target)) return
+      if (!isGlobalShortcutEvent(event)) return
 
       if (event.key.toLowerCase() === "f") {
         event.preventDefault()

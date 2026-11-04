@@ -211,6 +211,9 @@ export function useCastingThreads({
    */
   const lastSyncedThreadRef = useRef<ThreadContentSignature | null>(null)
 
+  // Mirrored into a ref (rather than read directly) so the auto-save effect
+  // further down can look up the active thread's `createdAt`/title flags
+  // without re-running itself whenever any other thread in the list changes.
   useEffect(() => {
     threadsListRef.current = threadsList
   }, [threadsList])

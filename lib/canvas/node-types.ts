@@ -29,8 +29,8 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   sceneInput: SceneInputNode,
   selectRow: SelectRowNode,
   selfieInput: SelfieInputNode,
-  sheetTile: SheetTileNode,
   sheetsEmpty: SheetsEmptyNode,
+  sheetTile: SheetTileNode,
   stepGroup: StepGroupNode,
   variantTile: VariantTileNode,
 }

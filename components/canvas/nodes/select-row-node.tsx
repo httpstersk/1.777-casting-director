@@ -15,6 +15,94 @@ import type { SelectRowNodeData } from "@/lib/canvas/build-graph"
 import { FRAME_CANDIDATE_COUNT } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
+/** Visual state of a select row's frame area while it has zero selected frames. */
+type SelectRowFrameAreaStatus =
+  "analysing" | "needs-attention" | "ready-to-pick" | "waiting"
+
+/** Resolves a select row's empty-frame-area state. Priority mirrors the original chain: analysing beats needing attention beats ready-to-pick beats waiting. */
+function resolveSelectRowFrameAreaStatus(options: {
+  isAnalysing: boolean
+  isBurstReady: boolean
+  isEmptyResult: boolean
+  isError: boolean
+}): SelectRowFrameAreaStatus {
+  if (options.isAnalysing) return "analysing"
+  if (options.isError || options.isEmptyResult) return "needs-attention"
+  if (options.isBurstReady) return "ready-to-pick"
+  return "waiting"
+}
+
+/** Props for {@link SelectRowFrameArea}. */
+interface SelectRowFrameAreaProps {
+  /** Whether the retry affordance should render (burst clip ready, not mid-analysis). */
+  canRepick: boolean
+  /** Message shown in the `"needs-attention"` state. */
+  message: string
+  /** Callback to re-run the Frame Selects Editor for this burst. */
+  onRetry: () => void
+  /** Resolved visual state. */
+  status: SelectRowFrameAreaStatus
+}
+
+/**
+ * Centered status content for a select row's frame area while `frameCount === 0`:
+ * an analysing spinner message, an error/empty-result notice with retry, a
+ * "Pick frames" call to action, or a "waiting for clip" notice.
+ */
+function SelectRowFrameArea({
+  canRepick,
+  message,
+  onRetry,
+  status,
+}: SelectRowFrameAreaProps) {
+  switch (status) {
+    case "analysing":
+      return (
+        <p className="font-dot text-xs tracking-[0.1em] text-muted-foreground uppercase">
+          Analysing {FRAME_CANDIDATE_COUNT} frames…
+        </p>
+      )
+    case "needs-attention":
+      return (
+        <div className="flex items-center gap-3 px-4">
+          <WarningCircle
+            aria-hidden="true"
+            className="size-4 shrink-0 text-signal"
+          />
+          <p className="line-clamp-2 max-w-md text-left text-xs text-muted-foreground">
+            {message}
+          </p>
+          {canRepick && (
+            <button
+              className="nodrag nopan inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-[11px] font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
+              onClick={onRetry}
+              type="button"
+            >
+              <ArrowCounterClockwise aria-hidden="true" className="size-3" />
+              <span>Retry</span>
+            </button>
+          )}
+        </div>
+      )
+    case "ready-to-pick":
+      return (
+        <button
+          className="nodrag nopan inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
+          onClick={onRetry}
+          type="button"
+        >
+          Pick frames
+        </button>
+      )
+    case "waiting":
+      return (
+        <p className="font-dot text-xs tracking-[0.1em] text-muted-foreground/70 uppercase">
+          Waiting for clip
+        </p>
+      )
+  }
+}
+
 /**
  * Step 07 · Row strip for one burst inside `group-selects`. Shows the burst
  * label and, until frames arrive, the Frame Selects Editor status in the
@@ -88,48 +176,21 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
             isAnalysing ? "dot-matrix-grid bg-secondary" : "bg-secondary/60"
           )}
         >
-          {isAnalysing ? (
-            <p className="font-dot text-xs tracking-[0.1em] text-muted-foreground uppercase">
-              Analysing {FRAME_CANDIDATE_COUNT} frames…
-            </p>
-          ) : isError || isEmptyResult ? (
-            <div className="flex items-center gap-3 px-4">
-              <WarningCircle
-                aria-hidden="true"
-                className="size-4 shrink-0 text-signal"
-              />
-              <p className="line-clamp-2 max-w-md text-left text-xs text-muted-foreground">
-                {isError
-                  ? (selects?.error ?? "Frame selection failed.")
-                  : "No usable frames found in this clip."}
-              </p>
-              {canRepick && (
-                <button
-                  className="nodrag nopan inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 text-[11px] font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
-                  onClick={() => void retryBurstFrames(burstId)}
-                  type="button"
-                >
-                  <ArrowCounterClockwise
-                    aria-hidden="true"
-                    className="size-3"
-                  />
-                  <span>Retry</span>
-                </button>
-              )}
-            </div>
-          ) : isBurstReady ? (
-            <button
-              className="nodrag nopan inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
-              onClick={() => void retryBurstFrames(burstId)}
-              type="button"
-            >
-              Pick frames
-            </button>
-          ) : (
-            <p className="font-dot text-xs tracking-[0.1em] text-muted-foreground/70 uppercase">
-              Waiting for clip
-            </p>
-          )}
+          <SelectRowFrameArea
+            canRepick={canRepick}
+            message={
+              isError
+                ? (selects?.error ?? "Frame selection failed.")
+                : "No usable frames found in this clip."
+            }
+            onRetry={() => void retryBurstFrames(burstId)}
+            status={resolveSelectRowFrameAreaStatus({
+              isAnalysing,
+              isBurstReady,
+              isEmptyResult,
+              isError,
+            })}
+          />
         </div>
       )}
     </div>

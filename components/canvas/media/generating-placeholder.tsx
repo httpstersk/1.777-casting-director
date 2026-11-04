@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 export interface GeneratingPlaceholderProps {
   /** Aspect ratio container class (`"aspect-[3/4]"`, `"aspect-video"`, or `"h-full"`). */
   aspectClassName?: string
-  /** Optional source image URL. */
+  /** Optional source image URL (unused in minimal UI, kept for prop compatibility). */
   backdropImageUrl?: string | null
   /** Short code badge (`"01"`, `"A"`). */
   code: string
