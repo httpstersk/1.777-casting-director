@@ -10,7 +10,10 @@
  * - Surfaces are separated by tone and space, never by borders, dividers or shadows.
  * - One accent (--signal, yellow) marks what is active or running. Nothing else uses it.
  * - Red (--destructive) is reserved for errors and deletion.
- * - Text is Geist; labels, counters and codes are Geist Mono (type-label).
+ * - One type size: 12px Geist (text-xs) for every title, label, control and caption.
+ *   Hierarchy is weight (500 for titles and controls, 400 for the rest) and tone
+ *   (foreground, then muted-foreground). Nothing is uppercase, letter-spaced or
+ *   bolder than 500. Geist Mono appears only for prompts.
  * - States step through the tonal ladder: card -> secondary -> accent.
  */
 
@@ -19,8 +22,6 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: 1rem;
 
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
@@ -144,31 +145,6 @@
 /* --------------------------------------------------------------------------
  * Shared type, focus and selection treatments
  * -------------------------------------------------------------------------- */
-
-/*
- * Type roles are utilities, not `text-*` theme sizes: the class merger used by
- * `cn()` reads an unknown `text-<name>` as a text colour and would drop it
- * whenever a colour class follows.
- */
-
-/* The one display style: step titles. */
-@utility type-display {
-  font-size: 1.625rem;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-/* The one label style: badges, counters, codes, timers and status text. */
-@utility type-label {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  line-height: 1rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-}
 
 /* Keyboard focus halo, offset from the control so it never reads as a border. */
 @utility focus-ring {

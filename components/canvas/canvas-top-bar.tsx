@@ -152,7 +152,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       {/* Left Cluster: Sidebar Trigger + Thread Title */}
       <div className="pointer-events-auto flex items-center gap-1 rounded-full bg-card p-1">
         <SidebarTrigger />
-        <span className="max-w-[180px] truncate pr-3 pl-1 text-xs font-semibold tracking-tight text-foreground sm:max-w-[240px]">
+        <span className="max-w-[180px] truncate pr-3 pl-1 text-xs font-medium text-foreground sm:max-w-[240px]">
           {activeThreadTitle}
         </span>
       </div>
@@ -180,7 +180,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
               {badge && (
                 <span
                   className={cn(
-                    "type-label",
+                    "text-xs tabular-nums",
                     isActive ? "text-signal-foreground/60" : "text-muted-foreground"
                   )}
                 >

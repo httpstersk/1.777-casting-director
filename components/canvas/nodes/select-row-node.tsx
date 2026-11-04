@@ -61,7 +61,7 @@ function SelectRowFrameArea({
   switch (status) {
     case "analysing":
       return (
-        <p className="type-label text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Analysing {FRAME_CANDIDATE_COUNT} frames…
         </p>
       )
@@ -95,7 +95,7 @@ function SelectRowFrameArea({
       )
     case "waiting":
       return (
-        <p className="type-label text-muted-foreground">Waiting for clip</p>
+        <p className="text-xs text-muted-foreground">Waiting for clip</p>
       )
   }
 }
@@ -131,11 +131,11 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
             <TileNode.Badge variant="solid">{burstId}</TileNode.Badge>
             {isAnalysing && <LiveDot size="sm" />}
           </div>
-          <p className="mt-2 truncate text-xs font-semibold tracking-tight text-foreground">
+          <p className="mt-3 truncate text-xs font-medium text-foreground">
             {burst?.title ?? defaultTitle}
           </p>
           {isDetailVisible && (
-            <p className="truncate text-2xs text-muted-foreground">
+            <p className="truncate text-xs text-muted-foreground">
               {burst?.grammar ?? defaultGrammar}
             </p>
           )}
@@ -143,8 +143,8 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
 
         {isDetailVisible && (
           <div className="flex items-center justify-between gap-1">
-            <span className="type-label text-muted-foreground">
-              {frameCount > 0 ? `${frameCount} sel` : "—"}
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {frameCount > 0 ? `${frameCount} selected` : "—"}
             </span>
             {canRepick && selects && (
               <Button

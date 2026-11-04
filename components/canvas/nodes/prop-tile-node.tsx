@@ -164,7 +164,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
           placeholder="Name this prop…"
           value={prop.label}
         />
-        <label className="flex items-center justify-between gap-2 text-2xs font-medium text-muted-foreground">
+        <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>Include in bursts</span>
           <Switch
             aria-label={`Include ${displayLabel} in bursts`}
@@ -245,10 +245,10 @@ export const PropAddNode = memo(function PropAddNode() {
           />
         </span>
         <span className="space-y-0.5">
-          <span className="block text-sm font-semibold tracking-tight text-foreground">
+          <span className="block text-xs font-medium text-foreground">
             {isEmpty ? "Add prop sheets" : "Add more props"}
           </span>
-          <span className="block text-2xs leading-relaxed text-muted-foreground">
+          <span className="block text-xs leading-relaxed text-muted-foreground">
             {isEmpty
               ? `Drop one or more images, or click to browse. Optional, up to ${MAX_PROP_SHEETS}.`
               : `${remainingSlots} of ${MAX_PROP_SHEETS} slots left`}

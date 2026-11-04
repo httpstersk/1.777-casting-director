@@ -43,7 +43,7 @@ export const ProgressiveImage = memo(function ProgressiveImage({
     return (
       <div
         aria-label={alt}
-        className="flex h-full w-full items-center justify-center bg-secondary text-2xs text-muted-foreground"
+        className="flex h-full w-full items-center justify-center bg-secondary text-xs text-muted-foreground"
         role="img"
       >
         Image unavailable

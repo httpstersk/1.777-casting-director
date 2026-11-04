@@ -48,13 +48,13 @@ function resolveStepGroupStatus(
         isDimmed: counts.isDirectCast,
         isUnlocked: Boolean(counts.selfieImage || counts.castingRun),
         statusPill: counts.isDirectCast
-          ? "SKIPPED"
+          ? "Skipped"
           : counts.castingRun?.status === "directing"
-            ? "DIRECTING"
+            ? "Directing"
             : counts.castingRun?.status === "generating"
               ? `${counts.readyVariantsCount}/10`
               : counts.selectedCount > 0
-                ? `${counts.selectedCount} SELECTED`
+                ? `${counts.selectedCount} selected`
                 : null,
       }
     case "sheets":
@@ -65,7 +65,7 @@ function resolveStepGroupStatus(
         statusPill: counts.sheetsIsBusy
           ? `${counts.readySheetsCount}/${counts.selectedCount}`
           : counts.selectedCount > 0
-            ? `${counts.readySheetsCount} READY`
+            ? `${counts.readySheetsCount} ready`
             : null,
       }
     case "scene":
@@ -85,7 +85,7 @@ function resolveStepGroupStatus(
           counts.propCounts.total > 0,
         statusPill:
           counts.propCounts.total > 0
-            ? `${counts.propCounts.included}/${counts.propCounts.total} INCLUDED`
+            ? `${counts.propCounts.included}/${counts.propCounts.total} included`
             : null,
       }
     case "bursts":
@@ -99,7 +99,7 @@ function resolveStepGroupStatus(
         statusPill:
           counts.burstRun?.status === "waiting" ||
           counts.burstRun?.status === "directing"
-            ? "STAGING"
+            ? "Staging"
             : counts.burstRun?.status === "generating"
               ? `${counts.readyBurstsCount}/6`
               : null,
@@ -110,9 +110,9 @@ function resolveStepGroupStatus(
         isDimmed: false,
         isUnlocked: counts.readyBurstsCount > 0 || counts.selectSets.length > 0,
         statusPill: counts.selectsIsBusy
-          ? `ANALYSING ${counts.analysingSelectsCount}`
+          ? `Analysing ${counts.analysingSelectsCount}`
           : counts.selectedFramesCount > 0
-            ? `${counts.selectedFramesCount} SELECTS`
+            ? `${counts.selectedFramesCount} selects`
             : null,
       }
     case "director":
@@ -123,11 +123,11 @@ function resolveStepGroupStatus(
           counts.selectedFramesCount > 0 || Boolean(counts.directorRun),
         statusPill:
           counts.directorRun?.status === "directing"
-            ? "DIRECTING"
+            ? "Directing"
             : counts.directorRun?.status === "generating"
               ? `${counts.readyDirectorVideosCount}/${DIRECTOR_VIDEO_COUNT}`
               : counts.directorFramesCount > 0
-                ? `${counts.directorFramesCount}/${MAX_DIRECTOR_FRAMES} STILLS`
+                ? `${counts.directorFramesCount}/${MAX_DIRECTOR_FRAMES} stills`
                 : null,
       }
   }
@@ -135,9 +135,8 @@ function resolveStepGroupStatus(
 
 /**
  * Container node framing one of the 8 pipeline steps on the React Flow canvas.
- * A large display title carries the hierarchy, a mono status label sits beside
- * it, and a tonal surface (never a border) frames the step. Locked steps dim
- * their title instead of fading the whole group.
+ * A medium-weight title with a muted status beside it sits on a tonal surface
+ * (never a border). Locked steps dim their title instead of fading the group.
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { stepId, title } = data as StepGroupNodeData
@@ -170,7 +169,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         <Handle
           isConnectable={false}
           position={Position.Left}
-          style={{ top: 38 }}
+          style={{ top: 22 }}
           type="target"
         />
       )}
@@ -178,16 +177,16 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         <Handle
           isConnectable={false}
           position={Position.Right}
-          style={{ top: 38 }}
+          style={{ top: 22 }}
           type="source"
         />
       )}
 
-      <div className="flex h-[74px] items-center justify-between gap-4 px-6">
-        <div className="flex min-w-0 items-baseline gap-3">
+      <div className="flex h-11 items-center justify-between gap-4 px-6">
+        <div className="flex min-w-0 items-baseline gap-2.5">
           <h2
             className={cn(
-              "truncate type-display",
+              "truncate text-xs font-medium",
               isActiveSurface ? "text-foreground" : "text-muted-foreground"
             )}
           >
@@ -195,7 +194,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           </h2>
 
           {statusPill && (
-            <Badge variant="plain">
+            <Badge className="gap-2 font-normal" variant="plain">
               {isBusy && <LiveDot />}
               <span>{statusPill}</span>
             </Badge>

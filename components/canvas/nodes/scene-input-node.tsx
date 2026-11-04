@@ -29,7 +29,7 @@ function SceneSubmitContent({ burstRun, isLoading }: SceneSubmitContentProps) {
   if (isLoading) {
     return (
       <>
-        <span className="type-label">
+        <span>
           {burstRun?.status === "waiting" ? "Preparing sheets…" : "Shooting…"}
         </span>
         <InputNode.SubmitIconBubble>

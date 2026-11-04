@@ -3,12 +3,9 @@ import type { ComponentProps } from "react"
 
 import { cn } from "@/lib/utils"
 
-/**
- * Small mono label: slot numbers, reference tags, counters and step status.
- * `type-label` is the single source of the label type style.
- */
+/** Small label: slot numbers, reference tags, counters and step status. Sentence case, medium weight. */
 const badgeVariants = cva(
-  "type-label inline-flex shrink-0 items-center gap-1.5 [&_svg:not([class*='size-'])]:size-3",
+  "inline-flex shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums [&_svg:not([class*='size-'])]:size-3",
   {
     variants: {
       variant: {

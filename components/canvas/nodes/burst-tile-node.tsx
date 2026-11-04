@@ -195,7 +195,7 @@ function BurstTileReadyBody({
             title="View prompt"
             variant="raised"
           >
-            <span className="type-label">Prompt</span>
+            <span>Prompt</span>
           </Button>
         )}
       </TileNode.Footer>

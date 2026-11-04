@@ -335,7 +335,7 @@ function TileNodeSubtitle({ children }: TileNodeSubtitleProps) {
   const { isDetailVisible } = useTileNodeContext()
   if (!isDetailVisible) return null
   return (
-    <p className="truncate text-2xs text-muted-foreground">{children}</p>
+    <p className="truncate text-xs text-muted-foreground">{children}</p>
   )
 }
 
@@ -347,7 +347,7 @@ export interface TileNodeTitleProps {
 /** Primary footer line (the tile's label). */
 function TileNodeTitle({ children }: TileNodeTitleProps) {
   return (
-    <p className="truncate text-xs font-semibold tracking-tight text-foreground">
+    <p className="truncate text-xs font-medium text-foreground">
       {children}
     </p>
   )

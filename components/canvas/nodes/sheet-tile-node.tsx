@@ -46,11 +46,9 @@ export const SheetsEmptyNode = memo(function SheetsEmptyNode() {
       <div className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
         <CastIcon aria-hidden="true" className="size-5" />
       </div>
-      <div className="max-w-[240px] space-y-1">
-        <p className="text-sm font-semibold tracking-tight text-foreground">
-          Select your cast
-        </p>
-        <p className="text-2xs leading-relaxed text-muted-foreground">
+      <div className="max-w-[240px] space-y-0.5">
+        <p className="text-xs font-medium text-foreground">Select your cast</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
           Pick portraits in Casting to generate full-body turnarounds.
         </p>
       </div>
@@ -137,7 +135,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
 
           <TileNode.Footer>
             <TileNode.Title>{label}</TileNode.Title>
-            <span className="type-label shrink-0 text-muted-foreground">
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {paddedNumber}
             </span>
           </TileNode.Footer>

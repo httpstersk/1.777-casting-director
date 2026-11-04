@@ -88,7 +88,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
           </Badge>
         </TileNode.Media>
         {isDetailVisible && (
-          <p className="line-clamp-2 px-2.5 py-1.5 text-2xs leading-snug text-muted-foreground">
+          <p className="line-clamp-2 px-2.5 py-1.5 text-xs leading-snug text-muted-foreground">
             {frame.caption}
           </p>
         )}
@@ -120,7 +120,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
           }
         >
           {isDirectorSelected ? (
-            <span aria-hidden="true" className="type-label">
+            <span aria-hidden="true" className="text-xs tabular-nums">
               {directorOrder + 1}
             </span>
           ) : (

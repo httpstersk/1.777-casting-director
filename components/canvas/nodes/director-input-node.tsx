@@ -39,7 +39,7 @@ function DirectorSubmitContent({
   if (isLoading) {
     return (
       <>
-        <span className="type-label">
+        <span>
           {directorRun?.status === "generating" ? "Rendering…" : "Directing…"}
         </span>
         <InputNode.SubmitIconBubble>
@@ -95,18 +95,18 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
       >
         <div className="flex items-baseline justify-between gap-2">
           <h3
-            className="text-xs font-semibold tracking-tight text-foreground"
+            className="text-xs font-medium text-foreground"
             id="canvas-director-stills-label"
           >
             Selected stills
           </h3>
-          <span className="type-label text-muted-foreground">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {frames.length}/{MAX_DIRECTOR_FRAMES}
           </span>
         </div>
 
         {frames.length === 0 ? (
-          <p className="flex h-[110px] items-center justify-center rounded-field bg-secondary px-6 text-center text-2xs leading-snug text-muted-foreground">
+          <p className="flex h-[110px] items-center justify-center rounded-field bg-secondary px-6 text-center text-xs leading-snug text-muted-foreground">
             Use the + on any still in 07 · Selects to add it here as a
             reference.
           </p>
@@ -126,7 +126,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
                 />
                 <span
                   aria-hidden="true"
-                  className="type-label pointer-events-none absolute bottom-1 left-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-primary-foreground"
+                  className="pointer-events-none absolute bottom-1 left-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-primary-foreground"
                 >
                   {index + 1}
                 </span>
@@ -144,7 +144,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
           </ul>
         )}
 
-        <p className="text-2xs text-muted-foreground tabular-nums">
+        <p className="text-xs text-muted-foreground tabular-nums">
           {sheetCount === 0
             ? "Run Step 06 to unlock character sheets."
             : `${sheetCount} character sheet${sheetCount === 1 ? "" : "s"} + ${frames.length} still${frames.length === 1 ? "" : "s"} → @Image 1–${sheetCount + frames.length}`}
@@ -152,7 +152,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
       </section>
 
       <fieldset className="space-y-2" disabled={isLoading}>
-        <legend className="text-xs font-semibold tracking-tight text-foreground">
+        <legend className="text-xs font-medium text-foreground">
           Duration
         </legend>
         <div className="grid grid-cols-3 gap-1 rounded-full bg-secondary p-1">
@@ -168,7 +168,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
               />
               <span
                 className={cn(
-                  "type-label flex h-8 cursor-pointer items-center justify-center rounded-full transition-[background-color,color] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40",
+                  "flex h-8 cursor-pointer text-xs tabular-nums items-center justify-center rounded-full transition-[background-color,color] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40",
                   duration === option
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"

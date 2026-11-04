@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils"
 
 /**
  * The only button style in the studio. Every control is a pill with the same
- * type, the same 150ms press, and the same focus halo. Variants differ by tone
+ * 12px medium-weight type, the same 150ms press, and the same focus halo. Variants differ by tone
  * alone: there are no borders, and hover steps to the next tone (`accent` for
  * surfaces, `primary-hover` for solid buttons) instead of fading the element.
  * `raised` rests on `card`, so it stays visible on both cards and `secondary` tiles.
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-[background-color,color,scale] duration-150 select-none focus-ring active:scale-97 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-[background-color,color,scale] duration-150 select-none focus-ring active:scale-97 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {

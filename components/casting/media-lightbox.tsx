@@ -58,13 +58,13 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
           <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4">
             <div className="min-w-0">
               <h2
-                className="truncate text-lg font-semibold tracking-tight text-foreground"
+                className="truncate text-xs font-medium text-foreground"
                 id={titleId}
               >
                 {media.title}
               </h2>
               {media.caption && (
-                <p className="type-label truncate text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground">
                   {media.caption}
                 </p>
               )}
@@ -141,7 +141,7 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
 
             {media.prompt && (
               <details className="mt-4 rounded-field bg-secondary p-4">
-                <summary className="type-label cursor-pointer text-muted-foreground transition-colors select-none hover:text-foreground">
+                <summary className="cursor-pointer text-xs text-muted-foreground transition-colors select-none hover:text-foreground">
                   Prompt
                 </summary>
                 <pre

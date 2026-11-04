@@ -34,7 +34,7 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
         size="icon-lg"
         title="Fit entire pipeline (F)"
       >
-        <span className="type-label">{zoomPercent}%</span>
+        <span className="text-xs tabular-nums">{zoomPercent}%</span>
       </Button>
 
       <Button

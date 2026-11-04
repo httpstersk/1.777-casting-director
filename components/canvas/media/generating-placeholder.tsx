@@ -49,12 +49,14 @@ function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   }, [startedAt])
 
   return (
-    <span className="type-label text-muted-foreground">{elapsedSeconds}s</span>
+    <span className="text-xs text-muted-foreground tabular-nums">
+      {elapsedSeconds}s
+    </span>
   )
 }
 
 /**
- * Flat tonal stand-in for a tile's media frame, with a mono code label and the
+ * Flat tonal stand-in for a tile's media frame, with a code label and the
  * shared signal-yellow live dot while work is running.
  * It fills only the frame the finished image or video will occupy; the caption
  * belongs to the tile footer so the tile keeps its shape when media arrives.
@@ -84,7 +86,7 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
         <div className="flex h-6 shrink-0 items-center justify-between gap-2 px-2.5">
           <span
             className={cn(
-              "type-label inline-flex items-center gap-2",
+              "inline-flex items-center gap-2 text-xs font-medium tabular-nums",
               isBusy
                 ? "text-foreground"
                 : mode === "error"
@@ -104,7 +106,7 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
             <ErrorIcon aria-hidden="true" className="size-5 text-destructive" />
             {isDetailVisible && (
               <>
-                <p className="line-clamp-2 text-2xs font-medium text-destructive">
+                <p className="line-clamp-2 text-xs text-destructive">
                   {error ?? "Generation failed"}
                 </p>
                 {onRetry && (

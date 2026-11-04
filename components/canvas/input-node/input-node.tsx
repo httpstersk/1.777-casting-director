@@ -110,10 +110,8 @@ function InputNodeDropzoneEmpty({
         {icon}
       </div>
       <div className="space-y-0.5">
-        <p className="text-sm font-semibold tracking-tight text-foreground">
-          {title}
-        </p>
-        <p className="text-2xs text-muted-foreground">{hint}</p>
+        <p className="text-xs font-medium text-foreground">{title}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
     </button>
   )
@@ -128,7 +126,7 @@ export interface InputNodeErrorProps {
 function InputNodeError({ children }: InputNodeErrorProps) {
   return (
     <p
-      className="line-clamp-2 rounded-field bg-destructive/10 px-3 py-2 text-2xs font-medium text-destructive"
+      className="line-clamp-2 rounded-field bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
       role="alert"
     >
       {children}

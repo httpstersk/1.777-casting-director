@@ -215,13 +215,13 @@ function DirectorTileReadyBody({
               title="View prompt"
               variant="raised"
             >
-              <span className="type-label">Prompt</span>
+              <span>Prompt</span>
             </Button>
           )}
         </div>
 
         {isDetailVisible && video.stageArchitecture && (
-          <p className="mt-2 line-clamp-[12] text-2xs leading-relaxed whitespace-pre-line text-muted-foreground">
+          <p className="mt-2 line-clamp-[12] text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
             {video.stageArchitecture}
           </p>
         )}

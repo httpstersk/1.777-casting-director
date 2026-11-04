@@ -38,7 +38,7 @@ function SelfieSubmitContent({
   if (isLoading) {
     return (
       <>
-        <span className="type-label">Casting…</span>
+        <span>Casting…</span>
         <InputNode.SubmitIconBubble>
           <LiveDot label="Casting in progress" />
         </InputNode.SubmitIconBubble>
@@ -156,7 +156,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
       <div className="space-y-2.5">
         {/* Skip-casting mode toggle */}
         <div className="flex h-9 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
             <SkipIcon aria-hidden="true" className="size-3.5" />
             <span>Skip casting</span>
           </span>
