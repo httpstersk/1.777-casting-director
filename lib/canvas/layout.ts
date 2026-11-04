@@ -14,7 +14,7 @@ import {
 export interface StepGroupLayoutSpec {
   /** Two-digit step badge (`"01"`–`"08"`). */
   code: string
-  /** Row height in canvas pixels before Sheets or Props outgrow it. Identical for every group. */
+  /** Height in canvas pixels with no cast or props yet; Sheets and Props grow past it. */
   defaultHeight: number
   /** React Flow group node ID. */
   groupId: string
@@ -34,12 +34,19 @@ export interface StepGroupLayoutSpec {
 
 /** Shared top edge for every step group so the row reads as one baseline. */
 export const GROUP_BASELINE_Y = 24
-export const GROUP_PADDING_X = 16
-export const GROUP_HEADER_OFFSET_Y = 44
-export const GROUP_PADDING_BOTTOM = 16
 
 /** The one gap between sibling tiles, used by every group. */
 export const TILE_GAP = 10
+
+/**
+ * Space between a group's edge and its content. Equal on the sides, the
+ * bottom, and below the header (whose height is {@link GROUP_HEADER_OFFSET_Y}),
+ * and equal to {@link TILE_GAP}, so every gutter in a group is the same width.
+ */
+export const GROUP_PADDING_X = TILE_GAP
+export const GROUP_PADDING_BOTTOM = TILE_GAP
+/** Header height, which is also where content starts. Keep in step with the header's `h-9` class. */
+export const GROUP_HEADER_OFFSET_Y = 36
 const STEP_GROUP_GAP = 72
 
 export const SELFIE_INPUT_WIDTH = 312
@@ -80,7 +87,7 @@ export const SELECT_ROW_WIDTH =
 export const DIRECTOR_INPUT_WIDTH = 400
 export const DIRECTOR_TILE_WIDTH = 424
 export const DIRECTOR_TILE_HEIGHT = 536
-/** Taller than the draft tiles to fit the story-idea cards; the shared row height already leaves room. */
+/** Taller than the draft tiles to fit the story-idea cards, so it sets the Director group's height. */
 export const DIRECTOR_INPUT_HEIGHT = 820
 
 /** Total length of `count` items of `size` separated by {@link TILE_GAP}. */
@@ -120,30 +127,35 @@ export function computePropsGroupHeight(propCount: number): number {
   return groupHeight(tilesHeight + (itemCount - 1) * TILE_GAP)
 }
 
-/** Tallest group whose content never changes size. */
-const FIXED_ROW_HEIGHT = Math.max(
-  groupHeight(SELFIE_INPUT_HEIGHT),
-  groupHeight(span(VARIANT_GRID_ROWS, VARIANT_TILE_HEIGHT)),
-  groupHeight(SCENE_INPUT_HEIGHT),
-  groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT)),
-  groupHeight(span(BURST_VIDEO_COUNT, SELECT_ROW_HEIGHT)),
-  groupHeight(Math.max(DIRECTOR_INPUT_HEIGHT, DIRECTOR_TILE_HEIGHT))
-)
-
 /**
- * Computes the single height shared by all 8 step groups: the tallest group's
- * content, so the row ends on one flush bottom edge. Sheets and Props grow
- * with their tile counts and lift every other group with them.
+ * Computes the height of one step group: its own content plus header and
+ * padding. Groups are not equalised, so each ends where its content does.
+ * Only Sheets (`selectedCount`) and Props (`propCount`) change size at runtime.
  */
-export function computeStepRowHeight(selectedCount = 0, propCount = 0): number {
-  return Math.max(
-    FIXED_ROW_HEIGHT,
-    computeSheetsGroupHeight(selectedCount),
-    computePropsGroupHeight(propCount)
-  )
+export function computeStepGroupHeight(
+  stepId: CanvasStepId,
+  selectedCount = 0,
+  propCount = 0
+): number {
+  switch (stepId) {
+    case "reference":
+      return groupHeight(SELFIE_INPUT_HEIGHT)
+    case "casting":
+      return groupHeight(span(VARIANT_GRID_ROWS, VARIANT_TILE_HEIGHT))
+    case "sheets":
+      return computeSheetsGroupHeight(selectedCount)
+    case "scene":
+      return groupHeight(SCENE_INPUT_HEIGHT)
+    case "props":
+      return computePropsGroupHeight(propCount)
+    case "bursts":
+      return groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT))
+    case "selects":
+      return groupHeight(span(BURST_VIDEO_COUNT, SELECT_ROW_HEIGHT))
+    case "director":
+      return groupHeight(Math.max(DIRECTOR_INPUT_HEIGHT, DIRECTOR_TILE_HEIGHT))
+  }
 }
-
-const ROW_BASE_HEIGHT = computeStepRowHeight()
 
 const STEP_GROUP_SEEDS: readonly Omit<
   StepGroupLayoutSpec,
@@ -224,7 +236,7 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
     const previous = specs[specs.length - 1]
     specs.push({
       ...seed,
-      defaultHeight: ROW_BASE_HEIGHT,
+      defaultHeight: computeStepGroupHeight(seed.stepId),
       x: previous ? previous.x + previous.width + STEP_GROUP_GAP : 0,
       y: GROUP_BASELINE_Y,
     })
@@ -261,7 +273,7 @@ export function getStepGroupRect(
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
 
   return {
-    height: computeStepRowHeight(selectedCount, propCount),
+    height: computeStepGroupHeight(stepId, selectedCount, propCount),
     width: spec.width,
     x: spec.x,
     y: spec.y,

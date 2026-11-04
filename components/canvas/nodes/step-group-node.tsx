@@ -13,6 +13,7 @@ import { Button, ButtonBubble } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
 import type { CanvasStepId } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
+import { GROUP_HEADER_OFFSET_Y } from "@/lib/canvas/layout"
 import { PauseIcon, PlayIcon, ProceedIcon } from "@/lib/icons"
 import {
   DIRECTOR_VIDEO_COUNT,
@@ -171,7 +172,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         <Handle
           isConnectable={false}
           position={Position.Left}
-          style={{ top: 20 }}
+          style={{ top: GROUP_HEADER_OFFSET_Y / 2 }}
           type="target"
         />
       )}
@@ -179,12 +180,12 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         <Handle
           isConnectable={false}
           position={Position.Right}
-          style={{ top: 20 }}
+          style={{ top: GROUP_HEADER_OFFSET_Y / 2 }}
           type="source"
         />
       )}
 
-      <div className="flex h-10 items-center justify-between gap-3 px-4">
+      <div className="flex h-9 items-center justify-between gap-3 px-2.5">
         <div className="flex min-w-0 items-baseline gap-2.5">
           <h2
             className={cn(
@@ -207,9 +208,9 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         {/* Contextual Group Header Actions */}
         <div className="nodrag nopan flex shrink-0 items-center gap-2">
           {(canStageSceneFromCasting || canStageSceneFromSheets) && (
-            <Button onClick={confirmCastAndProceedToScene}>
+            <Button onClick={confirmCastAndProceedToScene} size="sm">
               <span>Stage scene</span>
-              <ButtonBubble>
+              <ButtonBubble className="size-5">
                 <ProceedIcon aria-hidden="true" />
               </ButtonBubble>
             </Button>

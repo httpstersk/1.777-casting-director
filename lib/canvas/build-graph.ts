@@ -13,7 +13,7 @@ import type { BurstId, DirectorVariationNumber } from "@/lib/pipeline/types"
 import {
   BURST_TILE_HEIGHT,
   BURST_TILE_WIDTH,
-  computeStepRowHeight,
+  computeStepGroupHeight,
   DIRECTOR_INPUT_HEIGHT,
   DIRECTOR_INPUT_WIDTH,
   DIRECTOR_TILE_HEIGHT,
@@ -137,14 +137,14 @@ export function buildCanvasGraph({
   const nodes: Node[] = []
   const edges: Edge<PipelineEdgeData>[] = []
 
-  // Every group shares one height so the row ends on a single bottom edge.
-  const height = computeStepRowHeight(
-    selectedVariantNumbers.length,
-    propSheetIds.length
-  )
-
-  // 1. Group container nodes
+  // 1. Group container nodes, each as tall as its own content
   for (const spec of STEP_GROUP_SPECS) {
+    const height = computeStepGroupHeight(
+      spec.stepId,
+      selectedVariantNumbers.length,
+      propSheetIds.length
+    )
+
     nodes.push({
       data: {
         code: spec.code,

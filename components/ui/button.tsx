@@ -33,7 +33,7 @@ const buttonVariants = cva(
       },
       size: {
         xs: "h-6 px-2.5",
-        sm: "h-7 px-3",
+        sm: "h-7 px-3 has-data-[slot=button-bubble]:justify-between has-data-[slot=button-bubble]:pr-1",
         default:
           "h-8 px-3.5 has-data-[slot=button-bubble]:justify-between has-data-[slot=button-bubble]:pr-1",
         lg: "h-9 px-4 has-data-[slot=button-bubble]:justify-between has-data-[slot=button-bubble]:pr-1.5 [&_svg:not([class*='size-'])]:size-4",
