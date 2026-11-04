@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
 import {
   type BurstFrameSet,
   burstFramesRequestSchema,
@@ -19,26 +20,12 @@ export const runtime = "nodejs"
  * the Frame Selects Editor agent to pick and persist up to 6 distinct selects.
  */
 export async function POST(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = burstFramesRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid burst frames request payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    burstFramesRequestSchema,
+    "Invalid burst frames request payload."
+  )
+  if (parsed.response) return parsed.response
 
   const { burst, characterSheets, threadId, videoUrl } = parsed.data
 
@@ -58,8 +45,6 @@ export async function POST(request: Request): Promise<Response> {
       status: "ready",
     } satisfies BurstFrameSet)
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Frame selection failed."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return handleRouteError(error, "Frame selection failed.")
   }
 }

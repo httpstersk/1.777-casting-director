@@ -1,12 +1,15 @@
-import { NextResponse } from "next/server"
-
+import {
+  handleRouteError,
+  parseJsonBody,
+  settledResultResponse,
+} from "@/lib/api/route-helpers"
 import {
   type BurstStreamEvent,
   burstVideosRequestSchema,
   createNdjsonResponse,
   generateBurstClip,
   regenerateBurstVideoRequestSchema,
-  resolveMediaToDataUri,
+  resolveBurstReferenceImages,
   runBurstShootingDirectorAgent,
 } from "@/lib/pipeline"
 
@@ -24,26 +27,12 @@ export const runtime = "nodejs"
  * Draft burst videos (`Burst A`–`Burst F`).
  */
 export async function POST(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = burstVideosRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid burst videos request payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    burstVideosRequestSchema,
+    "Invalid burst videos request payload."
+  )
+  if (parsed.response) return parsed.response
 
   return createNdjsonResponse<BurstStreamEvent>(
     request.signal,
@@ -69,67 +58,29 @@ export async function POST(request: Request): Promise<Response> {
  * specification without re-running the Burst Shooting Director agent.
  */
 export async function PUT(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = regenerateBurstVideoRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid burst clip regeneration payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    regenerateBurstVideoRequestSchema,
+    "Invalid burst clip regeneration payload."
+  )
+  if (parsed.response) return parsed.response
 
   try {
-    const [resolvedSceneStill, resolvedSheets, resolvedProps] =
-      await Promise.all([
-        resolveMediaToDataUri(parsed.data.sceneStillDataUri),
-        Promise.all(
-          parsed.data.characterSheets.map((sheet) =>
-            resolveMediaToDataUri(sheet.sheetImageUrl)
-          )
-        ),
-        Promise.all(
-          (parsed.data.propSheets ?? []).map((prop) =>
-            resolveMediaToDataUri(prop.imageUrl)
-          )
-        ),
-      ])
+    const { orderedReferenceImages } = await resolveBurstReferenceImages({
+      characterSheets: parsed.data.characterSheets,
+      propSheets: parsed.data.propSheets,
+      sceneStillDataUri: parsed.data.sceneStillDataUri,
+    })
 
     const result = await generateBurstClip({
       abortSignal: request.signal,
       burst: parsed.data.burst,
-      orderedReferenceImages: [
-        resolvedSceneStill,
-        ...resolvedSheets,
-        ...resolvedProps,
-      ],
+      orderedReferenceImages,
       threadId: parsed.data.threadId,
     })
 
-    if (result.status === "error") {
-      return NextResponse.json(
-        { error: result.error ?? "Burst video generation failed." },
-        { status: 500 }
-      )
-    }
-
-    return NextResponse.json(result)
+    return settledResultResponse(result, "Burst video generation failed.")
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Burst video regeneration failed."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return handleRouteError(error, "Burst video regeneration failed.")
   }
 }

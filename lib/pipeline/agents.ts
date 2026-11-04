@@ -1,15 +1,20 @@
 import { openai } from "@ai-sdk/openai"
 import { stepCountIs, ToolLoopAgent } from "ai"
 
+import { padTwoDigits } from "@/lib/utils"
 import { createSkillBashToolkit } from "@/lib/skill-bash"
 import { getSkillTool } from "@/lib/skill-cache"
 
+import { generateWithForcedToolRetry, toImageParts } from "./agent-runner"
+import { resolveBurstReferenceImages } from "./burst-references"
 import {
   AGENT_MAX_STEPS,
   AGENT_MODEL_ID,
+  FORCED_TOOL_RETRY_STEP_COUNT,
   formatCharacterLabel,
   MAX_FRAME_SELECTS,
   SkillName,
+  ToolName,
 } from "./constants"
 import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
 import { extractCandidateFrames } from "./frame-extraction"
@@ -70,30 +75,6 @@ export interface RunFaceVariationCastingAgentOptions {
 }
 
 /**
- * Extracts a typed tool output from completed `ToolLoopAgent` steps.
- */
-function extractToolResultFromSteps<TOutput>(
-  steps: ReadonlyArray<{
-    toolResults?: ReadonlyArray<{
-      output?: unknown
-      toolName: string
-    }>
-  }>,
-  targetToolName: string
-): TOutput | null {
-  for (let i = steps.length - 1; i >= 0; i -= 1) {
-    const step = steps[i]
-    if (!step.toolResults) continue
-    for (const toolResult of step.toolResults) {
-      if (toolResult.toolName === targetToolName && toolResult.output) {
-        return toolResult.output as TOutput
-      }
-    }
-  }
-  return null
-}
-
-/**
  * Runs the Burst Shooting Director agent (`ToolLoopAgent` + `gpt-5.4-mini`),
  * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
  * and generating six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
@@ -122,16 +103,10 @@ export async function runBurstShootingDirectorAgent(
   })
 
   const [
-    resolvedSceneStillDataUri,
-    resolvedSheetDataUris,
-    resolvedPropDataUris,
+    { propDataUris: resolvedPropDataUris, sceneStillDataUri: resolvedSceneStillDataUri, sheetDataUris: resolvedSheetDataUris },
     { files, instructions, skill },
   ] = await Promise.all([
-    resolveMediaToDataUri(sceneStillDataUri),
-    Promise.all(
-      characterSheets.map((sheet) => resolveMediaToDataUri(sheet.sheetImageUrl))
-    ),
-    Promise.all(propSheets.map((prop) => resolveMediaToDataUri(prop.imageUrl))),
+    resolveBurstReferenceImages({ characterSheets, propSheets, sceneStillDataUri }),
     getSkillTool(),
   ])
   const { tools: bashTools } = await createSkillBashToolkit({
@@ -167,30 +142,12 @@ export async function runBurstShootingDirectorAgent(
     type: "status",
   })
 
-  const agent = new ToolLoopAgent({
-    instructions: systemPrompt,
-    model: openai(AGENT_MODEL_ID),
-    stopWhen: stepCountIs(AGENT_MAX_STEPS),
-    tools: {
-      ...bashTools,
-      generateBurstVideos,
-      skill,
-    },
-  })
-
   const userContent = [
-    {
-      image: resolvedSceneStillDataUri,
-      type: "image" as const,
-    },
-    ...resolvedSheetDataUris.map((sheetUri) => ({
-      image: sheetUri,
-      type: "image" as const,
-    })),
-    ...resolvedPropDataUris.map((propUri) => ({
-      image: propUri,
-      type: "image" as const,
-    })),
+    ...toImageParts([
+      resolvedSceneStillDataUri,
+      ...resolvedSheetDataUris,
+      ...resolvedPropDataUris,
+    ]),
     {
       text: [
         `Load the "${SkillName.BurstShootingDirector}" skill first, inspect @Image 1 (Scene Visual Still), ${[
@@ -211,60 +168,28 @@ export async function runBurstShootingDirectorAgent(
       type: "text" as const,
     },
   ]
+  const messages = [{ content: userContent, role: "user" as const }]
 
-  const initialResult = await agent.generate({
+  return generateWithForcedToolRetry<BurstVideosBatchOutput>({
     abortSignal,
-    messages: [
-      {
-        content: userContent,
-        role: "user",
-      },
-    ],
+    agent: new ToolLoopAgent({
+      instructions: systemPrompt,
+      model: openai(AGENT_MODEL_ID),
+      stopWhen: stepCountIs(AGENT_MAX_STEPS),
+      tools: { ...bashTools, generateBurstVideos, skill },
+    }),
+    agentLabel: "Burst Shooting Director",
+    buildForcedAgent: () =>
+      new ToolLoopAgent({
+        instructions: systemPrompt,
+        model: openai(AGENT_MODEL_ID),
+        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
+        toolChoice: { toolName: ToolName.GenerateBurstVideos, type: "tool" },
+        tools: { generateBurstVideos },
+      }),
+    messages,
+    toolName: ToolName.GenerateBurstVideos,
   })
-
-  const extracted = extractToolResultFromSteps<BurstVideosBatchOutput>(
-    initialResult.steps,
-    "generateBurstVideos"
-  )
-  if (extracted) {
-    return extracted
-  }
-
-  // Corrective single-step retry forcing `generateBurstVideos` if the LLM stopped early.
-  const forcedAgent = new ToolLoopAgent({
-    instructions: systemPrompt,
-    model: openai(AGENT_MODEL_ID),
-    stopWhen: stepCountIs(2),
-    toolChoice: {
-      toolName: "generateBurstVideos",
-      type: "tool",
-    },
-    tools: {
-      generateBurstVideos,
-    },
-  })
-
-  const retryResult = await forcedAgent.generate({
-    abortSignal,
-    messages: [
-      {
-        content: userContent,
-        role: "user",
-      },
-    ],
-  })
-
-  const retryExtracted = extractToolResultFromSteps<BurstVideosBatchOutput>(
-    retryResult.steps,
-    "generateBurstVideos"
-  )
-  if (!retryExtracted) {
-    throw new Error(
-      "Burst Shooting Director agent completed without invoking generateBurstVideos."
-    )
-  }
-
-  return retryExtracted
 }
 
 /** Options for running the Frame Selects Editor agent. */
@@ -328,13 +253,10 @@ export async function runFrameSelectsAgent(
   })
 
   const userContent = [
-    ...sheetDataUris.map((sheetUri) => ({
-      image: sheetUri,
-      type: "image" as const,
-    })),
+    ...toImageParts(sheetDataUris),
     ...candidates.flatMap((candidate) => [
       {
-        text: `Frame ${String(candidate.frameIndex + 1).padStart(2, "0")} @ ${candidate.timestampSeconds.toFixed(2)}s`,
+        text: `Frame ${padTwoDigits(candidate.frameIndex + 1)} @ ${candidate.timestampSeconds.toFixed(2)}s`,
         type: "text" as const,
       },
       {
@@ -353,52 +275,26 @@ export async function runFrameSelectsAgent(
 
   const messages = [{ content: userContent, role: "user" as const }]
 
-  const agent = new ToolLoopAgent({
-    instructions: systemPrompt,
-    model: openai(AGENT_MODEL_ID),
-    stopWhen: stepCountIs(AGENT_MAX_STEPS),
-    tools: {
-      ...bashTools,
-      selectBurstFrames,
-      skill,
-    },
+  return generateWithForcedToolRetry<BurstFrameSelect[]>({
+    abortSignal,
+    agent: new ToolLoopAgent({
+      instructions: systemPrompt,
+      model: openai(AGENT_MODEL_ID),
+      stopWhen: stepCountIs(AGENT_MAX_STEPS),
+      tools: { ...bashTools, selectBurstFrames, skill },
+    }),
+    agentLabel: "Frame Selects Editor",
+    buildForcedAgent: () =>
+      new ToolLoopAgent({
+        instructions: systemPrompt,
+        model: openai(AGENT_MODEL_ID),
+        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
+        toolChoice: { toolName: ToolName.SelectBurstFrames, type: "tool" },
+        tools: { selectBurstFrames },
+      }),
+    messages,
+    toolName: ToolName.SelectBurstFrames,
   })
-
-  const initialResult = await agent.generate({ abortSignal, messages })
-  const extracted = extractToolResultFromSteps<BurstFrameSelect[]>(
-    initialResult.steps,
-    "selectBurstFrames"
-  )
-  if (extracted) {
-    return extracted
-  }
-
-  // Corrective single-step retry forcing `selectBurstFrames` if the LLM stopped early.
-  const forcedAgent = new ToolLoopAgent({
-    instructions: systemPrompt,
-    model: openai(AGENT_MODEL_ID),
-    stopWhen: stepCountIs(2),
-    toolChoice: {
-      toolName: "selectBurstFrames",
-      type: "tool",
-    },
-    tools: {
-      selectBurstFrames,
-    },
-  })
-
-  const retryResult = await forcedAgent.generate({ abortSignal, messages })
-  const retryExtracted = extractToolResultFromSteps<BurstFrameSelect[]>(
-    retryResult.steps,
-    "selectBurstFrames"
-  )
-  if (!retryExtracted) {
-    throw new Error(
-      "Frame Selects Editor agent completed without invoking selectBurstFrames."
-    )
-  }
-
-  return retryExtracted
 }
 
 /**
@@ -442,22 +338,8 @@ export async function runFaceVariationCastingAgent(
     type: "status",
   })
 
-  const agent = new ToolLoopAgent({
-    instructions: systemPrompt,
-    model: openai(AGENT_MODEL_ID),
-    stopWhen: stepCountIs(AGENT_MAX_STEPS),
-    tools: {
-      ...bashTools,
-      generateFaceVariants,
-      skill,
-    },
-  })
-
   const userContent = [
-    {
-      image: resolvedSelfieDataUri,
-      type: "image" as const,
-    },
+    ...toImageParts([resolvedSelfieDataUri]),
     {
       text: [
         `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie), construct the verbatim Identity Anchor, and call generateFaceVariants with 10 distinct character variants.`,
@@ -468,58 +350,26 @@ export async function runFaceVariationCastingAgent(
       type: "text" as const,
     },
   ]
+  const messages = [{ content: userContent, role: "user" as const }]
 
-  const initialResult = await agent.generate({
+  return generateWithForcedToolRetry<FaceVariantsBatchOutput>({
     abortSignal,
-    messages: [
-      {
-        content: userContent,
-        role: "user",
-      },
-    ],
+    agent: new ToolLoopAgent({
+      instructions: systemPrompt,
+      model: openai(AGENT_MODEL_ID),
+      stopWhen: stepCountIs(AGENT_MAX_STEPS),
+      tools: { ...bashTools, generateFaceVariants, skill },
+    }),
+    agentLabel: "Face Variation Casting Director",
+    buildForcedAgent: () =>
+      new ToolLoopAgent({
+        instructions: systemPrompt,
+        model: openai(AGENT_MODEL_ID),
+        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
+        toolChoice: { toolName: ToolName.GenerateFaceVariants, type: "tool" },
+        tools: { generateFaceVariants },
+      }),
+    messages,
+    toolName: ToolName.GenerateFaceVariants,
   })
-
-  const extracted = extractToolResultFromSteps<FaceVariantsBatchOutput>(
-    initialResult.steps,
-    "generateFaceVariants"
-  )
-  if (extracted) {
-    return extracted
-  }
-
-  // Corrective single-step retry forcing `generateFaceVariants` if the LLM stopped early.
-  const forcedAgent = new ToolLoopAgent({
-    instructions: systemPrompt,
-    model: openai(AGENT_MODEL_ID),
-    stopWhen: stepCountIs(2),
-    toolChoice: {
-      toolName: "generateFaceVariants",
-      type: "tool",
-    },
-    tools: {
-      generateFaceVariants,
-    },
-  })
-
-  const retryResult = await forcedAgent.generate({
-    abortSignal,
-    messages: [
-      {
-        content: userContent,
-        role: "user",
-      },
-    ],
-  })
-
-  const retryExtracted = extractToolResultFromSteps<FaceVariantsBatchOutput>(
-    retryResult.steps,
-    "generateFaceVariants"
-  )
-  if (!retryExtracted) {
-    throw new Error(
-      "Face Variation Casting Director agent completed without invoking generateFaceVariants."
-    )
-  }
-
-  return retryExtracted
 }

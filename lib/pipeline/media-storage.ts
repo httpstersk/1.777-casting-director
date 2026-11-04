@@ -9,53 +9,25 @@ import {
 } from "node:fs/promises"
 import path from "node:path"
 
+import { slugify } from "@/lib/utils"
+
+import {
+  CATEGORY_SUBDIRECTORY_MAP,
+  DEFAULT_MEDIA_CATEGORY,
+  type GeneratedMediaCategory,
+  type GeneratedMediaExtension,
+  MAX_PERSISTED_MEDIA_BYTES,
+  MAX_UPLOAD_BYTES,
+  MEDIA_MIME_BY_EXTENSION,
+} from "./constants"
+import { assertAllowedRemoteMediaUrl, detectExtensionFromBytes } from "./media-security"
+
 const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
-
-/** Supported local filesystem subdirectories under `public/generated/`. */
-export type GeneratedMediaCategory =
-  | "bursts"
-  | "selects"
-  | "sheets"
-  | "uploads"
-  | "variants"
-  | "01-uploads"
-  | "02-variants"
-  | "03-sheets"
-  | "04-bursts"
-  | "05-selects"
-
-/** Supported binary file extensions for local media persistence. */
-export type GeneratedMediaExtension = "jpg" | "mp4" | "png" | "webp"
-
-/** Canonical mapping from logical categories to numbered subfolders. */
-export const CATEGORY_SUBDIRECTORY_MAP: Record<string, string> = {
-  bursts: "04-bursts",
-  casting: "02-variants",
-  selects: "05-selects",
-  sheets: "03-sheets",
-  uploads: "01-uploads",
-  variants: "02-variants",
-}
-
-/**
- * Resolves a category string to its numbered subdirectory name
- * (e.g. `"uploads"` -> `"01-uploads"`, `"sheets"` -> `"03-sheets"`).
- */
-export function resolveCategorySubdirectory(category: string): string {
-  const normalized = category.toLowerCase().trim()
-  if (/^\d{2}-/.test(normalized)) {
-    return normalized.replace(/[^a-z0-9-_]+/g, "-")
-  }
-  return (
-    CATEGORY_SUBDIRECTORY_MAP[normalized] ??
-    (normalized.replace(/[^a-z0-9-_]+/g, "-") || "01-uploads")
-  )
-}
 
 /** Options for persisting a base64 `data:` URI to `public/generated/`. */
 export interface PersistDataUriMediaOptions {
   /** Subdirectory under `public/generated/<threadId>/`. Defaults to `"01-uploads"`. */
-  category?: GeneratedMediaCategory | string
+  category?: GeneratedMediaCategory
   /** Base64 `data:` URI or existing `/generated/...` path. */
   dataUri: string
   /** Descriptive filename prefix. */
@@ -69,7 +41,7 @@ export interface PersistGeneratedMediaOptions {
   /** Raw binary contents of the generated image or video. */
   bytes: Uint8Array
   /** Subdirectory under `public/generated/<threadId>/`. */
-  category: GeneratedMediaCategory | string
+  category: GeneratedMediaCategory
   /** File extension without a leading dot. */
   extension: GeneratedMediaExtension
   /** Descriptive filename prefix. */
@@ -78,6 +50,65 @@ export interface PersistGeneratedMediaOptions {
   prefix: string
   /** Optional thread identifier (e.g. `YYYY-MM-DD-HHmmss`) for folder scoping. */
   threadId?: string
+}
+
+/**
+ * Throws when `resolvedPath` escapes `public/generated/`, or (unless
+ * `allowRoot`) when it resolves to the root itself.
+ *
+ * Centralizes the path-traversal guard shared by every function that
+ * resolves a public `/generated/...` reference to an absolute filesystem path.
+ */
+function assertInsideGeneratedRoot(
+  resolvedPath: string,
+  allowRoot: boolean
+): void {
+  const relativeFromRoot = path.relative(PUBLIC_GENERATED_ROOT, resolvedPath)
+  const escapesRoot =
+    relativeFromRoot === ".." ||
+    relativeFromRoot.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativeFromRoot)
+
+  if (escapesRoot || (relativeFromRoot === "" && !allowRoot)) {
+    throw new Error("Invalid generated media path traversal attempt.")
+  }
+}
+
+async function pathExists(targetPath: string): Promise<boolean> {
+  try {
+    await stat(targetPath)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Resolves a category string to its numbered subdirectory name
+ * (e.g. `"uploads"` -> `"01-uploads"`, `"sheets"` -> `"03-sheets"`).
+ */
+export function resolveCategorySubdirectory(
+  category: GeneratedMediaCategory
+): string {
+  const normalized = category.toLowerCase().trim()
+  if (/^\d{2}-/.test(normalized)) {
+    return slugify(normalized, DEFAULT_MEDIA_CATEGORY)
+  }
+  return (
+    CATEGORY_SUBDIRECTORY_MAP[normalized] ??
+    slugify(normalized, DEFAULT_MEDIA_CATEGORY)
+  )
+}
+
+function resolveSafeThreadDirectory(threadId: string): string {
+  const safeThreadId = slugify(threadId, "")
+  if (!safeThreadId) {
+    throw new Error(`Invalid thread identifier: ${threadId}`)
+  }
+
+  const resolvedPath = path.resolve(PUBLIC_GENERATED_ROOT, safeThreadId)
+  assertInsideGeneratedRoot(resolvedPath, false)
+  return resolvedPath
 }
 
 /**
@@ -91,44 +122,8 @@ export function resolveSafeGeneratedFilePath(publicUrl: string): string {
 
   const relativePath = publicUrl.replace(/^\/generated\//, "")
   const resolvedPath = path.resolve(PUBLIC_GENERATED_ROOT, relativePath)
-  const relativeFromRoot = path.relative(PUBLIC_GENERATED_ROOT, resolvedPath)
-  if (relativeFromRoot.startsWith("..") || path.isAbsolute(relativeFromRoot)) {
-    throw new Error("Invalid generated media path traversal attempt.")
-  }
-
+  assertInsideGeneratedRoot(resolvedPath, false)
   return resolvedPath
-}
-
-function sanitizeThreadId(threadId: string): string {
-  return threadId.replace(/[^a-zA-Z0-9-_]+/g, "-").replace(/^-+|-+$/g, "")
-}
-
-function resolveSafeThreadDirectory(threadId: string): string {
-  const safeThreadId = sanitizeThreadId(threadId)
-  if (!safeThreadId) {
-    throw new Error(`Invalid thread identifier: ${threadId}`)
-  }
-
-  const resolvedPath = path.resolve(PUBLIC_GENERATED_ROOT, safeThreadId)
-  const relativeFromRoot = path.relative(PUBLIC_GENERATED_ROOT, resolvedPath)
-  if (
-    !relativeFromRoot ||
-    relativeFromRoot.startsWith("..") ||
-    path.isAbsolute(relativeFromRoot)
-  ) {
-    throw new Error("Invalid generated media path traversal attempt.")
-  }
-
-  return resolvedPath
-}
-
-async function pathExists(targetPath: string): Promise<boolean> {
-  try {
-    await stat(targetPath)
-    return true
-  } catch {
-    return false
-  }
 }
 
 /**
@@ -159,10 +154,13 @@ export async function renameThreadMediaFolder(
 
 function inferExtensionFromMimeType(mimeType: string): GeneratedMediaExtension {
   const normalized = mimeType.toLowerCase().trim()
-  if (normalized === "image/png") return "png"
-  if (normalized === "image/webp") return "webp"
-  if (normalized === "video/mp4") return "mp4"
-  return "jpg"
+  const match = (
+    Object.entries(MEDIA_MIME_BY_EXTENSION) as [
+      GeneratedMediaExtension,
+      string,
+    ][]
+  ).find(([, mime]) => mime === normalized)
+  return match ? match[0] : "jpg"
 }
 
 /**
@@ -216,13 +214,18 @@ export async function deleteGeneratedMediaFiles(
  * to `public/generated/<threadId>/<subfolder>/` on the local filesystem and returns its
  * public `/generated/...` path.
  *
+ * Rejects payloads over {@link MAX_UPLOAD_BYTES} and payloads whose decoded
+ * magic bytes do not match a known image signature, regardless of the
+ * client-declared MIME type.
+ *
  * @param options - Data URI, target category folder, filename prefix, and optional threadId.
  * @returns Public path (`/generated/...`).
  */
 export async function persistDataUriMedia(
   options: PersistDataUriMediaOptions
 ): Promise<string> {
-  const { category = "01-uploads", dataUri, prefix, threadId } = options
+  const { category = DEFAULT_MEDIA_CATEGORY, dataUri, prefix, threadId } =
+    options
 
   if (dataUri.startsWith("/generated/")) {
     return dataUri
@@ -236,12 +239,25 @@ export async function persistDataUriMedia(
   const mimeType = match[1] ?? "image/jpeg"
   const base64Payload = match[2] ?? ""
   const bytes = new Uint8Array(Buffer.from(base64Payload, "base64"))
-  const extension = inferExtensionFromMimeType(mimeType)
+
+  if (bytes.length > MAX_UPLOAD_BYTES) {
+    throw new Error(
+      `Uploaded file exceeds the ${MAX_UPLOAD_BYTES} byte size limit.`
+    )
+  }
+
+  const declaredExtension = inferExtensionFromMimeType(mimeType)
+  const detectedExtension = detectExtensionFromBytes(bytes)
+  if (!detectedExtension || detectedExtension !== declaredExtension) {
+    throw new Error(
+      "Uploaded file content does not match its declared media type."
+    )
+  }
 
   return persistGeneratedMedia({
     bytes,
     category,
-    extension,
+    extension: declaredExtension,
     mediaType: mimeType,
     prefix,
     threadId,
@@ -259,16 +275,22 @@ export async function persistGeneratedMedia(
   options: PersistGeneratedMediaOptions
 ): Promise<string> {
   const { bytes, category, extension, prefix, threadId } = options
-  const safePrefix =
-    prefix
-      .toLowerCase()
-      .replace(/[^a-z0-9-_]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "media"
+
+  if (bytes.length > MAX_PERSISTED_MEDIA_BYTES) {
+    throw new Error(
+      `Generated media exceeds the ${MAX_PERSISTED_MEDIA_BYTES} byte size limit.`
+    )
+  }
+
+  const safePrefix = slugify(prefix, "media")
   const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const filename = `${safePrefix}-${uniqueSuffix}.${extension}`
 
   const subfolder = resolveCategorySubdirectory(category)
-  const safeThreadId = threadId ? sanitizeThreadId(threadId) : null
+  const safeThreadId = threadId ? slugify(threadId, "") : null
+  if (threadId && !safeThreadId) {
+    throw new Error(`Invalid thread identifier: ${threadId}`)
+  }
 
   const directoryPath = safeThreadId
     ? path.join(PUBLIC_GENERATED_ROOT, safeThreadId, subfolder)
@@ -286,34 +308,31 @@ export async function persistGeneratedMedia(
 }
 
 /**
- * Resolves a public `/generated/...` asset path or existing `data:` / `https:`
- * URL into a string suitable for passing to `@ai-sdk/fal` and `@ai-sdk/openai` inputs.
+ * Resolves a public `/generated/...` asset path or existing `data:` / allowlisted
+ * `https:` URL into a string suitable for passing to `@ai-sdk/fal` and
+ * `@ai-sdk/openai` inputs.
  *
- * @param urlOrDataUri - Public asset path (`/generated/...`), data URI, or remote URL.
- * @returns A `data:` URI or remote `https:` URL.
+ * @param urlOrDataUri - Public asset path (`/generated/...`), data URI, or allowlisted remote URL.
+ * @returns A `data:` URI or allowlisted remote `https:` URL.
+ * @throws When given a remote URL whose host is not allowlisted.
  */
 export async function resolveMediaToDataUri(
   urlOrDataUri: string
 ): Promise<string> {
-  if (
-    urlOrDataUri.startsWith("data:") ||
-    urlOrDataUri.startsWith("http://") ||
-    urlOrDataUri.startsWith("https://")
-  ) {
+  if (urlOrDataUri.startsWith("data:")) {
+    return urlOrDataUri
+  }
+
+  if (urlOrDataUri.startsWith("https://")) {
+    assertAllowedRemoteMediaUrl(urlOrDataUri)
     return urlOrDataUri
   }
 
   const resolvedPath = resolveSafeGeneratedFilePath(urlOrDataUri)
   const fileBytes = await readFile(resolvedPath)
-  const ext = path.extname(resolvedPath).toLowerCase()
+  const ext = path.extname(resolvedPath).replace(/^\./, "").toLowerCase()
   const mimeType =
-    ext === ".png"
-      ? "image/png"
-      : ext === ".webp"
-        ? "image/webp"
-        : ext === ".mp4"
-          ? "video/mp4"
-          : "image/jpeg"
+    MEDIA_MIME_BY_EXTENSION[ext as GeneratedMediaExtension] ?? "image/jpeg"
 
   return `data:${mimeType};base64,${fileBytes.toString("base64")}`
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
 import {
   deleteGeneratedMediaFiles,
   deleteMediaRequestSchema,
@@ -19,26 +20,12 @@ export const runtime = "nodejs"
  * to `public/generated/<category>/` on the local filesystem and returns the public URL.
  */
 export async function POST(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = persistMediaRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid media persistence request payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    persistMediaRequestSchema,
+    "Invalid media persistence request payload."
+  )
+  if (parsed.response) return parsed.response
 
   try {
     const url = await persistDataUriMedia({
@@ -50,11 +37,10 @@ export async function POST(request: Request): Promise<Response> {
 
     return NextResponse.json({ url })
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Failed to persist media to local filesystem."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return handleRouteError(
+      error,
+      "Failed to persist media to local filesystem."
+    )
   }
 }
 
@@ -65,26 +51,12 @@ export async function POST(request: Request): Promise<Response> {
  * thread is migrated to a readable `YYYY-MM-DD-HHmmss` identifier.
  */
 export async function PATCH(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = renameThreadMediaRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid thread media rename request payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    renameThreadMediaRequestSchema,
+    "Invalid thread media rename request payload."
+  )
+  if (parsed.response) return parsed.response
 
   try {
     const renamed = await renameThreadMediaFolder(
@@ -93,11 +65,7 @@ export async function PATCH(request: Request): Promise<Response> {
     )
     return NextResponse.json({ renamed })
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Failed to rename thread media folder."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return handleRouteError(error, "Failed to rename thread media folder.")
   }
 }
 
@@ -108,35 +76,20 @@ export async function PATCH(request: Request): Promise<Response> {
  * when a thread is deleted from the studio history.
  */
 export async function DELETE(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = deleteMediaRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid media deletion request payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    deleteMediaRequestSchema,
+    "Invalid media deletion request payload."
+  )
+  if (parsed.response) return parsed.response
 
   try {
     const deletedCount = await deleteGeneratedMediaFiles(parsed.data.urls)
     return NextResponse.json({ deletedCount })
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Failed to delete media from local filesystem."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return handleRouteError(
+      error,
+      "Failed to delete media from local filesystem."
+    )
   }
 }

@@ -1,5 +1,8 @@
-import { NextResponse } from "next/server"
-
+import {
+  handleRouteError,
+  parseJsonBody,
+  settledResultResponse,
+} from "@/lib/api/route-helpers"
 import {
   type CastingStreamEvent,
   castingVariantsRequestSchema,
@@ -25,26 +28,12 @@ export const runtime = "nodejs"
  * with Nano Banana Pro (`fal-ai/nano-banana-pro/edit`).
  */
 export async function POST(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = castingVariantsRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid casting variants request payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    castingVariantsRequestSchema,
+    "Invalid casting variants request payload."
+  )
+  if (parsed.response) return parsed.response
 
   return createNdjsonResponse<CastingStreamEvent>(
     request.signal,
@@ -68,26 +57,12 @@ export async function POST(request: Request): Promise<Response> {
  * stored specification without re-running the Casting Director agent.
  */
 export async function PUT(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = regenerateVariantRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid variant regeneration payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    regenerateVariantRequestSchema,
+    "Invalid variant regeneration payload."
+  )
+  if (parsed.response) return parsed.response
 
   try {
     const resolvedSelfieDataUri = await resolveMediaToDataUri(
@@ -103,19 +78,8 @@ export async function PUT(request: Request): Promise<Response> {
       },
     })
 
-    if (result.status === "error") {
-      return NextResponse.json(
-        { error: result.error ?? "Variant portrait generation failed." },
-        { status: 500 }
-      )
-    }
-
-    return NextResponse.json(result)
+    return settledResultResponse(result, "Variant portrait generation failed.")
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Variant portrait regeneration failed."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return handleRouteError(error, "Variant portrait regeneration failed.")
   }
 }

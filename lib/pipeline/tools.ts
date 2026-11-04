@@ -6,8 +6,10 @@ import {
 } from "ai"
 
 import {
+  getErrorMessage,
   isNotFoundEndpointError,
   normalizeSeedanceImageReferences,
+  padTwoDigits,
   runWithConcurrency,
 } from "@/lib/utils"
 
@@ -30,7 +32,9 @@ import {
   formatCharacterLabel,
   MAX_FRAME_SELECTS,
   MAX_VIDEO_DOWNLOAD_BYTES,
+  MediaCategory,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
+  SEEDANCE_2_0_MODEL_ID_PREFIX,
 } from "./constants"
 import { falClient } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
@@ -135,7 +139,7 @@ export async function generateBurstClip(
 
   const candidateModelIds = BURST_VIDEO_FALLBACK_MODEL_IDS.filter(
     (modelId) =>
-      !modelId.startsWith("bytedance/seedance-2.0/") ||
+      !modelId.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX) ||
       orderedReferenceImages.length <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES
   )
 
@@ -171,7 +175,7 @@ export async function generateBurstClip(
 
       const videoUrl = await persistGeneratedMedia({
         bytes: video.uint8Array,
-        category: "04-bursts",
+        category: MediaCategory.Bursts,
         extension: "mp4",
         mediaType: video.mediaType || "video/mp4",
         prefix: `burst-${burst.burstId.toLowerCase()}`,
@@ -200,7 +204,7 @@ export async function generateBurstClip(
   return {
     ...burst,
     durationSeconds: BURST_VIDEO_DURATION_SECONDS,
-    error: lastError instanceof Error ? lastError.message : String(lastError),
+    error: getErrorMessage(lastError, "Burst video generation failed."),
     prompt: normalizedPrompt,
     status: "error",
   }
@@ -244,10 +248,10 @@ export async function generateFaceVariantImage(
 
     const imageUrl = await persistGeneratedMedia({
       bytes: image.uint8Array,
-      category: "02-variants",
+      category: MediaCategory.Variants,
       extension: "jpg",
       mediaType: image.mediaType || "image/jpeg",
-      prefix: `variant-${String(variant.variantNumber).padStart(2, "0")}`,
+      prefix: `variant-${padTwoDigits(variant.variantNumber)}`,
       threadId: options.threadId,
     })
 
@@ -262,7 +266,7 @@ export async function generateFaceVariantImage(
     }
     return {
       ...variant,
-      error: error instanceof Error ? error.message : String(error),
+      error: getErrorMessage(error, "Face variant generation failed."),
       status: "error",
     }
   }
@@ -377,10 +381,10 @@ export function createSelectBurstFramesTool(
           caption,
           imageUrl: await persistGeneratedMedia({
             bytes: candidate.bytes,
-            category: "05-selects",
+            category: MediaCategory.Selects,
             extension: "jpg",
             mediaType: "image/jpeg",
-            prefix: `select-${burstId.toLowerCase()}-${String(candidate.frameIndex + 1).padStart(2, "0")}`,
+            prefix: `select-${burstId.toLowerCase()}-${padTwoDigits(candidate.frameIndex + 1)}`,
             threadId,
           }),
           timestampSeconds: candidate.timestampSeconds,
@@ -506,10 +510,10 @@ export async function generateCharacterSheetWithSunburst(
 
   const sheetImageUrl = await persistGeneratedMedia({
     bytes: image.uint8Array,
-    category: "03-sheets",
+    category: MediaCategory.Sheets,
     extension: "png",
     mediaType: image.mediaType || "image/png",
-    prefix: `sheet-variant-${String(variantNumber).padStart(2, "0")}`,
+    prefix: `sheet-variant-${padTwoDigits(variantNumber)}`,
     threadId: options.threadId,
   })
 

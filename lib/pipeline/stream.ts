@@ -1,3 +1,5 @@
+import { getErrorMessage } from "@/lib/utils"
+
 import type { EmitEvent, PipelineCommonEvent } from "./events"
 
 /** Interval between keep-alive `ping` events while an agent is thinking. */
@@ -41,8 +43,7 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
       } catch (error) {
         if (!signal.aborted) {
           emit({
-            message:
-              error instanceof Error ? error.message : "Pipeline run failed.",
+            message: getErrorMessage(error, "Pipeline run failed."),
             type: "error",
           })
         }

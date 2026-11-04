@@ -1,10 +1,34 @@
-import type { FaceVariantInputItem } from "./types"
+import type { BurstId, FaceVariantInputItem } from "./types"
+
+/**
+ * Byte ceiling shared by {@link MAX_UPLOAD_BYTES} and {@link MAX_DATA_URI_LENGTH}.
+ * Declared once, ahead of the alphabetized exports below, so both derived
+ * constants can reference it regardless of their export order.
+ */
+const UPLOAD_BYTE_LIMIT = 25 * 1024 * 1024
+
+/**
+ * Canonical generated-media category folder names, declared once ahead of
+ * the alphabetized exports below so {@link CATEGORY_SUBDIRECTORY_MAP},
+ * {@link DEFAULT_MEDIA_CATEGORY}, {@link GENERATED_MEDIA_CATEGORIES}, and
+ * {@link MediaCategory} can all share the same values regardless of export order.
+ */
+const MEDIA_CATEGORY_VALUES = {
+  Bursts: "04-bursts",
+  Selects: "05-selects",
+  Sheets: "03-sheets",
+  Uploads: "01-uploads",
+  Variants: "02-variants",
+} as const
 
 /** Maximum number of tool-loop steps permitted per agent invocation. */
 export const AGENT_MAX_STEPS = 10
 
 /** OpenAI model identifier used for the Casting Director and Burst Shooting Director agents. */
 export const AGENT_MODEL_ID = "gpt-5.4-mini" as const
+
+/** Remote hostname suffixes trusted as sources for `https:` media references. */
+export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = ["fal.ai", "fal.media"] as const
 
 /** Canonical metadata for the six 5-second Seedance 2.5 Draft bursts. */
 export const BURST_DEFINITIONS = [
@@ -44,7 +68,27 @@ export const BURST_DEFINITIONS = [
     subtitle: "Low, eye-level, and overhead",
     title: "Elevation",
   },
-] as const
+] as const satisfies ReadonlyArray<{
+  burstId: BurstId
+  grammar: string
+  subtitle: string
+  title: string
+}>
+
+/** Ordered burst identifiers derived from {@link BURST_DEFINITIONS}, used for schema validation. */
+export const BURST_IDS = BURST_DEFINITIONS.map((burst) => burst.burstId) as [
+  BurstId,
+  ...BurstId[],
+]
+
+/** Maximum character length permitted for a burst prompt passed as read-only editor context. */
+export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 8_000
+
+/** Maximum character length permitted for a single burst video prompt. */
+export const BURST_PROMPT_MAX_LENGTH = 4_000
+
+/** Minimum character length required for a single burst video prompt. */
+export const BURST_PROMPT_MIN_LENGTH = 20
 
 /** Aspect ratio enforced for all Seedance 2.5 Draft burst videos. */
 export const BURST_VIDEO_ASPECT_RATIO = "16:9" as const
@@ -65,10 +109,6 @@ export const BURST_VIDEO_FALLBACK_MODEL_IDS = [
   "bytedance/seedance-2.0/fast/reference-to-video",
 ] as const
 
-/** Primary fal.ai model identifier for Seedance 2.5 Draft reference-to-video generation. */
-export const BURST_VIDEO_MODEL_ID =
-  "bytedance/seedance-2.5/us/reference-to-video" as const
-
 /** Polling interval in milliseconds while awaiting fal.ai video queue completion. */
 export const BURST_VIDEO_POLL_INTERVAL_MS = 5_000
 
@@ -78,8 +118,14 @@ export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
 /** Draft output resolution passed to Seedance 2.5 for rapid multi-camera coverage. */
 export const BURST_VIDEO_RESOLUTION = "480p" as const
 
-/** Aspect ratio for the Three-Panel Body Composite character sheets. */
-export const CHARACTER_SHEET_ASPECT_RATIO = "16:9" as const
+/** Canonical mapping from legacy bare-name categories to their numbered subfolder. */
+export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
+  bursts: MEDIA_CATEGORY_VALUES.Bursts,
+  selects: MEDIA_CATEGORY_VALUES.Selects,
+  sheets: MEDIA_CATEGORY_VALUES.Sheets,
+  uploads: MEDIA_CATEGORY_VALUES.Uploads,
+  variants: MEDIA_CATEGORY_VALUES.Variants,
+}
 
 /** Pixel height for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.5 Sunburst. */
 export const CHARACTER_SHEET_HEIGHT = 1152
@@ -94,12 +140,11 @@ export const CHARACTER_SHEET_QUALITY = "high" as const
 /** Pixel width for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.5 Sunburst. */
 export const CHARACTER_SHEET_WIDTH = 2048
 
-/**
- * Canonical display name for a cast member. Variant 1 is `Character 01`.
- */
-export function formatCharacterLabel(variantNumber: number): string {
-  return `Character ${String(variantNumber).padStart(2, "0")}`
-}
+/** Default category folder used when no explicit category is supplied for a persisted upload. */
+export const DEFAULT_MEDIA_CATEGORY = MEDIA_CATEGORY_VALUES.Uploads
+
+/** Maximum number of media reference URLs accepted by a single `DELETE /api/media` call. */
+export const DELETE_MEDIA_MAX_URLS = 100
 
 /**
  * Synthetic variant specification used when Step 2 (Face Variation Casting
@@ -130,26 +175,111 @@ export const FACE_VARIANT_COUNT = 10
 /** fal.ai model identifier for Nano Banana Pro reference-guided portrait editing. */
 export const FACE_VARIANT_MODEL_ID = "fal-ai/nano-banana-pro/edit" as const
 
+/** Minimum character length required for a single face variant prompt. */
+export const FACE_VARIANT_PROMPT_MIN_LENGTH = 40
+
 /** Resolution tier passed to Nano Banana Pro. */
 export const FACE_VARIANT_RESOLUTION = "2K" as const
+
+/** Step count forcing a single corrective tool call when an agent stops without invoking its required tool. */
+export const FORCED_TOOL_RETRY_STEP_COUNT = 2
+
+/**
+ * Canonical display name for a cast member. Variant 1 is `Character 01`.
+ */
+export function formatCharacterLabel(variantNumber: number): string {
+  return `Character ${String(variantNumber).padStart(2, "0")}`
+}
 
 /** Number of evenly spaced candidate frames extracted from each 5-second burst clip. */
 export const FRAME_CANDIDATE_COUNT = 20
 
+/** Maximum character length permitted for a frame-select caption. */
+export const FRAME_CAPTION_MAX_LENGTH = 160
+
 /** Maximum concurrent Frame Selects Editor runs dispatched from the client. */
 export const FRAME_SELECTS_CONCURRENCY = 3
+
+/**
+ * Supported local filesystem subdirectories under `public/generated/`, including
+ * legacy bare-name aliases accepted for backward compatibility with older threads.
+ * This is the single source of truth shared by request validation (`schemas.ts`)
+ * and filesystem persistence (`media-storage.ts`).
+ */
+export const GENERATED_MEDIA_CATEGORIES = [
+  MEDIA_CATEGORY_VALUES.Uploads,
+  MEDIA_CATEGORY_VALUES.Variants,
+  MEDIA_CATEGORY_VALUES.Sheets,
+  MEDIA_CATEGORY_VALUES.Bursts,
+  MEDIA_CATEGORY_VALUES.Selects,
+  ...(Object.keys(
+    CATEGORY_SUBDIRECTORY_MAP
+  ) as (keyof typeof CATEGORY_SUBDIRECTORY_MAP)[]),
+] as const
+
+/** Union of valid {@link GENERATED_MEDIA_CATEGORIES} values. */
+export type GeneratedMediaCategory = (typeof GENERATED_MEDIA_CATEGORIES)[number]
+
+/** Supported binary file extensions for local media persistence. */
+export type GeneratedMediaExtension = "jpg" | "mp4" | "png" | "webp"
+
+/** Minimum character length required for the agent-authored Identity Anchor. */
+export const IDENTITY_ANCHOR_MIN_LENGTH = 20
+
+/**
+ * Maximum character length permitted for a base64 `data:` URI field, derived
+ * from {@link MAX_UPLOAD_BYTES} plus headroom for the `data:<mime>;base64,` prefix.
+ */
+export const MAX_DATA_URI_LENGTH = Math.ceil((UPLOAD_BYTE_LIMIT * 4) / 3) + 64
 
 /** Maximum number of frames the Frame Selects Editor may pick per burst. */
 export const MAX_FRAME_SELECTS = 6
 
+/** Maximum byte size permitted when persisting any generated image or video asset (150 MiB). */
+export const MAX_PERSISTED_MEDIA_BYTES = 150 * 1024 * 1024
+
 /** Maximum number of prop sheets a thread can hold in the `Props` canvas group. */
 export const MAX_PROP_SHEETS = 6
+
+/** Maximum byte size permitted for a single user-uploaded image, pre-base64 (25 MiB). */
+export const MAX_UPLOAD_BYTES = UPLOAD_BYTE_LIMIT
+
+/** Maximum byte size permitted when downloading a generated video asset. */
+export const MAX_VIDEO_DOWNLOAD_BYTES = MAX_PERSISTED_MEDIA_BYTES
+
+/** Canonical mapping from a persisted media extension to its MIME type. */
+export const MEDIA_MIME_BY_EXTENSION: Readonly<
+  Record<GeneratedMediaExtension, string>
+> = {
+  jpg: "image/jpeg",
+  mp4: "video/mp4",
+  png: "image/png",
+  webp: "image/webp",
+}
+
+/** Default filename prefix used when persisting an uploaded media file. */
+export const MEDIA_PREFIX_DEFAULT = "upload"
+
+/** Maximum character length permitted for a descriptive media filename prefix. */
+export const MEDIA_PREFIX_MAX_LENGTH = 80
+
+/** Canonical generated-media category folder names, shared by schemas, media persistence, and the pipeline tools. */
+export const MediaCategory = MEDIA_CATEGORY_VALUES
+
+/** Union of valid {@link MediaCategory} values. */
+export type MediaCategoryValue = (typeof MediaCategory)[keyof typeof MediaCategory]
+
+/** Maximum character length permitted for a prop sheet label. */
+export const PROP_LABEL_MAX_LENGTH = 80
+
+/** Maximum character length permitted for the optional scene brief. */
+export const SCENE_BRIEF_MAX_LENGTH = 1_000
 
 /** Maximum reference images accepted by the Seedance 2.0 fallback endpoint. */
 export const SEEDANCE_2_0_MAX_REFERENCE_IMAGES = 9
 
-/** Maximum byte size permitted when downloading a generated video asset (150 MiB). */
-export const MAX_VIDEO_DOWNLOAD_BYTES = 150 * 1024 * 1024
+/** Model identifier prefix shared by every Seedance 2.0 fallback endpoint. */
+export const SEEDANCE_2_0_MODEL_ID_PREFIX = "bytedance/seedance-2.0/" as const
 
 /** Canonical skill names discovered in `.skills/`. */
 export const SkillName = {
@@ -160,3 +290,19 @@ export const SkillName = {
 
 /** Union of valid skill name literals. */
 export type SkillNameValue = (typeof SkillName)[keyof typeof SkillName]
+
+/** Maximum character length permitted for the optional steering note. */
+export const STEERING_NOTES_MAX_LENGTH = 500
+
+/** Maximum character length permitted for a thread identifier. */
+export const THREAD_ID_MAX_LENGTH = 120
+
+/** Canonical agent tool names, used to avoid repeating string literals across agents and tools. */
+export const ToolName = {
+  GenerateBurstVideos: "generateBurstVideos",
+  GenerateFaceVariants: "generateFaceVariants",
+  SelectBurstFrames: "selectBurstFrames",
+} as const
+
+/** Union of valid {@link ToolName} values. */
+export type ToolNameValue = (typeof ToolName)[keyof typeof ToolName]

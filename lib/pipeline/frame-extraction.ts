@@ -9,7 +9,20 @@ import {
   BURST_VIDEO_DURATION_SECONDS,
   FRAME_CANDIDATE_COUNT,
 } from "./constants"
+import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { resolveSafeGeneratedFilePath } from "./media-storage"
+
+/** Quality setting passed to ffmpeg's `-q:v` JPEG encoder flag (2 is visually lossless). */
+const FFMPEG_JPEG_QUALITY = "2"
+
+/** Protocols ffmpeg may use to read its input, blocking arbitrary scheme abuse in crafted containers. */
+const FFMPEG_PROTOCOL_WHITELIST = "file,http,https,tcp,tls"
+
+/** Number of trailing stderr characters retained in a thrown ffmpeg error. */
+const FFMPEG_STDERR_TAIL_LENGTH = 2_000
+
+/** `ffmpeg -frames:v` output filename pattern for extracted candidate frames. */
+const FFMPEG_FRAME_FILENAME_PATTERN = "frame-%03d.jpg"
 
 /** A single candidate still pulled from a burst clip. */
 export interface ExtractedFrame {
@@ -34,7 +47,8 @@ export interface ExtractCandidateFramesOptions {
 }
 
 function resolveVideoInput(videoUrl: string): string {
-  if (videoUrl.startsWith("http://") || videoUrl.startsWith("https://")) {
+  if (videoUrl.startsWith("https://")) {
+    assertAllowedRemoteMediaUrl(videoUrl)
     return videoUrl
   }
   return resolveSafeGeneratedFilePath(videoUrl)
@@ -47,7 +61,7 @@ function runFfmpeg(args: string[], abortSignal?: AbortSignal): Promise<void> {
     const child = spawn(binary, args, { signal: abortSignal })
     let stderr = ""
     child.stderr.on("data", (chunk: Buffer) => {
-      stderr = (stderr + chunk.toString()).slice(-2_000)
+      stderr = (stderr + chunk.toString()).slice(-FFMPEG_STDERR_TAIL_LENGTH)
     })
     child.on("error", reject)
     child.on("close", (code) => {
@@ -88,6 +102,8 @@ export async function extractCandidateFrames(
         "-hide_banner",
         "-loglevel",
         "error",
+        "-protocol_whitelist",
+        FFMPEG_PROTOCOL_WHITELIST,
         "-ss",
         (interval / 2).toFixed(3),
         "-i",
@@ -97,8 +113,8 @@ export async function extractCandidateFrames(
         "-frames:v",
         String(count),
         "-q:v",
-        "2",
-        path.join(workDir, "frame-%03d.jpg"),
+        FFMPEG_JPEG_QUALITY,
+        path.join(workDir, FFMPEG_FRAME_FILENAME_PATTERN),
       ],
       abortSignal
     )

@@ -55,53 +55,62 @@ function formatFalQueueErrorMessage(
 }
 
 /**
- * Custom fetch wrapper for `@ai-sdk/fal` that handles top-level namespace
- * differences and FastAPI error payload shapes on `queue.fal.run`.
+ * Rewrites a misrouted `queue.fal.run/fal-ai/bytedance/...` URL to the
+ * partner endpoint's actual mount point at `queue.fal.run/bytedance/...`.
  *
- * 1. `@ai-sdk/fal`'s `FalVideoModel` unconditionally prefixes queue submission
- *    URLs with `/fal-ai/`. Partner endpoints such as
- *    `bytedance/seedance-2.5/us/reference-to-video` are mounted directly at
- *    `https://queue.fal.run/bytedance/...`. Sending a POST to
- *    `/fal-ai/bytedance/seedance-2.5/...` enqueues the job on the legacy
- *    `fal-ai/bytedance` app (returning HTTP 200), which later fails in the
- *    worker with `"Path /seedance-2.5/... not found"`. This wrapper rewrites
- *    `/fal-ai/bytedance/` to `/bytedance/` before dispatching the request.
- * 2. `@ai-sdk/fal`'s `FalVideoModel` expects error responses to match
- *    `{ error: { message, code } }`, whereas `queue.fal.run` returns FastAPI
- *    `{ detail: ... }` payloads. For non-OK responses (other than the polling
- *    sentinel `"Request is still in progress"`), this wrapper normalizes the
- *    payload so `@ai-sdk/fal` surfaces the exact error message.
+ * `@ai-sdk/fal`'s `FalVideoModel` unconditionally prefixes queue submission
+ * URLs with `/fal-ai/`. Partner endpoints such as
+ * `bytedance/seedance-2.5/us/reference-to-video` are mounted directly at
+ * `https://queue.fal.run/bytedance/...`. Sending a POST to
+ * `/fal-ai/bytedance/seedance-2.5/...` enqueues the job on the legacy
+ * `fal-ai/bytedance` app (returning HTTP 200), which later fails in the
+ * worker with `"Path /seedance-2.5/... not found"`.
+ *
+ * @param rawUrl - Request URL as dispatched by `@ai-sdk/fal`.
+ * @returns The corrected URL, or `rawUrl` unchanged when no rewrite applies.
  */
-export const falQueueAwareFetch: typeof fetch = async (input, init) => {
-  const rawUrl =
-    typeof input === "string"
-      ? input
-      : input instanceof URL
-        ? input.toString()
-        : input.url
-
-  const resolvedUrl = rawUrl.startsWith(FAL_QUEUE_BYTEDANCE_WRONG_PREFIX)
-    ? rawUrl.replace(
-        FAL_QUEUE_BYTEDANCE_WRONG_PREFIX,
-        FAL_QUEUE_BYTEDANCE_ROOT_PREFIX
-      )
-    : rawUrl
-
-  const resolvedInput =
-    resolvedUrl === rawUrl
-      ? input
-      : typeof input === "string"
-        ? resolvedUrl
-        : input instanceof URL
-          ? new URL(resolvedUrl)
-          : new Request(resolvedUrl, input)
-
-  const response = await fetch(resolvedInput, init)
-
-  if (response.ok || !resolvedUrl.startsWith(FAL_QUEUE_ORIGIN_PREFIX)) {
-    return response
+function rewriteFalQueueUrl(rawUrl: string): string {
+  if (!rawUrl.startsWith(FAL_QUEUE_BYTEDANCE_WRONG_PREFIX)) {
+    return rawUrl
   }
+  return rawUrl.replace(
+    FAL_QUEUE_BYTEDANCE_WRONG_PREFIX,
+    FAL_QUEUE_BYTEDANCE_ROOT_PREFIX
+  )
+}
 
+/**
+ * Rebuilds a `fetch` input (string, `URL`, or `Request`) with `resolvedUrl`,
+ * preserving the original input's type and any `Request` options.
+ *
+ * @param input - Original `fetch` input.
+ * @param resolvedUrl - URL to substitute, from {@link rewriteFalQueueUrl}.
+ * @returns A `fetch` input pointing at `resolvedUrl`.
+ */
+function withResolvedUrl(
+  input: Parameters<typeof fetch>[0],
+  resolvedUrl: string
+): Parameters<typeof fetch>[0] {
+  if (typeof input === "string") return resolvedUrl
+  if (input instanceof URL) return new URL(resolvedUrl)
+  return new Request(resolvedUrl, input)
+}
+
+/**
+ * Normalizes a non-OK `queue.fal.run` response into the
+ * `{ error: { message, code } }` shape `@ai-sdk/fal`'s `FalVideoModel` expects.
+ *
+ * `queue.fal.run` returns FastAPI `{ detail: ... }` error payloads, while
+ * `FalVideoModel` only recognizes `{ error: { message, code } }`. The polling
+ * sentinel `"Request is still in progress"` and already-normalized payloads
+ * pass through unchanged.
+ *
+ * @param response - Non-OK response received from `queue.fal.run`.
+ * @returns The original response, or a rebuilt response with a normalized body.
+ */
+async function normalizeFalQueueErrorResponse(
+  response: Response
+): Promise<Response> {
   const rawText = await response.clone().text()
   let parsed: FalQueueErrorPayload | null = null
   try {
@@ -145,6 +154,32 @@ export const falQueueAwareFetch: typeof fetch = async (input, init) => {
       statusText: response.statusText || message,
     }
   )
+}
+
+/**
+ * Custom fetch wrapper for `@ai-sdk/fal` that rewrites misrouted queue URLs
+ * ({@link rewriteFalQueueUrl}) and normalizes FastAPI error payloads
+ * ({@link normalizeFalQueueErrorResponse}) on `queue.fal.run`.
+ */
+export const falQueueAwareFetch: typeof fetch = async (input, init) => {
+  const rawUrl =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.toString()
+        : input.url
+
+  const resolvedUrl = rewriteFalQueueUrl(rawUrl)
+  const resolvedInput =
+    resolvedUrl === rawUrl ? input : withResolvedUrl(input, resolvedUrl)
+
+  const response = await fetch(resolvedInput, init)
+
+  if (response.ok || !resolvedUrl.startsWith(FAL_QUEUE_ORIGIN_PREFIX)) {
+    return response
+  }
+
+  return normalizeFalQueueErrorResponse(response)
 }
 
 /** Configured `@ai-sdk/fal` provider instance used across all image and video tools. */

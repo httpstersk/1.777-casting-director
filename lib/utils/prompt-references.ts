@@ -1,14 +1,4 @@
 /**
- * Returns true when an API error indicates a missing/unknown fal model endpoint.
- *
- * @param error - Unknown error thrown by a provider request.
- * @returns True if the error indicates HTTP 404 or a missing endpoint.
- */
-export function isNotFoundEndpointError(error: unknown): boolean {
-  return /\bnot found\b|\b404\b/i.test(String(error))
-}
-
-/**
  * Normalizes `@Image N` / `@ImageN` tags in a Seedance 2.5 prompt so that
  * indices never exceed the number of attached reference images.
  *

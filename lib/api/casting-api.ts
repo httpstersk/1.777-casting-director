@@ -1,6 +1,10 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import type {
+  CATEGORY_SUBDIRECTORY_MAP,
+  GeneratedMediaCategory,
+} from "@/lib/pipeline/constants"
+import type {
   BurstStreamEvent,
   CastingStreamEvent,
 } from "@/lib/pipeline/events"
@@ -83,15 +87,7 @@ export interface SelectBurstFramesInput {
 /** Request payload for persisting uploaded reference media (`POST /api/media`). */
 export interface PersistUploadedMediaInput {
   /** Subdirectory under `public/generated/<threadId>/`. Defaults to `"01-uploads"`. */
-  category?:
-    | "bursts"
-    | "sheets"
-    | "uploads"
-    | "variants"
-    | "01-uploads"
-    | "02-variants"
-    | "03-sheets"
-    | "04-bursts"
+  category?: GeneratedMediaCategory | keyof typeof CATEGORY_SUBDIRECTORY_MAP
   /** Base64 `data:` URI of the uploaded file. */
   dataUri: string
   /** Descriptive filename prefix. */

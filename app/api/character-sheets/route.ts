@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
 import {
   characterSheetRequestSchema,
   formatCharacterLabel,
@@ -20,26 +21,12 @@ export const runtime = "nodejs"
  * Nano Banana Pro variant using GPT Image 2.5 Sunburst (`openai/gpt-image-2.5/sunburst/edit`).
  */
 export async function POST(request: Request): Promise<Response> {
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json(
-      { error: "Request body must be valid JSON." },
-      { status: 400 }
-    )
-  }
-
-  const parsed = characterSheetRequestSchema.safeParse(rawBody)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        details: parsed.error.flatten(),
-        error: "Invalid character sheet request payload.",
-      },
-      { status: 400 }
-    )
-  }
+  const parsed = await parseJsonBody(
+    request,
+    characterSheetRequestSchema,
+    "Invalid character sheet request payload."
+  )
+  if (parsed.response) return parsed.response
 
   try {
     const result = await generateCharacterSheetWithSunburst({
@@ -54,10 +41,6 @@ export async function POST(request: Request): Promise<Response> {
 
     return NextResponse.json(result)
   } catch (error) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Character sheet generation failed."
-    return NextResponse.json({ error: message }, { status: 500 })
+    return handleRouteError(error, "Character sheet generation failed.")
   }
 }

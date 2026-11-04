@@ -9,6 +9,24 @@ export function padTwoDigits(value: number): string {
 }
 
 /**
+ * Lowercases `value`, replaces every run of characters outside
+ * `[a-z0-9-_]` with a single hyphen, and trims leading/trailing hyphens.
+ * Falls back to `fallback` when the result would otherwise be empty.
+ *
+ * @param value - Raw string to normalize into a filesystem/URL-safe slug.
+ * @param fallback - Value returned when `value` sanitizes to an empty string.
+ * @returns A sanitized, non-empty slug.
+ */
+export function slugify(value: string, fallback: string): string {
+  const slug = value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-_]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+  return slug || fallback
+}
+
+/**
  * Collapses whitespace and truncates `text` to `maxLength` characters,
  * appending an ellipsis when the text was shortened.
  *
