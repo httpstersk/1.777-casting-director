@@ -274,12 +274,7 @@ export function useCastingThreads({
       setActiveThreadIdInDb(newThread.id),
     ]).catch(() => undefined)
     return newThread.id
-  }, [
-    activeThreadId,
-    applyThreadToStudio,
-    requestCanvasFocus,
-    setThreadsList,
-  ])
+  }, [activeThreadId, applyThreadToStudio, requestCanvasFocus, setThreadsList])
 
   /**
    * Switches the active studio workspace to an existing thread from the sidebar.

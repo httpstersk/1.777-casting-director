@@ -44,9 +44,8 @@ export function useCastingWorkflow() {
     confirmCastAndProceedToScene: characterSheets.confirmCastAndProceedToScene,
     createNewThread: threadHistory.createNewThread,
     deleteThread: threadHistory.deleteThread,
-    focusStep: (
-      stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]
-    ) => requestCanvasFocus({ reason: "user", stepId }),
+    focusStep: (stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]) =>
+      requestCanvasFocus({ reason: "user", stepId }),
     handleSceneStillUpload: burstVideos.handleSceneStillUpload,
     handleSelfieUpload: castingVariants.handleSelfieUpload,
     isBurstLoading: burstVideos.isBurstLoading,

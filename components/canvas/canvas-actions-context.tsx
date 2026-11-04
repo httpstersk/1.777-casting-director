@@ -54,8 +54,9 @@ export function useCanvasActions(): CanvasActionsContextValue {
 }
 
 const DETAIL_ZOOM_THRESHOLD = 0.42
-const selectIsDetailVisible = (state: { transform: [number, number, number] }) =>
-  state.transform[2] >= DETAIL_ZOOM_THRESHOLD
+const selectIsDetailVisible = (state: {
+  transform: [number, number, number]
+}) => state.transform[2] >= DETAIL_ZOOM_THRESHOLD
 
 /**
  * Level-of-detail hook that returns `true` when the canvas zoom is `>= 0.42`.

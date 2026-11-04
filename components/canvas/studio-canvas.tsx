@@ -20,10 +20,7 @@ import {
 } from "@/lib/atoms"
 import { buildCanvasGraph } from "@/lib/canvas/build-graph"
 import { getStepGroupRect, STEP_GROUP_SPECS } from "@/lib/canvas/layout"
-import {
-  CANVAS_EDGE_TYPES,
-  CANVAS_NODE_TYPES,
-} from "@/lib/canvas/node-types"
+import { CANVAS_EDGE_TYPES, CANVAS_NODE_TYPES } from "@/lib/canvas/node-types"
 
 import { CanvasZoomControls } from "./canvas-zoom-controls"
 
@@ -71,10 +68,7 @@ function StudioCanvasInner() {
       return
     }
 
-    const rect = getStepGroupRect(
-      focusRequest.stepId,
-      selectedCountRef.current
-    )
+    const rect = getStepGroupRect(focusRequest.stepId, selectedCountRef.current)
 
     const rafId = window.requestAnimationFrame(() => {
       void fitBounds(rect, {

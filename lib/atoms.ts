@@ -15,11 +15,7 @@ import type { CastingThread } from "@/lib/storage"
 
 /** Identifier for the five pipeline step groups on the React Flow canvas. */
 export type CanvasStepId =
-  | "bursts"
-  | "casting"
-  | "reference"
-  | "scene"
-  | "sheets"
+  "bursts" | "casting" | "reference" | "scene" | "sheets"
 
 /** Summary metrics for background GPT Image 2.5 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -118,11 +114,7 @@ export const canvasFocusRequestAtom = atom<CanvasFocusRequest | null>(null)
 /** Write-only helper atom to enqueue a canvas focus request. */
 export const requestCanvasFocusAtom = atom(
   null,
-  (
-    get,
-    set,
-    payload: { reason?: "auto" | "user"; stepId: CanvasStepId }
-  ) => {
+  (get, set, payload: { reason?: "auto" | "user"; stepId: CanvasStepId }) => {
     const prev = get(canvasFocusRequestAtom)
     set(canvasFocusRequestAtom, {
       reason: payload.reason ?? "user",

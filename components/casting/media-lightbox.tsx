@@ -94,6 +94,7 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
                   controls
                   height={720}
                   loop
+                  muted
                   playsInline
                   poster={media.posterUrl ?? undefined}
                   preload="metadata"

@@ -1,10 +1,7 @@
 import type { Edge, Node } from "@xyflow/react"
 
 import type { CanvasStepId } from "@/lib/atoms"
-import {
-  BURST_DEFINITIONS,
-  FACE_VARIANT_COUNT,
-} from "@/lib/pipeline/constants"
+import { BURST_DEFINITIONS, FACE_VARIANT_COUNT } from "@/lib/pipeline/constants"
 import type { BurstId } from "@/lib/pipeline/types"
 
 import {
@@ -103,6 +100,7 @@ export function buildCanvasGraph({
       selectable: false,
       style: {
         height,
+        pointerEvents: "all",
         width: spec.width,
       },
       type: "stepGroup",
@@ -119,7 +117,7 @@ export function buildCanvasGraph({
     parentId: "group-reference",
     position: { x: GROUP_PADDING_X, y: 76 },
     selectable: false,
-    style: { height: 540, width: 312 },
+    style: { height: 540, pointerEvents: "all", width: 312 },
     type: "selfieInput",
     zIndex: 1,
   })
@@ -134,7 +132,11 @@ export function buildCanvasGraph({
       parentId: "group-casting",
       position: getVariantTilePosition(n),
       selectable: false,
-      style: { height: VARIANT_TILE_HEIGHT, width: VARIANT_TILE_WIDTH },
+      style: {
+        height: VARIANT_TILE_HEIGHT,
+        pointerEvents: "all",
+        width: VARIANT_TILE_WIDTH,
+      },
       type: "variantTile",
       zIndex: 1,
     })
@@ -150,7 +152,7 @@ export function buildCanvasGraph({
       parentId: "group-sheets",
       position: { x: GROUP_PADDING_X, y: 84 },
       selectable: false,
-      style: { height: 312, width: SHEET_TILE_WIDTH },
+      style: { height: 312, pointerEvents: "all", width: SHEET_TILE_WIDTH },
       type: "sheetsEmpty",
       zIndex: 1,
     })
@@ -167,7 +169,11 @@ export function buildCanvasGraph({
         parentId: "group-sheets",
         position: getSheetTilePosition(castIndex),
         selectable: false,
-        style: { height: SHEET_TILE_HEIGHT, width: SHEET_TILE_WIDTH },
+        style: {
+          height: SHEET_TILE_HEIGHT,
+          pointerEvents: "all",
+          width: SHEET_TILE_WIDTH,
+        },
         type: "sheetTile",
         zIndex: 1,
       })
@@ -183,7 +189,7 @@ export function buildCanvasGraph({
     parentId: "group-scene",
     position: { x: GROUP_PADDING_X, y: 76 },
     selectable: false,
-    style: { height: 540, width: 400 },
+    style: { height: 540, pointerEvents: "all", width: 400 },
     type: "sceneInput",
     zIndex: 1,
   })
@@ -203,7 +209,11 @@ export function buildCanvasGraph({
       parentId: "group-bursts",
       position: getBurstTilePosition(index),
       selectable: false,
-      style: { height: BURST_TILE_HEIGHT, width: BURST_TILE_WIDTH },
+      style: {
+        height: BURST_TILE_HEIGHT,
+        pointerEvents: "all",
+        width: BURST_TILE_WIDTH,
+      },
       type: "burstTile",
       zIndex: 1,
     })

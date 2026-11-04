@@ -1,10 +1,6 @@
 "use client"
 
-import {
-  ArrowsOutSimple,
-  FilmSlate,
-  UploadSimple,
-} from "@phosphor-icons/react"
+import { ArrowsOutSimple, FilmSlate, UploadSimple } from "@phosphor-icons/react"
 import { useAtom, useAtomValue } from "jotai"
 import {
   type ChangeEvent,
@@ -52,7 +48,8 @@ export const SceneInputNode = memo(function SceneInputNode() {
   const selectedCount = selectedVariantNumbers.length
   const readySheetsCount = selectedVariantNumbers.filter(
     (num) =>
-      sheetsMap[num]?.status === "ready" && Boolean(sheetsMap[num]?.sheetImageUrl)
+      sheetsMap[num]?.status === "ready" &&
+      Boolean(sheetsMap[num]?.sheetImageUrl)
   ).length
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {

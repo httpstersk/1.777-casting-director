@@ -1,12 +1,6 @@
 "use client"
 
-import {
-  ArrowRight,
-  Check,
-  Info,
-  Pause,
-  Play,
-} from "@phosphor-icons/react"
+import { ArrowRight, Check, Info, Pause, Play } from "@phosphor-icons/react"
 import { Handle, type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
@@ -49,16 +43,16 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const selectedCount = selectedVariantNumbers.length
   const readySheetsCount = selectedVariantNumbers.filter(
     (num) =>
-      sheetsMap[num]?.status === "ready" && Boolean(sheetsMap[num]?.sheetImageUrl)
+      sheetsMap[num]?.status === "ready" &&
+      Boolean(sheetsMap[num]?.sheetImageUrl)
   ).length
   const pendingSheetsCount = selectedVariantNumbers.filter(
     (num) => sheetsMap[num]?.status === "pending"
   ).length
 
   const readyBurstsCount =
-    burstRun?.bursts.filter(
-      (b) => b.status === "ready" && Boolean(b.videoUrl)
-    ).length ?? 0
+    burstRun?.bursts.filter((b) => b.status === "ready" && Boolean(b.videoUrl))
+      .length ?? 0
 
   let isUnlocked = false
   let isBusy = false
@@ -93,9 +87,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
     isCompleted = Boolean(sceneStillImage && selectedCount > 0)
     statusBadge = sceneStillImage ? "@Image 1 staged" : modelLabel
   } else if (stepId === "bursts") {
-    isUnlocked = Boolean(
-      (selectedCount > 0 && sceneStillImage) || burstRun
-    )
+    isUnlocked = Boolean((selectedCount > 0 && sceneStillImage) || burstRun)
     isBusy =
       burstRun?.status === "waiting" ||
       burstRun?.status === "directing" ||
@@ -179,7 +171,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
                 <Info aria-hidden="true" className="size-3.5" />
                 <span>Identity Anchor</span>
               </summary>
-              <div className=" absolute top-10 right-0 z-50 w-[420px] space-y-2 rounded-lg border border-border bg-popover p-3.5 text-xs text-popover-foreground shadow-lg">
+              <div className="absolute top-10 right-0 z-50 w-[420px] space-y-2 rounded-lg border border-border bg-popover p-3.5 text-xs text-popover-foreground shadow-lg">
                 {castingRun.coherenceNote && (
                   <div>
                     <p className="font-mono text-[10px] text-muted-foreground uppercase">

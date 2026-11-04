@@ -179,7 +179,9 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
       {/* Monitor Footer Bar */}
       <div className="flex flex-1 items-center justify-between gap-2 border-t border-border/70 px-3 py-2">
         <div className="min-w-0">
-          <p className="truncate text-xs font-medium text-foreground">{title}</p>
+          <p className="truncate text-xs font-medium text-foreground">
+            {title}
+          </p>
           {isDetailVisible && (
             <p className="truncate font-mono text-[10px] text-muted-foreground">
               {defaultSubtitle}

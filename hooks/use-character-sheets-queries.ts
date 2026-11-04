@@ -86,10 +86,7 @@ export function useCharacterSheetsQueries() {
     () => selectActiveVariants(castingRun, selectedNumbersSet),
     [castingRun, selectedNumbersSet]
   )
-  const allVariants = useMemo(
-    () => castingRun?.variants ?? [],
-    [castingRun]
-  )
+  const allVariants = useMemo(() => castingRun?.variants ?? [], [castingRun])
 
   const sheetQueries = useQueries({
     queries: allVariants.map((variant) => ({

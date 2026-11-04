@@ -91,7 +91,7 @@ export const VariantTileNode = memo(function VariantTileNode({
       aria-pressed={isReady ? isSelected : undefined}
       className={cn(
         "group relative flex h-full w-full flex-col overflow-hidden rounded-lg bg-card text-left transition-transform duration-150",
-        isReady && "nodrag cursor-pointer active:scale-[0.985]",
+        isReady && "nodrag nopan cursor-pointer active:scale-[0.985]",
         isSelected
           ? "ring-2 ring-foreground"
           : "border border-border hover:border-foreground/40"

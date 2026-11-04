@@ -1,10 +1,6 @@
 "use client"
 
-import {
-  ArrowsCounterClockwise,
-  Check,
-  Plus,
-} from "@phosphor-icons/react"
+import { ArrowsCounterClockwise, Check, Plus } from "@phosphor-icons/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
 
@@ -59,15 +55,15 @@ export const CanvasTopBar = memo(function CanvasTopBar({
     ).length ?? 0
   const readySheetsCount = selectedVariantNumbers.filter(
     (num) =>
-      sheetsMap[num]?.status === "ready" && Boolean(sheetsMap[num]?.sheetImageUrl)
+      sheetsMap[num]?.status === "ready" &&
+      Boolean(sheetsMap[num]?.sheetImageUrl)
   ).length
   const pendingSheetsCount = selectedVariantNumbers.filter(
     (num) => sheetsMap[num]?.status === "pending"
   ).length
   const readyBurstsCount =
-    burstRun?.bursts.filter(
-      (b) => b.status === "ready" && Boolean(b.videoUrl)
-    ).length ?? 0
+    burstRun?.bursts.filter((b) => b.status === "ready" && Boolean(b.videoUrl))
+      .length ?? 0
 
   function getStepStatus(stepId: CanvasStepId): {
     badge?: string
@@ -85,8 +81,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         castingRun?.status === "directing" ||
         castingRun?.status === "generating"
       return {
-        badge:
-          readyVariantsCount > 0 ? `${readyVariantsCount}/10` : undefined,
+        badge: readyVariantsCount > 0 ? `${readyVariantsCount}/10` : undefined,
         isBusy,
         isCompleted: readyVariantsCount > 0 && !isBusy,
       }
@@ -148,9 +143,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             <button
               className={cn(
                 "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs transition-all hover:bg-secondary active:scale-[0.97]",
-                isBusy
-                  ? "bg-signal/12 text-foreground"
-                  : "text-foreground"
+                isBusy ? "bg-signal/12 text-foreground" : "text-foreground"
               )}
               key={spec.stepId}
               onClick={() => onFocusStep(spec.stepId)}

@@ -10,7 +10,8 @@ export type AssetStatus = "error" | "generating" | "ready"
  * - `directing`: the agent is planning prompts (before the generation tool is called).
  * - `generating`: the generation tool is running; per-asset results stream in.
  */
-export type RunStatus = "directing" | "done" | "error" | "generating" | "waiting"
+export type RunStatus =
+  "directing" | "done" | "error" | "generating" | "waiting"
 
 /** Input item describing one of the six 5-second burst videos requested by the agent. */
 export interface BurstVideoInputItem {

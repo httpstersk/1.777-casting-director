@@ -169,7 +169,8 @@ export function getSheetTilePosition(castIndex: number): {
 } {
   return {
     x: GROUP_PADDING_X,
-    y: GROUP_HEADER_OFFSET_Y + castIndex * (SHEET_TILE_HEIGHT + SHEET_STACK_GAP),
+    y:
+      GROUP_HEADER_OFFSET_Y + castIndex * (SHEET_TILE_HEIGHT + SHEET_STACK_GAP),
   }
 }
 

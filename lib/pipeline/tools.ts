@@ -31,11 +31,7 @@ import {
 } from "./constants"
 import { falClient } from "./fal-client"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
-import type {
-  BurstStreamEvent,
-  CastingStreamEvent,
-  EmitEvent,
-} from "./events"
+import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
 import { buildThreePanelCharacterSheetPrompt } from "./prompts"
 import {
   generateBurstVideosInputSchema,

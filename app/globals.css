@@ -159,6 +159,7 @@
 
 .react-flow__node {
   cursor: default;
+  pointer-events: all !important;
 }
 
 .react-flow__handle {

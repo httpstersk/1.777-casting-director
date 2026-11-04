@@ -5,11 +5,7 @@ import { createSkillBashToolkit } from "@/lib/skill-bash"
 import { getSkillTool } from "@/lib/skill-cache"
 
 import { AGENT_MAX_STEPS, AGENT_MODEL_ID, SkillName } from "./constants"
-import type {
-  BurstStreamEvent,
-  CastingStreamEvent,
-  EmitEvent,
-} from "./events"
+import type { BurstStreamEvent, CastingStreamEvent, EmitEvent } from "./events"
 import { resolveMediaToDataUri } from "./media-storage"
 import {
   buildBurstShootingSystemPrompt,
@@ -90,7 +86,8 @@ export async function runBurstShootingDirectorAgent(
     options
 
   emit?.({
-    message: "Burst Shooting Director is reading scene still & character sheets…",
+    message:
+      "Burst Shooting Director is reading scene still & character sheets…",
     type: "status",
   })
 
@@ -127,7 +124,8 @@ export async function runBurstShootingDirectorAgent(
   })
 
   emit?.({
-    message: "Staging 6 camera grammar bursts (Framing, Lens, Orbit, Occlusion, Rig, Angle)…",
+    message:
+      "Staging 6 camera grammar bursts (Framing, Lens, Orbit, Occlusion, Rig, Angle)…",
     type: "status",
   })
 

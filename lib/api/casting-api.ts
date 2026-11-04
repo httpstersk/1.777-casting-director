@@ -1,6 +1,9 @@
 import { queryOptions } from "@tanstack/react-query"
 
-import type { BurstStreamEvent, CastingStreamEvent } from "@/lib/pipeline/events"
+import type {
+  BurstStreamEvent,
+  CastingStreamEvent,
+} from "@/lib/pipeline/events"
 import type {
   BurstCharacterSheetRef,
   BurstVideoInputItem,
