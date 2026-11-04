@@ -25,14 +25,14 @@ import { cn } from "@/lib/utils"
 const FRAME_ENTER_STAGGER_MS = 60
 
 /**
- * Step 07 · A single still picked by the Frame Selects Editor. Click opens the
- * full-resolution lightbox with the editor's slate caption; the corner toggle
- * adds the still to the Step 08 Epic Director's references.
+ * Step 07 · A single still picked by the Frame Selects Editor, shown with the
+ * editor's slate caption; the corner toggle adds the still to the Step 08 Epic
+ * Director's references.
  */
 export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
   const { burstId, frameIndex } = data as FrameTileNodeData
 
-  const { openLightbox, toggleDirectorFrame } = useCanvasActions()
+  const { toggleDirectorFrame } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
   const selects = useAtomValue(getBurstSelectsAtom(burstId))
   const frame = selects?.frames[frameIndex]
@@ -59,19 +59,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
         "--enter-delay": `${frameIndex * FRAME_ENTER_STAGGER_MS}ms`,
       }}
     >
-      <button
-        aria-label={`${title} at ${timestampLabel}: ${frame.caption}`}
-        className="flex h-full w-full flex-col overflow-hidden text-left transition-transform duration-150 active:scale-[0.98]"
-        onClick={() =>
-          openLightbox({
-            aspectRatio: "16:9",
-            caption: `${timestampLabel} · ${frame.caption}`,
-            src: frame.imageUrl,
-            title,
-          })
-        }
-        type="button"
-      >
+      <div className="flex h-full w-full flex-col overflow-hidden text-left">
         <TileNode.Media>
           <ProgressiveImage
             alt={frame.caption}
@@ -92,7 +80,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
             {frame.caption}
           </p>
         )}
-      </button>
+      </div>
 
       {isDetailVisible && (
         <Button

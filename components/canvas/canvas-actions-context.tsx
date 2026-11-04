@@ -3,7 +3,7 @@
 import { useStore } from "@xyflow/react"
 import { createContext, use } from "react"
 
-import type { CanvasStepId, InspectedMediaItem } from "@/lib/atoms"
+import type { CanvasStepId } from "@/lib/atoms"
 import type {
   BurstId,
   DirectorVariationNumber,
@@ -22,8 +22,6 @@ export interface CanvasActionsContextValue {
   handleSceneStillUpload: (file: File) => Promise<void>
   /** Uploads and persists the 3:4 reference portrait (`Image 1`). */
   handleSelfieUpload: (file: File) => Promise<void>
-  /** Opens the full-resolution native `<dialog>` lightbox for an image or video. */
-  openLightbox: (media: InspectedMediaItem) => void
   /** Pauses all 6 burst monitor `<video>` elements simultaneously. */
   pauseAllBursts: () => void
   /** Synchronizes and plays all 6 burst monitor `<video>` elements from `0:00`. */

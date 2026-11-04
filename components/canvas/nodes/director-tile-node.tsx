@@ -11,7 +11,6 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { TileNode } from "@/components/canvas/tile/tile-node"
-import { Button } from "@/components/ui/button"
 import { directorRunAtom, getDirectorItemAtom } from "@/lib/atoms"
 import type { DirectorTileNodeData } from "@/lib/canvas/build-graph"
 import {
@@ -150,7 +149,6 @@ function DirectorTilePlaceholder({
 /** Props for {@link DirectorTileReadyBody}. */
 interface DirectorTileReadyBodyProps {
   code: string
-  onInspect: () => void
   onRetry: () => void
   posterUrl: string | null
   variationNumber: number
@@ -160,7 +158,6 @@ interface DirectorTileReadyBodyProps {
 /** Ready-state video + footer for an Epic Director draft tile. */
 function DirectorTileReadyBody({
   code,
-  onInspect,
   onRetry,
   posterUrl,
   variationNumber,
@@ -191,34 +188,14 @@ function DirectorTileReadyBody({
             label={`Regenerate Director variation ${variationNumber}`}
             onClick={onRetry}
           />
-          <TileNode.InspectAction
-            label={`Inspect Director variation ${variationNumber}`}
-            onClick={onInspect}
-          />
         </TileNode.Actions>
       </TileNode.Media>
 
       <TileNode.Footer layout="column">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <TileNode.Title>{video.styleLabel}</TileNode.Title>
-            <TileNode.Subtitle>
-              Draft · {DIRECTOR_VIDEO_RESOLUTION} · {video.durationSeconds}s
-            </TileNode.Subtitle>
-          </div>
-
-          {isDetailVisible && video.prompt && (
-            <Button
-              className="nodrag nopan"
-              onClick={onInspect}
-              size="xs"
-              title="View prompt"
-              variant="raised"
-            >
-              <span>Prompt</span>
-            </Button>
-          )}
-        </div>
+        <TileNode.Title>{video.styleLabel}</TileNode.Title>
+        <TileNode.Subtitle>
+          Draft · {DIRECTOR_VIDEO_RESOLUTION} · {video.durationSeconds}s
+        </TileNode.Subtitle>
 
         {isDetailVisible && video.stageArchitecture && (
           <p className="mt-2 line-clamp-[12] text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
@@ -244,7 +221,7 @@ export const DirectorTileNode = memo(function DirectorTileNode({
   const code = `V${variationNumber}`
   const defaultTitle = `Variation ${variationNumber}`
 
-  const { openLightbox, retryDirectorVideo } = useCanvasActions()
+  const { retryDirectorVideo } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
   const video = useAtomValue(getDirectorItemAtom(variationNumber))
@@ -257,32 +234,15 @@ export const DirectorTileNode = memo(function DirectorTileNode({
   })
   const durationSeconds = video?.durationSeconds ?? runState.durationSeconds
 
-  function handleInspect() {
-    if (!video?.videoUrl) return
-    openLightbox({
-      aspectRatio: "16:9",
-      caption: `${code} · ${video.styleLabel} · Draft ${DIRECTOR_VIDEO_RESOLUTION} · ${video.durationSeconds}s`,
-      kind: "video",
-      posterUrl: runState.posterUrl,
-      prompt: video.prompt,
-      src: video.videoUrl,
-      title: `Director · ${defaultTitle}`,
-    })
-  }
-
   function handleRetry() {
     void retryDirectorVideo(variationNumber)
   }
 
   return (
-    <TileNode.Root
-      isDetailVisible={isDetailVisible}
-      onDoubleClick={status === "ready" ? handleInspect : undefined}
-    >
+    <TileNode.Root isDetailVisible={isDetailVisible}>
       {status === "ready" && video?.videoUrl ? (
         <DirectorTileReadyBody
           code={code}
-          onInspect={handleInspect}
           onRetry={handleRetry}
           posterUrl={runState.posterUrl}
           variationNumber={variationNumber}

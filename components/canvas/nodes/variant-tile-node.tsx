@@ -142,7 +142,6 @@ interface VariantTileReadyBodyProps {
   /** Hoisted out of `variant` so this component's props prove it is always defined. */
   imageUrl: string
   isSelected: boolean
-  onInspect: () => void
   onRetry: () => void
   paddedNumber: string
   sheetEntry: CharacterSheetStateEntry | undefined
@@ -153,7 +152,6 @@ interface VariantTileReadyBodyProps {
 function VariantTileReadyBody({
   imageUrl,
   isSelected,
-  onInspect,
   onRetry,
   paddedNumber,
   sheetEntry,
@@ -188,10 +186,6 @@ function VariantTileReadyBody({
             label={`Regenerate ${variant.label}`}
             onClick={onRetry}
           />
-          <TileNode.InspectAction
-            label={`Inspect ${variant.label}`}
-            onClick={onInspect}
-          />
         </TileNode.Actions>
       </TileNode.Media>
 
@@ -215,8 +209,7 @@ export const VariantTileNode = memo(function VariantTileNode({
   const { variantNumber } = data as VariantTileNodeData
   const paddedNumber = padTwoDigits(variantNumber)
 
-  const { openLightbox, retryCastingVariant, toggleVariantSelection } =
-    useCanvasActions()
+  const { retryCastingVariant, toggleVariantSelection } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
@@ -240,18 +233,6 @@ export const VariantTileNode = memo(function VariantTileNode({
     }
   }
 
-  function handleInspect() {
-    if (variant && isReady && variant.imageUrl) {
-      openLightbox({
-        aspectRatio: "3:4",
-        caption: `${variant.transformation} · ${variant.wardrobe}`,
-        prompt: variant.prompt,
-        src: variant.imageUrl,
-        title: variant.label,
-      })
-    }
-  }
-
   return (
     <TileNode.Root
       aria-label={
@@ -267,7 +248,6 @@ export const VariantTileNode = memo(function VariantTileNode({
       )}
       isDetailVisible={isDetailVisible}
       onClick={handleCardClick}
-      onDoubleClick={handleInspect}
       onKeyDown={(event) => {
         if (!isReady) return
         if (event.key === "Enter" || event.key === " ") {
@@ -288,7 +268,6 @@ export const VariantTileNode = memo(function VariantTileNode({
         <VariantTileReadyBody
           imageUrl={variant.imageUrl}
           isSelected={isSelected}
-          onInspect={handleInspect}
           onRetry={() => void retryCastingVariant(variantNumber)}
           paddedNumber={paddedNumber}
           sheetEntry={sheetEntry}

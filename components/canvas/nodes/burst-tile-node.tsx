@@ -11,7 +11,6 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { TileNode } from "@/components/canvas/tile/tile-node"
-import { Button } from "@/components/ui/button"
 import {
   burstRunAtom,
   getBurstItemAtom,
@@ -137,7 +136,6 @@ interface BurstTileReadyBodyProps {
   burstId: string
   defaultSubtitle: string
   grammar: string
-  onInspect: () => void
   onRetry: () => void
   sceneStillImage: string | null
   title: string
@@ -149,13 +147,10 @@ function BurstTileReadyBody({
   burstId,
   defaultSubtitle,
   grammar,
-  onInspect,
   onRetry,
   sceneStillImage,
   title,
 }: BurstTileReadyBodyProps) {
-  const isDetailVisible = useCanvasDetailVisible()
-
   return (
     <>
       <TileNode.Media>
@@ -174,10 +169,6 @@ function BurstTileReadyBody({
             label={`Regenerate Burst ${burstId}`}
             onClick={onRetry}
           />
-          <TileNode.InspectAction
-            label={`Inspect Burst ${burstId}`}
-            onClick={onInspect}
-          />
         </TileNode.Actions>
       </TileNode.Media>
 
@@ -186,18 +177,6 @@ function BurstTileReadyBody({
           <TileNode.Title>{title}</TileNode.Title>
           <TileNode.Subtitle>{defaultSubtitle}</TileNode.Subtitle>
         </div>
-
-        {isDetailVisible && burst.prompt && (
-          <Button
-            className="nodrag nopan"
-            onClick={onInspect}
-            size="xs"
-            title="View prompt"
-            variant="raised"
-          >
-            <span>Prompt</span>
-          </Button>
-        )}
       </TileNode.Footer>
     </>
   )
@@ -214,7 +193,7 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   const { burstId, defaultGrammar, defaultSubtitle, defaultTitle } =
     data as BurstTileNodeData
 
-  const { openLightbox, retryBurstVideo } = useCanvasActions()
+  const { retryBurstVideo } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
   const burst = useAtomValue(getBurstItemAtom(burstId))
@@ -229,31 +208,14 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   const grammar = burst?.grammar ?? defaultGrammar
   const title = burst?.title ?? defaultTitle
 
-  function handleInspect() {
-    if (!burst?.videoUrl) return
-    openLightbox({
-      aspectRatio: "16:9",
-      caption: `${burstId} · ${grammar}`,
-      kind: "video",
-      posterUrl: sceneStillImage,
-      prompt: burst.prompt,
-      src: burst.videoUrl,
-      title,
-    })
-  }
-
   return (
-    <TileNode.Root
-      isDetailVisible={isDetailVisible}
-      onDoubleClick={status === "ready" ? handleInspect : undefined}
-    >
+    <TileNode.Root isDetailVisible={isDetailVisible}>
       {status === "ready" && burst?.videoUrl ? (
         <BurstTileReadyBody
           burst={burst}
           burstId={burstId}
           defaultSubtitle={defaultSubtitle}
           grammar={grammar}
-          onInspect={handleInspect}
           onRetry={() => void retryBurstVideo(burstId)}
           sceneStillImage={sceneStillImage}
           title={title}

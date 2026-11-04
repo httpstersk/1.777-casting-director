@@ -203,37 +203,6 @@
   background: var(--secondary);
 }
 
-/* Entrance-only: content unmounts on close, so a fade-out would animate an empty box. */
-.studio-lightbox {
-  transition:
-    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    scale 200ms cubic-bezier(0.22, 1, 0.36, 1);
-
-  &[open] {
-    @starting-style {
-      opacity: 0;
-      scale: 0.97;
-    }
-  }
-
-  &::backdrop {
-    transition: opacity 200ms ease-out;
-  }
-
-  &[open]::backdrop {
-    @starting-style {
-      opacity: 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    &,
-    &::backdrop {
-      transition: none;
-    }
-  }
-}
-
 .dot-matrix-grid {
   background-image: radial-gradient(
     circle,

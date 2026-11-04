@@ -12,7 +12,6 @@ import { Switch } from "@/components/ui/switch"
 import {
   castingRunAtom,
   directCastModeAtom,
-  selfieFileNameAtom,
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
@@ -74,15 +73,10 @@ function SelfieSubmitContent({
  * cast/sheet generation action button directly on the canvas.
  */
 export const SelfieInputNode = memo(function SelfieInputNode() {
-  const {
-    handleSelfieUpload,
-    openLightbox,
-    runCastingDirector,
-    runDirectCast,
-  } = useCanvasActions()
+  const { handleSelfieUpload, runCastingDirector, runDirectCast } =
+    useCanvasActions()
 
   const selfieImage = useAtomValue(selfieImageAtom)
-  const selfieFileName = useAtomValue(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const castingRun = useAtomValue(castingRunAtom)
   const [isDirectCastMode, setIsDirectCastMode] = useAtom(directCastModeAtom)
@@ -124,16 +118,6 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
               width={600}
             />
             <InputNode.MediaActions>
-              <InputNode.InspectButton
-                ariaLabel="Inspect reference portrait"
-                onClick={() =>
-                  openLightbox({
-                    aspectRatio: "3:4",
-                    src: selfieImage,
-                    title: selfieFileName ?? "Reference Portrait",
-                  })
-                }
-              />
               <InputNode.PillCta
                 disabled={isLoading}
                 onClick={() => fileInputRef.current?.click()}

@@ -17,7 +17,7 @@ import {
 import { Badge, type BadgeProps } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
-import { ExpandIcon, RegenerateIcon } from "@/lib/icons"
+import { RegenerateIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 
 /** Shared render state passed from {@link TileNodeRoot} to its parts via context. */
@@ -51,7 +51,7 @@ export interface TileNodeActionButtonProps extends Omit<
 /**
  * Small circular icon button for the hover-revealed action tray, e.g. regenerate,
  * inspect, remove, or replace. Stops click propagation so the tile beneath it does
- * not also handle the click (most tiles toggle selection or open the lightbox).
+ * not also handle the click (most tiles toggle selection).
  */
 function TileNodeActionButton({
   className,
@@ -151,27 +151,6 @@ function TileNodeHandle({ position, style, type }: TileNodeHandleProps) {
       style={style}
       type={type}
     />
-  )
-}
-
-/** Props for {@link TileNodeInspectAction}. */
-export interface TileNodeInspectActionProps {
-  /** Accessible label, e.g. `"Inspect Portrait 01"`. */
-  label: string
-  onClick: () => void
-}
-
-/** Preset {@link TileNodeActionButton} that expands the tile into the full-resolution lightbox. */
-function TileNodeInspectAction({ label, onClick }: TileNodeInspectActionProps) {
-  return (
-    <TileNodeActionButton
-      aria-label={label}
-      onClick={onClick}
-      title="Expand"
-      variant="solid"
-    >
-      <ExpandIcon aria-hidden="true" />
-    </TileNodeActionButton>
   )
 }
 
@@ -361,13 +340,12 @@ function TileNodeTitle({ children }: TileNodeTitleProps) {
  *
  * @example
  * ```tsx
- * <TileNode.Root isDetailVisible={isDetailVisible} onDoubleClick={handleInspect}>
+ * <TileNode.Root isDetailVisible={isDetailVisible}>
  *   <TileNode.Media aspectClassName="aspect-[3/4]">
  *     <ProgressiveImage ... />
  *     <TileNode.Badge variant="solid">01</TileNode.Badge>
  *     <TileNode.Actions>
  *       <TileNode.RegenerateAction label="Regenerate Portrait 01" onClick={retry} />
- *       <TileNode.InspectAction label="Inspect Portrait 01" onClick={inspect} />
  *     </TileNode.Actions>
  *   </TileNode.Media>
  *   <TileNode.Footer>
@@ -382,7 +360,6 @@ export const TileNode = {
   Badge: TileNodeBadge,
   Footer: TileNodeFooter,
   Handle: TileNodeHandle,
-  InspectAction: TileNodeInspectAction,
   Media: TileNodeMedia,
   Placeholder: TileNodePlaceholder,
   RegenerateAction: TileNodeRegenerateAction,

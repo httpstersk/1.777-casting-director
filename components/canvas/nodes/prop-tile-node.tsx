@@ -43,7 +43,6 @@ const PROP_LABEL_MAX_LENGTH = 60
 export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
   const { propId } = data as PropTileNodeData
   const {
-    openLightbox,
     removePropSheet,
     renamePropSheet,
     replacePropSheet,
@@ -76,16 +75,6 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
       ? `@Image ${selectedCount + 2 + includedIndex}`
       : null
 
-  function handleInspect() {
-    if (!prop) return
-    openLightbox({
-      aspectRatio: "16:9",
-      caption: imageRefTag ?? "Excluded from bursts",
-      src: prop.imageUrl,
-      title: displayLabel,
-    })
-  }
-
   async function handleReplace(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ""
@@ -99,7 +88,6 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         !prop.isIncluded && "opacity-60"
       )}
       isDetailVisible={isDetailVisible}
-      onDoubleClick={handleInspect}
     >
       <input
         accept={ACCEPTED_IMAGE_TYPES}
@@ -143,10 +131,6 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
           >
             <SwapIcon aria-hidden="true" />
           </TileNode.ActionButton>
-          <TileNode.InspectAction
-            label={`Inspect prop sheet for ${displayLabel}`}
-            onClick={handleInspect}
-          />
         </TileNode.Actions>
       </TileNode.Media>
 
@@ -160,7 +144,6 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
           id={labelInputId}
           maxLength={PROP_LABEL_MAX_LENGTH}
           onChange={(event) => renamePropSheet(propId, event.target.value)}
-          onDoubleClick={(event) => event.stopPropagation()}
           placeholder="Name this prop…"
           value={prop.label}
         />

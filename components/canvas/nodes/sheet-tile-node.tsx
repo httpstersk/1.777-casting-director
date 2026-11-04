@@ -64,7 +64,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   const paddedNumber = padTwoDigits(variantNumber)
   const imageRefTag = `@Image ${castIndex + 2}`
 
-  const { openLightbox, retryCharacterSheet } = useCanvasActions()
+  const { retryCharacterSheet } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
@@ -82,22 +82,8 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
     retryCharacterSheet(variantNumber)
   }
 
-  function handleInspect() {
-    if (!sheetEntry?.sheetImageUrl) return
-    openLightbox({
-      aspectRatio: "16:9",
-      caption: imageRefTag,
-      prompt: sheetEntry.prompt,
-      src: sheetEntry.sheetImageUrl,
-      title: label,
-    })
-  }
-
   return (
-    <TileNode.Root
-      isDetailVisible={isDetailVisible}
-      onDoubleClick={status === "ready" ? handleInspect : undefined}
-    >
+    <TileNode.Root isDetailVisible={isDetailVisible}>
       <TileNode.Handle
         position={Position.Left}
         style={{ top: "50%" }}
@@ -125,10 +111,6 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
               <TileNode.RegenerateAction
                 label={`Regenerate character sheet for ${label}`}
                 onClick={handleRetry}
-              />
-              <TileNode.InspectAction
-                label={`Inspect character sheet for ${label}`}
-                onClick={handleInspect}
               />
             </TileNode.Actions>
           </TileNode.Media>

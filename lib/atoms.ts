@@ -53,24 +53,6 @@ export interface CharacterSheetsProgress {
   total: number
 }
 
-/** Media item currently open in the full-resolution lightbox dialog. */
-export interface InspectedMediaItem {
-  /** Aspect ratio hint for framing the preview inside the modal. */
-  aspectRatio: "16:9" | "3:4"
-  /** Optional subtitle or metadata summary. */
-  caption?: string
-  /** Media kind (`"image"` by default, or `"video"` for 5s Seedance bursts). */
-  kind?: "image" | "video"
-  /** Optional poster URL when `kind === "video"`. */
-  posterUrl?: string | null
-  /** Optional prompt used to generate this asset. */
-  prompt?: string
-  /** Image or video source URL / data URI. */
-  src: string
-  /** Primary title displayed in the lightbox header. */
-  title: string
-}
-
 /** Programmatic camera focus target on the React Flow canvas. */
 export interface CanvasFocusRequest {
   /** Reason for the focus request (`"auto"` respects recent user pan/zoom; `"user"` always glides). */
@@ -211,9 +193,6 @@ export const characterSheetsRecordAtom = atom<
 export const characterSheetsStateMapAtom = atom<
   Record<number, CharacterSheetStateEntry>
 >({})
-
-/** Media item currently inspected in the full-screen modal lightbox. */
-export const inspectedMediaAtom = atom<InspectedMediaItem | null>(null)
 
 /** Whether IndexedDB thread history has finished its initial client hydration. */
 export const isThreadsHydratedAtom = atom<boolean>(false)

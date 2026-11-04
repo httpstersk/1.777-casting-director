@@ -20,7 +20,6 @@ import {
   directorDurationAtom,
   directorFrameUrlsAtom,
   directorRunAtom,
-  inspectedMediaAtom,
   isThreadsHydratedAtom,
   propSheetsAtom,
   requestCanvasFocusAtom,
@@ -253,7 +252,6 @@ export function useCastingThreads({
     directorFrameUrlsAtom
   )
   const setDirectCastMode = useSetAtom(directCastModeAtom)
-  const setInspectedMedia = useSetAtom(inspectedMediaAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const hasInitializedRef = useRef(false)
@@ -306,7 +304,6 @@ export function useCastingThreads({
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
     setDirectCastMode(thread.castingRun?.isDirectCast === true)
-    setInspectedMedia(null)
     requestCanvasFocus({
       reason: "user",
       stepId: getFurthestThreadStep(thread),

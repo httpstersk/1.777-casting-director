@@ -11,7 +11,6 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
   sceneBriefAtom,
-  sceneStillFileNameAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
@@ -55,11 +54,9 @@ function SceneSubmitContent({ burstRun, isLoading }: SceneSubmitContentProps) {
  * and the burst shooting action button.
  */
 export const SceneInputNode = memo(function SceneInputNode() {
-  const { handleSceneStillUpload, openLightbox, runBurstShooting } =
-    useCanvasActions()
+  const { handleSceneStillUpload, runBurstShooting } = useCanvasActions()
 
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
-  const sceneStillFileName = useAtomValue(sceneStillFileNameAtom)
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const burstRun = useAtomValue(burstRunAtom)
@@ -99,16 +96,6 @@ export const SceneInputNode = memo(function SceneInputNode() {
               width={800}
             />
             <InputNode.MediaActions>
-              <InputNode.InspectButton
-                ariaLabel="Inspect scene visual still"
-                onClick={() =>
-                  openLightbox({
-                    aspectRatio: "16:9",
-                    src: sceneStillImage,
-                    title: sceneStillFileName ?? "Scene Still",
-                  })
-                }
-              />
               <InputNode.PillCta
                 disabled={isLoading}
                 onClick={() => fileInputRef.current?.click()}

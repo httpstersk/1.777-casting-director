@@ -2,7 +2,7 @@
 
 import { useSetAtom } from "jotai"
 
-import { inspectedMediaAtom, requestCanvasFocusAtom } from "@/lib/atoms"
+import { requestCanvasFocusAtom } from "@/lib/atoms"
 
 import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
@@ -23,7 +23,6 @@ import { usePropSheets } from "./use-prop-sheets"
  * - {@link useDirectorVideosMutation} (Step 08 Epic Director)
  */
 export function useCastingWorkflow() {
-  const setInspectedMedia = useSetAtom(inspectedMediaAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const castingVariants = useCastingVariantsMutation()
@@ -66,7 +65,6 @@ export function useCastingWorkflow() {
     isCastingLoading: castingVariants.isCastingLoading,
     isDirectorLoading: directorVideos.isDirectorLoading,
     isThreadsHydrated: threadHistory.isThreadsHydrated,
-    openLightbox: setInspectedMedia,
     propSheets: propSheets.propSheets,
     removePropSheet: propSheets.removePropSheet,
     renamePropSheet: propSheets.renamePropSheet,

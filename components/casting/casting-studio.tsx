@@ -1,7 +1,5 @@
 "use client"
 
-import { useAtom } from "jotai"
-
 import {
   CanvasActionsProvider,
   type CanvasActionsContextValue,
@@ -9,10 +7,8 @@ import {
 import { CanvasTopBar } from "@/components/canvas/canvas-top-bar"
 import { StudioCanvas } from "@/components/canvas/studio-canvas"
 import { useCastingWorkflow } from "@/hooks/use-casting-workflow"
-import { inspectedMediaAtom } from "@/lib/atoms"
 import { DEFAULT_THREAD_TITLE } from "@/lib/storage"
 
-import { MediaLightboxRoot } from "./media-lightbox"
 import { StudioShellRoot } from "./studio-shell"
 import { ThreadsSidebar } from "./threads-sidebar/threads-sidebar"
 
@@ -42,7 +38,6 @@ export function CastingStudioRoot() {
     handleSceneStillUpload,
     handleSelfieUpload,
     isThreadsHydrated,
-    openLightbox,
     removePropSheet,
     renamePropSheet,
     renameThread,
@@ -63,8 +58,6 @@ export function CastingStudioRoot() {
     togglePropSheetIncluded,
     toggleVariantSelection,
   } = useCastingWorkflow()
-
-  const [inspectedMedia, setInspectedMedia] = useAtom(inspectedMediaAtom)
 
   const activeThreadTitle =
     threads.find((thread) => thread.id === activeThreadId)?.title ??
@@ -89,7 +82,6 @@ export function CastingStudioRoot() {
     focusStep,
     handleSceneStillUpload,
     handleSelfieUpload,
-    openLightbox,
     pauseAllBursts,
     playAllBursts,
     removePropSheet,
@@ -133,11 +125,6 @@ export function CastingStudioRoot() {
 
         <StudioCanvas />
       </CanvasActionsProvider>
-
-      <MediaLightboxRoot
-        media={inspectedMedia}
-        onClose={() => setInspectedMedia(null)}
-      />
     </StudioShellRoot>
   )
 }

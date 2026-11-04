@@ -9,7 +9,6 @@ import {
 } from "react"
 
 import { Button, ButtonBubble, type ButtonProps } from "@/components/ui/button"
-import { ExpandIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 
 /** Props for {@link InputNodeDropzone}. */
@@ -134,29 +133,6 @@ function InputNodeError({ children }: InputNodeErrorProps) {
   )
 }
 
-/** Props for {@link InputNodeInspectButton}. */
-export interface InputNodeInspectButtonProps {
-  ariaLabel: string
-  onClick: () => void
-}
-
-/** Circular "expand to lightbox" button anchored inside {@link InputNodeMediaActions}. */
-function InputNodeInspectButton({
-  ariaLabel,
-  onClick,
-}: InputNodeInspectButtonProps) {
-  return (
-    <Button
-      aria-label={ariaLabel}
-      onClick={onClick}
-      size="icon-sm"
-      variant="raised"
-    >
-      <ExpandIcon aria-hidden="true" />
-    </Button>
-  )
-}
-
 /** Props for {@link InputNodeMediaActions}. */
 export interface InputNodeMediaActionsProps {
   children: ReactNode
@@ -249,7 +225,6 @@ function InputNodeSubmitIconBubble({
  *       <>
  *         <ProgressiveImage src={selfieImage} ... />
  *         <InputNode.MediaActions>
- *           <InputNode.InspectButton ariaLabel="Inspect reference portrait" onClick={openLightbox} />
  *           <InputNode.PillCta onClick={() => fileInputRef.current?.click()}>Replace</InputNode.PillCta>
  *         </InputNode.MediaActions>
  *       </>
@@ -269,7 +244,6 @@ export const InputNode = {
   Dropzone: InputNodeDropzone,
   DropzoneEmpty: InputNodeDropzoneEmpty,
   Error: InputNodeError,
-  InspectButton: InputNodeInspectButton,
   MediaActions: InputNodeMediaActions,
   PillCta: InputNodePillCta,
   Root: InputNodeRoot,
