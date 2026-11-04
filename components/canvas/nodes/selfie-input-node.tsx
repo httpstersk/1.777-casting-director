@@ -1,21 +1,11 @@
 "use client"
 
-import {
-  ArrowsOutSimple,
-  ArrowUpRight,
-  FastForward,
-  UploadSimple,
-} from "@phosphor-icons/react"
+import { ArrowUpRight, FastForward, UploadSimple } from "@phosphor-icons/react"
 import { useAtom, useAtomValue } from "jotai"
-import {
-  type ChangeEvent,
-  type DragEvent,
-  type FormEvent,
-  memo,
-  useRef,
-} from "react"
+import { type FormEvent, memo, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -25,7 +15,58 @@ import {
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
+import type { CastingRun } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
+
+/** Props for {@link SelfieSubmitContent}. */
+interface SelfieSubmitContentProps {
+  castingRun: CastingRun | null
+  hasDirectCastRun: boolean
+  isDirectCastMode: boolean
+  isLoading: boolean
+}
+
+/** Resolves the submit button's label + icon for the three possible run states. */
+function SelfieSubmitContent({
+  castingRun,
+  hasDirectCastRun,
+  isDirectCastMode,
+  isLoading,
+}: SelfieSubmitContentProps) {
+  if (isLoading) {
+    return (
+      <>
+        <span className="font-dot tracking-wider uppercase">Casting…</span>
+        <InputNode.SubmitIconBubble tone="pulse">
+          <span
+            aria-label="Casting in progress"
+            className="size-2 animate-pulse rounded-full bg-signal"
+          />
+        </InputNode.SubmitIconBubble>
+      </>
+    )
+  }
+
+  if (isDirectCastMode) {
+    return (
+      <>
+        <span>{hasDirectCastRun ? "Regenerate sheet" : "Generate sheet"}</span>
+        <InputNode.SubmitIconBubble>
+          <ArrowUpRight aria-hidden="true" className="size-3.5" weight="bold" />
+        </InputNode.SubmitIconBubble>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <span>{castingRun ? "Recast" : "Generate cast"}</span>
+      <InputNode.SubmitIconBubble>
+        <ArrowUpRight aria-hidden="true" className="size-3.5" weight="bold" />
+      </InputNode.SubmitIconBubble>
+    </>
+  )
+}
 
 /**
  * Step 01 · Reference node inside `group-reference`.
@@ -55,26 +96,6 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
     castingRun?.status === "error" ? (castingRun.error ?? null) : null
   const hasDirectCastRun = castingRun?.isDirectCast === true
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (file) {
-      await handleSelfieUpload(file)
-    }
-  }
-
-  async function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    if (isLoading) return
-    const file = event.dataTransfer.files?.[0]
-    if (file && file.type.startsWith("image/")) {
-      await handleSelfieUpload(file)
-    }
-  }
-
-  function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (isDirectCastMode) {
@@ -85,26 +106,15 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
   }
 
   return (
-    <form
-      className="nodrag nopan flex h-full w-full flex-col justify-between gap-3"
-      onSubmit={handleSubmit}
-    >
-      {/* 3:4 Portrait Dropzone */}
-      <div
-        className="studio-tile group relative aspect-[3/4] w-full overflow-hidden"
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
+    <InputNode.Root onSubmit={handleSubmit}>
+      <InputNode.Dropzone
+        accept="image/jpeg,image/png,image/webp"
+        ariaLabel="Upload reference selfie photo"
+        className="aspect-[3/4]"
+        disabled={isLoading}
+        fileInputRef={fileInputRef}
+        onFileSelected={handleSelfieUpload}
       >
-        <input
-          accept="image/jpeg,image/png,image/webp"
-          aria-label="Upload reference selfie photo"
-          className="sr-only"
-          disabled={isLoading}
-          onChange={handleFileChange}
-          ref={fileInputRef}
-          type="file"
-        />
-
         {selfieImage ? (
           <>
             <ProgressiveImage
@@ -114,10 +124,9 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
               src={selfieImage}
               width={600}
             />
-            <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
-              <button
-                aria-label="Inspect reference portrait"
-                className="studio-flat-bar inline-flex size-8 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
+            <InputNode.MediaActions>
+              <InputNode.InspectButton
+                ariaLabel="Inspect reference portrait"
                 onClick={() =>
                   openLightbox({
                     aspectRatio: "3:4",
@@ -125,45 +134,30 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
                     title: selfieFileName ?? "Reference Portrait",
                   })
                 }
-                type="button"
-              >
-                <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-              </button>
-              <button
-                className="inline-flex h-8 items-center rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96] disabled:opacity-50"
+              />
+              <InputNode.PillCta
                 disabled={isLoading}
                 onClick={() => fileInputRef.current?.click()}
-                type="button"
               >
                 Replace
-              </button>
-            </div>
+              </InputNode.PillCta>
+            </InputNode.MediaActions>
           </>
         ) : (
-          <button
-            className="flex h-full w-full flex-col items-center justify-center gap-3.5 bg-secondary p-6 text-center transition-colors hover:bg-accent"
+          <InputNode.DropzoneEmpty
             disabled={isLoading}
-            onClick={() => fileInputRef.current?.click()}
-            type="button"
-          >
-            <div className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
+            icon={
               <UploadSimple
                 aria-hidden="true"
                 className="size-5"
                 weight="bold"
               />
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-sm font-bold tracking-[-0.02em] text-foreground">
-                Drop reference portrait
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                or click to browse
-              </p>
-            </div>
-          </button>
+            }
+            onClick={() => fileInputRef.current?.click()}
+            title="Drop reference portrait"
+          />
         )}
-      </div>
+      </InputNode.Dropzone>
 
       {/* Skip Casting Switch + Notes/Explainer + Submit Button */}
       <div className="space-y-2.5">
@@ -200,59 +194,17 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
           />
         </div>
 
-        {error && (
-          <p
-            className="line-clamp-2 rounded-2xl border border-destructive/40 bg-secondary px-3 py-2 text-[11px] font-medium text-destructive"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
+        {error && <InputNode.Error>{error}</InputNode.Error>}
 
-        <button
-          className="inline-flex h-10 w-full items-center justify-between rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35"
-          disabled={!selfieImage || isLoading}
-          type="submit"
-        >
-          {isLoading ? (
-            <>
-              <span className="font-dot tracking-wider uppercase">
-                Casting…
-              </span>
-              <span className="inline-flex size-7 items-center justify-center rounded-full bg-background">
-                <span
-                  aria-label="Casting in progress"
-                  className="size-2 animate-pulse rounded-full bg-signal"
-                />
-              </span>
-            </>
-          ) : isDirectCastMode ? (
-            <>
-              <span>
-                {hasDirectCastRun ? "Regenerate sheet" : "Generate sheet"}
-              </span>
-              <span className="inline-flex size-7 items-center justify-center rounded-full bg-background text-foreground">
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-3.5"
-                  weight="bold"
-                />
-              </span>
-            </>
-          ) : (
-            <>
-              <span>{castingRun ? "Recast" : "Generate cast"}</span>
-              <span className="inline-flex size-7 items-center justify-center rounded-full bg-background text-foreground">
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-3.5"
-                  weight="bold"
-                />
-              </span>
-            </>
-          )}
-        </button>
+        <InputNode.SubmitButton disabled={!selfieImage || isLoading}>
+          <SelfieSubmitContent
+            castingRun={castingRun}
+            hasDirectCastRun={hasDirectCastRun}
+            isDirectCastMode={isDirectCastMode}
+            isLoading={isLoading}
+          />
+        </InputNode.SubmitButton>
       </div>
-    </form>
+    </InputNode.Root>
   )
 })

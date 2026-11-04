@@ -1,20 +1,11 @@
 "use client"
 
-import {
-  ArrowsOutSimple,
-  ArrowUpRight,
-  UploadSimple,
-} from "@phosphor-icons/react"
+import { ArrowUpRight, UploadSimple } from "@phosphor-icons/react"
 import { useAtom, useAtomValue } from "jotai"
-import {
-  type ChangeEvent,
-  type DragEvent,
-  type FormEvent,
-  memo,
-  useRef,
-} from "react"
+import { type FormEvent, memo, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import {
   burstRunAtom,
@@ -23,6 +14,41 @@ import {
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
+import type { BurstRun } from "@/lib/pipeline/types"
+
+/** Props for {@link SceneSubmitContent}. */
+interface SceneSubmitContentProps {
+  burstRun: BurstRun | null
+  isLoading: boolean
+}
+
+/** Resolves the submit button's label + icon for the loading/idle run states. */
+function SceneSubmitContent({ burstRun, isLoading }: SceneSubmitContentProps) {
+  if (isLoading) {
+    return (
+      <>
+        <span className="font-dot tracking-wider uppercase">
+          {burstRun?.status === "waiting" ? "Preparing sheets…" : "Shooting…"}
+        </span>
+        <InputNode.SubmitIconBubble tone="pulse">
+          <span
+            aria-label="Burst shooting in progress"
+            className="size-2 animate-pulse rounded-full bg-signal"
+          />
+        </InputNode.SubmitIconBubble>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <span>{burstRun ? "Reshoot bursts" : "Shoot bursts"}</span>
+      <InputNode.SubmitIconBubble>
+        <ArrowUpRight aria-hidden="true" className="size-3.5" weight="bold" />
+      </InputNode.SubmitIconBubble>
+    </>
+  )
+}
 
 /**
  * Step 04 · Scene Setup node inside `group-scene`.
@@ -49,52 +75,21 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
   const selectedCount = selectedVariantNumbers.length
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (file) {
-      await handleSceneStillUpload(file)
-    }
-  }
-
-  async function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    if (isLoading) return
-    const file = event.dataTransfer.files?.[0]
-    if (file && file.type.startsWith("image/")) {
-      await handleSceneStillUpload(file)
-    }
-  }
-
-  function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     await runBurstShooting()
   }
 
   return (
-    <form
-      className="nodrag nopan flex h-full w-full flex-col justify-between gap-3"
-      onSubmit={handleSubmit}
-    >
-      {/* 16:9 Scene Visual Still Dropzone */}
-      <div
-        className="studio-tile group relative aspect-video w-full overflow-hidden"
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
+    <InputNode.Root onSubmit={handleSubmit}>
+      <InputNode.Dropzone
+        accept="image/jpeg,image/png,image/webp"
+        ariaLabel="Upload 16:9 scene visual still"
+        className="aspect-video"
+        disabled={isLoading}
+        fileInputRef={fileInputRef}
+        onFileSelected={handleSceneStillUpload}
       >
-        <input
-          accept="image/jpeg,image/png,image/webp"
-          aria-label="Upload 16:9 scene visual still"
-          className="sr-only"
-          disabled={isLoading}
-          onChange={handleFileChange}
-          ref={fileInputRef}
-          type="file"
-        />
-
         {sceneStillImage ? (
           <>
             <ProgressiveImage
@@ -104,10 +99,9 @@ export const SceneInputNode = memo(function SceneInputNode() {
               src={sceneStillImage}
               width={800}
             />
-            <div className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
-              <button
-                aria-label="Inspect scene visual still"
-                className="studio-flat-bar inline-flex size-8 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
+            <InputNode.MediaActions>
+              <InputNode.InspectButton
+                ariaLabel="Inspect scene visual still"
                 onClick={() =>
                   openLightbox({
                     aspectRatio: "16:9",
@@ -115,45 +109,30 @@ export const SceneInputNode = memo(function SceneInputNode() {
                     title: sceneStillFileName ?? "Scene Still",
                   })
                 }
-                type="button"
-              >
-                <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-              </button>
-              <button
-                className="inline-flex h-8 items-center rounded-full bg-foreground px-3.5 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.96] disabled:opacity-50"
+              />
+              <InputNode.PillCta
                 disabled={isLoading}
                 onClick={() => fileInputRef.current?.click()}
-                type="button"
               >
                 Replace
-              </button>
-            </div>
+              </InputNode.PillCta>
+            </InputNode.MediaActions>
           </>
         ) : (
-          <button
-            className="flex h-full w-full flex-col items-center justify-center gap-3.5 bg-secondary p-6 text-center transition-colors hover:bg-accent"
+          <InputNode.DropzoneEmpty
             disabled={isLoading}
-            onClick={() => fileInputRef.current?.click()}
-            type="button"
-          >
-            <div className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
+            icon={
               <UploadSimple
                 aria-hidden="true"
                 className="size-5"
                 weight="bold"
               />
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-sm font-bold tracking-[-0.02em] text-foreground">
-                Drop scene still
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                or click to browse
-              </p>
-            </div>
-          </button>
+            }
+            onClick={() => fileInputRef.current?.click()}
+            title="Drop scene still"
+          />
         )}
-      </div>
+      </InputNode.Dropzone>
 
       {/* Dramatic Brief Textarea */}
       <div className="flex flex-1 flex-col">
@@ -173,48 +152,14 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
       {/* Error + Submit Bar */}
       <div className="space-y-2">
-        {error && (
-          <p
-            className="line-clamp-2 rounded-2xl border border-destructive/40 bg-secondary px-3 py-2 text-[11px] font-medium text-destructive"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
+        {error && <InputNode.Error>{error}</InputNode.Error>}
 
-        <button
-          className="inline-flex h-10 w-full items-center justify-between rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35"
+        <InputNode.SubmitButton
           disabled={!sceneStillImage || selectedCount === 0 || isLoading}
-          type="submit"
         >
-          {isLoading ? (
-            <>
-              <span className="font-dot tracking-wider uppercase">
-                {burstRun?.status === "waiting"
-                  ? "Preparing sheets…"
-                  : "Shooting…"}
-              </span>
-              <span className="inline-flex size-7 items-center justify-center rounded-full bg-background">
-                <span
-                  aria-label="Burst shooting in progress"
-                  className="size-2 animate-pulse rounded-full bg-signal"
-                />
-              </span>
-            </>
-          ) : (
-            <>
-              <span>{burstRun ? "Reshoot bursts" : "Shoot bursts"}</span>
-              <span className="inline-flex size-7 items-center justify-center rounded-full bg-background text-foreground">
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="size-3.5"
-                  weight="bold"
-                />
-              </span>
-            </>
-          )}
-        </button>
+          <SceneSubmitContent burstRun={burstRun} isLoading={isLoading} />
+        </InputNode.SubmitButton>
       </div>
-    </form>
+    </InputNode.Root>
   )
 })
