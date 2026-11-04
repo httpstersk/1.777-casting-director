@@ -3,7 +3,6 @@
 import { useAtom, useAtomValue } from "jotai"
 import { useCallback } from "react"
 
-import { persistUploadedMedia } from "@/lib/api"
 import {
   activeThreadIdAtom,
   isThreadsHydratedAtom,
@@ -11,6 +10,7 @@ import {
 } from "@/lib/atoms"
 import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
 import type { PropSheet } from "@/lib/pipeline/types"
+import { persistDataUriAndApply } from "@/lib/runs"
 import { readFileAsDataUri } from "@/lib/utils"
 
 /**
@@ -33,21 +33,14 @@ export function usePropSheets() {
   )
 
   const persistPropImage = useCallback(
-    async (id: string, dataUri: string): Promise<void> => {
-      // Before hydration the thread ID is a placeholder; keep the data URI in memory.
-      if (!isThreadsHydrated) return
-      try {
-        const { url } = await persistUploadedMedia({
-          category: "01-uploads",
-          dataUri,
-          prefix: "prop-sheet",
-          threadId: activeThreadId,
-        })
-        updatePropSheet(id, { imageUrl: url })
-      } catch {
-        // Retain dataUri in memory if local upload persistence fails
-      }
-    },
+    (id: string, dataUri: string): Promise<void> =>
+      persistDataUriAndApply({
+        activeThreadId,
+        dataUri,
+        isThreadsHydrated,
+        onPersisted: (url) => updatePropSheet(id, { imageUrl: url }),
+        prefix: "prop-sheet",
+      }),
     [activeThreadId, isThreadsHydrated, updatePropSheet]
   )
 

@@ -33,38 +33,6 @@ export async function postJson<TRequest, TResponse>(
 }
 
 /**
- * Executes a typed JSON `PUT` request and throws a descriptive `Error` if the
- * response status is not OK (`2xx`).
- *
- * @param url - Endpoint URL or path.
- * @param body - Serializable request body payload.
- * @param fallbackErrorLabel - Fallback label used when the error body contains no message.
- * @param signal - Optional `AbortSignal`.
- * @returns Parsed JSON response typed as `TResponse`.
- */
-export async function putJson<TRequest, TResponse>(
-  url: string,
-  body: TRequest,
-  fallbackErrorLabel: string,
-  signal?: AbortSignal
-): Promise<TResponse> {
-  const response = await fetch(url, {
-    body: JSON.stringify(body),
-    headers: { "Content-Type": "application/json" },
-    method: "PUT",
-    signal,
-  })
-
-  if (!response.ok) {
-    throw new Error(
-      await readErrorMessageFromResponse(response, fallbackErrorLabel)
-    )
-  }
-
-  return (await response.json()) as TResponse
-}
-
-/**
  * Executes a `POST` request that returns a newline-delimited JSON (`application/x-ndjson`)
  * event stream, invoking `onEvent` for each parsed line as it arrives.
  *
@@ -138,7 +106,45 @@ export async function postNdjsonStream<
     if (buffer.trim()) {
       processLine(buffer)
     }
+  } catch (error) {
+    // `processLine` can throw mid-stream (a `{ type: "error" }` event, or an
+    // abort). Cancel the reader so the underlying connection is torn down
+    // immediately instead of continuing to download a response no one reads.
+    await reader.cancel(error).catch(() => undefined)
+    throw error
   } finally {
     reader.releaseLock()
   }
+}
+
+/**
+ * Executes a typed JSON `PUT` request and throws a descriptive `Error` if the
+ * response status is not OK (`2xx`).
+ *
+ * @param url - Endpoint URL or path.
+ * @param body - Serializable request body payload.
+ * @param fallbackErrorLabel - Fallback label used when the error body contains no message.
+ * @param signal - Optional `AbortSignal`.
+ * @returns Parsed JSON response typed as `TResponse`.
+ */
+export async function putJson<TRequest, TResponse>(
+  url: string,
+  body: TRequest,
+  fallbackErrorLabel: string,
+  signal?: AbortSignal
+): Promise<TResponse> {
+  const response = await fetch(url, {
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+    method: "PUT",
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessageFromResponse(response, fallbackErrorLabel)
+    )
+  }
+
+  return (await response.json()) as TResponse
 }

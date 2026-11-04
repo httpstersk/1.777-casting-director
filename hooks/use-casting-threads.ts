@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query"
 import { useAtom, useSetAtom } from "jotai"
-import { useCallback, useEffect, useRef } from "react"
+import { useCallback, useEffect, useMemo, useRef } from "react"
 
 import {
   castingQueryKeys,
@@ -52,6 +52,58 @@ export interface UseCastingThreadsOptions {
   resetBurstMutation: () => void
   /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
   resetCastingMutation: () => void
+}
+
+/**
+ * Pure, comparable snapshot of the studio atoms that should trigger an
+ * auto-save, deliberately excluding the bookkeeping fields (`createdAt`,
+ * `title`, `titleManuallyEdited`, `updatedAt`) that only get computed once a
+ * save is already known to be needed.
+ */
+type ThreadContentSignature = Pick<
+  CastingThread,
+  | "burstRun"
+  | "castingRun"
+  | "characterSheets"
+  | "id"
+  | "propSheets"
+  | "sceneBrief"
+  | "sceneStillFileName"
+  | "sceneStillImage"
+  | "selectedVariantNumbers"
+  | "selfieFileName"
+  | "selfieImage"
+  | "steeringNotes"
+>
+
+/**
+ * True when every field that should trigger an auto-save is identical between
+ * `synced` (the thread content last loaded from or written to IndexedDB) and
+ * `current` (the thread content derived live from studio atoms).
+ *
+ * Every field compared here is always replaced immutably (never mutated in
+ * place), so reference equality is sufficient and matches exactly what a
+ * `useEffect` dependency array would have detected as "changed".
+ */
+function isSameThreadContent(
+  synced: ThreadContentSignature | null,
+  current: ThreadContentSignature
+): boolean {
+  if (!synced) return false
+  return (
+    synced.burstRun === current.burstRun &&
+    synced.castingRun === current.castingRun &&
+    synced.characterSheets === current.characterSheets &&
+    synced.id === current.id &&
+    synced.propSheets === current.propSheets &&
+    synced.sceneBrief === current.sceneBrief &&
+    synced.sceneStillFileName === current.sceneStillFileName &&
+    synced.sceneStillImage === current.sceneStillImage &&
+    synced.selectedVariantNumbers === current.selectedVariantNumbers &&
+    synced.selfieFileName === current.selfieFileName &&
+    synced.selfieImage === current.selfieImage &&
+    synced.steeringNotes === current.steeringNotes
+  )
 }
 
 function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
@@ -149,9 +201,15 @@ export function useCastingThreads({
   const setInspectedMedia = useSetAtom(inspectedMediaAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
-  const isApplyingThreadRef = useRef(false)
   const hasInitializedRef = useRef(false)
   const threadsListRef = useRef<CastingThread[]>(threadsList)
+  /**
+   * Thread content last loaded from or written to IndexedDB. Compared against
+   * the live derived snapshot below to decide whether a change needs saving,
+   * instead of a one-shot "skip the next save" flag that could silently stay
+   * set forever if `applyThreadToStudio` ever didn't itself change a studio atom.
+   */
+  const lastSyncedThreadRef = useRef<ThreadContentSignature | null>(null)
 
   useEffect(() => {
     threadsListRef.current = threadsList
@@ -159,7 +217,7 @@ export function useCastingThreads({
 
   const applyThreadToStudio = useCallback(
     (thread: CastingThread) => {
-      isApplyingThreadRef.current = true
+      lastSyncedThreadRef.current = thread
 
       for (const sheet of Object.values(thread.characterSheets)) {
         if (sheet) {
@@ -256,72 +314,73 @@ export function useCastingThreads({
     })()
   }, [applyThreadToStudio, setIsThreadsHydrated, setThreadsList])
 
-  // Reactive auto-save of the active thread to IndexedDB whenever studio state changes
-  useEffect(() => {
-    if (!isThreadsHydrated) return
-
-    if (isApplyingThreadRef.current) {
-      isApplyingThreadRef.current = false
-      return
-    }
-
-    const existing = threadsListRef.current.find(
-      (item) => item.id === activeThreadId
-    )
-    const now = Date.now()
-    const nextTitle = existing?.titleManuallyEdited
-      ? existing.title
-      : deriveThreadTitle({
-          castingRun,
-          sceneBrief,
-          selfieFileName,
-          steeringNotes,
-        })
-
-    const updatedThread: CastingThread = {
+  // Pure projection of the studio atoms onto the fields that should trigger
+  // an auto-save. Deliberately does not read refs or compute timestamps (both
+  // are impure and unsafe during render); the effect below does that work
+  // only once it already knows, from this comparison, that a save is needed.
+  const activeThreadContent = useMemo(
+    (): ThreadContentSignature => ({
       burstRun,
       castingRun,
       characterSheets: characterSheetsRecord,
-      createdAt: existing?.createdAt ?? now,
       id: activeThreadId,
       propSheets,
       sceneBrief,
       sceneStillFileName,
       sceneStillImage,
-      schemaVersion: 2,
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
       steeringNotes,
-      title: nextTitle,
+    }),
+    [
+      activeThreadId,
+      burstRun,
+      castingRun,
+      characterSheetsRecord,
+      propSheets,
+      sceneBrief,
+      sceneStillFileName,
+      sceneStillImage,
+      selectedVariantNumbers,
+      selfieFileName,
+      selfieImage,
+      steeringNotes,
+    ]
+  )
+
+  // Syncs the active thread to IndexedDB (an external system) whenever its
+  // derived content diverges from what was last loaded from or saved to it.
+  useEffect(() => {
+    if (!isThreadsHydrated) return
+    if (isSameThreadContent(lastSyncedThreadRef.current, activeThreadContent)) {
+      return
+    }
+
+    const existing = threadsListRef.current.find(
+      (item) => item.id === activeThreadContent.id
+    )
+    const now = Date.now()
+    const nextThread: CastingThread = {
+      ...activeThreadContent,
+      createdAt: existing?.createdAt ?? now,
+      schemaVersion: 2,
+      title: existing?.titleManuallyEdited
+        ? existing.title
+        : deriveThreadTitle(activeThreadContent),
       titleManuallyEdited: existing?.titleManuallyEdited ?? false,
       updatedAt: now,
     }
 
+    lastSyncedThreadRef.current = nextThread
+
     setThreadsList((prev) => {
-      const others = prev.filter((item) => item.id !== activeThreadId)
-      return [updatedThread, ...others].sort(
-        (a, b) => b.updatedAt - a.updatedAt
-      )
+      const others = prev.filter((item) => item.id !== nextThread.id)
+      return [nextThread, ...others].sort((a, b) => b.updatedAt - a.updatedAt)
     })
 
-    void saveThreadToDb(updatedThread).catch(() => undefined)
-  }, [
-    activeThreadId,
-    burstRun,
-    castingRun,
-    characterSheetsRecord,
-    isThreadsHydrated,
-    propSheets,
-    sceneBrief,
-    sceneStillFileName,
-    sceneStillImage,
-    selectedVariantNumbers,
-    selfieFileName,
-    selfieImage,
-    setThreadsList,
-    steeringNotes,
-  ])
+    void saveThreadToDb(nextThread).catch(() => undefined)
+  }, [activeThreadContent, isThreadsHydrated, setThreadsList])
 
   /**
    * Creates a new empty casting thread (or focuses the current thread if already empty).

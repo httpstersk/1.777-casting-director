@@ -4,7 +4,6 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useCallback, useRef } from "react"
 
 import {
-  persistUploadedMedia,
   regenerateBurstVideo,
   selectBurstFrames,
   streamBurstVideos,
@@ -29,7 +28,16 @@ import type {
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
-import { createConcurrencyLimiter, readFileAsDataUri } from "@/lib/utils"
+import {
+  failPendingItems,
+  markError,
+  markGenerating,
+  updateItemBy,
+  useAbortableRun,
+  useMediaUploadPersistence,
+  writeIfActiveThread,
+} from "@/lib/runs"
+import { createConcurrencyLimiter, getErrorMessage } from "@/lib/utils"
 
 /** Options passed to {@link useBurstVideosMutation}. */
 export interface UseBurstVideosMutationOptions {
@@ -61,7 +69,11 @@ export function useBurstVideosMutation({
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
-  const abortControllerRef = useRef<AbortController | null>(null)
+  const burstShootingRun = useAbortableRun()
+  const { uploadAndPersist } = useMediaUploadPersistence(
+    activeThreadId,
+    isThreadsHydrated
+  )
   const runSelectsRef = useRef(
     createConcurrencyLimiter(FRAME_SELECTS_CONCURRENCY)
   )
@@ -69,25 +81,29 @@ export function useBurstVideosMutation({
   /**
    * Runs the Frame Selects Editor (`POST /api/burst-frames`) on a ready burst
    * clip and writes up to 6 selects into `burstRun.selects`. Results are dropped
-   * if the burst's `videoUrl` changed while the request was in flight.
+   * if the burst's `videoUrl` changed, or the active thread changed, while the
+   * request was in flight.
    */
   const pickBurstFrames = useCallback(
     async (
+      threadId: string,
       burst: BurstVideoResultItem,
       characterSheets: readonly BurstCharacterSheetRef[]
     ): Promise<void> => {
       const { burstId, videoUrl } = burst
       if (burst.status !== "ready" || !videoUrl) return
 
-      setBurstRun((prev) => {
-        if (!prev) return prev
-        const current = prev.bursts.find((item) => item.burstId === burstId)
-        if (current?.videoUrl !== videoUrl) return prev
-        return withBurstSelects(prev, {
-          burstId,
-          frames: [],
-          sourceVideoUrl: videoUrl,
-          status: "generating",
+      writeIfActiveThread(threadId, () => {
+        setBurstRun((prev) => {
+          if (!prev) return prev
+          const current = prev.bursts.find((item) => item.burstId === burstId)
+          if (current?.videoUrl !== videoUrl) return prev
+          return withBurstSelects(prev, {
+            burstId,
+            frames: [],
+            sourceVideoUrl: videoUrl,
+            status: "generating",
+          })
         })
       })
 
@@ -102,29 +118,30 @@ export function useBurstVideosMutation({
               title: burst.title,
             },
             characterSheets,
-            threadId: activeThreadId,
+            threadId,
             videoUrl,
           })
         )
       } catch (error) {
         result = {
           burstId,
-          error:
-            error instanceof Error ? error.message : "Frame selection failed.",
+          error: getErrorMessage(error, "Frame selection failed."),
           frames: [],
           sourceVideoUrl: videoUrl,
           status: "error",
         }
       }
 
-      setBurstRun((prev) => {
-        if (!prev) return prev
-        const current = prev.bursts.find((item) => item.burstId === burstId)
-        if (current?.videoUrl !== videoUrl) return prev
-        return withBurstSelects(prev, result)
+      writeIfActiveThread(threadId, () => {
+        setBurstRun((prev) => {
+          if (!prev) return prev
+          const current = prev.bursts.find((item) => item.burstId === burstId)
+          if (current?.videoUrl !== videoUrl) return prev
+          return withBurstSelects(prev, result)
+        })
       })
     },
-    [activeThreadId, setBurstRun]
+    [setBurstRun]
   )
 
   /** Re-runs the Frame Selects Editor for a single ready burst clip. */
@@ -133,46 +150,27 @@ export function useBurstVideosMutation({
       const target = burstRun?.bursts.find((item) => item.burstId === burstId)
       if (!target) return
       if (burstRun?.selects?.[burstId]?.status === "generating") return
-      await pickBurstFrames(target, burstRun?.inputs?.characterSheets ?? [])
+      await pickBurstFrames(
+        activeThreadId,
+        target,
+        burstRun?.inputs?.characterSheets ?? []
+      )
     },
-    [burstRun, pickBurstFrames]
+    [activeThreadId, burstRun, pickBurstFrames]
   )
-
-  const resetBurstMutation = useCallback(() => {
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = null
-  }, [])
 
   /**
    * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
    * to `public/generated/<threadId>/01-uploads/` on the local filesystem.
    */
   const handleSceneStillUpload = useCallback(
-    async (file: File): Promise<void> => {
-      const dataUri = await readFileAsDataUri(file)
-      setSceneStillFileName(file.name)
-      setSceneStillImage(dataUri)
-      // Before hydration the thread ID is a placeholder; keep the data URI in memory.
-      if (!isThreadsHydrated) return
-
-      try {
-        const { url } = await persistUploadedMedia({
-          category: "01-uploads",
-          dataUri,
-          prefix: "scene-still",
-          threadId: activeThreadId,
-        })
-        setSceneStillImage(url)
-      } catch {
-        // Retain dataUri in memory if local upload persistence fails
-      }
-    },
-    [
-      activeThreadId,
-      isThreadsHydrated,
-      setSceneStillFileName,
-      setSceneStillImage,
-    ]
+    (file: File): Promise<void> =>
+      uploadAndPersist(file, {
+        onFileName: setSceneStillFileName,
+        onImage: setSceneStillImage,
+        prefix: "scene-still",
+      }),
+    [setSceneStillFileName, setSceneStillImage, uploadAndPersist]
   )
 
   const isBurstLoading =
@@ -190,9 +188,8 @@ export function useBurstVideosMutation({
       return
     }
 
-    abortControllerRef.current?.abort()
-    const controller = new AbortController()
-    abortControllerRef.current = controller
+    const threadId = activeThreadId
+    const controller = burstShootingRun.start()
 
     const startedAt = Date.now()
     setBurstRun({
@@ -236,15 +233,17 @@ export function useBurstVideosMutation({
         sceneStillImage,
       }
 
-      setBurstRun({
-        bursts: [],
-        inputs,
-        message:
-          includedPropSheets.length > 0
-            ? "Burst Shooting Director is reading scene still, character sheets & props…"
-            : "Burst Shooting Director is reading scene still & character sheets…",
-        startedAt,
-        status: "directing",
+      writeIfActiveThread(threadId, () => {
+        setBurstRun({
+          bursts: [],
+          inputs,
+          message:
+            includedPropSheets.length > 0
+              ? "Burst Shooting Director is reading scene still, character sheets & props…"
+              : "Burst Shooting Director is reading scene still & character sheets…",
+          startedAt,
+          status: "directing",
+        })
       })
 
       await streamBurstVideos(
@@ -253,84 +252,85 @@ export function useBurstVideosMutation({
           propSheets: includedPropSheets,
           sceneBrief: trimmedBrief,
           sceneStillDataUri: sceneStillImage,
-          threadId: activeThreadId,
+          threadId,
         },
         (event) => {
           if (controller.signal.aborted) return
 
           if (event.type === "status") {
-            setBurstRun((prev) =>
-              prev ? { ...prev, message: event.message } : prev
-            )
+            writeIfActiveThread(threadId, () => {
+              setBurstRun((prev) =>
+                prev ? { ...prev, message: event.message } : prev
+              )
+            })
             return
           }
 
           if (event.type === "burst.plan") {
             const clipStart = Date.now()
-            setBurstRun((prev) => ({
-              bursts: event.bursts.map((spec) => ({
-                ...spec,
-                durationSeconds: 5,
-                startedAt: clipStart,
+            writeIfActiveThread(threadId, () => {
+              setBurstRun((prev) => ({
+                bursts: event.bursts.map((spec) => ({
+                  ...spec,
+                  durationSeconds: 5,
+                  startedAt: clipStart,
+                  status: "generating",
+                })),
+                inputs: prev?.inputs ?? inputs,
+                message:
+                  "Rendering 6 × 5s Seedance 2.5 Draft bursts in parallel…",
+                startedAt: prev?.startedAt ?? startedAt,
                 status: "generating",
-              })),
-              inputs: prev?.inputs ?? inputs,
-              message:
-                "Rendering 6 × 5s Seedance 2.5 Draft bursts in parallel…",
-              startedAt: prev?.startedAt ?? startedAt,
-              status: "generating",
-            }))
+              }))
+            })
             return
           }
 
           if (event.type === "burst.video") {
-            setBurstRun((prev) => {
-              if (!prev) return prev
-              return {
-                ...prev,
-                bursts: prev.bursts.map((item) =>
-                  item.burstId === event.burst.burstId ? event.burst : item
-                ),
-              }
+            writeIfActiveThread(threadId, () => {
+              setBurstRun((prev) => {
+                if (!prev) return prev
+                return {
+                  ...prev,
+                  bursts: updateItemBy(
+                    prev.bursts,
+                    (item) => item.burstId,
+                    event.burst.burstId,
+                    () => event.burst
+                  ),
+                }
+              })
             })
-            void pickBurstFrames(event.burst, characterSheets)
+            void pickBurstFrames(threadId, event.burst, characterSheets)
             return
           }
 
           if (event.type === "done") {
-            setBurstRun((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    message: undefined,
-                    status: "done",
-                  }
-                : prev
-            )
+            writeIfActiveThread(threadId, () => {
+              setBurstRun((prev) =>
+                prev ? { ...prev, message: undefined, status: "done" } : prev
+              )
+            })
           }
         },
         controller.signal
       )
     } catch (error) {
       if (controller.signal.aborted) return
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Burst Shooting Director failed."
+      const message = getErrorMessage(error, "Burst Shooting Director failed.")
 
-      setBurstRun((prev) => ({
-        bursts: (prev?.bursts ?? []).map((item) =>
-          item.status === "generating"
-            ? { ...item, error: message, status: "error" }
-            : item
-        ),
-        error: message,
-        inputs: prev?.inputs,
-        status: "error",
-      }))
+      writeIfActiveThread(threadId, () => {
+        setBurstRun((prev) => ({
+          bursts: failPendingItems(prev?.bursts ?? [], message),
+          error: message,
+          inputs: prev?.inputs,
+          status: "error",
+        }))
+      })
     }
   }, [
     activeThreadId,
+    burstShootingRun,
     ensureAllSelectedSheetsReady,
     isBurstLoading,
     pickBurstFrames,
@@ -357,20 +357,17 @@ export function useBurstVideosMutation({
 
       if (!resolvedSceneStill || resolvedSheets.length === 0) return
 
+      const threadId = activeThreadId
       const startedAt = Date.now()
       setBurstRun((prev) => {
         if (!prev) return prev
         return {
           ...withoutBurstSelects(prev, burstId),
-          bursts: prev.bursts.map((item) =>
-            item.burstId === burstId
-              ? {
-                  ...item,
-                  error: undefined,
-                  startedAt,
-                  status: "generating",
-                }
-              : item
+          bursts: updateItemBy(
+            prev.bursts,
+            (item) => item.burstId,
+            burstId,
+            (item) => markGenerating(item, startedAt)
           ),
         }
       })
@@ -386,33 +383,40 @@ export function useBurstVideosMutation({
           characterSheets: resolvedSheets,
           propSheets: burstRun.inputs?.propSheets ?? [],
           sceneStillDataUri: resolvedSceneStill,
-          threadId: activeThreadId,
+          threadId,
         })
 
-        setBurstRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            bursts: prev.bursts.map((item) =>
-              item.burstId === burstId ? refreshed : item
-            ),
-          }
+        writeIfActiveThread(threadId, () => {
+          setBurstRun((prev) => {
+            if (!prev) return prev
+            return {
+              ...prev,
+              bursts: updateItemBy(
+                prev.bursts,
+                (item) => item.burstId,
+                burstId,
+                () => refreshed
+              ),
+            }
+          })
         })
-        void pickBurstFrames(refreshed, resolvedSheets)
+        void pickBurstFrames(threadId, refreshed, resolvedSheets)
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Burst regeneration failed."
+        const message = getErrorMessage(error, "Burst regeneration failed.")
 
-        setBurstRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            bursts: prev.bursts.map((item) =>
-              item.burstId === burstId
-                ? { ...item, error: message, status: "error" }
-                : item
-            ),
-          }
+        writeIfActiveThread(threadId, () => {
+          setBurstRun((prev) => {
+            if (!prev) return prev
+            return {
+              ...prev,
+              bursts: updateItemBy(
+                prev.bursts,
+                (item) => item.burstId,
+                burstId,
+                (item) => markError(item, message)
+              ),
+            }
+          })
         })
       }
     },
@@ -425,7 +429,7 @@ export function useBurstVideosMutation({
     burstStatusMessage: burstRun?.message ?? null,
     handleSceneStillUpload,
     isBurstLoading,
-    resetBurstMutation,
+    resetBurstMutation: burstShootingRun.reset,
     retryBurstFrames,
     retryBurstVideo,
     runBurstShooting,

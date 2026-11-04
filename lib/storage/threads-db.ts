@@ -7,12 +7,15 @@ import type {
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
+import { truncateText } from "@/lib/utils"
 
 const DB_NAME = "1777-casting-director-db"
 const DB_VERSION = 1
 const THREADS_STORE = "threads"
 const META_STORE = "meta"
 const ACTIVE_THREAD_META_KEY = "activeThreadId"
+/** Maximum length for a sidebar thread title derived from free-form text. */
+const THREAD_TITLE_MAX_LENGTH = 42
 
 /** Default title assigned to a newly created casting thread. */
 export const DEFAULT_THREAD_TITLE = "Untitled Casting"
@@ -139,12 +142,6 @@ function openCastingDatabase(): Promise<IDBDatabase> {
   })
 
   return dbPromise
-}
-
-function truncateTitle(text: string, maxLength = 42): string {
-  const cleaned = text.replace(/\s+/g, " ").trim()
-  if (cleaned.length <= maxLength) return cleaned
-  return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`
 }
 
 function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
@@ -556,20 +553,20 @@ export function deriveThreadTitle(
   >
 ): string {
   if (thread.steeringNotes.trim()) {
-    return truncateTitle(thread.steeringNotes)
+    return truncateText(thread.steeringNotes, THREAD_TITLE_MAX_LENGTH)
   }
 
   if (thread.castingRun?.coherenceNote?.trim()) {
-    return truncateTitle(thread.castingRun.coherenceNote)
+    return truncateText(thread.castingRun.coherenceNote, THREAD_TITLE_MAX_LENGTH)
   }
 
   if (thread.sceneBrief.trim()) {
-    return truncateTitle(thread.sceneBrief)
+    return truncateText(thread.sceneBrief, THREAD_TITLE_MAX_LENGTH)
   }
 
   if (thread.selfieFileName?.trim()) {
     const baseName = thread.selfieFileName.replace(/\.[^.]+$/, "")
-    return truncateTitle(`Selfie · ${baseName}`)
+    return truncateText(`Selfie · ${baseName}`, THREAD_TITLE_MAX_LENGTH)
   }
 
   return DEFAULT_THREAD_TITLE

@@ -122,7 +122,11 @@ export function useCharacterSheetsQueries() {
     })
   }
 
-  // Publish live sheet status map into Jotai so canvas tiles can subscribe per variantNumber.
+  // Sync with the jotai store (an external system outside this render tree) so
+  // canvas tiles can subscribe per variantNumber without re-rendering this whole
+  // hook's consumer. `characterSheetsMap` is rebuilt fresh every render from
+  // `useQueries` data that has no stable reference, so this intentionally has no
+  // dependency array; `areSheetMapsEqual` is what prevents a write-render loop.
   useEffect(() => {
     setCharacterSheetsStateMap((prev) =>
       areSheetMapsEqual(prev, characterSheetsMap) ? prev : characterSheetsMap

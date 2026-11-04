@@ -2,11 +2,10 @@
 
 import { useQueryClient } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback, useRef } from "react"
+import { useCallback } from "react"
 
 import {
   castingQueryKeys,
-  persistUploadedMedia,
   regenerateCastingVariant,
   streamCastingVariants,
 } from "@/lib/api"
@@ -23,7 +22,16 @@ import {
   steeringNotesAtom,
 } from "@/lib/atoms"
 import { DIRECT_CAST_VARIANT } from "@/lib/pipeline/constants"
-import { readFileAsDataUri } from "@/lib/utils"
+import {
+  failPendingItems,
+  markError,
+  markGenerating,
+  updateItemBy,
+  useAbortableRun,
+  useMediaUploadPersistence,
+  writeIfActiveThread,
+} from "@/lib/runs"
+import { getErrorMessage } from "@/lib/utils"
 
 /**
  * Custom hook managing Step 1 (Selfie upload + optional steering notes) and
@@ -43,38 +51,24 @@ export function useCastingVariantsMutation() {
   const setBurstRun = useSetAtom(burstRunAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
-  const abortControllerRef = useRef<AbortController | null>(null)
-
-  const resetCastingMutation = useCallback(() => {
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = null
-  }, [])
+  const castingDirectorRun = useAbortableRun()
+  const { uploadAndPersist } = useMediaUploadPersistence(
+    activeThreadId,
+    isThreadsHydrated
+  )
 
   /**
    * Step 1: Reads the uploaded user selfie file and persists it to the local
    * filesystem under `public/generated/<threadId>/01-uploads/`.
    */
   const handleSelfieUpload = useCallback(
-    async (file: File): Promise<void> => {
-      const dataUri = await readFileAsDataUri(file)
-      setSelfieFileName(file.name)
-      setSelfieImage(dataUri)
-      // Before hydration the thread ID is a placeholder; keep the data URI in memory.
-      if (!isThreadsHydrated) return
-
-      try {
-        const { url } = await persistUploadedMedia({
-          category: "01-uploads",
-          dataUri,
-          prefix: "selfie",
-          threadId: activeThreadId,
-        })
-        setSelfieImage(url)
-      } catch {
-        // Retain dataUri in memory if local upload persistence fails
-      }
-    },
-    [activeThreadId, isThreadsHydrated, setSelfieFileName, setSelfieImage]
+    (file: File): Promise<void> =>
+      uploadAndPersist(file, {
+        onFileName: setSelfieFileName,
+        onImage: setSelfieImage,
+        prefix: "selfie",
+      }),
+    [setSelfieFileName, setSelfieImage, uploadAndPersist]
   )
 
   const isCastingLoading =
@@ -87,12 +81,11 @@ export function useCastingVariantsMutation() {
   const runCastingDirector = useCallback(async (): Promise<void> => {
     if (!selfieImage || isCastingLoading) return
 
-    abortControllerRef.current?.abort()
-    const controller = new AbortController()
-    abortControllerRef.current = controller
+    const threadId = activeThreadId
+    const controller = castingDirectorRun.start()
 
     queryClient.removeQueries({
-      queryKey: castingQueryKeys.characterSheets(activeThreadId),
+      queryKey: castingQueryKeys.characterSheets(threadId),
     })
     setCharacterSheetsRecord({})
     setSelectedVariantNumbers([])
@@ -113,87 +106,90 @@ export function useCastingVariantsMutation() {
         {
           selfieDataUri: selfieImage,
           steeringNotes: steeringNotes.trim() || undefined,
-          threadId: activeThreadId,
+          threadId,
         },
         (event) => {
           if (controller.signal.aborted) return
 
           if (event.type === "status") {
-            setCastingRun((prev) =>
-              prev ? { ...prev, message: event.message } : prev
-            )
+            writeIfActiveThread(threadId, () => {
+              setCastingRun((prev) =>
+                prev ? { ...prev, message: event.message } : prev
+              )
+            })
             return
           }
 
           if (event.type === "casting.plan") {
             const tileStart = Date.now()
-            setCastingRun((prev) => ({
-              coherenceNote: event.coherenceNote,
-              identityAnchor: event.identityAnchor,
-              message: "Rendering 10 portraits with Nano Banana Pro (2K)…",
-              referenceRead: event.referenceRead,
-              startedAt: prev?.startedAt ?? startedAt,
-              status: "generating",
-              variants: event.variants.map((spec) => ({
-                ...spec,
-                startedAt: tileStart,
+            writeIfActiveThread(threadId, () => {
+              setCastingRun((prev) => ({
+                coherenceNote: event.coherenceNote,
+                identityAnchor: event.identityAnchor,
+                message: "Rendering 10 portraits with Nano Banana Pro (2K)…",
+                referenceRead: event.referenceRead,
+                startedAt: prev?.startedAt ?? startedAt,
                 status: "generating",
-              })),
-            }))
+                variants: event.variants.map((spec) => ({
+                  ...spec,
+                  startedAt: tileStart,
+                  status: "generating",
+                })),
+              }))
+            })
             return
           }
 
           if (event.type === "casting.variant") {
-            setCastingRun((prev) => {
-              if (!prev) return prev
-              return {
-                ...prev,
-                variants: prev.variants.map((item) =>
-                  item.variantNumber === event.variant.variantNumber
-                    ? event.variant
-                    : item
-                ),
-              }
+            writeIfActiveThread(threadId, () => {
+              setCastingRun((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      variants: updateItemBy(
+                        prev.variants,
+                        (item) => item.variantNumber,
+                        event.variant.variantNumber,
+                        () => event.variant
+                      ),
+                    }
+                  : prev
+              )
             })
             return
           }
 
           if (event.type === "done") {
-            setCastingRun((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    message: undefined,
-                    status: "done",
-                  }
-                : prev
-            )
+            writeIfActiveThread(threadId, () => {
+              setCastingRun((prev) =>
+                prev ? { ...prev, message: undefined, status: "done" } : prev
+              )
+            })
           }
         },
         controller.signal
       )
     } catch (error) {
       if (controller.signal.aborted) return
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Face Variation Casting Director failed."
+      const message = getErrorMessage(
+        error,
+        "Face Variation Casting Director failed."
+      )
 
-      setCastingRun((prev) => ({
-        coherenceNote: prev?.coherenceNote,
-        error: message,
-        identityAnchor: prev?.identityAnchor,
-        referenceRead: prev?.referenceRead,
-        status: "error",
-        variants: (prev?.variants ?? []).map((item) =>
-          item.status === "generating"
-            ? { ...item, error: message, status: "error" }
-            : item
-        ),
-      }))
+      writeIfActiveThread(threadId, () => {
+        setCastingRun((prev) => ({
+          coherenceNote: prev?.coherenceNote,
+          error: message,
+          identityAnchor: prev?.identityAnchor,
+          referenceRead: prev?.referenceRead,
+          status: "error",
+          variants: failPendingItems(prev?.variants ?? [], message),
+        }))
+      })
     }
   }, [
     activeThreadId,
+    castingDirectorRun,
     isCastingLoading,
     queryClient,
     requestCanvasFocus,
@@ -214,8 +210,7 @@ export function useCastingVariantsMutation() {
   const runDirectCast = useCallback((): void => {
     if (!selfieImage || isCastingLoading) return
 
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = null
+    castingDirectorRun.reset()
 
     queryClient.removeQueries({
       queryKey: castingQueryKeys.characterSheets(activeThreadId),
@@ -240,6 +235,7 @@ export function useCastingVariantsMutation() {
     requestCanvasFocus({ reason: "auto", stepId: "sheets" })
   }, [
     activeThreadId,
+    castingDirectorRun,
     isCastingLoading,
     queryClient,
     requestCanvasFocus,
@@ -261,28 +257,26 @@ export function useCastingVariantsMutation() {
       )
       if (!target || target.status === "generating") return
 
+      const threadId = activeThreadId
       const startedAt = Date.now()
-      setCastingRun((prev) => {
-        if (!prev) return prev
-        return {
-          ...prev,
-          variants: prev.variants.map((item) =>
-            item.variantNumber === variantNumber
-              ? {
-                  ...item,
-                  error: undefined,
-                  startedAt,
-                  status: "generating",
-                }
-              : item
-          ),
-        }
-      })
+      setCastingRun((prev) =>
+        prev
+          ? {
+              ...prev,
+              variants: updateItemBy(
+                prev.variants,
+                (item) => item.variantNumber,
+                variantNumber,
+                (item) => markGenerating(item, startedAt)
+              ),
+            }
+          : prev
+      )
 
       try {
         const refreshed = await regenerateCastingVariant({
           selfieDataUri: selfieImage,
-          threadId: activeThreadId,
+          threadId,
           variant: {
             label: target.label,
             prompt: target.prompt,
@@ -292,31 +286,38 @@ export function useCastingVariantsMutation() {
           },
         })
 
-        setCastingRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            variants: prev.variants.map((item) =>
-              item.variantNumber === variantNumber ? refreshed : item
-            ),
-          }
+        writeIfActiveThread(threadId, () => {
+          setCastingRun((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  variants: updateItemBy(
+                    prev.variants,
+                    (item) => item.variantNumber,
+                    variantNumber,
+                    () => refreshed
+                  ),
+                }
+              : prev
+          )
         })
       } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Portrait regeneration failed."
+        const message = getErrorMessage(error, "Portrait regeneration failed.")
 
-        setCastingRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            variants: prev.variants.map((item) =>
-              item.variantNumber === variantNumber
-                ? { ...item, error: message, status: "error" }
-                : item
-            ),
-          }
+        writeIfActiveThread(threadId, () => {
+          setCastingRun((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  variants: updateItemBy(
+                    prev.variants,
+                    (item) => item.variantNumber,
+                    variantNumber,
+                    (item) => markError(item, message)
+                  ),
+                }
+              : prev
+          )
         })
       }
     },
@@ -329,7 +330,7 @@ export function useCastingVariantsMutation() {
     castingRun,
     handleSelfieUpload,
     isCastingLoading,
-    resetCastingMutation,
+    resetCastingMutation: castingDirectorRun.reset,
     retryCastingVariant,
     runCastingDirector,
     runDirectCast,
