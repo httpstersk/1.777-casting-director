@@ -5,7 +5,7 @@ import { cn } from "cn"
 
 /**
  * Flat toggle switch built on Base UI's `Switch` primitive. Off is a tonal
- * track with a near-white thumb; on is a solid ink track with the same thumb.
+ * track with a solid thumb; on inverts to a solid track with a counter thumb.
  */
 function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
   return (
@@ -18,7 +18,7 @@ function Switch({ className, ...props }: SwitchPrimitive.Root.Props) {
       {...props}
     >
       <SwitchPrimitive.Thumb
-        className="block size-5 rounded-full bg-raised transition-transform duration-150 data-[checked]:translate-x-4"
+        className="block size-5 rounded-full bg-primary transition-transform duration-150 data-[checked]:translate-x-4 data-[checked]:bg-primary-foreground"
         data-slot="switch-thumb"
       />
     </SwitchPrimitive.Root>

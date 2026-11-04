@@ -118,8 +118,9 @@ function StudioCanvasInner() {
     }
   })
 
-  // The studio forces the dark theme, so "dark" is also the right SSR default;
-  // treating only an explicit "light" as light avoids a hydration class mismatch.
+  // "dark" is the app's default theme, so it is also the SSR default here;
+  // treating only an explicit "light" as light avoids a hydration class
+  // mismatch before next-themes has mounted.
   const colorMode: ColorMode = resolvedTheme === "light" ? "light" : "dark"
 
   return (

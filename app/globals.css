@@ -7,12 +7,13 @@
 
 /*
  * Design system rules
- * - One fixed palette: a near-black frame carries light warm-grey tiles.
- *   Everything inside a tile is ink on grey; chrome that sits on the frame
- *   (the dock, the zoom pill, corner labels) is light on dark. Surfaces are
- *   separated by tone and space, never by borders, dividers or shadows.
- * - Controls are solid ink pills and circles with hairline (Phosphor light)
- *   icons. Only play/pause keep a solid fill.
+ * - Two coherent schemes, toggled with "D": a warm off-white frame with
+ *   light grey tiles (light), or a near-black frame with dark grey tiles
+ *   (dark). Frame and tiles always stay in the same tonal family; surfaces
+ *   are separated by tone and space, never by borders, dividers or shadows.
+ * - Controls are solid pills and circles with hairline (Phosphor light)
+ *   icons: ink on the light scheme, near-white on the dark one. The dock and
+ *   zoom pill are dark in both schemes. Only play/pause keep a solid fill.
  * - Red exists only as a dot: --signal marks live, busy or running work;
  *   --destructive marks errors and deletion. Nothing else is red.
  * - One type size: 12px Geist (text-xs) for every title, label, control and
@@ -75,35 +76,35 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* Frame: the near-black field everything floats on. */
-  --background: oklch(0.155 0 0);
-  --frame-foreground: oklch(0.92 0 0);
-  --frame-muted: oklch(0.6 0 0);
+  /* Frame: the field everything floats on, and the text drawn directly on it. */
+  --background: light-dark(oklch(0.97 0.003 95), oklch(0.155 0 0));
+  --frame-foreground: light-dark(oklch(0.25 0 0), oklch(0.92 0 0));
+  --frame-muted: light-dark(oklch(0.5 0 0), oklch(0.6 0 0));
 
-  /* Tiles: light warm-grey surfaces, ink text. */
-  --card: oklch(0.88 0.005 95);
-  --card-foreground: oklch(0.21 0 0);
-  --popover: oklch(0.88 0.005 95);
-  --popover-foreground: oklch(0.21 0 0);
-  --foreground: oklch(0.21 0 0);
-  --secondary: oklch(0.825 0.005 95);
-  --secondary-foreground: oklch(0.21 0 0);
-  --muted: oklch(0.825 0.005 95);
-  --muted-foreground: oklch(0.42 0.005 95);
-  --accent: oklch(0.77 0.005 95);
-  --accent-foreground: oklch(0.21 0 0);
+  /* Tiles: grey surfaces in the frame's own tonal family. */
+  --card: light-dark(oklch(0.905 0.005 95), oklch(0.235 0 0));
+  --card-foreground: light-dark(oklch(0.21 0 0), oklch(0.96 0 0));
+  --popover: light-dark(oklch(0.905 0.005 95), oklch(0.235 0 0));
+  --popover-foreground: light-dark(oklch(0.21 0 0), oklch(0.96 0 0));
+  --foreground: light-dark(oklch(0.21 0 0), oklch(0.96 0 0));
+  --secondary: light-dark(oklch(0.855 0.005 95), oklch(0.285 0 0));
+  --secondary-foreground: light-dark(oklch(0.21 0 0), oklch(0.96 0 0));
+  --muted: light-dark(oklch(0.855 0.005 95), oklch(0.285 0 0));
+  --muted-foreground: light-dark(oklch(0.45 0.005 95), oklch(0.68 0 0));
+  --accent: light-dark(oklch(0.815 0.005 95), oklch(0.34 0 0));
+  --accent-foreground: light-dark(oklch(0.21 0 0), oklch(0.96 0 0));
 
-  /* Raised: the near-white chip for fields and overlay actions on grey. */
-  --raised: oklch(0.965 0.004 95);
+  /* Raised: the chip for fields and overlay actions, one tone above the tile. */
+  --raised: light-dark(oklch(0.99 0.002 95), oklch(0.42 0 0));
 
-  /* Ink controls. */
-  --primary: oklch(0.21 0 0);
-  --primary-hover: oklch(0.32 0 0);
-  --primary-foreground: oklch(0.96 0 0);
+  /* Solid controls: ink on the light scheme, near-white on the dark one. */
+  --primary: light-dark(oklch(0.21 0 0), oklch(0.96 0 0));
+  --primary-hover: light-dark(oklch(0.32 0 0), oklch(0.85 0 0));
+  --primary-foreground: light-dark(oklch(0.96 0 0), oklch(0.15 0 0));
 
-  /* HUD: the dark dock and zoom pill resting on the frame. */
+  /* HUD: the dock and zoom pill are dark in both schemes. */
   --hud: oklch(0.21 0 0);
   --hud-active: oklch(0.34 0 0);
   --hud-foreground: oklch(0.95 0 0);
@@ -114,13 +115,13 @@
   --destructive: #d10a0a;
 
   --ring: var(--foreground);
-  --scrim: oklch(0 0 0 / 70%);
+  --scrim: light-dark(oklch(0 0 0 / 55%), oklch(0 0 0 / 70%));
   --media: oklch(0.12 0 0);
 
-  /* Edges cross the dark frame, so they are white at low alpha. */
-  --edge-idle: oklch(1 0 0 / 12%);
-  --edge-linked: oklch(1 0 0 / 38%);
-  --edge-active: oklch(1 0 0 / 60%);
+  /* Edges cross the frame, so they follow the scheme's ink at low alpha. */
+  --edge-idle: light-dark(oklch(0 0 0 / 12%), oklch(1 0 0 / 12%));
+  --edge-linked: light-dark(oklch(0 0 0 / 32%), oklch(1 0 0 / 38%));
+  --edge-active: light-dark(oklch(0 0 0 / 50%), oklch(1 0 0 / 60%));
 
   --radius: 1rem;
 
@@ -133,6 +134,10 @@
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: var(--accent);
   --sidebar-accent-foreground: var(--foreground);
+}
+
+.light {
+  color-scheme: light;
 }
 
 .dark {
@@ -214,16 +219,6 @@
     corner-shape: squircle;
   }
   background-image: var(--noise-texture);
-}
-
-/* Grey surfaces keep light chrome (scrollbars, form controls) on the dark page. */
-.studio-group-surface,
-.studio-group-locked,
-.studio-tile,
-[data-slot="sidebar-inner"],
-[data-slot="sheet-content"],
-[data-slot="tooltip-content"] {
-  color-scheme: light;
 }
 
 .studio-group-surface,

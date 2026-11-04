@@ -24,9 +24,9 @@ export const metadata: Metadata = {
 }
 
 /**
- * Root HTML layout with the fixed dark studio theme: a near-black frame carrying
- * light grey tiles. Geist carries text; Geist Mono carries prompts. Phosphor
- * icons default to the hairline "light" weight everywhere.
+ * Root HTML layout with the dark-first studio theme (toggle with "D"). Geist
+ * carries text; Geist Mono carries prompts. Phosphor icons default to the
+ * hairline "light" weight everywhere.
  */
 export default function RootLayout({
   children,
@@ -51,7 +51,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <ThemeProvider defaultTheme="dark" forcedTheme="dark">
+        <ThemeProvider defaultTheme="dark">
           <QueryProvider>
             <TooltipProvider>
               <IconProvider>{children}</IconProvider>
