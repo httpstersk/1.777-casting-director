@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import type {
   CATEGORY_SUBDIRECTORY_MAP,
+  DirectorDraftModelId,
   GeneratedMediaCategory,
 } from "@/lib/pipeline/constants"
 import type {
@@ -18,6 +19,7 @@ import type {
   CharacterSheetInput,
   CharacterSheetResult,
   DirectorFrameRef,
+  DirectorVariationNumber,
   DirectorVideoInputItem,
   DirectorVideoResultItem,
   FaceVariantInputItem,
@@ -83,6 +85,18 @@ export interface RegenerateDirectorVideoInput {
   threadId?: string
   /** Stored variation specification to re-run on Seedance 2.5. */
   video: DirectorVideoInputItem
+}
+
+/** Request payload for completing a Director draft at 1080p (`POST /api/director-videos/upscale`). */
+export interface FetchDirectorVideoUpscaleInput {
+  /** fal.ai `draft_id` captured when the draft was rendered. */
+  draftId: string
+  /** fal.ai endpoint that rendered the draft. */
+  draftModelId: DirectorDraftModelId
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Slot (`1`–`3`) of the draft being completed. */
+  variationNumber: DirectorVariationNumber
 }
 
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
@@ -316,6 +330,23 @@ export function regenerateDirectorVideo(
     "/api/director-videos",
     payload,
     "Director draft regeneration failed",
+    signal
+  )
+}
+
+/**
+ * Calls `POST /api/director-videos/upscale` to complete a Director draft at 1080p.
+ *
+ * @returns The local `/generated/...` URL of the persisted 1080p video.
+ */
+export function fetchDirectorVideoUpscale(
+  payload: FetchDirectorVideoUpscaleInput,
+  signal?: AbortSignal
+): Promise<{ videoUrl: string }> {
+  return postJson<FetchDirectorVideoUpscaleInput, { videoUrl: string }>(
+    "/api/director-videos/upscale",
+    payload,
+    "Director 1080p upscale failed",
     signal
   )
 }

@@ -256,6 +256,38 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   }
 }
 
+/**
+ * Restores a draft's 1080p completion state. A completion that was still
+ * running when the page closed is surfaced as an error so it can be retried,
+ * since its result can no longer be delivered to this session.
+ */
+function sanitizeRestoredDirectorUpscale(
+  item: DirectorVideoResultItem
+): Pick<
+  DirectorVideoResultItem,
+  "upscaledVideoUrl" | "upscaleError" | "upscaleStatus"
+> {
+  if (item.upscaleStatus === "ready" && item.upscaledVideoUrl) {
+    return { upscaledVideoUrl: item.upscaledVideoUrl, upscaleStatus: "ready" }
+  }
+
+  if (item.upscaleStatus === "generating") {
+    return {
+      upscaleError: "Upscale interrupted before completion.",
+      upscaleStatus: "error",
+    }
+  }
+
+  if (item.upscaleStatus === "error") {
+    return {
+      upscaleError: item.upscaleError ?? "Director 1080p upscale failed.",
+      upscaleStatus: "error",
+    }
+  }
+
+  return {}
+}
+
 function sanitizeRestoredDirectorVideo(
   item: DirectorVideoResultItem,
   fallbackDurationSeconds: number
@@ -269,7 +301,14 @@ function sanitizeRestoredDirectorVideo(
   }
 
   if (item.status === "ready" && item.videoUrl) {
-    return { ...base, status: "ready", videoUrl: item.videoUrl }
+    return {
+      ...base,
+      draftId: item.draftId,
+      draftModelId: item.draftModelId,
+      ...sanitizeRestoredDirectorUpscale(item),
+      status: "ready",
+      videoUrl: item.videoUrl,
+    }
   }
 
   return {
@@ -475,6 +514,9 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     if (video.videoUrl?.startsWith("/generated/")) {
       urls.push(video.videoUrl)
     }
+    if (video.upscaledVideoUrl?.startsWith("/generated/")) {
+      urls.push(video.upscaledVideoUrl)
+    }
   }
 
   return [...new Set(urls)]
@@ -623,6 +665,7 @@ export function rebaseThreadMediaUrls(
           },
           videos: thread.directorRun.videos.map((video) => ({
             ...video,
+            upscaledVideoUrl: rebase(video.upscaledVideoUrl),
             videoUrl: rebase(video.videoUrl),
           })),
         }

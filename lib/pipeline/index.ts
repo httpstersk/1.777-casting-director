@@ -40,18 +40,22 @@ export {
   DIRECT_CAST_VARIANT,
   DIRECTOR_BRIEF_MAX_LENGTH,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
+  DIRECTOR_DRAFT_COMPLETE_MODEL_IDS,
   DIRECTOR_DURATION_OPTIONS,
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
   DIRECTOR_STORY_IDEA_COUNT,
   DIRECTOR_STORY_IDEA_MAX_LENGTH,
+  DIRECTOR_UPSCALE_POLL_TIMEOUT_MS,
+  DIRECTOR_UPSCALE_RESOLUTION,
   DIRECTOR_VIDEO_ASPECT_RATIO,
   DIRECTOR_VIDEO_CONCURRENCY,
   DIRECTOR_VIDEO_COUNT,
   DIRECTOR_VIDEO_MODEL_IDS,
   DIRECTOR_VIDEO_POLL_TIMEOUT_MS,
   DIRECTOR_VIDEO_RESOLUTION,
+  type DirectorDraftModelId,
   type DirectorDurationSeconds,
   FACE_VARIANT_ASPECT_RATIO,
   FACE_VARIANT_CONCURRENCY,
@@ -98,6 +102,11 @@ export type {
   EmitEvent,
   PipelineCommonEvent,
 } from "./events"
+export {
+  type CompleteDirectorDraftOptions,
+  type CompleteDirectorDraftResult,
+  completeDirectorDraft,
+} from "./draft-completion"
 export { falClient, falQueueAwareFetch } from "./fal-client"
 export {
   type ExtractCandidateFramesOptions,
@@ -166,6 +175,7 @@ export {
   renameThreadMediaRequestSchema,
   selectBurstFramesInputSchema,
   type SelectBurstFramesInput,
+  upscaleDirectorVideoRequestSchema,
 } from "./schemas"
 export { createNdjsonResponse } from "./stream"
 export {

@@ -9,12 +9,14 @@ import {
   DEFAULT_MEDIA_CATEGORY,
   DELETE_MEDIA_MAX_URLS,
   DIRECTOR_BRIEF_MAX_LENGTH,
+  DIRECTOR_DRAFT_COMPLETE_MODEL_IDS,
   DIRECTOR_DURATION_OPTIONS,
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
   DIRECTOR_STORY_IDEA_COUNT,
   DIRECTOR_VIDEO_COUNT,
+  type DirectorDraftModelId,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
   FRAME_CANDIDATE_COUNT,
@@ -471,3 +473,24 @@ export const selectBurstFramesInputSchema = z.object({
 export type SelectBurstFramesInput = z.infer<
   typeof selectBurstFramesInputSchema
 >
+
+/** Schema for completing one Epic Director draft at 1080p (`POST /api/director-videos/upscale`). */
+export const upscaleDirectorVideoRequestSchema = z.object({
+  draftId: z
+    .string()
+    .min(1)
+    .max(256)
+    .describe("fal.ai draft_id returned when the draft was rendered."),
+  draftModelId: z
+    .enum(
+      Object.keys(DIRECTOR_DRAFT_COMPLETE_MODEL_IDS) as [
+        DirectorDraftModelId,
+        ...DirectorDraftModelId[],
+      ]
+    )
+    .describe("fal.ai endpoint that rendered the draft."),
+  threadId: threadIdFieldSchema,
+  variationNumber: z
+    .union([z.literal(1), z.literal(2), z.literal(3)])
+    .describe("1-based variation slot (1 to 3)."),
+})

@@ -60,6 +60,10 @@ export interface CanvasActionsContextValue {
   togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
+  /** Completes a ready Step 08 draft at 1080p and swaps the finished clip into its tile. */
+  upscaleDirectorVideo: (
+    variationNumber: DirectorVariationNumber
+  ) => Promise<void>
 }
 
 const CanvasActionsContext = createContext<CanvasActionsContextValue | null>(

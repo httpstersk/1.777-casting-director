@@ -42,7 +42,7 @@ import {
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
 } from "./constants"
-import { falClient } from "./fal-client"
+import { createDraftCapturingFalClient, falClient } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import type {
@@ -163,6 +163,8 @@ interface RenderSeedanceReferenceVideoOptions {
   aspectRatio:
     typeof BURST_VIDEO_ASPECT_RATIO | typeof DIRECTOR_VIDEO_ASPECT_RATIO
   candidateModelIds: readonly string[]
+  /** Records the `draft_id` fal returns, for drafts that must be completed at 1080p later. */
+  captureDraftId?: boolean
   category: GeneratedMediaCategory
   /** Fal provider options merged on top of `aspect_ratio`, `image_urls`, and `task: "reference"`. */
   falOptions: Record<string, unknown>
@@ -173,9 +175,12 @@ interface RenderSeedanceReferenceVideoOptions {
   threadId?: string
 }
 
-/** Result of {@link renderSeedanceReferenceVideo}: the persisted URL or the last error. */
+/**
+ * Result of {@link renderSeedanceReferenceVideo}: the persisted URL (plus the
+ * endpoint that rendered it and any captured `draft_id`) or the last error.
+ */
 type RenderSeedanceReferenceVideoResult =
-  | { error?: undefined; videoUrl: string }
+  | { draftId?: string; error?: undefined; modelId: string; videoUrl: string }
   | { error: unknown; videoUrl?: undefined }
 
 /**
@@ -192,6 +197,7 @@ async function renderSeedanceReferenceVideo(
     abortSignal,
     aspectRatio,
     candidateModelIds,
+    captureDraftId = false,
     category,
     falOptions,
     orderedReferenceImages,
@@ -209,12 +215,15 @@ async function renderSeedanceReferenceVideo(
     modelIndex += 1
   ) {
     const modelId = candidateModelIds[modelIndex]
+    const draftCapture = captureDraftId
+      ? createDraftCapturingFalClient()
+      : undefined
     try {
       const { video } = await generateVideo({
         abortSignal,
         aspectRatio,
         download: downloadVideo,
-        model: falClient.video(modelId),
+        model: (draftCapture?.client ?? falClient).video(modelId),
         poll: {
           intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
           timeoutMs: pollTimeoutMs,
@@ -239,7 +248,7 @@ async function renderSeedanceReferenceVideo(
         threadId,
       })
 
-      return { videoUrl }
+      return { draftId: draftCapture?.getDraftId(), modelId, videoUrl }
     } catch (error) {
       if (abortSignal?.aborted) {
         throw abortSignal.reason
@@ -318,7 +327,9 @@ export async function generateBurstClip(
 
 /**
  * Generates a single Seedance 2.5 Director draft (480p, `draft: true`) from the
- * character sheets and selected stills, with native audio.
+ * character sheets and selected stills, with native audio. The result carries
+ * the fal `draftId` (and the endpoint that issued it) needed by
+ * {@link completeDirectorDraft} to render the final 1080p clip.
  *
  * Never throws for generation failures (returns `status: "error"`), but
  * re-throws when `abortSignal` is aborted.
@@ -340,6 +351,7 @@ export async function generateDirectorClip(
     abortSignal,
     aspectRatio: DIRECTOR_VIDEO_ASPECT_RATIO,
     candidateModelIds: DIRECTOR_VIDEO_MODEL_IDS,
+    captureDraftId: true,
     category: MediaCategory.Director,
     falOptions: {
       draft: true,
@@ -357,6 +369,8 @@ export async function generateDirectorClip(
   if (result.videoUrl) {
     return {
       ...video,
+      draftId: result.draftId,
+      draftModelId: result.modelId,
       durationSeconds,
       prompt: normalizedPrompt,
       status: "ready",

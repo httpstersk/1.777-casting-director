@@ -7,6 +7,8 @@ export {
   type FetchDirectorStoryIdeasInput,
   fetchDirectorStoryIdeas,
   type FetchDirectorVideosInput,
+  type FetchDirectorVideoUpscaleInput,
+  fetchDirectorVideoUpscale,
   persistUploadedMedia,
   type PersistUploadedMediaInput,
   regenerateBurstVideo,

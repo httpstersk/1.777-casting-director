@@ -15,6 +15,7 @@ export {
   ArrowUpRight as ProceedIcon,
   Check as CheckIcon,
   FastForward as SkipIcon,
+  HighDefinition as UpscaleIcon,
   MagnifyingGlass as SearchIcon,
   Minus as ZoomOutIcon,
   Pause as PauseIcon,

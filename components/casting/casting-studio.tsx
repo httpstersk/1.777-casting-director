@@ -58,6 +58,7 @@ export function CastingStudioRoot() {
     toggleDirectorFrame,
     togglePropSheetIncluded,
     toggleVariantSelection,
+    upscaleDirectorVideo,
   } = useCastingWorkflow()
 
   const activeThreadTitle =
@@ -101,6 +102,7 @@ export function CastingStudioRoot() {
     toggleDirectorFrame,
     togglePropSheetIncluded,
     toggleVariantSelection,
+    upscaleDirectorVideo,
   }
 
   return (

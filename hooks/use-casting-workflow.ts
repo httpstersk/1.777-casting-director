@@ -97,5 +97,6 @@ export function useCastingWorkflow() {
     togglePropSheetIncluded: propSheets.togglePropSheetIncluded,
     toggleDirectorFrame: directorVideos.toggleDirectorFrame,
     toggleVariantSelection: characterSheets.toggleVariantSelection,
+    upscaleDirectorVideo: directorVideos.upscaleDirectorVideo,
   }
 }

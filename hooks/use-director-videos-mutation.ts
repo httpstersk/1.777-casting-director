@@ -2,7 +2,11 @@
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 
-import { regenerateDirectorVideo, streamDirectorVideos } from "@/lib/api"
+import {
+  fetchDirectorVideoUpscale,
+  regenerateDirectorVideo,
+  streamDirectorVideos,
+} from "@/lib/api"
 import {
   activeThreadIdAtom,
   burstRunAtom,
@@ -13,10 +17,12 @@ import {
   requestCanvasFocusAtom,
   toggleDirectorFrameAtom,
 } from "@/lib/atoms"
+import type { DirectorDraftModelId } from "@/lib/pipeline/constants"
 import type {
   BurstCharacterSheetRef,
   DirectorRunInputs,
   DirectorVariationNumber,
+  DirectorVideoResultItem,
 } from "@/lib/pipeline/types"
 import {
   failPendingItems,
@@ -33,7 +39,8 @@ const NO_CHARACTER_SHEETS: readonly BurstCharacterSheetRef[] = []
 /**
  * Custom hook managing Step 08 (Epic Director): the selected Step 07 stills,
  * the brief and duration, the streaming Epic Director run
- * (`POST /api/director-videos`), and per-draft regeneration.
+ * (`POST /api/director-videos`), per-draft regeneration, and one-click 1080p
+ * completion of a finished draft (`POST /api/director-videos/upscale`).
  *
  * Character sheets come from the burst run that produced the stills, so the
  * cast always matches the selected frames.
@@ -243,6 +250,95 @@ export function useDirectorVideosMutation() {
     }
   }
 
+  /** Applies `updater` to one draft in the shared Director run. */
+  function patchDirectorVideo(
+    variationNumber: DirectorVariationNumber,
+    updater: (item: DirectorVideoResultItem) => DirectorVideoResultItem
+  ): void {
+    setDirectorRun((prev) =>
+      prev
+        ? {
+            ...prev,
+            videos: updateItemBy(
+              prev.videos,
+              (item) => item.variationNumber,
+              variationNumber,
+              updater
+            ),
+          }
+        : prev
+    )
+  }
+
+  /**
+   * Completes a finished draft at 1080p from its fal `draft_id` and stores the
+   * result beside the 480p draft, which keeps playing until the 1080p clip lands.
+   */
+  async function upscaleDirectorVideo(
+    variationNumber: DirectorVariationNumber
+  ): Promise<void> {
+    const target = directorRun?.videos.find(
+      (item) => item.variationNumber === variationNumber
+    )
+    if (
+      !target ||
+      target.status !== "ready" ||
+      !target.draftId ||
+      !target.draftModelId ||
+      target.upscaleStatus === "generating" ||
+      target.upscaleStatus === "ready"
+    ) {
+      return
+    }
+
+    const threadId = activeThreadId
+    const { draftId, draftModelId } = target
+    const startedAt = Date.now()
+
+    patchDirectorVideo(variationNumber, (item) => ({
+      ...item,
+      upscaleError: undefined,
+      upscaleStartedAt: startedAt,
+      upscaleStatus: "generating",
+    }))
+
+    // A regenerated draft gets a new `draftId`; ignore a result for the old one.
+    const isStillSameDraft = (item: DirectorVideoResultItem) =>
+      item.draftId === draftId
+
+    try {
+      const { videoUrl } = await fetchDirectorVideoUpscale({
+        draftId,
+        draftModelId: draftModelId as DirectorDraftModelId,
+        threadId,
+        variationNumber,
+      })
+
+      writeIfActiveThread(threadId, () => {
+        patchDirectorVideo(variationNumber, (item) =>
+          isStillSameDraft(item)
+            ? {
+                ...item,
+                upscaledVideoUrl: videoUrl,
+                upscaleError: undefined,
+                upscaleStatus: "ready",
+              }
+            : item
+        )
+      })
+    } catch (error) {
+      const message = getErrorMessage(error, "Director 1080p upscale failed.")
+
+      writeIfActiveThread(threadId, () => {
+        patchDirectorVideo(variationNumber, (item) =>
+          isStillSameDraft(item)
+            ? { ...item, upscaleError: message, upscaleStatus: "error" }
+            : item
+        )
+      })
+    }
+  }
+
   return {
     canRunDirector,
     directorBrief,
@@ -260,5 +356,6 @@ export function useDirectorVideosMutation() {
     setDirectorBrief,
     setDirectorDuration,
     toggleDirectorFrame,
+    upscaleDirectorVideo,
   }
 }

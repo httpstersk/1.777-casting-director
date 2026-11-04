@@ -186,6 +186,22 @@ export const DIRECTOR_DURATION_OPTIONS = [15, 20, 30] as const
 /** Union of valid {@link DIRECTOR_DURATION_OPTIONS} values. */
 export type DirectorDurationSeconds = (typeof DIRECTOR_DURATION_OPTIONS)[number]
 
+/**
+ * Maps the fal.ai endpoint that rendered a Director draft to the endpoint that
+ * completes it at 1080p. A draft can only be completed through the region it
+ * was created in, so the `us/` draft model pairs with the `us/` completion.
+ */
+export const DIRECTOR_DRAFT_COMPLETE_MODEL_IDS = {
+  "bytedance/seedance-2.5/reference-to-video":
+    "bytedance/seedance-2.5/draft/complete",
+  "bytedance/seedance-2.5/us/reference-to-video":
+    "bytedance/seedance-2.5/us/draft/complete",
+} as const
+
+/** Union of draft model identifiers that {@link DIRECTOR_DRAFT_COMPLETE_MODEL_IDS} can complete. */
+export type DirectorDraftModelId =
+  keyof typeof DIRECTOR_DRAFT_COMPLETE_MODEL_IDS
+
 /** Maximum character length permitted for a Director variation's stage architecture. */
 export const DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH = 2_500
 
@@ -194,6 +210,12 @@ export const DIRECTOR_PROMPT_MAX_LENGTH = 6_000
 
 /** Minimum character length required for a single Director video prompt. */
 export const DIRECTOR_PROMPT_MIN_LENGTH = 40
+
+/** Maximum polling timeout in milliseconds for completing one Director draft at 1080p. */
+export const DIRECTOR_UPSCALE_POLL_TIMEOUT_MS = 600_000
+
+/** Output resolution produced when a Director draft is completed. */
+export const DIRECTOR_UPSCALE_RESOLUTION = "1080p" as const
 
 /** Aspect ratio enforced for all Seedance 2.5 Director draft videos. */
 export const DIRECTOR_VIDEO_ASPECT_RATIO = "16:9" as const

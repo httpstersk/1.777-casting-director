@@ -160,6 +160,10 @@ export interface DirectorVideoInputItem {
 
 /** Output item returned for one of the three Epic Director draft videos. */
 export interface DirectorVideoResultItem extends DirectorVideoInputItem {
+  /** fal.ai `draft_id` used to complete this draft at 1080p. Absent on drafts rendered before upscaling existed. */
+  draftId?: string
+  /** fal.ai endpoint that rendered the draft; its region decides which completion endpoint accepts `draftId`. */
+  draftModelId?: string
   /** Clip duration in seconds (`15`, `20`, or `30`). */
   durationSeconds: number
   /** Error message if generation failed for this variation. */
@@ -168,6 +172,14 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   startedAt?: number
   /** Lifecycle status of this draft. */
   status: AssetStatus
+  /** Public `/generated/...` URL of the 1080p MP4 completed from this draft. */
+  upscaledVideoUrl?: string
+  /** Error message if completing the draft at 1080p failed. */
+  upscaleError?: string
+  /** Epoch milliseconds when the 1080p completion started (client-side). */
+  upscaleStartedAt?: number
+  /** Lifecycle status of the 1080p completion; unset until the user requests it. */
+  upscaleStatus?: AssetStatus
   /** Public `/generated/...` URL of the 480p draft MP4. */
   videoUrl?: string
 }

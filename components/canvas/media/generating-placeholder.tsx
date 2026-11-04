@@ -31,7 +31,8 @@ export interface GeneratingPlaceholderProps {
   title?: string
 }
 
-function ElapsedTimer({ startedAt }: { startedAt?: number }) {
+/** Live `12s` counter since `startedAt`; also used in tile footers for background renders. */
+export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
   const [elapsedSeconds, setElapsedSeconds] = useState(() =>
     startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0
   )

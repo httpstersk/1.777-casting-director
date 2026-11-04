@@ -156,18 +156,20 @@ async function normalizeFalQueueErrorResponse(
   )
 }
 
+/** Returns the URL string of any `fetch` input (string, `URL`, or `Request`). */
+function getRequestUrl(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === "string") return input
+  if (input instanceof URL) return input.toString()
+  return input.url
+}
+
 /**
  * Custom fetch wrapper for `@ai-sdk/fal` that rewrites misrouted queue URLs
  * ({@link rewriteFalQueueUrl}) and normalizes FastAPI error payloads
  * ({@link normalizeFalQueueErrorResponse}) on `queue.fal.run`.
  */
 export const falQueueAwareFetch: typeof fetch = async (input, init) => {
-  const rawUrl =
-    typeof input === "string"
-      ? input
-      : input instanceof URL
-        ? input.toString()
-        : input.url
+  const rawUrl = getRequestUrl(input)
 
   const resolvedUrl = rewriteFalQueueUrl(rawUrl)
   const resolvedInput =
@@ -186,3 +188,91 @@ export const falQueueAwareFetch: typeof fetch = async (input, init) => {
 export const falClient = createFal({
   fetch: falQueueAwareFetch,
 })
+
+/** Provider instance plus the `draft_id` it observed, from {@link createDraftCapturingFalClient}. */
+export interface DraftCapturingFalClient {
+  /** `@ai-sdk/fal` provider whose responses are inspected for a `draft_id`. */
+  client: typeof falClient
+  /** The `draft_id` seen in a completed queue result, or `undefined` when none arrived. */
+  getDraftId: () => string | undefined
+}
+
+/**
+ * Creates a one-shot `@ai-sdk/fal` provider that records the `draft_id` fal
+ * returns for a draft-mode render.
+ *
+ * `FalVideoModel` validates results against a fixed schema that discards
+ * `draft_id`, so the id never reaches `experimental_generateVideo`'s result.
+ * Without it the draft cannot be completed at 1080p, so it is read here from a
+ * cloned copy of the queue result response before the SDK parses it.
+ *
+ * Use one instance per generation attempt so the id always pairs with the
+ * endpoint that produced it.
+ */
+export function createDraftCapturingFalClient(): DraftCapturingFalClient {
+  let draftId: string | undefined
+
+  const capturingFetch: typeof fetch = async (input, init) => {
+    const response = await falQueueAwareFetch(input, init)
+
+    if (
+      draftId === undefined &&
+      response.ok &&
+      getRequestUrl(input).startsWith(FAL_QUEUE_ORIGIN_PREFIX)
+    ) {
+      try {
+        const body = (await response.clone().json()) as { draft_id?: unknown }
+        if (typeof body.draft_id === "string" && body.draft_id) {
+          draftId = body.draft_id
+        }
+      } catch {
+        // Submit and status responses are not result payloads; nothing to capture.
+      }
+    }
+
+    return response
+  }
+
+  return {
+    client: createFal({ fetch: capturingFetch }),
+    getDraftId: () => draftId,
+  }
+}
+
+/**
+ * Resolves the fal.ai API key the same way `@ai-sdk/fal` does
+ * (`FAL_API_KEY`, then `FAL_KEY`).
+ *
+ * @throws When neither environment variable is set.
+ */
+export function getFalApiKey(): string {
+  const apiKey = process.env.FAL_API_KEY || process.env.FAL_KEY
+  if (!apiKey) {
+    throw new Error(
+      "fal.ai API key is missing. Set the FAL_API_KEY or FAL_KEY environment variable."
+    )
+  }
+  return apiKey
+}
+
+/**
+ * Reads a human-readable message from a non-OK `queue.fal.run` response,
+ * handling FastAPI `detail` payloads, `{ error: { message } }`, and plain text.
+ */
+export async function readFalQueueErrorMessage(
+  response: Response
+): Promise<string> {
+  const rawText = await response.text()
+  let parsed: FalQueueErrorPayload | null = null
+  try {
+    parsed = JSON.parse(rawText) as FalQueueErrorPayload
+  } catch {
+    // Non-JSON error body; the raw text is used as the message below.
+  }
+  return formatFalQueueErrorMessage(
+    parsed,
+    rawText,
+    response.status,
+    response.statusText
+  )
+}
