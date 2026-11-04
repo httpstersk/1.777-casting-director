@@ -1,6 +1,5 @@
 "use client"
 
-import { ArrowCounterClockwise, ArrowsOutSimple } from "@phosphor-icons/react"
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
@@ -11,13 +10,17 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
-import { GeneratingPlaceholder } from "@/components/canvas/media/generating-placeholder"
+import { TileNode } from "@/components/canvas/tile/tile-node"
 import {
   burstRunAtom,
   getBurstItemAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import type { BurstTileNodeData } from "@/lib/canvas/build-graph"
+import type { BurstVideoResultItem } from "@/lib/pipeline/types"
+
+/** Which visual state a {@link BurstTileNode} is currently in. */
+type BurstTileStatus = "directing" | "error" | "generating" | "idle" | "ready"
 
 const selectBurstPrePlanState = selectAtom(
   burstRunAtom,
@@ -34,6 +37,178 @@ const selectBurstPrePlanState = selectAtom(
     a.message === b.message &&
     a.startedAt === b.startedAt
 )
+
+/**
+ * Resolves a tile's visual state. Mirrors the original branch order: ready
+ * beats generating beats the shared pre-plan ("waiting"/"directing") phase
+ * beats error.
+ */
+function resolveBurstTileStatus(options: {
+  burst: BurstVideoResultItem | null
+  isPrePlan: boolean
+}): BurstTileStatus {
+  const { burst, isPrePlan } = options
+  if (burst?.status === "ready" && burst.videoUrl) return "ready"
+  if (burst?.status === "generating") return "generating"
+  if (isPrePlan) return "directing"
+  if (burst?.status === "error") return "error"
+  return "idle"
+}
+
+/** Props for {@link BurstTilePlaceholder}. */
+interface BurstTilePlaceholderProps {
+  burst: BurstVideoResultItem | null
+  burstId: string
+  defaultSubtitle: string
+  defaultTitle: string
+  onRetry: () => void
+  prePlanMessage: string | undefined
+  prePlanStartedAt: number | undefined
+  status: BurstTileStatus
+  title: string
+}
+
+/** Maps a non-ready status to the right {@link TileNode.Placeholder} props. */
+function BurstTilePlaceholder({
+  burst,
+  burstId,
+  defaultSubtitle,
+  defaultTitle,
+  onRetry,
+  prePlanMessage,
+  prePlanStartedAt,
+  status,
+  title,
+}: BurstTilePlaceholderProps) {
+  const isDetailVisible = useCanvasDetailVisible()
+  const sceneStillImage = useAtomValue(sceneStillImageAtom)
+
+  switch (status) {
+    // Unreachable: the caller only renders this component when `status !== "ready"`.
+    case "ready":
+      return null
+    case "generating":
+      return (
+        <TileNode.Placeholder
+          aspectClassName="h-full"
+          backdropImageUrl={sceneStillImage}
+          code={burstId}
+          isDetailVisible={isDetailVisible}
+          mode="generating"
+          startedAt={burst?.startedAt}
+          subtitle={defaultSubtitle}
+          title={title}
+        />
+      )
+    case "directing":
+      return (
+        <TileNode.Placeholder
+          aspectClassName="h-full"
+          backdropImageUrl={sceneStillImage}
+          code={burstId}
+          isDetailVisible={isDetailVisible}
+          mode="directing"
+          startedAt={prePlanStartedAt}
+          subtitle={prePlanMessage ?? defaultSubtitle}
+          title={defaultTitle}
+        />
+      )
+    case "error":
+      return (
+        <TileNode.Placeholder
+          aspectClassName="h-full"
+          code={burstId}
+          error={burst?.error}
+          isDetailVisible={isDetailVisible}
+          mode="error"
+          onRetry={onRetry}
+          title={title}
+        />
+      )
+    case "idle":
+      return (
+        <TileNode.Placeholder
+          aspectClassName="h-full"
+          code={burstId}
+          isDetailVisible={isDetailVisible}
+          mode="idle"
+          subtitle={defaultSubtitle}
+          title={defaultTitle}
+        />
+      )
+  }
+}
+
+/** Props for {@link BurstTileReadyBody}. */
+interface BurstTileReadyBodyProps {
+  burst: BurstVideoResultItem
+  burstId: string
+  defaultSubtitle: string
+  grammar: string
+  onInspect: () => void
+  onRetry: () => void
+  sceneStillImage: string | null
+  title: string
+}
+
+/** Ready-state video + footer for a burst monitor tile. */
+function BurstTileReadyBody({
+  burst,
+  burstId,
+  defaultSubtitle,
+  grammar,
+  onInspect,
+  onRetry,
+  sceneStillImage,
+  title,
+}: BurstTileReadyBodyProps) {
+  const isDetailVisible = useCanvasDetailVisible()
+
+  return (
+    <>
+      <TileNode.Media>
+        <CanvasVideo posterUrl={sceneStillImage} src={burst.videoUrl ?? ""} />
+
+        <div className="pointer-events-none absolute top-2.5 left-2.5">
+          <TileNode.Badge className="bg-foreground text-background">
+            <span>{burstId}</span>
+            <span className="opacity-45">·</span>
+            <span>{grammar}</span>
+          </TileNode.Badge>
+        </div>
+
+        <TileNode.Actions>
+          <TileNode.RegenerateAction
+            label={`Regenerate Burst ${burstId}`}
+            onClick={onRetry}
+          />
+          <TileNode.InspectAction
+            label={`Inspect Burst ${burstId}`}
+            onClick={onInspect}
+          />
+        </TileNode.Actions>
+      </TileNode.Media>
+
+      <TileNode.Footer>
+        <div className="min-w-0">
+          <TileNode.Title>{title}</TileNode.Title>
+          <TileNode.Subtitle>{defaultSubtitle}</TileNode.Subtitle>
+        </div>
+
+        {isDetailVisible && burst.prompt && (
+          <button
+            className="nodrag nopan inline-flex h-6 shrink-0 items-center rounded-full bg-card px-2.5 font-dot text-[10px] tracking-wider text-foreground uppercase transition-colors hover:bg-accent"
+            onClick={onInspect}
+            title="View prompt"
+            type="button"
+          >
+            Prompt
+          </button>
+        )}
+      </TileNode.Footer>
+    </>
+  )
+}
 
 /**
  * Step 06 · Single 16:9 5-second burst monitor tile node (`A` through `F`)
@@ -57,10 +232,7 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   } = useAtomValue(selectBurstPrePlanState)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
 
-  const isReady = Boolean(burst?.status === "ready" && burst.videoUrl)
-  const isGenerating = burst?.status === "generating"
-  const isError = burst?.status === "error"
-
+  const status = resolveBurstTileStatus({ burst, isPrePlan })
   const grammar = burst?.grammar ?? defaultGrammar
   const title = burst?.title ?? defaultTitle
 
@@ -78,124 +250,34 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   }
 
   return (
-    <div
-      className="studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left"
-      onDoubleClick={isReady ? handleInspect : undefined}
+    <TileNode.Root
+      isDetailVisible={isDetailVisible}
+      onDoubleClick={status === "ready" ? handleInspect : undefined}
     >
-      {isReady && burst?.videoUrl ? (
-        <>
-          {/* 16:9 Video Area */}
-          <div className="relative aspect-video w-full overflow-hidden">
-            <CanvasVideo posterUrl={sceneStillImage} src={burst.videoUrl} />
-
-            <div className="pointer-events-none absolute top-2.5 left-2.5">
-              <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-foreground px-2.5 font-dot text-[11px] tracking-wider text-background uppercase">
-                <span>{burstId}</span>
-                <span className="opacity-45">·</span>
-                <span>{grammar}</span>
-              </span>
-            </div>
-
-            {isDetailVisible && (
-              <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
-                <button
-                  aria-label={`Regenerate Burst ${burstId}`}
-                  className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    void retryBurstVideo(burstId)
-                  }}
-                  title="Regenerate clip"
-                  type="button"
-                >
-                  <ArrowCounterClockwise
-                    aria-hidden="true"
-                    className="size-3.5"
-                  />
-                </button>
-                <button
-                  aria-label={`Inspect Burst ${burstId}`}
-                  className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    handleInspect()
-                  }}
-                  title="Expand"
-                  type="button"
-                >
-                  <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Minimal Monitor Footer */}
-          <div className="flex flex-1 items-center justify-between gap-2 px-3.5 py-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-bold tracking-[-0.02em] text-foreground">
-                {title}
-              </p>
-              {isDetailVisible && (
-                <p className="truncate text-[11px] text-muted-foreground">
-                  {defaultSubtitle}
-                </p>
-              )}
-            </div>
-
-            {isDetailVisible && burst?.prompt && (
-              <button
-                className="nodrag nopan inline-flex h-6 shrink-0 items-center rounded-full bg-card px-2.5 font-dot text-[10px] tracking-wider text-foreground uppercase transition-colors hover:bg-accent"
-                onClick={handleInspect}
-                title="View prompt"
-                type="button"
-              >
-                Prompt
-              </button>
-            )}
-          </div>
-        </>
-      ) : isGenerating && burst ? (
-        <GeneratingPlaceholder
-          aspectClassName="h-full"
-          backdropImageUrl={sceneStillImage}
-          code={burstId}
-          isDetailVisible={isDetailVisible}
-          mode="generating"
-          startedAt={burst.startedAt}
-          subtitle={defaultSubtitle}
-          title={title}
-        />
-      ) : isPrePlan ? (
-        <GeneratingPlaceholder
-          aspectClassName="h-full"
-          backdropImageUrl={sceneStillImage}
-          code={burstId}
-          isDetailVisible={isDetailVisible}
-          mode="directing"
-          startedAt={prePlanStartedAt}
-          subtitle={prePlanMessage ?? defaultSubtitle}
-          title={defaultTitle}
-        />
-      ) : isError && burst ? (
-        <GeneratingPlaceholder
-          aspectClassName="h-full"
-          code={burstId}
-          error={burst.error}
-          isDetailVisible={isDetailVisible}
-          mode="error"
+      {status === "ready" && burst?.videoUrl ? (
+        <BurstTileReadyBody
+          burst={burst}
+          burstId={burstId}
+          defaultSubtitle={defaultSubtitle}
+          grammar={grammar}
+          onInspect={handleInspect}
           onRetry={() => void retryBurstVideo(burstId)}
+          sceneStillImage={sceneStillImage}
           title={title}
         />
       ) : (
-        <GeneratingPlaceholder
-          aspectClassName="h-full"
-          code={burstId}
-          isDetailVisible={isDetailVisible}
-          mode="idle"
-          subtitle={defaultSubtitle}
-          title={defaultTitle}
+        <BurstTilePlaceholder
+          burst={burst}
+          burstId={burstId}
+          defaultSubtitle={defaultSubtitle}
+          defaultTitle={defaultTitle}
+          onRetry={() => void retryBurstVideo(burstId)}
+          prePlanMessage={prePlanMessage}
+          prePlanStartedAt={prePlanStartedAt}
+          status={status}
+          title={title}
         />
       )}
-    </div>
+    </TileNode.Root>
   )
 })

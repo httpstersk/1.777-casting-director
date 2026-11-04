@@ -1,11 +1,6 @@
 "use client"
 
-import {
-  ArrowsClockwise,
-  ArrowsOutSimple,
-  Plus,
-  Trash,
-} from "@phosphor-icons/react"
+import { ArrowsClockwise, Plus, Trash } from "@phosphor-icons/react"
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
@@ -24,6 +19,7 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Switch } from "@/components/ui/switch"
 import {
   burstRunAtom,
@@ -96,11 +92,12 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
   }
 
   return (
-    <div
+    <TileNode.Root
       className={cn(
-        "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left transition-opacity duration-150",
+        "transition-opacity duration-150",
         !prop.isIncluded && "opacity-60"
       )}
+      isDetailVisible={isDetailVisible}
       onDoubleClick={handleInspect}
     >
       <input
@@ -113,7 +110,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         type="file"
       />
 
-      <div className="relative aspect-video w-full shrink-0 overflow-hidden">
+      <TileNode.Media>
         <ProgressiveImage
           alt={`Prop sheet for ${displayLabel}`}
           height={450}
@@ -123,61 +120,40 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         />
 
         <div className="pointer-events-none absolute top-2.5 left-2.5">
-          <span
-            className={cn(
-              "inline-flex h-6 items-center rounded-full px-2.5 font-dot text-[11px] tracking-wider uppercase tabular-nums",
+          <TileNode.Badge
+            className={
               imageRefTag
                 ? "bg-foreground text-background"
                 : "bg-secondary text-muted-foreground"
-            )}
+            }
           >
             {imageRefTag ?? "Excluded"}
-          </span>
+          </TileNode.Badge>
         </div>
 
-        {isDetailVisible && (
-          <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
-            <button
-              aria-label={`Remove prop ${displayLabel}`}
-              className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95] disabled:opacity-50"
-              disabled={isLocked}
-              onClick={(event) => {
-                event.stopPropagation()
-                removePropSheet(propId)
-              }}
-              title="Remove prop"
-              type="button"
-            >
-              <Trash aria-hidden="true" className="size-3.5" />
-            </button>
-            <button
-              aria-label={`Replace image for prop ${displayLabel}`}
-              className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95] disabled:opacity-50"
-              disabled={isLocked}
-              onClick={(event) => {
-                event.stopPropagation()
-                fileInputRef.current?.click()
-              }}
-              title="Replace image"
-              type="button"
-            >
-              <ArrowsClockwise aria-hidden="true" className="size-3.5" />
-            </button>
-            <button
-              aria-label={`Inspect prop sheet for ${displayLabel}`}
-              className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
-              onClick={(event) => {
-                event.stopPropagation()
-                handleInspect()
-              }}
-              title="Expand"
-              type="button"
-            >
-              <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
+        <TileNode.Actions>
+          <TileNode.ActionButton
+            aria-label={`Remove prop ${displayLabel}`}
+            disabled={isLocked}
+            onClick={() => removePropSheet(propId)}
+            title="Remove prop"
+          >
+            <Trash aria-hidden="true" className="size-3.5" />
+          </TileNode.ActionButton>
+          <TileNode.ActionButton
+            aria-label={`Replace image for prop ${displayLabel}`}
+            disabled={isLocked}
+            onClick={() => fileInputRef.current?.click()}
+            title="Replace image"
+          >
+            <ArrowsClockwise aria-hidden="true" className="size-3.5" />
+          </TileNode.ActionButton>
+          <TileNode.InspectAction
+            label={`Inspect prop sheet for ${displayLabel}`}
+            onClick={handleInspect}
+          />
+        </TileNode.Actions>
+      </TileNode.Media>
 
       <div className="nodrag nopan flex flex-1 flex-col justify-center gap-2 px-3.5 py-2.5">
         <label className="sr-only" htmlFor={labelInputId}>
@@ -203,7 +179,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
           />
         </label>
       </div>
-    </div>
+    </TileNode.Root>
   )
 })
 

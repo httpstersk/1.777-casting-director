@@ -1,11 +1,7 @@
 "use client"
 
-import {
-  ArrowCounterClockwise,
-  ArrowsOutSimple,
-  UsersThree,
-} from "@phosphor-icons/react"
-import { Handle, type NodeProps, Position } from "@xyflow/react"
+import { UsersThree } from "@phosphor-icons/react"
+import { type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo, useRef } from "react"
 
@@ -13,11 +9,32 @@ import {
   useCanvasActions,
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
-import { GeneratingPlaceholder } from "@/components/canvas/media/generating-placeholder"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { TileNode } from "@/components/canvas/tile/tile-node"
 import { getSheetStateEntryAtom, getVariantItemAtom } from "@/lib/atoms"
 import type { SheetTileNodeData } from "@/lib/canvas/build-graph"
 import { formatCharacterLabel } from "@/lib/pipeline/constants"
+import type { CharacterSheetStateEntry } from "@/lib/pipeline/types"
+import { padTwoDigits } from "@/lib/utils"
+
+/** Which visual state a {@link SheetTileNode} is currently in. */
+type SheetTileStatus = "error" | "generating" | "ready"
+
+/**
+ * Resolves a sheet tile's visual state. "Generating" is also the catch-all
+ * for `"idle"`/`"pending"`, matching the original behavior: a sheet tile has
+ * no distinct idle state of its own (it only exists once a variant is
+ * selected, at which point it is either ready, errored, or in flight).
+ */
+function resolveSheetTileStatus(
+  sheetEntry: CharacterSheetStateEntry | undefined
+): SheetTileStatus {
+  if (sheetEntry?.status === "ready" && sheetEntry.sheetImageUrl) {
+    return "ready"
+  }
+  if (sheetEntry?.status === "error") return "error"
+  return "generating"
+}
 
 /**
  * Empty-state card rendered inside `Sheets` when no cast members
@@ -46,7 +63,7 @@ export const SheetsEmptyNode = memo(function SheetsEmptyNode() {
  */
 export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   const { castIndex, variantNumber } = data as SheetTileNodeData
-  const paddedNumber = String(variantNumber).padStart(2, "0")
+  const paddedNumber = padTwoDigits(variantNumber)
   const imageRefTag = `@Image ${castIndex + 2}`
 
   const { openLightbox, retryCharacterSheet } = useCanvasActions()
@@ -54,14 +71,18 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
+  // Lazily seeded once; there is no server-tracked start time for this query,
+  // only how long this tile has been mounted and showing a busy state.
   const startedAtRef = useRef<number>(Date.now())
 
-  const isReady = Boolean(
-    sheetEntry?.status === "ready" && sheetEntry.sheetImageUrl
-  )
-  const isError = sheetEntry?.status === "error"
+  const status = resolveSheetTileStatus(sheetEntry)
   const label =
     sheetEntry?.label ?? variant?.label ?? formatCharacterLabel(variantNumber)
+
+  function handleRetry() {
+    startedAtRef.current = Date.now()
+    retryCharacterSheet(variantNumber)
+  }
 
   function handleInspect() {
     if (!sheetEntry?.sheetImageUrl) return
@@ -75,21 +96,19 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   }
 
   return (
-    <div
-      className="studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left"
-      onDoubleClick={isReady ? handleInspect : undefined}
+    <TileNode.Root
+      isDetailVisible={isDetailVisible}
+      onDoubleClick={status === "ready" ? handleInspect : undefined}
     >
-      <Handle
-        isConnectable={false}
+      <TileNode.Handle
         position={Position.Left}
         style={{ top: "50%" }}
         type="target"
       />
 
-      {isReady && sheetEntry?.sheetImageUrl ? (
+      {status === "ready" && sheetEntry?.sheetImageUrl ? (
         <>
-          {/* 16:9 Three-Panel Composite Area */}
-          <div className="relative aspect-video w-full overflow-hidden">
+          <TileNode.Media>
             <ProgressiveImage
               alt={`Character sheet for ${label}`}
               height={450}
@@ -99,70 +118,42 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
             />
 
             <div className="pointer-events-none absolute top-2.5 left-2.5">
-              <span className="inline-flex h-6 items-center rounded-full bg-foreground px-2.5 font-dot text-[11px] tracking-wider text-background uppercase tabular-nums">
+              <TileNode.Badge className="bg-foreground text-background">
                 {imageRefTag}
-              </span>
+              </TileNode.Badge>
             </div>
 
-            {isDetailVisible && (
-              <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
-                <button
-                  aria-label={`Regenerate character sheet for ${label}`}
-                  className="studio-flat-bar inline-flex size-7 items-center justify-center rounded-full text-foreground transition-[background-color,transform] duration-150 hover:bg-secondary active:scale-[0.95]"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    startedAtRef.current = Date.now()
-                    retryCharacterSheet(variantNumber)
-                  }}
-                  title="Regenerate sheet"
-                  type="button"
-                >
-                  <ArrowCounterClockwise
-                    aria-hidden="true"
-                    className="size-3.5"
-                  />
-                </button>
-                <button
-                  aria-label={`Inspect character sheet for ${label}`}
-                  className="inline-flex size-7 items-center justify-center rounded-full bg-foreground text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.95]"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    handleInspect()
-                  }}
-                  title="Expand"
-                  type="button"
-                >
-                  <ArrowsOutSimple aria-hidden="true" className="size-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
+            <TileNode.Actions>
+              <TileNode.RegenerateAction
+                label={`Regenerate character sheet for ${label}`}
+                onClick={handleRetry}
+              />
+              <TileNode.InspectAction
+                label={`Inspect character sheet for ${label}`}
+                onClick={handleInspect}
+              />
+            </TileNode.Actions>
+          </TileNode.Media>
 
-          {/* Minimal Footer Bar */}
-          <div className="flex flex-1 items-center justify-between gap-2 px-3.5 py-2">
-            <p className="truncate text-xs font-bold tracking-[-0.02em] text-foreground">
-              {label}
-            </p>
+          <TileNode.Footer>
+            <TileNode.Title>{label}</TileNode.Title>
             <span className="shrink-0 font-dot text-[11px] tracking-wider text-muted-foreground tabular-nums">
               {paddedNumber}
             </span>
-          </div>
+          </TileNode.Footer>
         </>
-      ) : isError ? (
-        <GeneratingPlaceholder
+      ) : status === "error" ? (
+        <TileNode.Placeholder
           aspectClassName="h-full"
           code={imageRefTag}
           error={sheetEntry?.error}
           isDetailVisible={isDetailVisible}
           mode="error"
-          onRetry={() => {
-            startedAtRef.current = Date.now()
-            retryCharacterSheet(variantNumber)
-          }}
+          onRetry={handleRetry}
           title={label}
         />
       ) : (
-        <GeneratingPlaceholder
+        <TileNode.Placeholder
           aspectClassName="h-full"
           backdropImageUrl={variant?.imageUrl}
           code={imageRefTag}
@@ -173,6 +164,6 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
           title={label}
         />
       )}
-    </div>
+    </TileNode.Root>
   )
 })

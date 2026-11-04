@@ -9,6 +9,7 @@ import {
   useCanvasActions,
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
+import { TileNode } from "@/components/canvas/tile/tile-node"
 import { getBurstItemAtom, getBurstSelectsAtom } from "@/lib/atoms"
 import type { SelectRowNodeData } from "@/lib/canvas/build-graph"
 import { FRAME_CANDIDATE_COUNT } from "@/lib/pipeline/constants"
@@ -38,7 +39,7 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
     <div className="flex h-full w-full rounded-2xl bg-secondary/50">
       <div className="flex w-[128px] shrink-0 flex-col justify-between p-3">
         <div className="min-w-0">
-          <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-foreground px-2.5 font-dot text-[11px] tracking-wider text-background uppercase">
+          <TileNode.Badge className="gap-1.5 bg-foreground text-background">
             <span>{burstId}</span>
             {isAnalysing && (
               <span
@@ -46,7 +47,7 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
                 className="size-1.5 animate-pulse rounded-full bg-signal"
               />
             )}
-          </span>
+          </TileNode.Badge>
           <p className="mt-2 truncate text-xs font-bold tracking-[-0.02em] text-foreground">
             {burst?.title ?? defaultTitle}
           </p>

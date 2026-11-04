@@ -2,10 +2,11 @@
 
 import { DownloadSimple, X } from "@phosphor-icons/react"
 import Image from "next/image"
-import { useEffect, useRef } from "react"
+import { useEffect, useId, useRef } from "react"
 
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import type { InspectedMediaItem } from "@/lib/atoms"
-import { cn } from "@/lib/utils"
+import { cn, isSafeMediaSrc } from "@/lib/utils"
 
 /** Props for {@link MediaLightboxRoot}. */
 export interface MediaLightboxRootProps {
@@ -22,6 +23,11 @@ export interface MediaLightboxRootProps {
  */
 export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const titleId = useId()
+  const prefersReducedMotion = usePrefersReducedMotion()
+  // Defense in depth: never hand an unexpected URL to the DOM or an `<a download>`
+  // link, even one that somehow bypassed the server-side SSRF allowlist upstream.
+  const isSafeSrc = media !== null && isSafeMediaSrc(media.src)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -36,8 +42,13 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
 
   return (
     <dialog
-      aria-label={media?.title ?? "Media preview"}
+      aria-labelledby={titleId}
       className="studio-flat-bar m-auto max-h-[92dvh] w-[min(94vw,1200px)] overflow-hidden rounded-[28px] p-0 text-card-foreground backdrop:bg-black/85"
+      onClick={(event) => {
+        // Clicking the backdrop (outside the dialog's own content box) closes it,
+        // matching the expected modal behavior for a native `<dialog>`.
+        if (event.target === dialogRef.current) dialogRef.current?.close()
+      }}
       onClose={onClose}
       ref={dialogRef}
     >
@@ -45,7 +56,10 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
         <div className="flex max-h-[92dvh] flex-col">
           <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-4">
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-bold tracking-[-0.03em] text-foreground">
+              <h2
+                className="truncate text-lg font-bold tracking-[-0.03em] text-foreground"
+                id={titleId}
+              >
                 {media.title}
               </h2>
               {media.caption && (
@@ -56,14 +70,16 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
             </div>
 
             <div className="flex items-center gap-2">
-              <a
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-85"
-                download
-                href={media.src}
-              >
-                <DownloadSimple aria-hidden="true" className="size-3.5" />
-                <span>Download</span>
-              </a>
+              {isSafeSrc && (
+                <a
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background transition-opacity hover:opacity-85"
+                  download
+                  href={media.src}
+                >
+                  <DownloadSimple aria-hidden="true" className="size-3.5" />
+                  <span>Download</span>
+                </a>
+              )}
 
               <form method="dialog">
                 <button
@@ -87,9 +103,17 @@ export function MediaLightboxRoot({ media, onClose }: MediaLightboxRootProps) {
                   : "aspect-video max-w-[1080px]"
               )}
             >
-              {media.kind === "video" ? (
+              {!isSafeSrc ? (
+                <div
+                  aria-label="Media unavailable"
+                  className="flex h-full w-full items-center justify-center text-xs text-muted-foreground"
+                  role="img"
+                >
+                  Media unavailable
+                </div>
+              ) : media.kind === "video" ? (
                 <video
-                  autoPlay
+                  autoPlay={!prefersReducedMotion}
                   className="h-full w-full bg-black object-contain"
                   controls
                   height={720}

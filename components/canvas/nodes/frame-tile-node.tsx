@@ -9,6 +9,7 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { TileNode } from "@/components/canvas/tile/tile-node"
 import { getBurstSelectsAtom } from "@/lib/atoms"
 import type { FrameTileNodeData } from "@/lib/canvas/build-graph"
 
@@ -50,7 +51,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
       }
       type="button"
     >
-      <div className="relative aspect-video w-full shrink-0 overflow-hidden">
+      <TileNode.Media>
         <ProgressiveImage
           alt={frame.caption}
           height={480}
@@ -61,7 +62,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
         <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex h-5 items-center rounded-full bg-foreground/85 px-2 font-dot text-[10px] tracking-wider text-background tabular-nums">
           {timestampLabel}
         </span>
-      </div>
+      </TileNode.Media>
       {isDetailVisible && (
         <p className="line-clamp-2 px-2.5 py-1.5 text-[11px] leading-snug text-muted-foreground">
           {frame.caption}

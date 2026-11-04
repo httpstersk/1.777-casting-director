@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { memo, useState } from "react"
 
-import { cn } from "@/lib/utils"
+import { cn, isSafeMediaSrc } from "@/lib/utils"
 
 /** Props for {@link ProgressiveImage}. */
 export interface ProgressiveImageProps {
@@ -36,6 +36,20 @@ export const ProgressiveImage = memo(function ProgressiveImage({
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const isLoaded = loadedSrc === src
   const isDataUri = src.startsWith("data:")
+
+  // Defense in depth: never hand an unexpected URL to the DOM, even one that
+  // somehow bypassed the server-side SSRF allowlist upstream.
+  if (!isSafeMediaSrc(src)) {
+    return (
+      <div
+        aria-label={alt}
+        className="flex h-full w-full items-center justify-center bg-secondary/40 text-[10px] text-muted-foreground outline-1 -outline-offset-1 outline-foreground/8"
+        role="img"
+      >
+        Image unavailable
+      </div>
+    )
+  }
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-secondary/40 outline-1 -outline-offset-1 outline-foreground/8">

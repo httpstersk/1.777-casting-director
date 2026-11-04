@@ -8,6 +8,9 @@ import {
 } from "@phosphor-icons/react"
 import { memo, useEffect, useRef, useState } from "react"
 
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
+import { isSafeMediaSrc } from "@/lib/utils"
+
 /** Props for {@link CanvasVideo}. */
 export interface CanvasVideoProps {
   /** Optional poster image URL (the uploaded 16:9 Scene Visual Still). */
@@ -31,20 +34,22 @@ export const CanvasVideo = memo(function CanvasVideo({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(true)
+  const prefersReducedMotion = usePrefersReducedMotion()
 
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
 
-    const reducedMotionQuery = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    )
+    if (prefersReducedMotion) {
+      video.pause()
+      return
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0]
         if (!entry) return
-        if (entry.isIntersecting && !reducedMotionQuery.matches) {
+        if (entry.isIntersecting) {
           void video.play().catch(() => undefined)
         } else {
           video.pause()
@@ -55,18 +60,10 @@ export const CanvasVideo = memo(function CanvasVideo({
 
     observer.observe(video)
 
-    const handleMotionPrefChange = (event: MediaQueryListEvent) => {
-      if (event.matches) {
-        video.pause()
-      }
-    }
-    reducedMotionQuery.addEventListener("change", handleMotionPrefChange)
-
     return () => {
       observer.disconnect()
-      reducedMotionQuery.removeEventListener("change", handleMotionPrefChange)
     }
-  }, [src])
+  }, [prefersReducedMotion, src])
 
   function togglePlay() {
     const video = videoRef.current
@@ -83,6 +80,20 @@ export const CanvasVideo = memo(function CanvasVideo({
     if (!video) return
     video.muted = !video.muted
     setIsMuted(video.muted)
+  }
+
+  // Defense in depth: never hand an unexpected URL to the DOM, even one that
+  // somehow bypassed the server-side SSRF allowlist upstream.
+  if (!isSafeMediaSrc(src)) {
+    return (
+      <div
+        aria-label="Burst clip unavailable"
+        className="flex aspect-video w-full items-center justify-center bg-black text-xs text-muted-foreground outline-1 -outline-offset-1 outline-foreground/10"
+        role="img"
+      >
+        Video unavailable
+      </div>
+    )
   }
 
   return (
