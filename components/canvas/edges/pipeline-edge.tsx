@@ -1,20 +1,75 @@
 "use client"
 
 import { BaseEdge, type EdgeProps, getSmoothStepPath } from "@xyflow/react"
-import { useAtomValue } from "jotai"
 import { memo } from "react"
 
-import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import {
-  burstRunAtom,
-  type CanvasStepId,
-  castingRunAtom,
-  characterSheetsStateMapAtom,
-  sceneStillImageAtom,
-  selectedVariantNumbersAtom,
-  selfieImageAtom,
-} from "@/lib/atoms"
+  type PipelineCounts,
+  usePipelineCounts,
+} from "@/components/canvas/use-pipeline-counts"
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
+import type { CanvasStepId } from "@/lib/atoms"
 import type { PipelineEdgeData } from "@/lib/canvas/build-graph"
+
+/** Length in canvas pixels of one full fromHue → toHue → fromHue cycle. */
+const GRADIENT_PERIOD = 180
+
+const EDGE_HUE_BY_STEP: Record<CanvasStepId, string> = {
+  bursts: "var(--edge-bursts)",
+  casting: "var(--edge-casting)",
+  props: "var(--edge-props)",
+  reference: "var(--edge-reference)",
+  scene: "var(--edge-scene)",
+  selects: "var(--edge-selects)",
+  sheets: "var(--edge-sheets)",
+}
+
+/** Whether an edge should animate (its downstream step is actively running) and is reachable. */
+interface PipelineEdgeStatus {
+  isAnimated: boolean
+  isUnlocked: boolean
+}
+
+/** Resolves an edge's animation/lock state from the step it flows into. */
+function resolveEdgeStatus(
+  toStep: CanvasStepId,
+  counts: PipelineCounts
+): PipelineEdgeStatus {
+  switch (toStep) {
+    case "reference":
+      return { isAnimated: false, isUnlocked: false }
+    case "casting":
+      return {
+        isAnimated: counts.castingIsBusy,
+        isUnlocked: Boolean(counts.selfieImage || counts.castingRun),
+      }
+    case "sheets":
+      return {
+        isAnimated: counts.sheetsIsBusy,
+        isUnlocked: counts.selectedCount > 0,
+      }
+    case "scene":
+      return { isAnimated: false, isUnlocked: counts.selectedCount > 0 }
+    case "props":
+      return {
+        isAnimated: false,
+        isUnlocked: counts.selectedCount > 0 || Boolean(counts.sceneStillImage),
+      }
+    case "bursts":
+      return {
+        isAnimated: counts.burstsIsBusy,
+        isUnlocked: Boolean(
+          (counts.selectedCount > 0 && counts.sceneStillImage) ||
+          counts.burstRun
+        ),
+      }
+    case "selects":
+      return {
+        isAnimated: counts.selectsIsBusy,
+        isUnlocked: counts.readyBurstsCount > 0,
+      }
+  }
+}
 
 /**
  * Custom smoothstep edge connecting pipeline steps and selected variants to
@@ -38,12 +93,8 @@ export const PipelineEdge = memo(function PipelineEdge({
   const toStep = edgeData?.toStep ?? "casting"
 
   const prefersReducedMotion = usePrefersReducedMotion()
-  const selfieImage = useAtomValue(selfieImageAtom)
-  const castingRun = useAtomValue(castingRunAtom)
-  const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
-  const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
-  const sceneStillImage = useAtomValue(sceneStillImageAtom)
-  const burstRun = useAtomValue(burstRunAtom)
+  const counts = usePipelineCounts()
+  const { isAnimated, isUnlocked } = resolveEdgeStatus(toStep, counts)
 
   const [edgePath] = getSmoothStepPath({
     borderRadius: 24,
@@ -54,42 +105,6 @@ export const PipelineEdge = memo(function PipelineEdge({
     targetX,
     targetY,
   })
-
-  let isAnimated = false
-  let isUnlocked = false
-
-  if (toStep === "casting") {
-    isAnimated =
-      castingRun?.status === "directing" || castingRun?.status === "generating"
-    isUnlocked = Boolean(selfieImage || castingRun)
-  } else if (toStep === "sheets") {
-    const anySheetPending = selectedVariantNumbers.some(
-      (num) => sheetsMap[num]?.status === "pending"
-    )
-    isAnimated = anySheetPending
-    isUnlocked = selectedVariantNumbers.length > 0
-  } else if (toStep === "scene") {
-    isAnimated = false
-    isUnlocked = selectedVariantNumbers.length > 0
-  } else if (toStep === "props") {
-    isAnimated = false
-    isUnlocked = selectedVariantNumbers.length > 0 || Boolean(sceneStillImage)
-  } else if (toStep === "bursts") {
-    isAnimated =
-      burstRun?.status === "waiting" ||
-      burstRun?.status === "directing" ||
-      burstRun?.status === "generating"
-    isUnlocked = Boolean(
-      (selectedVariantNumbers.length > 0 && sceneStillImage) || burstRun
-    )
-  } else if (toStep === "selects") {
-    isAnimated = Object.values(burstRun?.selects ?? {}).some(
-      (set) => set?.status === "generating"
-    )
-    isUnlocked = Boolean(
-      burstRun?.bursts.some((b) => b.status === "ready" && b.videoUrl)
-    )
-  }
 
   if (!isUnlocked && !isAnimated) {
     return (
@@ -149,16 +164,3 @@ export const PipelineEdge = memo(function PipelineEdge({
     </>
   )
 })
-
-/** Length in canvas pixels of one full fromHue → toHue → fromHue cycle. */
-const GRADIENT_PERIOD = 180
-
-const EDGE_HUE_BY_STEP: Record<CanvasStepId, string> = {
-  bursts: "var(--edge-bursts)",
-  casting: "var(--edge-casting)",
-  props: "var(--edge-props)",
-  reference: "var(--edge-reference)",
-  scene: "var(--edge-scene)",
-  selects: "var(--edge-selects)",
-  sheets: "var(--edge-sheets)",
-}

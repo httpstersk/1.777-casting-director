@@ -6,29 +6,107 @@ import {
   Plus,
 } from "@phosphor-icons/react"
 import { useAtomValue } from "jotai"
-import { selectAtom } from "jotai/utils"
 import { Fragment, memo } from "react"
 
-import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
-  burstRunAtom,
-  type CanvasStepId,
-  canvasFocusRequestAtom,
-  castingRunAtom,
-  characterSheetsStateMapAtom,
-  directCastModeAtom,
-  propSheetsAtom,
-  sceneStillImageAtom,
-  selectedVariantNumbersAtom,
-  selfieImageAtom,
-} from "@/lib/atoms"
+  type PipelineCounts,
+  usePipelineCounts,
+} from "@/components/canvas/use-pipeline-counts"
+import { SidebarTrigger } from "@/components/ui/sidebar"
+import { type CanvasStepId, canvasFocusRequestAtom } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
 import { cn } from "@/lib/utils"
 
-const includedPropCountAtom = selectAtom(
-  propSheetsAtom,
-  (sheets) => sheets.filter((sheet) => sheet.isIncluded).length
-)
+/** Progress badge and busy/completed state for one top-bar step pill. */
+interface TopBarStepStatus {
+  /** Compact numeric badge (e.g. `"4/10"`), or `undefined` when nothing to show. */
+  badge?: string
+  isBusy: boolean
+  isCompleted: boolean
+}
+
+/** Resolves a top-bar step pill's badge and busy/completed state from the shared pipeline counts. */
+function resolveTopBarStepStatus(
+  stepId: CanvasStepId,
+  counts: PipelineCounts
+): TopBarStepStatus {
+  switch (stepId) {
+    case "reference":
+      return { isBusy: false, isCompleted: Boolean(counts.selfieImage) }
+    case "casting":
+      return {
+        badge:
+          counts.castingIsBusy && counts.readyVariantsCount > 0
+            ? `${counts.readyVariantsCount}/10`
+            : undefined,
+        isBusy: counts.castingIsBusy,
+        isCompleted:
+          !counts.isDirectCast &&
+          counts.readyVariantsCount > 0 &&
+          !counts.castingIsBusy,
+      }
+    case "sheets":
+      return {
+        badge:
+          counts.selectedCount > 0
+            ? counts.sheetsIsBusy
+              ? `${counts.readySheetsCount}/${counts.selectedCount}`
+              : `${counts.selectedCount}`
+            : undefined,
+        isBusy: counts.sheetsIsBusy,
+        isCompleted:
+          counts.selectedCount > 0 &&
+          counts.readySheetsCount === counts.selectedCount,
+      }
+    case "scene":
+      return {
+        isBusy: false,
+        isCompleted: Boolean(
+          counts.sceneStillImage && counts.selectedCount > 0
+        ),
+      }
+    case "props":
+      return {
+        badge:
+          counts.propCounts.included > 0
+            ? `${counts.propCounts.included}`
+            : undefined,
+        isBusy: false,
+        isCompleted: counts.propCounts.included > 0,
+      }
+    case "selects":
+      return {
+        badge:
+          counts.selectedFramesCount > 0
+            ? `${counts.selectedFramesCount}`
+            : undefined,
+        isBusy: counts.selectsIsBusy,
+        isCompleted: counts.selectedFramesCount > 0 && !counts.selectsIsBusy,
+      }
+    case "bursts":
+      return {
+        badge:
+          counts.burstsIsBusy && counts.readyBurstsCount > 0
+            ? `${counts.readyBurstsCount}/6`
+            : undefined,
+        isBusy: counts.burstsIsBusy,
+        isCompleted: counts.readyBurstsCount > 0 && !counts.burstsIsBusy,
+      }
+  }
+}
+
+/** Picks whichever step group the canvas should treat as "active" right now. */
+function resolveActiveStepId(
+  counts: PipelineCounts,
+  focusedStepId: CanvasStepId | undefined
+): CanvasStepId {
+  if (focusedStepId) return focusedStepId
+  if (counts.burstRun) return "bursts"
+  if (counts.sceneStillImage) return "scene"
+  if (counts.selectedCount > 0) return "sheets"
+  if (counts.castingRun) return "casting"
+  return "reference"
+}
 
 /** Props for {@link CanvasTopBar}. */
 export interface CanvasTopBarProps {
@@ -53,126 +131,16 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   onFocusStep,
   onReset,
 }: CanvasTopBarProps) {
-  const selfieImage = useAtomValue(selfieImageAtom)
-  const castingRun = useAtomValue(castingRunAtom)
-  const isDirectCast = useAtomValue(directCastModeAtom)
-  const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
-  const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
-  const sceneStillImage = useAtomValue(sceneStillImageAtom)
-  const includedPropCount = useAtomValue(includedPropCountAtom)
-  const burstRun = useAtomValue(burstRunAtom)
+  const counts = usePipelineCounts()
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
-
-  const selectedCount = selectedVariantNumbers.length
-  const readyVariantsCount =
-    castingRun?.variants.filter(
-      (v) => v.status === "ready" && Boolean(v.imageUrl)
-    ).length ?? 0
-  const readySheetsCount = selectedVariantNumbers.filter(
-    (num) =>
-      sheetsMap[num]?.status === "ready" &&
-      Boolean(sheetsMap[num]?.sheetImageUrl)
-  ).length
-  const pendingSheetsCount = selectedVariantNumbers.filter(
-    (num) => sheetsMap[num]?.status === "pending"
-  ).length
-  const readyBurstsCount =
-    burstRun?.bursts.filter((b) => b.status === "ready" && Boolean(b.videoUrl))
-      .length ?? 0
-
-  const activeStepId: CanvasStepId =
-    focusRequest?.stepId ??
-    (burstRun
-      ? "bursts"
-      : sceneStillImage
-        ? "scene"
-        : selectedCount > 0
-          ? "sheets"
-          : castingRun
-            ? "casting"
-            : "reference")
-
-  function getStepStatus(stepId: CanvasStepId): {
-    badge?: string
-    isBusy: boolean
-    isCompleted: boolean
-  } {
-    if (stepId === "reference") {
-      return {
-        isBusy: false,
-        isCompleted: Boolean(selfieImage),
-      }
-    }
-    if (stepId === "casting") {
-      const isBusy =
-        castingRun?.status === "directing" ||
-        castingRun?.status === "generating"
-      return {
-        badge:
-          isBusy && readyVariantsCount > 0
-            ? `${readyVariantsCount}/10`
-            : undefined,
-        isBusy,
-        isCompleted: !isDirectCast && readyVariantsCount > 0 && !isBusy,
-      }
-    }
-    if (stepId === "sheets") {
-      const isBusy = pendingSheetsCount > 0
-      return {
-        badge:
-          selectedCount > 0
-            ? isBusy
-              ? `${readySheetsCount}/${selectedCount}`
-              : `${selectedCount}`
-            : undefined,
-        isBusy,
-        isCompleted: selectedCount > 0 && readySheetsCount === selectedCount,
-      }
-    }
-    if (stepId === "scene") {
-      return {
-        isBusy: false,
-        isCompleted: Boolean(sceneStillImage && selectedCount > 0),
-      }
-    }
-    if (stepId === "props") {
-      return {
-        badge: includedPropCount > 0 ? `${includedPropCount}` : undefined,
-        isBusy: false,
-        isCompleted: includedPropCount > 0,
-      }
-    }
-    if (stepId === "selects") {
-      const selectSets = Object.values(burstRun?.selects ?? {})
-      const selectedFramesCount = selectSets.reduce(
-        (total, set) => total + (set?.frames.length ?? 0),
-        0
-      )
-      const isBusy = selectSets.some((set) => set?.status === "generating")
-      return {
-        badge: selectedFramesCount > 0 ? `${selectedFramesCount}` : undefined,
-        isBusy,
-        isCompleted: selectedFramesCount > 0 && !isBusy,
-      }
-    }
-    const isBusy =
-      burstRun?.status === "waiting" ||
-      burstRun?.status === "directing" ||
-      burstRun?.status === "generating"
-    return {
-      badge:
-        isBusy && readyBurstsCount > 0 ? `${readyBurstsCount}/6` : undefined,
-      isBusy,
-      isCompleted: readyBurstsCount > 0 && !isBusy,
-    }
-  }
+  const activeStepId = resolveActiveStepId(counts, focusRequest?.stepId)
 
   return (
     <header className="pointer-events-none absolute top-4 right-4 left-4 z-20 flex flex-wrap items-center justify-between gap-2">
       {/* Left Cluster: Sidebar Trigger + Thread Title */}
       <div className="studio-flat-bar pointer-events-auto flex items-center gap-0.5 rounded-full p-0.5">
         <SidebarTrigger className="size-7 rounded-full bg-secondary/50 text-foreground transition-colors hover:bg-secondary/80" />
-        <span className="h-7 max-w-[180px] truncate rounded-full leading-7 bg-secondary/50 px-2.5 text-xs font-semibold tracking-tight text-foreground sm:max-w-[240px]">
+        <span className="h-7 max-w-[180px] truncate rounded-full bg-secondary/50 px-2.5 text-xs leading-7 font-semibold tracking-tight text-foreground sm:max-w-[240px]">
           {activeThreadTitle}
         </span>
       </div>
@@ -183,7 +151,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         className="studio-flat-bar pointer-events-auto flex items-center gap-0.5 rounded-full p-0.5"
       >
         {STEP_GROUP_SPECS.map((spec, index) => {
-          const { badge } = getStepStatus(spec.stepId)
+          const { badge } = resolveTopBarStepStatus(spec.stepId, counts)
           const isActive = activeStepId === spec.stepId
 
           return (
@@ -195,6 +163,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
                 />
               )}
               <button
+                aria-current={isActive ? "step" : undefined}
                 className={cn(
                   "flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold tracking-tight transition-[background-color,color,transform] duration-150 active:scale-[0.97]",
                   isActive

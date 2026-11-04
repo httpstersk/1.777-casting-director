@@ -2,32 +2,114 @@
 
 import { ArrowUpRight, Pause, Play } from "@phosphor-icons/react"
 import { Handle, type NodeProps, Position } from "@xyflow/react"
-import { useAtomValue } from "jotai"
-import { selectAtom } from "jotai/utils"
 import { memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import {
-  burstRunAtom,
-  castingRunAtom,
-  characterSheetsStateMapAtom,
-  directCastModeAtom,
-  propSheetsAtom,
-  sceneStillImageAtom,
-  selectedVariantNumbersAtom,
-  selfieImageAtom,
-} from "@/lib/atoms"
+  type PipelineCounts,
+  usePipelineCounts,
+} from "@/components/canvas/use-pipeline-counts"
+import type { CanvasStepId } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import { cn } from "@/lib/utils"
 
-const propCountsAtom = selectAtom(
-  propSheetsAtom,
-  (sheets) => ({
-    included: sheets.filter((sheet) => sheet.isIncluded).length,
-    total: sheets.length,
-  }),
-  (a, b) => a.included === b.included && a.total === b.total
-)
+/** Lock state and status pill text for one pipeline step-group header. */
+interface StepGroupStatus {
+  isBusy: boolean
+  /** True when this step is visually de-emphasized (e.g. "Skip casting" mode). */
+  isDimmed: boolean
+  isUnlocked: boolean
+  statusPill: string | null
+}
+
+/** Resolves a step-group header's lock state and status pill from the shared pipeline counts. */
+function resolveStepGroupStatus(
+  stepId: CanvasStepId,
+  counts: PipelineCounts
+): StepGroupStatus {
+  switch (stepId) {
+    case "reference":
+      return {
+        isBusy: false,
+        isDimmed: false,
+        isUnlocked: true,
+        statusPill: null,
+      }
+    case "casting":
+      return {
+        isBusy: counts.castingIsBusy,
+        isDimmed: counts.isDirectCast,
+        isUnlocked: Boolean(counts.selfieImage || counts.castingRun),
+        statusPill: counts.isDirectCast
+          ? "SKIPPED"
+          : counts.castingRun?.status === "directing"
+            ? "DIRECTING"
+            : counts.castingRun?.status === "generating"
+              ? `${counts.readyVariantsCount}/10`
+              : counts.selectedCount > 0
+                ? `${counts.selectedCount} SELECTED`
+                : null,
+      }
+    case "sheets":
+      return {
+        isBusy: counts.sheetsIsBusy,
+        isDimmed: false,
+        isUnlocked: counts.selectedCount > 0,
+        statusPill: counts.sheetsIsBusy
+          ? `${counts.readySheetsCount}/${counts.selectedCount}`
+          : counts.selectedCount > 0
+            ? `${counts.readySheetsCount} READY`
+            : null,
+      }
+    case "scene":
+      return {
+        isBusy: false,
+        isDimmed: false,
+        isUnlocked: counts.selectedCount > 0 || Boolean(counts.sceneStillImage),
+        statusPill: null,
+      }
+    case "props":
+      return {
+        isBusy: false,
+        isDimmed: false,
+        isUnlocked:
+          counts.selectedCount > 0 ||
+          Boolean(counts.sceneStillImage) ||
+          counts.propCounts.total > 0,
+        statusPill:
+          counts.propCounts.total > 0
+            ? `${counts.propCounts.included}/${counts.propCounts.total} INCLUDED`
+            : null,
+      }
+    case "bursts":
+      return {
+        isBusy: counts.burstsIsBusy,
+        isDimmed: false,
+        isUnlocked: Boolean(
+          (counts.selectedCount > 0 && counts.sceneStillImage) ||
+          counts.burstRun
+        ),
+        statusPill:
+          counts.burstRun?.status === "waiting" ||
+          counts.burstRun?.status === "directing"
+            ? "STAGING"
+            : counts.burstRun?.status === "generating"
+              ? `${counts.readyBurstsCount}/6`
+              : null,
+      }
+    case "selects":
+      return {
+        isBusy: counts.selectsIsBusy,
+        isDimmed: false,
+        isUnlocked: counts.readyBurstsCount > 0 || counts.selectSets.length > 0,
+        statusPill: counts.selectsIsBusy
+          ? `ANALYSING ${counts.analysingSelectsCount}`
+          : counts.selectedFramesCount > 0
+            ? `${counts.selectedFramesCount} SELECTS`
+            : null,
+      }
+  }
+}
 
 /**
  * Container node framing one of the 7 pipeline steps on the React Flow canvas.
@@ -35,104 +117,22 @@ const propCountsAtom = selectAtom(
  * status tags and flat matte surfaces (zero shadows, zero gradients).
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
-  const groupData = data as StepGroupNodeData
-  const { stepId, title } = groupData
+  const { stepId, title } = data as StepGroupNodeData
   const { confirmCastAndProceedToScene, pauseAllBursts, playAllBursts } =
     useCanvasActions()
 
-  const selfieImage = useAtomValue(selfieImageAtom)
-  const castingRun = useAtomValue(castingRunAtom)
-  const isDirectCast = useAtomValue(directCastModeAtom)
-  const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
-  const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
-  const sceneStillImage = useAtomValue(sceneStillImageAtom)
-  const propCounts = useAtomValue(propCountsAtom)
-  const burstRun = useAtomValue(burstRunAtom)
-
-  const readyVariantsCount =
-    castingRun?.variants.filter(
-      (v) => v.status === "ready" && Boolean(v.imageUrl)
-    ).length ?? 0
-
-  const selectedCount = selectedVariantNumbers.length
-  const readySheetsCount = selectedVariantNumbers.filter(
-    (num) =>
-      sheetsMap[num]?.status === "ready" &&
-      Boolean(sheetsMap[num]?.sheetImageUrl)
-  ).length
-  const pendingSheetsCount = selectedVariantNumbers.filter(
-    (num) => sheetsMap[num]?.status === "pending"
-  ).length
-
-  const readyBurstsCount =
-    burstRun?.bursts.filter((b) => b.status === "ready" && Boolean(b.videoUrl))
-      .length ?? 0
-  const selectSets = Object.values(burstRun?.selects ?? {})
-  const analysingSelectsCount = selectSets.filter(
-    (set) => set?.status === "generating"
-  ).length
-  const selectedFramesCount = selectSets.reduce(
-    (total, set) => total + (set?.frames.length ?? 0),
-    0
+  const counts = usePipelineCounts()
+  const { isBusy, isDimmed, isUnlocked, statusPill } = resolveStepGroupStatus(
+    stepId,
+    counts
   )
 
-  let isUnlocked = false
-  let isBusy = false
-  let statusPill: string | null = null
-  let isDimmed = false
-
-  if (stepId === "reference") {
-    isUnlocked = true
-  } else if (stepId === "casting") {
-    isUnlocked = Boolean(selfieImage || castingRun)
-    isBusy =
-      castingRun?.status === "directing" || castingRun?.status === "generating"
-    if (isDirectCast) {
-      statusPill = "SKIPPED"
-      isDimmed = true
-    } else if (castingRun?.status === "directing") {
-      statusPill = "DIRECTING"
-    } else if (castingRun?.status === "generating") {
-      statusPill = `${readyVariantsCount}/10`
-    } else if (selectedCount > 0) {
-      statusPill = `${selectedCount} SELECTED`
-    }
-  } else if (stepId === "sheets") {
-    isUnlocked = selectedCount > 0
-    isBusy = pendingSheetsCount > 0
-    if (isBusy) {
-      statusPill = `${readySheetsCount}/${selectedCount}`
-    } else if (selectedCount > 0) {
-      statusPill = `${readySheetsCount} READY`
-    }
-  } else if (stepId === "scene") {
-    isUnlocked = selectedCount > 0 || Boolean(sceneStillImage)
-  } else if (stepId === "props") {
-    isUnlocked =
-      selectedCount > 0 || Boolean(sceneStillImage) || propCounts.total > 0
-    if (propCounts.total > 0) {
-      statusPill = `${propCounts.included}/${propCounts.total} INCLUDED`
-    }
-  } else if (stepId === "bursts") {
-    isUnlocked = Boolean((selectedCount > 0 && sceneStillImage) || burstRun)
-    isBusy =
-      burstRun?.status === "waiting" ||
-      burstRun?.status === "directing" ||
-      burstRun?.status === "generating"
-    if (burstRun?.status === "waiting" || burstRun?.status === "directing") {
-      statusPill = "STAGING"
-    } else if (burstRun?.status === "generating") {
-      statusPill = `${readyBurstsCount}/6`
-    }
-  } else if (stepId === "selects") {
-    isUnlocked = readyBurstsCount > 0 || selectSets.length > 0
-    isBusy = analysingSelectsCount > 0
-    if (isBusy) {
-      statusPill = `ANALYSING ${analysingSelectsCount}`
-    } else if (selectedFramesCount > 0) {
-      statusPill = `${selectedFramesCount} SELECTS`
-    }
-  }
+  const canStageSceneFromCasting =
+    stepId === "casting" && counts.selectedCount > 0 && !counts.isDirectCast
+  const canStageSceneFromSheets =
+    stepId === "sheets" &&
+    counts.selectedCount > 0 &&
+    counts.readySheetsCount === counts.selectedCount
 
   return (
     <div
@@ -182,7 +182,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
 
         {/* Contextual Group Header Actions */}
         <div className="nodrag nopan flex shrink-0 items-center gap-2">
-          {stepId === "casting" && selectedCount > 0 && !isDirectCast && (
+          {(canStageSceneFromCasting || canStageSceneFromSheets) && (
             <button
               className="inline-flex h-9 items-center gap-2 rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
               onClick={confirmCastAndProceedToScene}
@@ -199,26 +199,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
             </button>
           )}
 
-          {stepId === "sheets" &&
-            selectedCount > 0 &&
-            readySheetsCount === selectedCount && (
-              <button
-                className="inline-flex h-9 items-center gap-2 rounded-full bg-foreground pr-1.5 pl-4 text-xs font-semibold text-background transition-[opacity,transform] duration-150 hover:opacity-85 active:scale-[0.97]"
-                onClick={confirmCastAndProceedToScene}
-                type="button"
-              >
-                <span>Stage scene</span>
-                <span className="inline-flex size-6 items-center justify-center rounded-full bg-background text-foreground">
-                  <ArrowUpRight
-                    aria-hidden="true"
-                    className="size-3.5"
-                    weight="bold"
-                  />
-                </span>
-              </button>
-            )}
-
-          {stepId === "bursts" && readyBurstsCount > 0 && (
+          {stepId === "bursts" && counts.readyBurstsCount > 0 && (
             <div className="grid grid-cols-2 divide-x divide-border overflow-hidden rounded-xl bg-secondary">
               <button
                 aria-label="Play all bursts"
