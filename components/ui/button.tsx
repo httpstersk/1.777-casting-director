@@ -23,7 +23,7 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
         ghost:
           "text-muted-foreground hover:bg-secondary hover:text-foreground aria-expanded:bg-secondary aria-expanded:text-foreground",
-        signal: "bg-signal text-signal-foreground",
+        signal: "bg-signal text-signal-foreground hover:bg-signal-hover",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20",
       },
@@ -73,7 +73,7 @@ function ButtonBubble({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       className={cn(
-        "inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-foreground text-primary",
+        "inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-signal text-signal-foreground",
         className
       )}
       data-slot="button-bubble"

@@ -57,7 +57,7 @@ function ElapsedTimer({ startedAt }: { startedAt?: number }) {
 
 /**
  * Flat tonal stand-in for a tile's media frame, with a code label and the
- * shared signal-yellow live dot while work is running.
+ * shared signal-red live dot while work is running.
  * It fills only the frame the finished image or video will occupy; the caption
  * belongs to the tile footer so the tile keeps its shape when media arrives.
  */

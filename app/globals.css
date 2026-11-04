@@ -8,8 +8,8 @@
 /*
  * Design system rules
  * - Surfaces are separated by tone and space, never by borders, dividers or shadows.
- * - One accent (--signal, yellow) marks what is active or running. Nothing else uses it.
- * - Red (--destructive) is reserved for errors and deletion.
+ * - Red is the only accent. --signal marks what is active, unlocked or running
+ *   (including the 01-08 step numbers); --destructive, the same red, marks errors and deletion.
  * - One type size: 12px Geist (text-xs) for every title, label, control and caption.
  *   Hierarchy is weight (500 for titles and controls, 400 for the rest) and tone
  *   (foreground, then muted-foreground). Nothing is uppercase, letter-spaced or
@@ -24,6 +24,8 @@
 
 
   --color-signal: var(--signal);
+  --color-signal-hover: var(--signal-hover);
+  --color-signal-soft: var(--signal-soft);
   --color-signal-foreground: var(--signal-foreground);
   --color-scrim: var(--scrim);
   --color-media: var(--media);
@@ -81,9 +83,16 @@
   --accent: light-dark(oklch(0.9 0 0), oklch(0.27 0 0));
   --accent-foreground: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
 
-  --signal: light-dark(oklch(0.8 0.17 88), oklch(0.89 0.175 97));
-  --signal-foreground: oklch(0.15 0 0);
-  --destructive: light-dark(oklch(0.55 0.23 27), oklch(0.66 0.21 27));
+  /*
+   * Dark value is the red sampled from the reference art. The light value is
+   * the same hue deepened so white text and red step numbers on white cards
+   * still clear 4.5:1.
+   */
+  --signal: light-dark(#d10a0a, #fa0d0d);
+  --signal-hover: color-mix(in oklab, var(--signal) 88%, white);
+  --signal-soft: color-mix(in oklab, var(--signal) 14%, transparent);
+  --signal-foreground: oklch(1 0 0);
+  --destructive: var(--signal);
 
   --ring: light-dark(oklch(0.11 0 0), oklch(0.97 0 0));
   --scrim: light-dark(oklch(0.15 0 0 / 55%), oklch(0 0 0 / 70%));
@@ -135,6 +144,9 @@
   html {
     @apply font-sans;
   }
+  ::selection {
+    background: color-mix(in oklab, var(--signal) 30%, transparent);
+  }
   /* The studio is a full-viewport canvas; stop trackpad pans from triggering browser back/forward swipes. */
   html,
   body {
@@ -157,7 +169,7 @@
 
 /* Selected-state halo. Same language as focus-ring, but always on. */
 @utility halo-selected {
-  outline: 2px solid var(--foreground);
+  outline: 2px solid var(--signal);
   outline-offset: 3px;
 }
 

@@ -9,7 +9,7 @@ interface LiveDotProps {
 }
 
 /**
- * The studio's one "something is running" indicator: a pulsing signal-yellow
+ * The studio's one "something is running" indicator: a pulsing signal-red
  * dot. Every busy state (step headers, tiles, inputs, placeholders) uses this,
  * so live work always looks the same.
  */

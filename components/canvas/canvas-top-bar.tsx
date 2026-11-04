@@ -7,7 +7,9 @@ import {
   type PipelineCounts,
   usePipelineCounts,
 } from "@/components/canvas/use-pipeline-counts"
+import { resolveStepGroupStatus } from "@/components/canvas/nodes/step-group-node"
 import { Button } from "@/components/ui/button"
+import { LiveDot } from "@/components/ui/live-dot"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { type CanvasStepId, canvasFocusRequestAtom } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
@@ -135,7 +137,9 @@ export interface CanvasTopBarProps {
 /**
  * Floating single-row studio HUD bar over the React Flow canvas.
  * Provides sidebar toggle, active thread title, 8 step navigation pills,
- * and quick thread actions. The active step is the only signal-yellow element.
+ * and quick thread actions. Each pill prefixes the step name with its number
+ * and an em dash. The active step is a solid signal-red pill; unlocked steps
+ * tint their number red and locked ones leave it muted.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
   activeThreadTitle,
@@ -163,7 +167,11 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-card p-1"
       >
         {STEP_GROUP_SPECS.map((spec) => {
-          const { badge } = resolveTopBarStepStatus(spec.stepId, counts)
+          const { badge, isBusy } = resolveTopBarStepStatus(spec.stepId, counts)
+          const { isDimmed, isUnlocked } = resolveStepGroupStatus(
+            spec.stepId,
+            counts
+          )
           const isActive = activeStepId === spec.stepId
 
           return (
@@ -176,16 +184,36 @@ export const CanvasTopBar = memo(function CanvasTopBar({
               title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
               variant={isActive ? "signal" : "ghost"}
             >
-              <span>{spec.title}</span>
+              <span>
+                <span
+                  className={cn(
+                    !isActive &&
+                      (isUnlocked && !isDimmed
+                        ? "text-signal"
+                        : "text-muted-foreground")
+                  )}
+                >
+                  {spec.code}—
+                </span>
+                {spec.title}
+              </span>
               {badge && (
                 <span
                   className={cn(
                     "text-xs tabular-nums",
-                    isActive ? "text-signal-foreground/60" : "text-muted-foreground"
+                    isActive
+                      ? "text-signal-foreground/90"
+                      : "text-muted-foreground"
                   )}
                 >
                   {badge}
                 </span>
+              )}
+              {isBusy && (
+                <LiveDot
+                  className={isActive ? "bg-signal-foreground" : undefined}
+                  size="sm"
+                />
               )}
             </Button>
           )
@@ -196,6 +224,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       <div className="pointer-events-auto flex items-center gap-1.5">
         <Button
           aria-label="Reset current thread"
+          className="hover:text-destructive"
           onClick={onReset}
           size="icon-lg"
           title="Reset current thread"
@@ -206,6 +235,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
 
         <Button
           aria-label="New thread"
+          className="hover:bg-signal hover:text-signal-foreground"
           onClick={onCreateThread}
           size="icon-lg"
           title="New thread"

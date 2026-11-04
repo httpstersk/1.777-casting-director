@@ -21,7 +21,7 @@ import {
 import { cn } from "@/lib/utils"
 
 /** Lock state and status pill text for one pipeline step-group header. */
-interface StepGroupStatus {
+export interface StepGroupStatus {
   isBusy: boolean
   /** True when this step is visually de-emphasized (e.g. "Skip casting" mode). */
   isDimmed: boolean
@@ -30,7 +30,7 @@ interface StepGroupStatus {
 }
 
 /** Resolves a step-group header's lock state and status pill from the shared pipeline counts. */
-function resolveStepGroupStatus(
+export function resolveStepGroupStatus(
   stepId: CanvasStepId,
   counts: PipelineCounts
 ): StepGroupStatus {
@@ -135,11 +135,13 @@ function resolveStepGroupStatus(
 
 /**
  * Container node framing one of the 8 pipeline steps on the React Flow canvas.
- * A medium-weight title with a muted status beside it sits on a tonal surface
- * (never a border). Locked steps dim their title instead of fading the group.
+ * A medium-weight title, prefixed by its step number and an em dash, with a
+ * muted status beside it, sits on a tonal surface (never a border). The number
+ * turns signal red once the step is unlocked. Locked steps dim their title
+ * instead of fading the group.
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
-  const { stepId, title } = data as StepGroupNodeData
+  const { code, stepId, title } = data as StepGroupNodeData
   const { confirmCastAndProceedToScene, pauseAllBursts, playAllBursts } =
     useCanvasActions()
 
@@ -190,6 +192,9 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
               isActiveSurface ? "text-foreground" : "text-muted-foreground"
             )}
           >
+            <span className={cn(isActiveSurface && "text-signal")}>
+              {code}—
+            </span>
             {title}
           </h2>
 
