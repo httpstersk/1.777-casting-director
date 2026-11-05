@@ -6,9 +6,13 @@ import {
   BURST_PROMPT_MAX_LENGTH,
   BURST_PROMPT_MIN_LENGTH,
   BURST_VIDEO_COUNT,
+  CAMERA_LOOK_LINE_MAX_LENGTH,
   DEFAULT_MEDIA_CATEGORY,
   DELETE_MEDIA_MAX_URLS,
   DIRECTOR_BRIEF_MAX_LENGTH,
+  DIRECTOR_CHAT_HISTORY_LIMIT,
+  DIRECTOR_CHAT_MAX_TAKES,
+  DIRECTOR_CHAT_MESSAGE_MAX_LENGTH,
   DIRECTOR_DRAFT_COMPLETE_MODEL_IDS,
   DIRECTOR_DURATION_OPTIONS,
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
@@ -195,6 +199,21 @@ export const deleteMediaRequestSchema = z.object({
     .describe("Public /generated/... media paths to remove from disk."),
 })
 
+/** Schema for the Camera Report slice the Epic Director receives with a run. */
+export const directorCameraReportSchema = z.object({
+  lookLine: z
+    .string()
+    .trim()
+    .min(1)
+    .max(CAMERA_LOOK_LINE_MAX_LENGTH)
+    .describe(
+      "Paste-ready 'Shot on ...' sentence describing the camera, lens, stock, exposure, light, and print of the scene still."
+    ),
+  zoomLens: z
+    .boolean()
+    .describe("True when the still was captured on a zoom lens."),
+})
+
 /** Schema for a Step 07 still passed to the Epic Director as a reference. */
 export const directorFrameRefSchema = z.object({
   burstId: z.enum(BURST_IDS),
@@ -253,9 +272,120 @@ export const directorVideosRequestSchema = z.object({
     .max(DIRECTOR_BRIEF_MAX_LENGTH)
     .optional()
     .describe("Optional concept brief for the Epic Director."),
+  cameraReport: directorCameraReportSchema
+    .optional()
+    .describe("Optional Camera Report read from the scene still."),
   characterSheets: characterSheetsFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
+  threadId: threadIdFieldSchema,
+})
+
+/** Slot of an Epic Director draft: `1` is the continuous shot, `2` is the multi-shot cut. */
+const directorVariationNumberSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(DIRECTOR_VIDEO_COUNT)
+  .describe("1-based video slot (1 = continuous shot, 2 = multi-shot cut).")
+
+/** Schema for one revised draft the director proposes in chat. */
+export const directorRevisionVideoSchema = directorVideoItemSchema.extend({
+  changeNote: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .describe(
+      "One short sentence naming what changed from the draft this revises."
+    ),
+  variationNumber: directorVariationNumberSchema,
+})
+
+/** Schema for the `proposeRevision` tool input called by the Epic Director in chat. */
+export const proposeRevisionInputSchema = z.object({
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(400)
+    .describe(
+      "One or two plain sentences telling the user what the revision does."
+    ),
+  videos: z
+    .array(directorRevisionVideoSchema)
+    .min(1)
+    .max(DIRECTOR_VIDEO_COUNT)
+    .describe(
+      "The revised drafts: only the slots that need to change, each slot at most once."
+    ),
+})
+
+/** Inferred TypeScript type for `proposeRevisionInputSchema`. */
+export type ProposeRevisionInput = z.infer<typeof proposeRevisionInputSchema>
+
+/** Schema for one take (a pair, or a single, of drafts) sent to the director chat as context. */
+const directorChatTakeSchema = z.object({
+  takeNumber: z.number().int().min(1),
+  videos: z
+    .array(
+      z.object({
+        error: z.string().max(500).optional(),
+        prompt: z.string().max(DIRECTOR_PROMPT_MAX_LENGTH),
+        stageArchitecture: z
+          .string()
+          .max(DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH),
+        status: z.enum(["error", "generating", "ready"]),
+        styleLabel: z.string().max(120),
+        variationNumber: directorVariationNumberSchema,
+      })
+    )
+    .min(1)
+    .max(DIRECTOR_VIDEO_COUNT),
+})
+
+/** Schema for one chat message sent to `POST /api/director-chat`. */
+const directorChatMessageSchema = z.object({
+  attachments: z
+    .array(
+      z.object({
+        takeNumber: z.number().int().min(1),
+        variationNumber: directorVariationNumberSchema,
+      })
+    )
+    .max(DIRECTOR_CHAT_MAX_TAKES * DIRECTOR_VIDEO_COUNT)
+    .optional(),
+  proposal: z
+    .object({
+      state: z.enum(["dismissed", "pending", "rendered", "rendering"]),
+      summary: z.string().max(400),
+      videos: z
+        .array(
+          z.object({
+            changeNote: z.string().max(240),
+            variationNumber: directorVariationNumberSchema,
+          })
+        )
+        .max(DIRECTOR_VIDEO_COUNT),
+    })
+    .optional(),
+  role: z.enum(["assistant", "user"]),
+  text: z.string().max(DIRECTOR_CHAT_MESSAGE_MAX_LENGTH),
+})
+
+/** Schema for `POST /api/director-chat` request body. */
+export const directorChatRequestSchema = z.object({
+  brief: z.string().max(DIRECTOR_BRIEF_MAX_LENGTH).optional(),
+  cameraReport: directorCameraReportSchema.optional(),
+  characterSheets: characterSheetsFieldSchema,
+  durationSeconds: directorDurationFieldSchema,
+  frames: directorFramesFieldSchema,
+  messages: z
+    .array(directorChatMessageSchema)
+    .min(1)
+    .max(DIRECTOR_CHAT_HISTORY_LIMIT * 2)
+    .describe("Conversation so far, ending with the user's newest message."),
+  takes: z.array(directorChatTakeSchema).min(1).max(DIRECTOR_CHAT_MAX_TAKES),
   threadId: threadIdFieldSchema,
 })
 
@@ -460,6 +590,13 @@ export const renameThreadMediaRequestSchema = z.object({
     .describe("New thread identifier (e.g. YYYY-MM-DD-HHmmss)."),
 })
 
+/** Schema for `POST /api/scene-camera-report` request body. */
+export const sceneCameraReportRequestSchema = z.object({
+  sceneStillDataUri: mediaRefFieldSchema.describe(
+    "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
+  ),
+})
+
 /** Schema for the `selectBurstFrames` tool input called by the Frame Selects Editor agent. */
 export const selectBurstFramesInputSchema = z.object({
   selects: z
@@ -489,6 +626,67 @@ export const selectBurstFramesInputSchema = z.object({
 /** Inferred TypeScript type for `selectBurstFramesInputSchema`. */
 export type SelectBurstFramesInput = z.infer<
   typeof selectBurstFramesInputSchema
+>
+
+/** Short factual phrase field of a Camera Report. */
+const cameraReportFieldSchema = z.string().trim().min(1).max(240)
+
+/** Schema for the `submitCameraReport` tool input called by the Scene Camera Analyst agent. */
+export const submitCameraReportInputSchema = z.object({
+  aperture: cameraReportFieldSchema.describe(
+    "Estimated aperture from depth of field, e.g. 'f/2.0'."
+  ),
+  cameraBody: cameraReportFieldSchema.describe(
+    "Camera body, or the class of camera when the evidence cannot name one."
+  ),
+  captureFormat: cameraReportFieldSchema.describe(
+    "Film or digital, and the gate or sensor size."
+  ),
+  confidence: z
+    .enum(["high", "medium", "low"])
+    .describe("How well the image supports the report as a whole."),
+  filmStockOrSensor: cameraReportFieldSchema.describe(
+    "Film stock, or the sensor family for digital capture."
+  ),
+  focalLength: cameraReportFieldSchema.describe(
+    "Estimated focal length in millimetres, or a range for a zoom lens."
+  ),
+  grainAndPrint: cameraReportFieldSchema.describe(
+    "Grain, halation, and the print or grade."
+  ),
+  iso: cameraReportFieldSchema.describe(
+    "Rated ISO, with any push or pull."
+  ),
+  lenses: cameraReportFieldSchema.describe(
+    "Lens family and its optical character."
+  ),
+  lensType: z
+    .enum(["prime", "zoom"])
+    .describe(
+      "'zoom' only when the picture shows a zoom lens signature, otherwise 'prime'."
+    ),
+  lightingConditions: cameraReportFieldSchema.describe(
+    "Studio or location, light source, direction, hardness, and colour temperature."
+  ),
+  lookLine: z
+    .string()
+    .trim()
+    .min(40)
+    .max(CAMERA_LOOK_LINE_MAX_LENGTH)
+    .describe(
+      "Paste-ready sentence opening with 'Shot on' that names the camera, lens, stock or sensor with ISO, focal length, aperture, shutter, light, and print."
+    ),
+  shutter: cameraReportFieldSchema.describe(
+    "Estimated shutter speed, with the shutter angle when useful."
+  ),
+  tonalCharacter: cameraReportFieldSchema.describe(
+    "Contrast, shadows, highlights, and colour."
+  ),
+})
+
+/** Inferred TypeScript type for `submitCameraReportInputSchema`. */
+export type SubmitCameraReportInput = z.infer<
+  typeof submitCameraReportInputSchema
 >
 
 /** Schema for completing one Epic Director draft at 1080p (`POST /api/director-videos/upscale`). */

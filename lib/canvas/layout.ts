@@ -123,10 +123,25 @@ export const DIRECTOR_INPUT_WIDTH = MODULE_WIDTH
 export const DIRECTOR_TILE_WIDTH = MODULE_WIDTH
 /**
  * Each draft node is a tall module: a one-module 16:9 draft tile stacked over a
- * one-module stage-notes card. The input panel matches so the group has no dead space.
+ * one-module stage-notes card.
  */
 export const DIRECTOR_TILE_HEIGHT = TALL_MODULE_HEIGHT
-export const DIRECTOR_INPUT_HEIGHT = DIRECTOR_TILE_HEIGHT
+/**
+ * Height of the Camera field in the input panel: a 24px header, a 72px look-line
+ * textarea, and a 24px zoom-lens row, with the 8px gaps between them.
+ */
+const DIRECTOR_CAMERA_FIELD_HEIGHT = 24 + 72 + 24 + 2 * 8
+/**
+ * The input panel is taller than the draft tiles by exactly the Camera field and
+ * the node's own gap, so the Story field keeps the room it had without the field.
+ */
+export const DIRECTOR_INPUT_HEIGHT =
+  DIRECTOR_TILE_HEIGHT + DIRECTOR_CAMERA_FIELD_HEIGHT + 10
+
+/** Top of the Epic Director row `rowIndex` (`0` is the original run, `1..` are chat takes), inside its group. */
+function getDirectorRowTop(rowIndex: number): number {
+  return GROUP_HEADER_OFFSET_Y + rowIndex * (DIRECTOR_TILE_HEIGHT + TILE_GAP)
+}
 
 /** Total length of `count` items of `size` separated by {@link TILE_GAP}. */
 function span(count: number, size: number): number {
@@ -173,16 +188,31 @@ export function computePropsGroupHeight(propCount: number): number {
 }
 
 /**
+ * Computes the height of the `08 · Director` group: the original drafts and
+ * the input panel, then one more row of draft tiles for each chat take.
+ */
+export function computeDirectorGroupHeight(takeCount: number): number {
+  return groupHeight(
+    Math.max(
+      DIRECTOR_INPUT_HEIGHT,
+      span(1 + Math.max(0, takeCount), DIRECTOR_TILE_HEIGHT)
+    )
+  )
+}
+
+/**
  * Computes the height of one step group: its own content plus header and
  * padding. Groups are not equalised, so each ends where its content does.
- * Only Reference (`extraCount`), Sheets (`selectedCount`, the whole cast) and
- * Props (`propCount`) change size at runtime.
+ * Only Reference (`extraCount`), Sheets (`selectedCount`, the whole cast),
+ * Props (`propCount`) and Director (`takeCount`, the chat takes) change size
+ * at runtime.
  */
 export function computeStepGroupHeight(
   stepId: CanvasStepId,
   selectedCount = 0,
   propCount = 0,
-  extraCount = 0
+  extraCount = 0,
+  takeCount = 0
 ): number {
   switch (stepId) {
     case "reference":
@@ -200,7 +230,7 @@ export function computeStepGroupHeight(
     case "selects":
       return groupHeight(span(BURST_VIDEO_COUNT, SELECT_ROW_HEIGHT))
     case "director":
-      return groupHeight(Math.max(DIRECTOR_INPUT_HEIGHT, DIRECTOR_TILE_HEIGHT))
+      return computeDirectorGroupHeight(takeCount)
   }
 }
 
@@ -335,7 +365,8 @@ export function getStepGroupRect(
   stepId: CanvasStepId,
   selectedCount = 0,
   propCount = 0,
-  extraCount = 0
+  extraCount = 0,
+  takeCount = 0
 ): Rect {
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
 
@@ -344,11 +375,27 @@ export function getStepGroupRect(
       stepId,
       selectedCount,
       propCount,
-      extraCount
+      extraCount,
+      takeCount
     ),
     width: spec.width,
     x: spec.x,
     y: spec.y,
+  }
+}
+
+/**
+ * Returns the rectangle framing one chat take's row and the row above it, so
+ * the new drafts show beside what they revise. `takeRow` is `0` for Take 2.
+ */
+export function getDirectorTakeRowRect(takeRow: number): Rect {
+  const spec = SPEC_BY_STEP_ID.get("director") ?? STEP_GROUP_SPECS[0]!
+
+  return {
+    height: span(2, DIRECTOR_TILE_HEIGHT),
+    width: spec.width,
+    x: spec.x,
+    y: spec.y + getDirectorRowTop(takeRow),
   }
 }
 
@@ -408,6 +455,24 @@ export function getDirectorTilePosition(videoIndex: number): {
       TILE_GAP +
       videoIndex * (DIRECTOR_TILE_WIDTH + TILE_GAP),
     y: GROUP_HEADER_OFFSET_Y,
+  }
+}
+
+/**
+ * Computes the child position of a chat take's draft tile relative to
+ * `group-director`. `takeRow` is `0` for Take 2; `videoIndex` is the draft's
+ * column (`0..1`), aligned with the original drafts above.
+ */
+export function getDirectorTakeTilePosition(
+  takeRow: number,
+  videoIndex: number
+): {
+  x: number
+  y: number
+} {
+  return {
+    x: getDirectorTilePosition(videoIndex).x,
+    y: getDirectorRowTop(takeRow + 1),
   }
 }
 

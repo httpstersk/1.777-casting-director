@@ -9,6 +9,7 @@ import { StudioCanvas } from "@/components/canvas/studio-canvas"
 import { useCastingWorkflow } from "@/hooks/use-casting-workflow"
 import { DEFAULT_THREAD_TITLE } from "@/lib/storage"
 
+import { DirectorChatSidebar } from "./director-chat/director-chat-sidebar"
 import { StudioShellRoot } from "./studio-shell"
 import { ThreadsSidebar } from "./threads-sidebar/threads-sidebar"
 
@@ -35,19 +36,25 @@ export function CastingStudioRoot() {
     confirmCastAndProceedToScene,
     createNewThread,
     deleteThread,
+    discussDirectorVideo,
+    dismissProposal,
     focusStep,
     handleSceneStillUpload,
     handleSelfieUpload,
     isThreadsHydrated,
+    reanalyzeSceneStill,
     refreshStoryIdeas,
+    removeDirectorChatAttachment,
     removeExtraCharacter,
     removePropSheet,
     renameExtraCharacter,
     renamePropSheet,
     renameThread,
+    renderProposal,
     replaceExtraCharacter,
     replacePropSheet,
     resetWorkflow,
+    retryDirectorChatReply,
     retryBurstFrames,
     retryBurstVideo,
     retryCastingVariant,
@@ -58,6 +65,8 @@ export function CastingStudioRoot() {
     runDirectCast,
     runDirector,
     selectThread,
+    sendDirectorChatMessage,
+    stopDirectorChatReply,
     threads,
     toggleDirectorFrame,
     togglePropSheetIncluded,
@@ -86,11 +95,13 @@ export function CastingStudioRoot() {
     addExtraCharacters,
     addPropSheets,
     confirmCastAndProceedToScene,
+    discussDirectorVideo,
     focusStep,
     handleSceneStillUpload,
     handleSelfieUpload,
     pauseAllBursts,
     playAllBursts,
+    reanalyzeSceneStill,
     refreshStoryIdeas,
     removeExtraCharacter,
     removePropSheet,
@@ -115,6 +126,16 @@ export function CastingStudioRoot() {
 
   return (
     <StudioShellRoot
+      rightSidebar={
+        <DirectorChatSidebar
+          onDismissProposal={dismissProposal}
+          onRemoveAttachment={removeDirectorChatAttachment}
+          onRenderProposal={renderProposal}
+          onRetryReply={retryDirectorChatReply}
+          onSendMessage={sendDirectorChatMessage}
+          onStopReply={stopDirectorChatReply}
+        />
+      }
       sidebar={
         <ThreadsSidebar.Root
           activeThreadId={activeThreadId}

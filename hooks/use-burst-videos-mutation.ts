@@ -49,6 +49,8 @@ export interface UseBurstVideosMutationOptions {
   onBurstsDone?: (options: DraftStoryIdeasFromBurstsOptions) => void
   /** Called when a new burst run starts, before any clip exists. */
   onBurstsStart?: () => void
+  /** Called once a newly uploaded scene still is in place, with the value the studio now holds for it. */
+  onSceneStillUploaded?: (sceneStill: string, threadId: string) => void
   /** Prop sheets from Step 05; only those with `isIncluded` are sent. */
   propSheets: readonly PropSheet[]
   /** Currently selected character variants from Step 2. */
@@ -64,6 +66,7 @@ export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
   onBurstsDone,
   onBurstsStart,
+  onSceneStillUploaded,
   propSheets,
   selectedVariants,
 }: UseBurstVideosMutationOptions) {
@@ -163,14 +166,24 @@ export function useBurstVideosMutation({
 
   /**
    * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
-   * to `public/generated/<threadId>/01-uploads/` on the local filesystem.
+   * to `public/generated/<threadId>/01-uploads/` on the local filesystem, then
+   * hands the final value (the persisted URL, or the data URI if persisting
+   * failed) to `onSceneStillUploaded`.
    */
-  function handleSceneStillUpload(file: File): Promise<void> {
-    return uploadAndPersist(file, {
+  async function handleSceneStillUpload(file: File): Promise<void> {
+    const threadId = activeThreadId
+    let latestSceneStill = null as string | null
+
+    await uploadAndPersist(file, {
       onFileName: setSceneStillFileName,
-      onImage: setSceneStillImage,
+      onImage: (value) => {
+        latestSceneStill = value
+        setSceneStillImage(value)
+      },
       prefix: "scene-still",
     })
+
+    if (latestSceneStill) onSceneStillUploaded?.(latestSceneStill, threadId)
   }
 
   const isBurstLoading =

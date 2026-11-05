@@ -10,10 +10,16 @@ import {
 import {
   activeThreadIdAtom,
   burstRunAtom,
+  cameraLookLineAtom,
+  cameraZoomLensAtom,
   directorBriefAtom,
+  directorChatAtom,
+  directorChatOpenAtom,
   directorDurationAtom,
   directorFramesAtom,
   directorRunAtom,
+  directorTakesAtom,
+  patchDirectorTakeVideoAtom,
   requestCanvasFocusAtom,
   toggleDirectorFrameAtom,
 } from "@/lib/atoms"
@@ -51,9 +57,15 @@ export function useDirectorVideosMutation() {
   const directorFrames = useAtomValue(directorFramesAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
+  const cameraLookLine = useAtomValue(cameraLookLineAtom)
+  const cameraZoomLens = useAtomValue(cameraZoomLensAtom)
   const [directorDuration, setDirectorDuration] = useAtom(directorDurationAtom)
   const toggleDirectorFrame = useSetAtom(toggleDirectorFrameAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
+  const [directorTakes, setDirectorTakes] = useAtom(directorTakesAtom)
+  const [directorChat, setDirectorChat] = useAtom(directorChatAtom)
+  const setDirectorChatOpen = useSetAtom(directorChatOpenAtom)
+  const patchTakeVideo = useSetAtom(patchDirectorTakeVideoAtom)
 
   const directorRunControl = useAbortableRun()
 
@@ -71,6 +83,33 @@ export function useDirectorVideosMutation() {
     characterSheets.length > 0
 
   /**
+   * A new run replaces Take 1, so takes from the old drafts go away. The chat
+   * stays, with a note, and any proposal still waiting is dismissed because it
+   * was written for the old drafts.
+   */
+  function startFreshChatTakes(startedAt: number): void {
+    setDirectorTakes([])
+    if (directorChat.length === 0) return
+
+    setDirectorChat((prev) => [
+      ...prev.map((message) =>
+        message.proposal?.state === "pending"
+          ? {
+              ...message,
+              proposal: { ...message.proposal, state: "dismissed" as const },
+            }
+          : message
+      ),
+      {
+        createdAt: startedAt,
+        id: crypto.randomUUID(),
+        role: "note" as const,
+        text: "New director run. Take 1 is now the new drafts and earlier takes are cleared.",
+      },
+    ])
+  }
+
+  /**
    * Step 08: Streams the Epic Director agent (`POST /api/director-videos`) to
    * write a continuous shot and a multi-shot cut and render each as a Seedance 2.5 480p draft from
    * the character sheets, selected stills, and brief.
@@ -82,9 +121,14 @@ export function useDirectorVideosMutation() {
     const controller = directorRunControl.start()
 
     const startedAt = Date.now()
+    const isFirstRun = directorChat.length === 0
     const brief = directorBrief.trim() || undefined
+    const lookLine = cameraLookLine.trim()
     const inputs: DirectorRunInputs = {
       brief,
+      cameraReport: lookLine
+        ? { lookLine, zoomLens: cameraZoomLens }
+        : undefined,
       characterSheets: [...characterSheets],
       durationSeconds: directorDuration,
       frames: [...directorFrames],
@@ -97,6 +141,7 @@ export function useDirectorVideosMutation() {
       status: "directing",
       videos: [],
     })
+    startFreshChatTakes(startedAt)
 
     requestCanvasFocus({ reason: "auto", stepId: "director" })
 
@@ -157,6 +202,7 @@ export function useDirectorVideosMutation() {
               setDirectorRun((prev) =>
                 prev ? { ...prev, message: undefined, status: "done" } : prev
               )
+              if (isFirstRun) setDirectorChatOpen(true)
             })
           }
         },
@@ -177,30 +223,59 @@ export function useDirectorVideosMutation() {
     }
   }
 
-  /** Regenerates a single draft in place from its stored variation prompt. */
+  /** Finds a draft of the original run (`takeId` is `null`) or of a chat take. */
+  function findDraft(
+    takeId: string | null,
+    variationNumber: DirectorVariationNumber
+  ): DirectorVideoResultItem | undefined {
+    const drafts =
+      takeId === null
+        ? directorRun?.videos
+        : directorTakes.find((take) => take.id === takeId)?.videos
+    return drafts?.find((item) => item.variationNumber === variationNumber)
+  }
+
+  /** Applies `updater` to one draft in the shared Director run, or in a chat take. */
+  function patchDraft(
+    takeId: string | null,
+    variationNumber: DirectorVariationNumber,
+    updater: (item: DirectorVideoResultItem) => DirectorVideoResultItem
+  ): void {
+    if (takeId === null) {
+      setDirectorRun((prev) =>
+        prev
+          ? {
+              ...prev,
+              videos: updateItemBy(
+                prev.videos,
+                (item) => item.variationNumber,
+                variationNumber,
+                updater
+              ),
+            }
+          : prev
+      )
+      return
+    }
+    patchTakeVideo({ takeId, updater, variationNumber })
+  }
+
+  /**
+   * Regenerates a single draft in place from its stored variation prompt.
+   * `takeId` is `null` for the original run and the take's id for a chat take.
+   */
   async function retryDirectorVideo(
+    takeId: string | null,
     variationNumber: DirectorVariationNumber
   ): Promise<void> {
     const inputs = directorRun?.inputs
-    const target = directorRun?.videos.find(
-      (item) => item.variationNumber === variationNumber
-    )
+    const target = findDraft(takeId, variationNumber)
     if (!inputs || !target || target.status === "generating") return
 
     const threadId = activeThreadId
-    const startedAt = Date.now()
-    setDirectorRun((prev) => {
-      if (!prev) return prev
-      return {
-        ...prev,
-        videos: updateItemBy(
-          prev.videos,
-          (item) => item.variationNumber,
-          variationNumber,
-          (item) => markGenerating(item, startedAt)
-        ),
-      }
-    })
+    patchDraft(takeId, variationNumber, (item) =>
+      markGenerating(item, Date.now())
+    )
 
     try {
       const refreshed = await regenerateDirectorVideo({
@@ -217,69 +292,29 @@ export function useDirectorVideosMutation() {
       })
 
       writeIfActiveThread(threadId, () => {
-        setDirectorRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            videos: updateItemBy(
-              prev.videos,
-              (item) => item.variationNumber,
-              variationNumber,
-              () => refreshed
-            ),
-          }
-        })
+        patchDraft(takeId, variationNumber, () => refreshed)
       })
     } catch (error) {
       const message = getErrorMessage(error, "Director regeneration failed.")
 
       writeIfActiveThread(threadId, () => {
-        setDirectorRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            videos: updateItemBy(
-              prev.videos,
-              (item) => item.variationNumber,
-              variationNumber,
-              (item) => markError(item, message)
-            ),
-          }
-        })
+        patchDraft(takeId, variationNumber, (item) =>
+          markError(item, message)
+        )
       })
     }
-  }
-
-  /** Applies `updater` to one draft in the shared Director run. */
-  function patchDirectorVideo(
-    variationNumber: DirectorVariationNumber,
-    updater: (item: DirectorVideoResultItem) => DirectorVideoResultItem
-  ): void {
-    setDirectorRun((prev) =>
-      prev
-        ? {
-            ...prev,
-            videos: updateItemBy(
-              prev.videos,
-              (item) => item.variationNumber,
-              variationNumber,
-              updater
-            ),
-          }
-        : prev
-    )
   }
 
   /**
    * Completes a finished draft at 1080p from its fal `draft_id` and stores the
    * result beside the 480p draft, which keeps playing until the 1080p clip lands.
+   * `takeId` is `null` for the original run and the take's id for a chat take.
    */
   async function upscaleDirectorVideo(
+    takeId: string | null,
     variationNumber: DirectorVariationNumber
   ): Promise<void> {
-    const target = directorRun?.videos.find(
-      (item) => item.variationNumber === variationNumber
-    )
+    const target = findDraft(takeId, variationNumber)
     if (
       !target ||
       target.status !== "ready" ||
@@ -295,7 +330,7 @@ export function useDirectorVideosMutation() {
     const { draftId, draftModelId } = target
     const startedAt = Date.now()
 
-    patchDirectorVideo(variationNumber, (item) => ({
+    patchDraft(takeId, variationNumber, (item) => ({
       ...item,
       upscaleError: undefined,
       upscaleStartedAt: startedAt,
@@ -315,7 +350,7 @@ export function useDirectorVideosMutation() {
       })
 
       writeIfActiveThread(threadId, () => {
-        patchDirectorVideo(variationNumber, (item) =>
+        patchDraft(takeId, variationNumber, (item) =>
           isStillSameDraft(item)
             ? {
                 ...item,
@@ -330,7 +365,7 @@ export function useDirectorVideosMutation() {
       const message = getErrorMessage(error, "Director 1080p upscale failed.")
 
       writeIfActiveThread(threadId, () => {
-        patchDirectorVideo(variationNumber, (item) =>
+        patchDraft(takeId, variationNumber, (item) =>
           isStillSameDraft(item)
             ? { ...item, upscaleError: message, upscaleStatus: "error" }
             : item

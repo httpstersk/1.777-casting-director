@@ -14,13 +14,18 @@ import {
   type CanvasStepId,
   canvasFocusRequestAtom,
   directCastModeAtom,
+  directorTakeSlotsAtom,
   extraCharacterSlotsAtom,
   propSheetIdsAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
 import { buildCanvasGraph } from "@/lib/canvas/build-graph"
-import { getStepGroupRect, STEP_GROUP_SPECS } from "@/lib/canvas/layout"
+import {
+  getDirectorTakeRowRect,
+  getStepGroupRect,
+  STEP_GROUP_SPECS,
+} from "@/lib/canvas/layout"
 import { CANVAS_EDGE_TYPES, CANVAS_NODE_TYPES } from "@/lib/canvas/node-types"
 import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import { isGlobalShortcutEvent } from "@/lib/utils"
@@ -42,6 +47,7 @@ function StudioCanvasInner() {
   const isDirectCast = useAtomValue(directCastModeAtom)
   const extraCharacters = useAtomValue(extraCharacterSlotsAtom)
   const propSheetIds = useAtomValue(propSheetIdsAtom)
+  const directorTakes = useAtomValue(directorTakeSlotsAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -51,16 +57,21 @@ function StudioCanvasInner() {
 
   // An Effect Event reads the latest counts when a focus request arrives
   // without the glide effect re-running every time a count changes.
-  const getFocusRect = useEffectEvent((stepId: CanvasStepId) =>
-    getStepGroupRect(
-      stepId,
-      selectedVariantNumbers.length + extraCharacters.length,
-      propSheetIds.length,
-      extraCharacters.length
-    )
+  const getFocusRect = useEffectEvent(
+    (stepId: CanvasStepId, directorTakeRow: number | undefined) =>
+      stepId === "director" && directorTakeRow !== undefined
+        ? getDirectorTakeRowRect(directorTakeRow)
+        : getStepGroupRect(
+            stepId,
+            selectedVariantNumbers.length + extraCharacters.length,
+            propSheetIds.length,
+            extraCharacters.length,
+            directorTakes.length
+          )
   )
 
   const { edges, nodes } = buildCanvasGraph({
+    directorTakes,
     extraCharacters,
     isDirectCast,
     propSheetIds,
@@ -77,7 +88,7 @@ function StudioCanvasInner() {
       return
     }
 
-    const rect = getFocusRect(focusRequest.stepId)
+    const rect = getFocusRect(focusRequest.stepId, focusRequest.directorTakeRow)
 
     const rafId = window.requestAnimationFrame(() => {
       void fitBounds(rect, {

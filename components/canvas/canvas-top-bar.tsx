@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtomValue } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
 import {
@@ -10,9 +10,15 @@ import {
 import { resolveStepGroupStatus } from "@/components/canvas/nodes/step-group-node"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
-import { type CanvasStepId, canvasFocusRequestAtom } from "@/lib/atoms"
+import {
+  type CanvasStepId,
+  canvasFocusRequestAtom,
+  directorChatOpenAtom,
+  directorChatUnreadAtom,
+  toggleDirectorChatAtom,
+} from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
-import { AddIcon, ResetIcon } from "@/lib/icons"
+import { AddIcon, DiscussIcon, ResetIcon } from "@/lib/icons"
 import {
   BURST_VIDEO_COUNT,
   DIRECTOR_VIDEO_COUNT,
@@ -156,6 +162,9 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const counts = usePipelineCounts()
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const activeStepId = resolveActiveStepId(counts, focusRequest?.stepId)
+  const isChatOpen = useAtomValue(directorChatOpenAtom)
+  const hasUnreadReply = useAtomValue(directorChatUnreadAtom)
+  const toggleChat = useSetAtom(toggleDirectorChatAtom)
 
   return (
     <header className="pointer-events-none absolute inset-0 z-20">
@@ -247,6 +256,29 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             variant="hud"
           >
             <AddIcon aria-hidden="true" />
+          </Button>
+
+          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/12" />
+
+          <Button
+            aria-label="Director chat"
+            aria-pressed={isChatOpen}
+            className="relative"
+            onClick={() => toggleChat()}
+            size="icon"
+            title="Director chat (⌘J)"
+            variant={isChatOpen ? "hud-active" : "hud"}
+          >
+            <DiscussIcon aria-hidden="true" />
+            {hasUnreadReply && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1 right-1 size-1.5 rounded-full bg-signal"
+                />
+                <span className="sr-only">(new reply)</span>
+              </>
+            )}
           </Button>
         </div>
       </div>

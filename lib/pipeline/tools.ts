@@ -48,6 +48,7 @@ import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import type {
   BurstStreamEvent,
   CastingStreamEvent,
+  DirectorChatStreamEvent,
   DirectorStreamEvent,
   EmitEvent,
 } from "./events"
@@ -56,7 +57,9 @@ import {
   generateBurstVideosInputSchema,
   generateDirectorVideosInputSchema,
   generateFaceVariantsInputSchema,
+  proposeRevisionInputSchema,
   selectBurstFramesInputSchema,
+  submitCameraReportInputSchema,
 } from "./schemas"
 import type {
   BurstFrameSelect,
@@ -73,6 +76,7 @@ import type {
   FaceVariantInputItem,
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
+  SceneCameraReport,
 } from "./types"
 
 const downloadVideo = createDownload({ maxBytes: MAX_VIDEO_DOWNLOAD_BYTES })
@@ -626,6 +630,77 @@ export function createSelectBurstFramesTool(
       )
     },
     inputSchema: selectBurstFramesInputSchema,
+  })
+}
+
+/**
+ * Creates the `submitCameraReport` tool the Scene Camera Analyst calls once to
+ * hand back its technical read of the scene still.
+ *
+ * @returns An AI SDK tool whose output is the validated {@link SceneCameraReport}.
+ */
+export function createSubmitCameraReportTool() {
+  return tool({
+    description:
+      "Submit the technical Camera Report for the scene still: capture format, camera, lenses, exposure, stock or sensor, light, tone, and the paste-ready look line. Call this tool exactly once.",
+    execute: async (report): Promise<SceneCameraReport> => report,
+    inputSchema: submitCameraReportInputSchema,
+  })
+}
+
+/** Options for creating the `proposeRevision` agent tool. */
+export interface CreateProposeRevisionToolOptions {
+  /** Callback invoked with the proposal once the director submits it. */
+  emit?: EmitEvent<DirectorChatStreamEvent>
+}
+
+/**
+ * Creates the `proposeRevision` tool the Epic Director calls in chat to show
+ * the user a revision of one or both drafts. It renders nothing: the user
+ * approves the proposal in the sidebar, and only then does the studio render it.
+ *
+ * @param options - Optional `emit`, which receives the `chat.proposal` event.
+ * @returns An AI SDK `tool` instance; one instance allows one proposal per reply.
+ */
+export function createProposeRevisionTool(
+  options: CreateProposeRevisionToolOptions
+) {
+  const { emit } = options
+  let hasProposed = false
+
+  return tool({
+    description:
+      "Show the user a proposed revision of one or both Epic Director drafts: complete new Seedance 2.5 prompts for only the slots that must change. This does not render anything; the user reads the proposal and presses Render. Call this tool at most once per reply, and only after the user asked for a change or agreed to one.",
+    execute: async ({ summary, videos }): Promise<string> => {
+      if (hasProposed) {
+        throw new Error(
+          "A proposal is already on screen for this reply. Do not propose again."
+        )
+      }
+
+      const slots = new Set(videos.map((video) => video.variationNumber))
+      if (slots.size !== videos.length) {
+        throw new Error(
+          "Each slot may appear only once in videos. Call proposeRevision again with a different variationNumber for each video."
+        )
+      }
+
+      hasProposed = true
+      emit?.({
+        proposal: {
+          id: crypto.randomUUID(),
+          summary,
+          videos: videos.map((video) => ({
+            ...video,
+            variationNumber: video.variationNumber as DirectorVariationNumber,
+          })),
+        },
+        type: "chat.proposal",
+      })
+
+      return "The proposal is on screen. Do not repeat the prompt. In one or two sentences, say what you changed, and tell the user they can edit the prompt and then press Render."
+    },
+    inputSchema: proposeRevisionInputSchema,
   })
 }
 

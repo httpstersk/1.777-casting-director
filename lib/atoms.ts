@@ -20,8 +20,11 @@ import type {
   CastingRun,
   CharacterSheetResult,
   CharacterSheetStateEntry,
+  DirectorChatAttachment,
+  DirectorChatMessage,
   DirectorFrameRef,
   DirectorRun,
+  DirectorTake,
   DirectorVariationNumber,
   DirectorVideoResultItem,
   ExtraCharacter,
@@ -57,6 +60,8 @@ export interface CharacterSheetsProgress {
 
 /** Programmatic camera focus target on the React Flow canvas. */
 export interface CanvasFocusRequest {
+  /** For the Director step: 0-based chat-take row to frame (with the row above it) instead of the whole group. */
+  directorTakeRow?: number
   /** Reason for the focus request (`"auto"` respects recent user pan/zoom; `"user"` always glides). */
   reason: "auto" | "user"
   /** Monotonic sequence counter so repeated requests to the same step still trigger. */
@@ -79,6 +84,23 @@ export const isBurstRunActiveAtom = selectAtom(
     run?.status === "directing" ||
     run?.status === "generating"
 )
+
+/**
+ * Editable "Shot on ..." look line the Scene Camera Analyst read from the scene
+ * still. The Step 08 Epic Director builds its optics, light, and grade from it.
+ * Empty until analysed, and the user may rewrite it.
+ */
+export const cameraLookLineAtom = atom<string>("")
+
+/** Lifecycle of the Scene Camera Analyst's read of the active thread's scene still. */
+export type SceneCameraReportStatus = "analyzing" | "error" | "idle"
+
+/** Whether the scene still is being analysed, the analysis failed, or it is at rest. */
+export const sceneCameraReportStatusAtom =
+  atom<SceneCameraReportStatus>("idle")
+
+/** True when the scene still was shot on a zoom lens, which allows the Epic Director to zoom. */
+export const cameraZoomLensAtom = atom<boolean>(false)
 
 /** Optional concept brief for the Step 08 Epic Director. */
 export const directorBriefAtom = atom<string>("")
@@ -143,8 +165,109 @@ export const toggleDirectorFrameAtom = atom(
   }
 )
 
-/** Progressive state of the Epic Director run (two 480p Seedance 2.5 drafts). */
+/** Progressive state of the Epic Director run (two 480p Seedance 2.5 drafts). This run is Take 1. */
 export const directorRunAtom = atom<DirectorRun | null>(null)
+
+/** Takes rendered from the director chat, oldest first. Each is one or two drafts in its own canvas row. */
+export const directorTakesAtom = atom<DirectorTake[]>([])
+
+/** Structural identity of one chat take: what the canvas graph needs to place its tiles. */
+export interface DirectorTakeSlotRef {
+  id: string
+  slots: DirectorVariationNumber[]
+  takeNumber: number
+}
+
+/** `{ id, slots, takeNumber }` per take; unchanged while a draft inside a take streams its progress. */
+export const directorTakeSlotsAtom = selectAtom(
+  directorTakesAtom,
+  (takes): DirectorTakeSlotRef[] =>
+    takes.map((take) => ({
+      id: take.id,
+      slots: take.videos.map((video) => video.variationNumber),
+      takeNumber: take.takeNumber,
+    })),
+  (a, b) =>
+    a.length === b.length &&
+    a.every((ref, index) => {
+      const other = b[index]
+      return (
+        other !== undefined &&
+        ref.id === other.id &&
+        ref.takeNumber === other.takeNumber &&
+        ref.slots.length === other.slots.length &&
+        ref.slots.every((slot, i) => slot === other.slots[i])
+      )
+    })
+)
+
+/** Messages of the director chat for the active thread, oldest first. */
+export const directorChatAtom = atom<DirectorChatMessage[]>([])
+
+/**
+ * Reply the director is writing right now. It lives outside `directorChatAtom`
+ * so each streamed word re-renders the chat only, and the thread is saved once
+ * when the reply is complete.
+ */
+export const directorChatReplyAtom = atom<DirectorChatMessage | null>(null)
+
+/** Whether the director is writing a reply. */
+export type DirectorChatStatus = "idle" | "streaming"
+
+/** Lifecycle of the director chat's current reply. */
+export const directorChatStatusAtom = atom<DirectorChatStatus>("idle")
+
+/** Whether the right-hand director chat sidebar is open. */
+export const directorChatOpenAtom = atom<boolean>(false)
+
+/** True when the director replied while the chat sidebar was closed. */
+export const directorChatUnreadAtom = atom<boolean>(false)
+
+/** Opens (`true`), closes (`false`), or toggles (no argument) the director chat; opening clears the unread marker. */
+export const toggleDirectorChatAtom = atom(
+  null,
+  (get, set, open?: boolean) => {
+    const next = open ?? !get(directorChatOpenAtom)
+    set(directorChatOpenAtom, next)
+    if (next) set(directorChatUnreadAtom, false)
+  }
+)
+
+/** Drafts attached to the message the user is composing. */
+export const directorChatAttachmentsAtom = atom<DirectorChatAttachment[]>([])
+
+/** Counts requests to put the cursor in the chat composer, such as pressing Discuss on a tile. */
+export const directorChatFocusSeqAtom = atom<number>(0)
+
+/** Write-only helper atom that replaces one draft of a chat take, leaving every other draft untouched. */
+export const patchDirectorTakeVideoAtom = atom(
+  null,
+  (
+    get,
+    set,
+    payload: {
+      takeId: string
+      updater: (item: DirectorVideoResultItem) => DirectorVideoResultItem
+      variationNumber: DirectorVariationNumber
+    }
+  ) => {
+    set(
+      directorTakesAtom,
+      get(directorTakesAtom).map((take) =>
+        take.id === payload.takeId
+          ? {
+              ...take,
+              videos: take.videos.map((video) =>
+                video.variationNumber === payload.variationNumber
+                  ? payload.updater(video)
+                  : video
+              ),
+            }
+          : take
+      )
+    )
+  }
+)
 
 /** Progressive state of the Face Variation Casting Director run (10 variants). */
 export const castingRunAtom = atom<CastingRun | null>(null)
@@ -248,9 +371,18 @@ export const canvasFocusRequestAtom = atom<CanvasFocusRequest | null>(null)
 /** Write-only helper atom to enqueue a canvas focus request. */
 export const requestCanvasFocusAtom = atom(
   null,
-  (get, set, payload: { reason?: "auto" | "user"; stepId: CanvasStepId }) => {
+  (
+    get,
+    set,
+    payload: {
+      directorTakeRow?: number
+      reason?: "auto" | "user"
+      stepId: CanvasStepId
+    }
+  ) => {
     const prev = get(canvasFocusRequestAtom)
     set(canvasFocusRequestAtom, {
+      directorTakeRow: payload.directorTakeRow,
       reason: payload.reason ?? "user",
       seq: (prev?.seq ?? 0) + 1,
       stepId: payload.stepId,
@@ -272,6 +404,10 @@ const burstItemAtoms = new Map<BurstId, Atom<BurstVideoResultItem | null>>()
 const burstSelectsAtoms = new Map<BurstId, Atom<BurstFrameSet | null>>()
 const directorItemAtoms = new Map<
   DirectorVariationNumber,
+  Atom<DirectorVideoResultItem | null>
+>()
+const directorTakeItemAtoms = new Map<
+  string,
   Atom<DirectorVideoResultItem | null>
 >()
 const directorFrameOrderAtoms = new Map<string, Atom<number>>()
@@ -425,6 +561,27 @@ export function getDirectorItemAtom(
   variationNumber: DirectorVariationNumber
 ): Atom<DirectorVideoResultItem | null> {
   return directorItemAtoms.get(variationNumber) ?? directorItemAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting one draft (`1..2`) of a chat take from `directorTakesAtom`. */
+export function getDirectorTakeItemAtom(
+  takeId: string,
+  variationNumber: DirectorVariationNumber
+): Atom<DirectorVideoResultItem | null> {
+  const key = `${takeId}:${variationNumber}`
+  let cached = directorTakeItemAtoms.get(key)
+  if (!cached) {
+    cached = selectAtom(
+      directorTakesAtom,
+      (takes) =>
+        takes
+          .find((take) => take.id === takeId)
+          ?.videos.find((item) => item.variationNumber === variationNumber) ??
+        null
+    )
+    directorTakeItemAtoms.set(key, cached)
+  }
+  return cached
 }
 
 /**

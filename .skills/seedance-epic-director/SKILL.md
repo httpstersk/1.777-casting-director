@@ -24,12 +24,13 @@ This skill runs inside the 1.777 Studio **Director** step. The inputs below repl
 - **Task mode** is always `generate`. There is no source video.
 - **Scene** is the user's brief. If the brief is empty, derive the beat directly from the still frames and the character sheets, and say so on the first line of each `stageArchitecture`.
 - **Duration** is `15`, `20`, or `30` seconds, stated in the system prompt. Action beats sum exactly to it in both prompts.
-- **Aspect** is always `16:9`. Duration, resolution, aspect ratio, and seed are owned by the tool. The prompt states duration and look intent in prose only (FORMAT MODE, OUTPUT SETTINGS). Never write a parameter flag, a seed, or a model name.
+- **Aspect** is always `16:9`. Duration, resolution, aspect ratio, and seed are owned by the tool. The prompt states duration and look intent in prose only (FORMAT MODE, OUTPUT SETTINGS). Never write a parameter flag, a seed, or the name of an AI model. Camera, lens, and film stock names from the Camera Report are allowed.
 - **Attached assets** are images only, bound by the runtime in strict order:
   - **`@Image 1` .. `@Image N`**: the selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite per character). They come first because early references carry the most weight. Each sheet controls face, hair, build, and wardrobe only. Never inherit a sheet's studio backdrop, panel layout, or camera.
   - **`@Image N+1` .. `@Image N+M`**: the user's selected **still frames** pulled from earlier burst coverage of the same scene. A still controls place geography, light, palette, wardrobe in context, or a composition to open on or land on. Identity always comes from the sheets, never from a still. Do not copy a still's camera angle into a shot whose composition is different.
   - There is **no** `@Video` and **no** `@Audio`. Never write either tag. Never write an `@Image` index outside the range the system prompt lists.
 - The system prompt lists the exact `@Image` index of every sheet and still. Use those indexes.
+- **Camera Report** is an optional block in the system prompt: one `Shot on ...` look line read from the user's scene still, plus a `LENS TYPE` of `prime` or `zoom`. When it is present, it is the capture the scene was shot with. It sets the camera body, the glass, the focal length and aperture, the shutter, the film stock or sensor with ISO, the light, the contrast, and the print or grade. Build OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS from it in both prompts, and keep them the same across the two. Do not paste the look line as a sentence of its own. Split it across those sections as concrete values. Do not contradict it. When it is absent, choose these yourself, keep them the same in both prompts, and use a prime lens.
 
 ---
 
@@ -37,8 +38,8 @@ This skill runs inside the 1.777 Studio **Director** step. The inputs below repl
 
 Two prompts. One scene. They are not two phrasings of the same shot.
 
-1. **Continuous shot (V1).** One setup. One physical path. A stated speed, an ease in, and an ease out. The camera does not cut, whip, snap, or zoom.
-2. **Multi-shot (V2).** The same beat cut into three to five setups, none shorter than 3 seconds. Hard cuts only at the boundaries you declare. Each shot holds or makes one simple move. The lens may change between shots. It does not zoom inside a shot.
+1. **Continuous shot (V1).** One setup. One physical path. A stated speed, an ease in, and an ease out. The camera does not cut, whip, or snap. It does not zoom, unless the Camera Report says `LENS TYPE: zoom`. Then it may make one slow zoom, as set out in OPTICS.
+2. **Multi-shot (V2).** The same beat cut into three to five setups, none shorter than 3 seconds. Hard cuts only at the boundaries you declare. Each shot holds or makes one simple move. The lens may change between shots. It does not zoom inside a shot, unless the Camera Report says `LENS TYPE: zoom`. Then a shot may zoom in place of its camera move, as set out in OPTICS.
 
 Both prompts can be pasted alone. They share the people, the place, the wardrobe, the light, and the story change. They do not share a camera.
 
@@ -128,11 +129,15 @@ One sentence. Continuous: one shot, the duration, real-time speed, the camera do
 
 ### OPTICS
 
-Field of view in degrees. Rectilinear prime. No zoom. Continuous: one lens for the whole take, framing changes only because the camera moves, opening size and ending size named. Multi-shot: the lens may change between shots, and each shot's size is named. Natural motion blur. Focus breathing minimal, or the breathing the move will show.
+Field of view in degrees. Rectilinear, with the lens named as the Camera Report names it, and the focal length and aperture it gives as the baseline. With no Camera Report, a rectilinear prime. Default is a fixed focal length, with no zoom.
+
+When the Camera Report says `LENS TYPE: zoom`, the lens is that zoom, and one zoom is allowed. State the start and end focal length in millimeters, the speed in seconds for the full travel, the ease in, and the ease out. A zoom is a change of focal length and not a camera move: the camera can hold or move while the lens zooms, and both are named in CAMERA. Never zoom on a cut. Never zoom in a shot that has no `LENS TYPE: zoom`.
+
+Continuous: one lens for the whole take. Without a zoom, framing changes only because the camera moves. With a zoom, it can also change because the lens travels. Opening size and ending size are named. Multi-shot: the lens may change between shots, and each shot's size is named. Natural motion blur at the Camera Report's shutter. Focus breathing minimal, or the breathing the move or the zoom will show.
 
 ### CAMERA
 
-Continuous: the rig and where it sits. The lock, as a height in meters and a hold in seconds. Then the path: speed, direction, any curve, who or what it passes, the arrival height, the distance from the subject, and the final tilt in degrees. The move eases in and eases out. The landing composition runs from the nearest object to the farthest plane. The section ends with the focus path: the plane that is sharp at the start, the plane it travels to as the action lands, and the plane that is sharp at the end.
+Continuous: the rig and where it sits. The lock, as a height in meters and a hold in seconds. Then the path: speed, direction, any curve, who or what it passes, the arrival height, the distance from the subject, and the final tilt in degrees. The move eases in and eases out. The landing composition runs from the nearest object to the farthest plane. When OPTICS states a zoom, say here how it combines with the path: when it starts, when it ends, and whether the camera holds or moves while it travels. The section ends with the focus path: the plane that is sharp at the start, the plane it travels to as the action lands, and the plane that is sharp at the end.
 
 Multi-shot: one short paragraph per shot, with a blank line between paragraphs. Each paragraph names the shot number, the size, the height, the angle, and either a locked hold or one simple move with a speed. The last sentence of each paragraph is where focus sits. Shot 1 matches First Frame. Each following shot begins from the previous shot's end state. A shot may land on a still's composition only by citing that pair.
 
@@ -160,7 +165,7 @@ One consequence per contact in Action. Ground gives or holds. Skin flattens, bla
 
 ### LIGHTING
 
-The key: source, kelvin, size, and direction. The same light in every shot of the multi-shot version. The shadow rule. One stop relationship between two large surfaces. Any self-lit object: its own kelvin, where the light comes from on it, and the spill onto skin or the surface around it. The brightest point at the key moment. Exposure priority, faces or the practical. How highlights roll off.
+The key: source, kelvin, size, and direction. When the Camera Report names the light, use its source, hardness, and kelvin. The same light in every shot of the multi-shot version. The shadow rule. One stop relationship between two large surfaces. Any self-lit object: its own kelvin, where the light comes from on it, and the spill onto skin or the surface around it. The brightest point at the key moment. Exposure priority, faces or the practical. How highlights roll off.
 
 ### WARDROBE
 
@@ -182,11 +187,11 @@ Diegetic sound only, unless the brief asks for score. When there is no score, wr
 
 ### STYLE
 
-Medium and genre in plain words. Capture character: spherical or anamorphic, grain, skin and fabric at real-world scale. The grade matches across the multi-shot cuts. If a still sets the palette, the grade is `Pier Wide: @Image 3`. Then the tonal character in the same paragraph: latitude, how highlights roll off, which large surfaces stay neutral, and the single place saturated color is allowed to come from. That place matches Location Map and Lighting.
+Medium and genre in plain words. Capture character: the camera body and film stock or sensor from the Camera Report, with its ISO and any push or pull, spherical or anamorphic, grain, skin and fabric at real-world scale. Name the camera and stock once here, in words that fit the sentence. Do not repeat the whole look line. The grade matches across the multi-shot cuts. If a still sets the palette, the grade is `Pier Wide: @Image 3`. Then the tonal character in the same paragraph: latitude, how highlights roll off, which large surfaces stay neutral, and the single place saturated color is allowed to come from. That place matches Location Map and Lighting.
 
 ### OUTPUT SETTINGS
 
-One sentence. Continuous: duration, real-time speed, one continuous take, 24 fps, photoreal intent, spherical or anamorphic. Multi-shot: the same, with the shot count in place of the single take. Use 24 fps and a photoreal intent unless the brief asks for something else. These words stay in the sheet. They do not replace the tool's generation controls, and they never take the form of a flag.
+One sentence. Continuous: duration, real-time speed, one continuous take, 24 fps, photoreal intent, spherical or anamorphic. Multi-shot: the same, with the shot count in place of the single take. Use 24 fps and a photoreal intent unless the brief asks for something else. When the Camera Report names a shutter, stock, and print, close with them in a short clause. These words stay in the sheet. They do not replace the tool's generation controls, and they never take the form of a flag.
 
 ### POSITIVE LOCKS
 
@@ -331,7 +336,8 @@ Run these on both prompts before the tool call. If one fails, rewrite that promp
 5. Every attached image appears in Active References as `Name: @Image N`, and the same pair is repeated wherever that file is referenced. No `@Image` index falls outside the system prompt's list. There is no `@Video` and no `@Audio`.
 6. Every contact in Action has a sentence in Physics. Every `{line}` in Action reappears in Audio with a timestamp inside that beat.
 7. Style contains the tonal character. Positive Locks include the opening match and one scale lock on the hero object. The continuous locks ban cuts. The multi-shot locks allow cuts only at the declared boundaries.
-8. Neither prompt contains a model name, a parameter flag, a seed, or an angle-bracket name. Each prompt is under 6,000 characters, and each `stageArchitecture` is under 2,500.
+8. Neither prompt contains the name of an AI model, a parameter flag, a seed, or an angle-bracket name. Each prompt is under 6,000 characters, and each `stageArchitecture` is under 2,500.
+9. When a Camera Report is present, OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS agree with it, and the two prompts carry the same camera, glass, exposure, and stock. A zoom appears only when the report says `LENS TYPE: zoom`, with start and end focal length, speed, ease in, and ease out stated, and never on a cut.
 
 ---
 
@@ -339,8 +345,8 @@ Run these on both prompts before the tool call. If one fails, rewrite that promp
 
 1. One run writes both prompts, then one tool call. Do not stop after the continuous shot.
 2. Bare names for action. `Name: @Image N` whenever a sentence points at an attached image. List every attached image.
-3. The continuous camera travels or holds. It eases. It does not cut or zoom.
-4. The multi-shot camera cuts only on the declared boundaries. One event per shot.
+3. The continuous camera travels or holds. It eases. It does not cut. It does not zoom, unless the Camera Report says `LENS TYPE: zoom`.
+4. The multi-shot camera cuts only on the declared boundaries. One event per shot. A shot zooms only when the Camera Report says `LENS TYPE: zoom`, and never on a cut.
 5. Numbers for distance, angle, speed, color temperature, and time.
 6. Performance is behavior under the light. Wardrobe is fiber and wear.
 7. Output Settings stay inside each sheet as prose. The tool owns duration, resolution, and aspect.

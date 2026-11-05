@@ -29,12 +29,14 @@ import {
   buildEpicDirectorSystemPrompt,
   buildFaceVariationSystemPrompt,
   buildFrameSelectsSystemPrompt,
+  buildSceneCameraAnalystSystemPrompt,
 } from "./prompts"
 import {
   createGenerateBurstVideosTool,
   createGenerateDirectorVideosTool,
   createGenerateFaceVariantsTool,
   createSelectBurstFramesTool,
+  createSubmitCameraReportTool,
 } from "./tools"
 import type {
   BurstCharacterSheetRef,
@@ -42,9 +44,11 @@ import type {
   BurstPropSheetRef,
   BurstVideoInputItem,
   BurstVideosBatchOutput,
+  DirectorCameraReport,
   DirectorFrameRef,
   DirectorVideosBatchOutput,
   FaceVariantsBatchOutput,
+  SceneCameraReport,
 } from "./types"
 
 /** Options for running the Burst Shooting Director agent. */
@@ -75,6 +79,8 @@ export interface RunEpicDirectorAgentOptions {
   abortSignal?: AbortSignal
   /** Optional creative brief from the user. */
   brief?: string
+  /** Optional Camera Report read from the scene still, possibly edited by the user. */
+  cameraReport?: DirectorCameraReport
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
   characterSheets: readonly {
     label: string
@@ -89,6 +95,14 @@ export interface RunEpicDirectorAgentOptions {
   frames: readonly DirectorFrameRef[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+}
+
+/** Options for running the Scene Camera Analyst agent. */
+export interface RunSceneCameraAnalystAgentOptions {
+  /** Optional abort signal to cancel the agent. */
+  abortSignal?: AbortSignal
+  /** Data URI or public URL of the uploaded Scene Visual Still (`Image 1`). */
+  sceneStillDataUri: string
 }
 
 /** Options for running the Face Variation Casting Director agent. */
@@ -243,8 +257,15 @@ export async function runBurstShootingDirectorAgent(
 export async function runEpicDirectorAgent(
   options: RunEpicDirectorAgentOptions
 ): Promise<DirectorVideosBatchOutput> {
-  const { abortSignal, brief, characterSheets, durationSeconds, emit, frames } =
-    options
+  const {
+    abortSignal,
+    brief,
+    cameraReport,
+    characterSheets,
+    durationSeconds,
+    emit,
+    frames,
+  } = options
 
   emit?.({
     message: "Epic Director is reading character sheets & selected stills…",
@@ -269,6 +290,7 @@ export async function runEpicDirectorAgent(
 
   const systemPrompt = buildEpicDirectorSystemPrompt({
     brief,
+    cameraReport,
     characterLabels,
     durationSeconds,
     frames,
@@ -331,6 +353,66 @@ export async function runEpicDirectorAgent(
       }),
     messages,
     toolName: ToolName.GenerateDirectorVideos,
+  })
+}
+
+/**
+ * Runs the Scene Camera Analyst agent (`ToolLoopAgent` vision), loading
+ * `.skills/scene-camera-analyst/SKILL.md` and reading the capture details of
+ * the uploaded scene still.
+ *
+ * @param options - Scene still data URI or URL, and an optional abort signal.
+ * @returns The technical Camera Report, including the paste-ready look line.
+ */
+export async function runSceneCameraAnalystAgent(
+  options: RunSceneCameraAnalystAgentOptions
+): Promise<SceneCameraReport> {
+  const { abortSignal, sceneStillDataUri } = options
+
+  const [resolvedSceneStillDataUri, { files, instructions, skill }] =
+    await Promise.all([
+      resolveMediaToDataUri(sceneStillDataUri),
+      getSkillTool(),
+    ])
+  const { tools: bashTools } = await createSkillBashToolkit({
+    extraInstructions: instructions,
+    files,
+  })
+
+  const systemPrompt = buildSceneCameraAnalystSystemPrompt({
+    skillInstructions: instructions,
+  })
+
+  const submitCameraReport = createSubmitCameraReportTool()
+
+  const userContent = [
+    ...toImageParts([resolvedSceneStillDataUri]),
+    {
+      text: `Load the "${SkillName.SceneCameraAnalyst}" skill first, analyze Image 1 (the uploaded scene still), and call submitCameraReport once with the full technical Camera Report.`,
+      type: "text" as const,
+    },
+  ]
+  const messages = [{ content: userContent, role: "user" as const }]
+
+  return generateWithForcedToolRetry<SceneCameraReport>({
+    abortSignal,
+    agent: new ToolLoopAgent({
+      instructions: systemPrompt,
+      model: openai(AGENT_MODEL_ID),
+      stopWhen: stepCountIs(AGENT_MAX_STEPS),
+      tools: { ...bashTools, skill, submitCameraReport },
+    }),
+    agentLabel: "Scene Camera Analyst",
+    buildForcedAgent: () =>
+      new ToolLoopAgent({
+        instructions: systemPrompt,
+        model: openai(AGENT_MODEL_ID),
+        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
+        toolChoice: { toolName: ToolName.SubmitCameraReport, type: "tool" },
+        tools: { submitCameraReport },
+      }),
+    messages,
+    toolName: ToolName.SubmitCameraReport,
   })
 }
 

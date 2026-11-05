@@ -13,9 +13,13 @@ import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { LiveDot } from "@/components/ui/live-dot"
-import { directorRunAtom, getDirectorItemAtom } from "@/lib/atoms"
+import {
+  directorRunAtom,
+  getDirectorItemAtom,
+  getDirectorTakeItemAtom,
+} from "@/lib/atoms"
 import type { DirectorTileNodeData } from "@/lib/canvas/build-graph"
-import { UpscaleIcon } from "@/lib/icons"
+import { DiscussIcon, UpscaleIcon } from "@/lib/icons"
 import {
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   DIRECTOR_UPSCALE_RESOLUTION,
@@ -153,6 +157,7 @@ function DirectorTilePlaceholder({
 /** Props for {@link DirectorTileReadyBody}. */
 interface DirectorTileReadyBodyProps {
   code: string
+  onDiscuss: () => void
   onRetry: () => void
   onUpscale: () => void
   posterUrl: string | null
@@ -167,6 +172,7 @@ interface DirectorTileReadyBodyProps {
  */
 function DirectorTileReadyBody({
   code,
+  onDiscuss,
   onRetry,
   onUpscale,
   posterUrl,
@@ -211,6 +217,13 @@ function DirectorTileReadyBody({
         </div>
 
         <TileNode.Actions>
+          <TileNode.ActionButton
+            aria-label={`Discuss Director variation ${variationNumber} with the director`}
+            onClick={onDiscuss}
+            title="Discuss with the director"
+          >
+            <DiscussIcon aria-hidden="true" />
+          </TileNode.ActionButton>
           {canUpscale && (
             <TileNode.ActionButton
               aria-label={`${hasUpscaleError ? "Retry upscaling" : "Upscale"} Director variation ${variationNumber} to ${DIRECTOR_UPSCALE_RESOLUTION}`}
@@ -303,6 +316,8 @@ function DirectorNotesCard({ isDetailVisible, video }: DirectorNotesCardProps) {
 /**
  * Step 08 · One of two 16:9 Seedance 2.5 480p draft tiles (`V1`–`V2`) inside
  * `group-director`: `V1` is the continuous shot and `V2` is the multi-shot cut.
+ * Tiles in later rows are chat takes (`Take 2` and on): drafts the director
+ * rendered after the user approved a revision, beside the originals.
  *
  * Subscribes only to its own variation atom slice so streaming completions
  * re-render only the finished tile.
@@ -310,29 +325,41 @@ function DirectorNotesCard({ isDetailVisible, video }: DirectorNotesCardProps) {
 export const DirectorTileNode = memo(function DirectorTileNode({
   data,
 }: NodeProps) {
-  const { variationNumber } = data as DirectorTileNodeData
-  const code = `V${variationNumber}`
+  const { takeId, takeNumber, variationNumber } = data as DirectorTileNodeData
+  const isTake = takeId !== undefined
+  const code = isTake
+    ? `Take ${takeNumber} · V${variationNumber}`
+    : `V${variationNumber}`
   const defaultTitle = `Variation ${variationNumber}`
 
-  const { retryDirectorVideo, upscaleDirectorVideo } = useCanvasActions()
+  const { discussDirectorVideo, retryDirectorVideo, upscaleDirectorVideo } =
+    useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
-  const video = useAtomValue(getDirectorItemAtom(variationNumber))
+  const video = useAtomValue(
+    isTake
+      ? getDirectorTakeItemAtom(takeId, variationNumber)
+      : getDirectorItemAtom(variationNumber)
+  )
   const runState = useAtomValue(selectDirectorRunTileState)
 
   const status = resolveDirectorTileStatus({
-    isPrePlan: runState.status === "directing",
-    runError: runState.runError,
+    isPrePlan: !isTake && runState.status === "directing",
+    runError: isTake ? undefined : runState.runError,
     video,
   })
   const durationSeconds = video?.durationSeconds ?? runState.durationSeconds
 
   function handleRetry() {
-    void retryDirectorVideo(variationNumber)
+    void retryDirectorVideo(takeId ?? null, variationNumber)
   }
 
   function handleUpscale() {
-    void upscaleDirectorVideo(variationNumber)
+    void upscaleDirectorVideo(takeId ?? null, variationNumber)
+  }
+
+  function handleDiscuss() {
+    discussDirectorVideo(takeNumber ?? 1, variationNumber)
   }
 
   return (
@@ -344,6 +371,7 @@ export const DirectorTileNode = memo(function DirectorTileNode({
           {status === "ready" && video?.videoUrl ? (
             <DirectorTileReadyBody
               code={code}
+              onDiscuss={handleDiscuss}
               onRetry={handleRetry}
               onUpscale={handleUpscale}
               posterUrl={runState.posterUrl}

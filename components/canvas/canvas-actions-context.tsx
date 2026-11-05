@@ -18,6 +18,11 @@ export interface CanvasActionsContextValue {
   addPropSheets: (files: readonly File[]) => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
+  /** Opens the director chat with one draft attached so the user can say what to change. */
+  discussDirectorVideo: (
+    takeNumber: number,
+    variationNumber: DirectorVariationNumber
+  ) => void
   /** Smoothly pans & zooms the canvas viewport to a step group. */
   focusStep: (stepId: CanvasStepId) => void
   /** Uploads and persists the 16:9 Scene Visual Still (`@Image 1`). */
@@ -28,6 +33,8 @@ export interface CanvasActionsContextValue {
   pauseAllBursts: () => void
   /** Synchronizes and plays all 3 burst monitor `<video>` elements from `0:00`. */
   playAllBursts: () => void
+  /** Has the Scene Camera Analyst read the current scene still again, replacing the Camera field on success. */
+  reanalyzeSceneStill: () => Promise<void>
   /** Asks the Epic Director for a fresh set of story ideas from the finished bursts. */
   refreshStoryIdeas: () => Promise<void>
   /** Removes an additional character, and its sheet, from the cast. */
@@ -42,8 +49,9 @@ export interface CanvasActionsContextValue {
   replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
-  /** Regenerates a single Step 08 Epic Director draft in place. */
+  /** Regenerates a single Step 08 Epic Director draft in place; `takeId` is `null` for the original run. */
   retryDirectorVideo: (
+    takeId: string | null,
     variationNumber: DirectorVariationNumber
   ) => Promise<void>
   /** Re-runs the Frame Selects Editor for a single ready burst clip. */
@@ -68,8 +76,9 @@ export interface CanvasActionsContextValue {
   togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
-  /** Completes a ready Step 08 draft at 1080p and swaps the finished clip into its tile. */
+  /** Completes a ready Step 08 draft at 1080p and swaps the finished clip into its tile; `takeId` is `null` for the original run. */
   upscaleDirectorVideo: (
+    takeId: string | null,
     variationNumber: DirectorVariationNumber
   ) => Promise<void>
 }

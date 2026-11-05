@@ -8,10 +8,12 @@ import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
+import { useDirectorChat } from "./use-director-chat"
 import { useDirectorStoryIdeas } from "./use-director-story-ideas"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { useExtraCharacters } from "./use-extra-characters"
 import { usePropSheets } from "./use-prop-sheets"
+import { useSceneCameraReport } from "./use-scene-camera-report"
 
 /**
  * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
@@ -22,7 +24,9 @@ import { usePropSheets } from "./use-prop-sheets"
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
  * - {@link usePropSheets} (Step 05 Props)
  * - {@link useBurstVideosMutation} (Step 04 Scene & Step 06 Bursts)
+ * - {@link useSceneCameraReport} (Step 04 scene still camera read, shown in Step 08)
  * - {@link useDirectorVideosMutation} (Step 08 Epic Director)
+ * - {@link useDirectorChat} (Step 08 chat with the Epic Director and its revision takes)
  */
 export function useCastingWorkflow() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
@@ -32,18 +36,28 @@ export function useCastingWorkflow() {
   const characterSheets = useCharacterSheetsQueries()
   const propSheets = usePropSheets()
   const storyIdeas = useDirectorStoryIdeas()
+  const cameraReport = useSceneCameraReport()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
     onBurstsDone: (options) => void storyIdeas.draftFromBursts(options),
     onBurstsStart: storyIdeas.clearStoryIdeas,
+    onSceneStillUploaded: (sceneStill, threadId) =>
+      void cameraReport.analyzeSceneStill({
+        replaceExisting: true,
+        sceneStill,
+        threadId,
+      }),
     propSheets: propSheets.propSheets,
     selectedVariants: characterSheets.selectedVariants,
   })
   const directorVideos = useDirectorVideosMutation()
+  const directorChat = useDirectorChat()
   const threadHistory = useCastingThreads({
+    cancelCameraReport: cameraReport.cancelCameraReport,
     cancelStoryIdeas: storyIdeas.cancelStoryIdeas,
     resetBurstMutation: burstVideos.resetBurstMutation,
     resetCastingMutation: castingVariants.resetCastingMutation,
+    resetDirectorChat: directorChat.resetDirectorChat,
     resetDirectorMutation: directorVideos.resetDirectorMutation,
   })
 
@@ -61,6 +75,8 @@ export function useCastingWorkflow() {
     confirmCastAndProceedToScene: characterSheets.confirmCastAndProceedToScene,
     createNewThread: threadHistory.createNewThread,
     deleteThread: threadHistory.deleteThread,
+    discussDirectorVideo: directorChat.discussDirectorVideo,
+    dismissProposal: directorChat.dismissProposal,
     focusStep: (stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]) =>
       requestCanvasFocus({ reason: "user", stepId }),
     handleSceneStillUpload: burstVideos.handleSceneStillUpload,
@@ -70,7 +86,9 @@ export function useCastingWorkflow() {
     isDirectorLoading: directorVideos.isDirectorLoading,
     isThreadsHydrated: threadHistory.isThreadsHydrated,
     propSheets: propSheets.propSheets,
+    reanalyzeSceneStill: cameraReport.reanalyzeSceneStill,
     refreshStoryIdeas: storyIdeas.refreshStoryIdeas,
+    removeDirectorChatAttachment: directorChat.removeAttachment,
     removeExtraCharacter: extraCharacters.removeExtraCharacter,
     removePropSheet: propSheets.removePropSheet,
     renameExtraCharacter: extraCharacters.renameExtraCharacter,
@@ -78,7 +96,9 @@ export function useCastingWorkflow() {
     renameThread: threadHistory.renameThread,
     replaceExtraCharacter: extraCharacters.replaceExtraCharacter,
     replacePropSheet: propSheets.replacePropSheet,
+    renderProposal: directorChat.renderProposal,
     resetWorkflow: threadHistory.resetActiveThread,
+    retryDirectorChatReply: directorChat.retryReply,
     retryBurstFrames: burstVideos.retryBurstFrames,
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,
@@ -97,9 +117,11 @@ export function useCastingWorkflow() {
     selectThread: threadHistory.selectThread,
     selfieFileName: castingVariants.selfieFileName,
     selfieImage: castingVariants.selfieImage,
+    sendDirectorChatMessage: directorChat.sendMessage,
     setSceneBrief: burstVideos.setSceneBrief,
     setSteeringNotes: castingVariants.setSteeringNotes,
     steeringNotes: castingVariants.steeringNotes,
+    stopDirectorChatReply: directorChat.stopReply,
     threads: threadHistory.threads,
     togglePropSheetIncluded: propSheets.togglePropSheetIncluded,
     toggleDirectorFrame: directorVideos.toggleDirectorFrame,

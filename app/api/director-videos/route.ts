@@ -40,6 +40,7 @@ export async function POST(request: Request): Promise<Response> {
       await runEpicDirectorAgent({
         abortSignal: request.signal,
         brief: parsed.data.brief,
+        cameraReport: parsed.data.cameraReport,
         characterSheets: parsed.data.characterSheets,
         durationSeconds: parsed.data.durationSeconds,
         emit,

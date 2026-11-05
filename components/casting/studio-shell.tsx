@@ -14,6 +14,8 @@ export const STUDIO_MAIN_CONTENT_ID = "studio-main-content"
 export interface StudioShellRootProps {
   /** Full-bleed canvas and floating HUD children rendered inside `SidebarInset`. */
   children: ReactNode
+  /** Right-hand panel rendered after the main inset; it sizes and collapses itself. */
+  rightSidebar?: ReactNode
   /** Collapsible shadcn thread history sidebar rendered beside the main inset. */
   sidebar?: ReactNode
 }
@@ -29,7 +31,11 @@ const SIDEBAR_STYLE: CSSProperties = {
  * landmark (with a screen-reader-only heading) so the skip link in
  * `app/layout.tsx` has somewhere to land.
  */
-export function StudioShellRoot({ children, sidebar }: StudioShellRootProps) {
+export function StudioShellRoot({
+  children,
+  rightSidebar,
+  sidebar,
+}: StudioShellRootProps) {
   return (
     <SidebarProvider
       className="bg-background text-frame-foreground"
@@ -46,6 +52,7 @@ export function StudioShellRoot({ children, sidebar }: StudioShellRootProps) {
         <h1 className="sr-only">Casting Director studio</h1>
         {children}
       </SidebarInset>
+      {rightSidebar}
     </SidebarProvider>
   )
 }

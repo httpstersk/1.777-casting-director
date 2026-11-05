@@ -11,7 +11,9 @@ import type {
   BurstVideoResultItem,
   CastingRun,
   CharacterSheetResult,
+  DirectorChatMessage,
   DirectorRun,
+  DirectorTake,
   DirectorVideoResultItem,
   ExtraCharacter,
   FaceVariantResultItem,
@@ -36,12 +38,18 @@ export interface CastingThread {
   burstRun: BurstRun | null
   /** Progressive or completed Face Variation Casting Director run (10 variants). */
   castingRun: CastingRun | null
+  /** Editable "Shot on ..." look line the Scene Camera Analyst read from the scene still. */
+  cameraLookLine: string
+  /** True when the scene still was shot on a zoom lens, which allows the Epic Director to zoom. */
+  cameraZoomLens: boolean
   /** Completed 16:9 Three-Panel Body Composite character sheets keyed by 1-based `variantNumber`. */
   characterSheets: Record<number, CharacterSheetResult>
   /** Epoch milliseconds when this thread was first created. */
   createdAt: number
   /** Optional concept brief for the Step 08 Epic Director. */
   directorBrief: string
+  /** Conversation with the Epic Director about the drafts, oldest first. */
+  directorChat: DirectorChatMessage[]
   /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Epic Director. */
   directorDurationSeconds: number
   /** Ordered `imageUrl`s of the Step 07 stills selected as Epic Director references. */
@@ -50,6 +58,8 @@ export interface CastingThread {
   directorRun: DirectorRun | null
   /** Story progressions the Epic Director suggested for the Step 08 brief. */
   directorStoryIdeas: string[]
+  /** Takes rendered from the director chat; `directorRun` is Take 1. */
+  directorTakes: DirectorTake[]
   /** Additional characters beside the main one; their sheets live in `characterSheets` under slots `11`–`15`. */
   extraCharacters: ExtraCharacter[]
   /** Unique thread UUID. */
@@ -102,13 +112,17 @@ interface LegacyOrV2ThreadRecord {
     variants: LegacyV1Variant[]
   } | null
   castingRun?: CastingRun | null
+  cameraLookLine?: string
+  cameraZoomLens?: boolean
   characterSheets?: Record<number, CharacterSheetResult>
   createdAt?: number
   directorBrief?: string
+  directorChat?: DirectorChatMessage[]
   directorDurationSeconds?: number
   directorFrameUrls?: string[]
   directorRun?: DirectorRun | null
   directorStoryIdeas?: string[]
+  directorTakes?: DirectorTake[]
   extraCharacters?: ExtraCharacter[]
   id: string
   propSheets?: PropSheet[]
@@ -381,6 +395,52 @@ function sanitizeRestoredDirectorRun(
   }
 }
 
+/** Restores chat takes, turning a draft that was still rendering into a retryable error. */
+function sanitizeRestoredDirectorTakes(
+  takes: DirectorTake[] | undefined,
+  fallbackDurationSeconds: number
+): DirectorTake[] {
+  return (takes ?? [])
+    .filter(
+      (take) =>
+        Boolean(take?.id) &&
+        Array.isArray(take.videos) &&
+        take.videos.length > 0
+    )
+    .map((take) => ({
+      ...take,
+      videos: take.videos.map((video) =>
+        sanitizeRestoredDirectorVideo(video, fallbackDurationSeconds)
+      ),
+    }))
+}
+
+/** Restores the director chat; a proposal that was mid-render counts as rendered once its take exists. */
+function sanitizeRestoredDirectorChat(
+  messages: DirectorChatMessage[] | undefined,
+  takes: readonly DirectorTake[]
+): DirectorChatMessage[] {
+  return (messages ?? [])
+    .filter(
+      (message) =>
+        Boolean(message?.id) &&
+        typeof message.text === "string" &&
+        (message.role === "assistant" ||
+          message.role === "note" ||
+          message.role === "user")
+    )
+    .map((message) => {
+      const { proposal } = message
+      if (proposal?.state !== "rendering") return message
+
+      const hasTake = takes.some((take) => take.id === proposal.takeId)
+      return {
+        ...message,
+        proposal: { ...proposal, state: hasTake ? "rendered" : "pending" },
+      }
+    })
+}
+
 function sanitizeRestoredSelects(
   selects: BurstRun["selects"]
 ): BurstRun["selects"] {
@@ -467,12 +527,20 @@ export function migrateThreadRecord(
     }
   }
 
+  const directorTakes = sanitizeRestoredDirectorTakes(
+    raw.directorTakes,
+    raw.directorRun?.inputs?.durationSeconds ?? DIRECTOR_DEFAULT_DURATION_SECONDS
+  )
+
   return {
     burstRun,
+    cameraLookLine: raw.cameraLookLine ?? "",
+    cameraZoomLens: raw.cameraZoomLens ?? false,
     castingRun,
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     createdAt: raw.createdAt ?? now,
     directorBrief: raw.directorBrief ?? "",
+    directorChat: sanitizeRestoredDirectorChat(raw.directorChat, directorTakes),
     directorDurationSeconds: (
       DIRECTOR_DURATION_OPTIONS as readonly number[]
     ).includes(raw.directorDurationSeconds ?? -1)
@@ -481,6 +549,7 @@ export function migrateThreadRecord(
     directorFrameUrls: raw.directorFrameUrls ?? [],
     directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
     directorStoryIdeas: raw.directorStoryIdeas ?? [],
+    directorTakes,
     extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
     id: raw.id,
     propSheets: raw.propSheets ?? [],
@@ -550,7 +619,10 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     }
   }
 
-  for (const video of thread.directorRun?.videos ?? []) {
+  for (const video of [
+    ...(thread.directorRun?.videos ?? []),
+    ...thread.directorTakes.flatMap((take) => take.videos),
+  ]) {
     if (video.videoUrl?.startsWith("/generated/")) {
       urls.push(video.videoUrl)
     }
@@ -690,6 +762,14 @@ export function rebaseThreadMediaUrls(
       : null,
     characterSheets,
     directorFrameUrls: thread.directorFrameUrls.map((url) => rebase(url)),
+    directorTakes: thread.directorTakes.map((take) => ({
+      ...take,
+      videos: take.videos.map((video) => ({
+        ...video,
+        upscaledVideoUrl: rebase(video.upscaledVideoUrl),
+        videoUrl: rebase(video.videoUrl),
+      })),
+    })),
     directorRun: thread.directorRun
       ? {
           ...thread.directorRun,
@@ -733,14 +813,18 @@ export function createEmptyThread(id?: string): CastingThread {
 
   return {
     burstRun: null,
+    cameraLookLine: "",
+    cameraZoomLens: false,
     castingRun: null,
     characterSheets: {},
     createdAt: now,
     directorBrief: "",
+    directorChat: [],
     directorDurationSeconds: DIRECTOR_DEFAULT_DURATION_SECONDS,
     directorFrameUrls: [],
     directorRun: null,
     directorStoryIdeas: [],
+    directorTakes: [],
     extraCharacters: [],
     id: threadId,
     propSheets: [],
@@ -823,6 +907,7 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.castingRun &&
     !thread.sceneStillImage &&
     !thread.sceneBrief.trim() &&
+    !thread.cameraLookLine.trim() &&
     thread.propSheets.length === 0 &&
     thread.extraCharacters.length === 0 &&
     !thread.burstRun &&

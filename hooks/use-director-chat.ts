@@ -1,0 +1,421 @@
+"use client"
+
+import { getDefaultStore, useSetAtom } from "jotai"
+import { useCallback } from "react"
+
+import { regenerateDirectorVideo, streamDirectorChat } from "@/lib/api"
+import {
+  activeThreadIdAtom,
+  directorChatAtom,
+  directorChatAttachmentsAtom,
+  directorChatFocusSeqAtom,
+  directorChatOpenAtom,
+  directorChatReplyAtom,
+  directorChatStatusAtom,
+  directorChatUnreadAtom,
+  directorRunAtom,
+  directorTakesAtom,
+  patchDirectorTakeVideoAtom,
+  requestCanvasFocusAtom,
+} from "@/lib/atoms"
+import {
+  DIRECTOR_CHAT_HISTORY_LIMIT,
+  DIRECTOR_CHAT_MAX_TAKES,
+  DIRECTOR_CHAT_MESSAGE_MAX_LENGTH,
+} from "@/lib/pipeline/constants"
+import type { DirectorChatHistoryMessage } from "@/lib/pipeline/director-chat"
+import type { DirectorChatTakeContext } from "@/lib/pipeline/prompts"
+import type {
+  DirectorChatMessage,
+  DirectorRevisionVideo,
+  DirectorTake,
+  DirectorVariationNumber,
+  DirectorVideoResultItem,
+} from "@/lib/pipeline/types"
+import { markError, useAbortableRun, writeIfActiveThread } from "@/lib/runs"
+import { getErrorMessage } from "@/lib/utils"
+
+/** Longest error text sent back to the director as context. */
+const CONTEXT_ERROR_MAX_LENGTH = 500
+
+/** Reads the original run (Take 1) and every chat take the way the director sees them. */
+function readTakeContexts(): DirectorChatTakeContext[] {
+  const store = getDefaultStore()
+  const toContext = (video: DirectorVideoResultItem) => ({
+    error: video.error?.slice(0, CONTEXT_ERROR_MAX_LENGTH),
+    prompt: video.prompt,
+    stageArchitecture: video.stageArchitecture,
+    status: video.status,
+    styleLabel: video.styleLabel,
+    variationNumber: video.variationNumber,
+  })
+
+  return [
+    {
+      takeNumber: 1,
+      videos: (store.get(directorRunAtom)?.videos ?? []).map(toContext),
+    },
+    ...store.get(directorTakesAtom).map((take) => ({
+      takeNumber: take.takeNumber,
+      videos: take.videos.map(toContext),
+    })),
+  ].filter((take) => take.videos.length > 0)
+}
+
+/** Maps the stored chat to the compact history the server reads, dropping studio notes and empty replies. */
+function toHistory(
+  messages: readonly DirectorChatMessage[]
+): DirectorChatHistoryMessage[] {
+  return messages
+    .flatMap((message): DirectorChatHistoryMessage[] => {
+      if (message.role === "note") return []
+      if (message.role === "assistant" && !message.text.trim() && !message.proposal) {
+        return []
+      }
+
+      return [
+        {
+          attachments: message.attachments,
+          proposal: message.proposal && {
+            state: message.proposal.state,
+            summary: message.proposal.summary,
+            videos: message.proposal.videos.map(
+              ({ changeNote, variationNumber }) => ({
+                changeNote,
+                variationNumber,
+              })
+            ),
+          },
+          role: message.role,
+          text: message.text.slice(0, DIRECTOR_CHAT_MESSAGE_MAX_LENGTH),
+        },
+      ]
+    })
+    .slice(-DIRECTOR_CHAT_HISTORY_LIMIT)
+}
+
+/**
+ * Custom hook managing the Step 08 director chat: the user talks the drafts
+ * over with the Epic Director (`POST /api/director-chat`), the director may
+ * propose a revision, and the user renders it as a new take
+ * (`PUT /api/director-videos`, one call per draft).
+ *
+ * Nothing renders until the user approves a proposal. The director's reply
+ * streams into `directorChatReplyAtom` and joins the saved chat when complete.
+ */
+export function useDirectorChat() {
+  const chatRun = useAbortableRun()
+  const setChat = useSetAtom(directorChatAtom)
+  const setReply = useSetAtom(directorChatReplyAtom)
+  const setStatus = useSetAtom(directorChatStatusAtom)
+  const setOpen = useSetAtom(directorChatOpenAtom)
+  const setUnread = useSetAtom(directorChatUnreadAtom)
+  const setAttachments = useSetAtom(directorChatAttachmentsAtom)
+  const setFocusSeq = useSetAtom(directorChatFocusSeqAtom)
+  const setTakes = useSetAtom(directorTakesAtom)
+  const patchTakeVideo = useSetAtom(patchDirectorTakeVideoAtom)
+  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
+
+  /** Asks the director to answer the conversation as it stands, streaming the reply into the chat. */
+  async function requestReply(): Promise<void> {
+    const store = getDefaultStore()
+    const inputs = store.get(directorRunAtom)?.inputs
+    if (!inputs) return
+
+    const threadId = store.get(activeThreadIdAtom)
+    const controller = chatRun.start()
+    let reply: DirectorChatMessage = {
+      createdAt: Date.now(),
+      id: crypto.randomUUID(),
+      role: "assistant",
+      text: "",
+    }
+    setReply(reply)
+    setStatus("streaming")
+
+    const finish = (final: DirectorChatMessage) =>
+      writeIfActiveThread(threadId, () => {
+        setChat((prev) => [...prev, final])
+        setReply(null)
+        setStatus("idle")
+        if (!store.get(directorChatOpenAtom)) setUnread(true)
+      })
+
+    try {
+      await streamDirectorChat(
+        {
+          brief: inputs.brief,
+          cameraReport: inputs.cameraReport,
+          characterSheets: inputs.characterSheets,
+          durationSeconds: inputs.durationSeconds,
+          frames: inputs.frames,
+          messages: toHistory(store.get(directorChatAtom)),
+          takes: readTakeContexts(),
+          threadId,
+        },
+        (event) => {
+          if (controller.signal.aborted) return
+
+          if (event.type === "chat.delta") {
+            reply = { ...reply, text: reply.text + event.text }
+          } else if (event.type === "chat.proposal") {
+            reply = {
+              ...reply,
+              proposal: {
+                id: event.proposal.id,
+                state: "pending",
+                summary: event.proposal.summary,
+                videos: event.proposal.videos,
+              },
+            }
+          } else {
+            return
+          }
+
+          const snapshot = reply
+          writeIfActiveThread(threadId, () => setReply(snapshot))
+        },
+        controller.signal
+      )
+      if (controller.signal.aborted) return
+      finish(reply)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      finish({
+        ...reply,
+        error: getErrorMessage(error, "The director could not reply."),
+      })
+    }
+  }
+
+  /** Adds the user's message to the chat, with any attached drafts, and asks the director to reply. */
+  async function sendMessage(rawText: string): Promise<void> {
+    const store = getDefaultStore()
+    const text = rawText.trim().slice(0, DIRECTOR_CHAT_MESSAGE_MAX_LENGTH)
+    const hasDrafts = (store.get(directorRunAtom)?.videos.length ?? 0) > 0
+    if (!text || !hasDrafts || store.get(directorChatStatusAtom) === "streaming") {
+      return
+    }
+
+    const attachments = store.get(directorChatAttachmentsAtom)
+    setChat((prev) => [
+      ...prev,
+      {
+        attachments: attachments.length > 0 ? attachments : undefined,
+        createdAt: Date.now(),
+        id: crypto.randomUUID(),
+        role: "user",
+        text,
+      },
+    ])
+    setAttachments([])
+    await requestReply()
+  }
+
+  /** Drops the failed reply and asks the director to answer the last message again. */
+  async function retryReply(): Promise<void> {
+    const store = getDefaultStore()
+    if (store.get(directorChatStatusAtom) === "streaming") return
+
+    setChat((prev) => {
+      const last = prev.at(-1)
+      return last?.role === "assistant" && last.error ? prev.slice(0, -1) : prev
+    })
+    await requestReply()
+  }
+
+  /** Stops the reply being written and keeps what the director said so far. */
+  function stopReply(): void {
+    const store = getDefaultStore()
+    chatRun.reset()
+
+    const partial = store.get(directorChatReplyAtom)
+    if (partial && (partial.text.trim() || partial.proposal)) {
+      setChat((prev) => [...prev, partial])
+    }
+    setReply(null)
+    setStatus("idle")
+  }
+
+  /** Aborts the reply and clears what only belonged to the thread being left (thread switch or reset). */
+  const resetDirectorChat = useCallback(() => {
+    chatRun.reset()
+    setReply(null)
+    setStatus("idle")
+    setAttachments([])
+    setUnread(false)
+  }, [chatRun, setAttachments, setReply, setStatus, setUnread])
+
+  /** Opens the chat with the draft attached, so the user can say what is wrong with it. */
+  function discussDirectorVideo(
+    takeNumber: number,
+    variationNumber: DirectorVariationNumber
+  ): void {
+    setAttachments((prev) =>
+      prev.some(
+        (item) =>
+          item.takeNumber === takeNumber &&
+          item.variationNumber === variationNumber
+      )
+        ? prev
+        : [...prev, { takeNumber, variationNumber }]
+    )
+    setOpen(true)
+    setUnread(false)
+    setFocusSeq((prev) => prev + 1)
+  }
+
+  /** Removes one attached draft from the message being composed. */
+  function removeAttachment(
+    takeNumber: number,
+    variationNumber: DirectorVariationNumber
+  ): void {
+    setAttachments((prev) =>
+      prev.filter(
+        (item) =>
+          item.takeNumber !== takeNumber ||
+          item.variationNumber !== variationNumber
+      )
+    )
+  }
+
+  /** Sets the state of the proposal inside one chat message. */
+  function patchProposal(
+    messageId: string,
+    patch: (
+      proposal: NonNullable<DirectorChatMessage["proposal"]>
+    ) => NonNullable<DirectorChatMessage["proposal"]>
+  ): void {
+    setChat((prev) =>
+      prev.map((message) =>
+        message.id === messageId && message.proposal
+          ? { ...message, proposal: patch(message.proposal) }
+          : message
+      )
+    )
+  }
+
+  /** Puts a studio remark in the chat that the director never reads. */
+  function addNote(text: string): void {
+    setChat((prev) => [
+      ...prev,
+      { createdAt: Date.now(), id: crypto.randomUUID(), role: "note", text },
+    ])
+  }
+
+  /**
+   * Renders a proposal as a new take: one `PUT /api/director-videos` per
+   * revised draft, in parallel, beside the original drafts. `editedVideos`
+   * carries any prompt the user changed in the proposal card.
+   */
+  async function renderProposal(
+    messageId: string,
+    editedVideos?: readonly DirectorRevisionVideo[]
+  ): Promise<void> {
+    const store = getDefaultStore()
+    const proposal = store
+      .get(directorChatAtom)
+      .find((message) => message.id === messageId)?.proposal
+    const inputs = store.get(directorRunAtom)?.inputs
+    if (!proposal || proposal.state !== "pending" || !inputs) return
+
+    const existingTakes = store.get(directorTakesAtom)
+    if (existingTakes.length + 1 >= DIRECTOR_CHAT_MAX_TAKES) {
+      addNote(
+        `The studio keeps at most ${DIRECTOR_CHAT_MAX_TAKES} takes. Start a new director run to continue.`
+      )
+      return
+    }
+
+    const threadId = store.get(activeThreadIdAtom)
+    const startedAt = Date.now()
+    const videos = [...(editedVideos ?? proposal.videos)]
+    const take: DirectorTake = {
+      createdAt: startedAt,
+      id: crypto.randomUUID(),
+      proposalId: proposal.id,
+      takeNumber:
+        Math.max(1, ...existingTakes.map((item) => item.takeNumber)) + 1,
+      videos: videos.map((video) => ({
+        durationSeconds: inputs.durationSeconds,
+        prompt: video.prompt,
+        stageArchitecture: video.stageArchitecture,
+        startedAt,
+        status: "generating",
+        styleLabel: video.styleLabel,
+        variationNumber: video.variationNumber,
+      })),
+    }
+
+    setTakes((prev) => [...prev, take])
+    patchProposal(messageId, (current) => ({
+      ...current,
+      state: "rendering",
+      takeId: take.id,
+      videos,
+    }))
+    requestCanvasFocus({
+      directorTakeRow: existingTakes.length,
+      reason: "user",
+      stepId: "director",
+    })
+
+    await Promise.all(
+      videos.map(async (video) => {
+        const { variationNumber } = video
+        try {
+          const rendered = await regenerateDirectorVideo({
+            characterSheets: inputs.characterSheets,
+            durationSeconds: inputs.durationSeconds,
+            frames: inputs.frames,
+            threadId,
+            video: {
+              prompt: video.prompt,
+              stageArchitecture: video.stageArchitecture,
+              styleLabel: video.styleLabel,
+              variationNumber,
+            },
+          })
+          writeIfActiveThread(threadId, () =>
+            patchTakeVideo({
+              takeId: take.id,
+              updater: () => rendered,
+              variationNumber,
+            })
+          )
+        } catch (error) {
+          const message = getErrorMessage(error, "Director draft failed.")
+          writeIfActiveThread(threadId, () =>
+            patchTakeVideo({
+              takeId: take.id,
+              updater: (item) => markError(item, message),
+              variationNumber,
+            })
+          )
+        }
+      })
+    )
+
+    writeIfActiveThread(threadId, () =>
+      patchProposal(messageId, (current) => ({ ...current, state: "rendered" }))
+    )
+  }
+
+  /** Dismisses a proposal the user does not want to render. */
+  function dismissProposal(messageId: string): void {
+    patchProposal(messageId, (current) =>
+      current.state === "pending" ? { ...current, state: "dismissed" } : current
+    )
+  }
+
+  return {
+    discussDirectorVideo,
+    dismissProposal,
+    removeAttachment,
+    renderProposal,
+    resetDirectorChat,
+    retryReply,
+    sendMessage,
+    stopReply,
+  }
+}

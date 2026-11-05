@@ -4,11 +4,14 @@ export {
   type FetchBurstVideosInput,
   type FetchCastingVariantsInput,
   fetchCharacterSheet,
+  type FetchDirectorChatInput,
   type FetchDirectorStoryIdeasInput,
   fetchDirectorStoryIdeas,
   type FetchDirectorVideosInput,
   type FetchDirectorVideoUpscaleInput,
   fetchDirectorVideoUpscale,
+  type FetchSceneCameraReportInput,
+  fetchSceneCameraReport,
   persistUploadedMedia,
   type PersistUploadedMediaInput,
   regenerateBurstVideo,
@@ -22,6 +25,7 @@ export {
   type SelectBurstFramesInput,
   streamBurstVideos,
   streamCastingVariants,
+  streamDirectorChat,
   streamDirectorVideos,
 } from "./casting-api"
 export { postJson, postNdjsonStream, putJson } from "./http-client"

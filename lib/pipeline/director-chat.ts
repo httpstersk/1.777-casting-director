@@ -1,0 +1,199 @@
+import { openai } from "@ai-sdk/openai"
+import { type ModelMessage, stepCountIs, ToolLoopAgent } from "ai"
+
+import { getSkillTool } from "@/lib/skill-cache"
+
+import { toImageParts } from "./agent-runner"
+import {
+  AGENT_MODEL_ID,
+  DIRECTOR_CHAT_HISTORY_LIMIT,
+  DIRECTOR_CHAT_MAX_STEPS,
+  resolveCharacterLabel,
+  ToolName,
+} from "./constants"
+import { resolveDirectorReferenceImages } from "./director-references"
+import type { DirectorChatStreamEvent, EmitEvent } from "./events"
+import { buildDirectorChatSystemPrompt } from "./prompts"
+import type { DirectorChatTakeContext } from "./prompts"
+import { createProposeRevisionTool } from "./tools"
+import type {
+  DirectorCameraReport,
+  DirectorFrameRef,
+  DirectorRevisionProposal,
+} from "./types"
+
+/** One earlier chat message, trimmed to what the director needs to remember. */
+export interface DirectorChatHistoryMessage {
+  /** Drafts the user attached to this message. */
+  attachments?: readonly { takeNumber: number; variationNumber: number }[]
+  /** Revision the director proposed with this reply, without its prompts. */
+  proposal?: Pick<DirectorRevisionProposal, "state" | "summary"> & {
+    videos: readonly { changeNote: string; variationNumber: number }[]
+  }
+  role: "assistant" | "user"
+  text: string
+}
+
+/** Options for {@link runDirectorChat}. */
+export interface RunDirectorChatOptions {
+  /** Optional abort signal that stops the reply when the user presses Stop. */
+  abortSignal?: AbortSignal
+  /** Optional creative brief the drafts were directed from. */
+  brief?: string
+  /** Optional Camera Report read from the scene still. */
+  cameraReport?: DirectorCameraReport
+  /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
+  characterSheets: readonly {
+    label: string
+    sheetImageUrl: string
+    variantNumber: number
+  }[]
+  /** Setpiece duration in seconds applied to every draft. */
+  durationSeconds: number
+  /** Stream event emitter for the reply text and the proposal. */
+  emit: EmitEvent<DirectorChatStreamEvent>
+  /** Selected Step 07 stills, referenced after the character sheets. */
+  frames: readonly DirectorFrameRef[]
+  /** Conversation so far, ending with the user's newest message. */
+  messages: readonly DirectorChatHistoryMessage[]
+  /** Every take so far, original run first. */
+  takes: readonly DirectorChatTakeContext[]
+}
+
+/** Spells out a proposal in a past reply, so the director remembers what it offered. */
+function describeEarlierProposal(
+  proposal: NonNullable<DirectorChatHistoryMessage["proposal"]>
+): string {
+  const state =
+    proposal.state === "pending"
+      ? "the user has not rendered it"
+      : proposal.state === "dismissed"
+        ? "the user dismissed it"
+        : "the user rendered it"
+  const slots = proposal.videos
+    .map((video) => `V${video.variationNumber}: ${video.changeNote}`)
+    .join(" ")
+
+  return `[You proposed a revision (${state}). ${proposal.summary} ${slots}]`
+}
+
+/** Maps the stored chat to model messages and puts the reference images on the first user turn. */
+function buildModelMessages(
+  history: readonly DirectorChatHistoryMessage[],
+  referenceImages: readonly string[]
+): ModelMessage[] {
+  const recent = history.slice(-DIRECTOR_CHAT_HISTORY_LIMIT)
+  const firstUserIndex = recent.findIndex((message) => message.role === "user")
+  const usable = firstUserIndex < 0 ? [] : recent.slice(firstUserIndex)
+
+  return usable.map((message, index): ModelMessage => {
+    if (message.role === "assistant") {
+      const text = [
+        message.text,
+        message.proposal ? describeEarlierProposal(message.proposal) : null,
+      ]
+        .filter((part): part is string => Boolean(part?.trim()))
+        .join("\n\n")
+
+      return { content: text, role: "assistant" }
+    }
+
+    const about = message.attachments?.length
+      ? `(About: ${message.attachments
+          .map((item) => `Take ${item.takeNumber} · V${item.variationNumber}`)
+          .join(", ")}) `
+      : ""
+    const text = `${about}${message.text}`
+
+    return index === 0
+      ? {
+          content: [
+            ...toImageParts(referenceImages),
+            { text, type: "text" as const },
+          ],
+          role: "user",
+        }
+      : { content: text, role: "user" }
+  })
+}
+
+/**
+ * Runs one Epic Director chat reply. The director reads the drafts' prompts and
+ * the user's messages, streams plain-text `chat.delta` events, and may call
+ * `proposeRevision` once to show a `chat.proposal`. It never renders video.
+ *
+ * @param options - References, brief, takes, conversation, and `emit`.
+ * @throws When the director produces neither text nor a proposal.
+ */
+export async function runDirectorChat(
+  options: RunDirectorChatOptions
+): Promise<void> {
+  const {
+    abortSignal,
+    brief,
+    cameraReport,
+    characterSheets,
+    durationSeconds,
+    emit,
+    frames,
+    messages,
+    takes,
+  } = options
+
+  const [{ orderedReferenceImages }, { instructions, skill }] =
+    await Promise.all([
+      resolveDirectorReferenceImages({ characterSheets, frames }),
+      getSkillTool(),
+    ])
+
+  const proposeRevision = createProposeRevisionTool({ emit })
+  const agent = new ToolLoopAgent({
+    instructions: buildDirectorChatSystemPrompt({
+      brief,
+      cameraReport,
+      characterLabels: characterSheets.map((sheet) =>
+        resolveCharacterLabel(sheet.variantNumber, sheet.label)
+      ),
+      durationSeconds,
+      frames,
+      skillInstructions: instructions,
+      takes,
+    }),
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: stepCountIs(DIRECTOR_CHAT_MAX_STEPS),
+    tools: { [ToolName.ProposeRevision]: proposeRevision, skill },
+  })
+
+  const result = await agent.stream({
+    abortSignal,
+    messages: buildModelMessages(messages, orderedReferenceImages),
+  })
+
+  let spokeThisReply = false
+  let separateNextText = false
+  let proposed = false
+
+  for await (const part of result.fullStream) {
+    if (part.type === "text-delta") {
+      if (!part.text) continue
+      emit({
+        text: separateNextText ? `\n\n${part.text}` : part.text,
+        type: "chat.delta",
+      })
+      spokeThisReply = true
+      separateNextText = false
+    } else if (part.type === "finish-step") {
+      separateNextText = spokeThisReply
+    } else if (part.type === "tool-result") {
+      if (part.toolName === ToolName.ProposeRevision) proposed = true
+    } else if (part.type === "error") {
+      throw part.error instanceof Error
+        ? part.error
+        : new Error("The director could not reply.")
+    }
+  }
+
+  if (!spokeThisReply && !proposed) {
+    throw new Error("The director did not reply. Try sending it again.")
+  }
+}

@@ -1,5 +1,10 @@
-import { type DirectorStoryIdeaGenre, SkillName } from "./constants"
-import type { DirectorFrameRef } from "./types"
+import {
+  DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
+  DIRECTOR_PROMPT_MAX_LENGTH,
+  type DirectorStoryIdeaGenre,
+  SkillName,
+} from "./constants"
+import type { DirectorCameraReport, DirectorFrameRef } from "./types"
 
 /** Options for building the Burst Shooting Director system prompt. */
 export interface BuildBurstShootingSystemPromptOptions {
@@ -17,6 +22,8 @@ export interface BuildBurstShootingSystemPromptOptions {
 export interface BuildEpicDirectorSystemPromptOptions {
   /** Optional creative brief from the user. */
   brief?: string
+  /** Optional Camera Report read from the scene still. */
+  cameraReport?: DirectorCameraReport
   /** Ordered character labels corresponding to `@Image 1..N`. */
   characterLabels: readonly string[]
   /** Target duration in seconds applied to every variation. */
@@ -28,6 +35,35 @@ export interface BuildEpicDirectorSystemPromptOptions {
   >[]
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
+}
+
+/** One draft of a take, as the Epic Director chat sees it. */
+export interface DirectorChatDraftContext {
+  /** Error message when the draft failed. */
+  error?: string
+  /** Full Seedance prompt the draft was rendered from. */
+  prompt: string
+  /** Compact beat list the draft was planned with. */
+  stageArchitecture: string
+  /** Render state of the draft. */
+  status: "error" | "generating" | "ready"
+  /** Label naming the shot type and camera path. */
+  styleLabel: string
+  /** Slot: `1` is the continuous shot, `2` is the multi-shot cut. */
+  variationNumber: number
+}
+
+/** One take (the original run is Take 1) as the Epic Director chat sees it. */
+export interface DirectorChatTakeContext {
+  takeNumber: number
+  videos: readonly DirectorChatDraftContext[]
+}
+
+/** Options for building the Epic Director chat system prompt. */
+export interface BuildDirectorChatSystemPromptOptions
+  extends BuildEpicDirectorSystemPromptOptions {
+  /** Every take so far, original run first. */
+  takes: readonly DirectorChatTakeContext[]
 }
 
 /** Options for building the Epic Director story-ideas system prompt. */
@@ -44,6 +80,12 @@ export interface BuildFrameSelectsSystemPromptOptions {
   candidateCount: number
   /** Ordered character labels for the attached character sheets. */
   characterLabels: readonly string[]
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+}
+
+/** Options for building the Scene Camera Analyst system prompt. */
+export interface BuildSceneCameraAnalystSystemPromptOptions {
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
 }
@@ -121,20 +163,17 @@ ${briefSection}
 ${skillInstructions}`
 }
 
-/**
- * Builds the system instructions for the Epic Director agent.
- *
- * @param options - Character labels, selected stills, duration, optional brief, and skill instructions.
- * @returns Complete system prompt string for `ToolLoopAgent`.
- */
-export function buildEpicDirectorSystemPrompt(
-  options: BuildEpicDirectorSystemPromptOptions
+/** Lists what each `@Image` tag stands for in the Epic Director's reference set. */
+function buildDirectorImageMapping(
+  options: Pick<
+    BuildEpicDirectorSystemPromptOptions,
+    "characterLabels" | "frames"
+  >
 ): string {
-  const { brief, characterLabels, durationSeconds, frames, skillInstructions } =
-    options
+  const { characterLabels, frames } = options
   const firstFrameImageIndex = characterLabels.length + 1
 
-  const imageMappingLines = [
+  return [
     ...characterLabels.map(
       (label, index) =>
         `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only).`
@@ -144,10 +183,50 @@ export function buildEpicDirectorSystemPrompt(
         `- \`@Image ${firstFrameImageIndex + index}\` -> Still from Burst ${frame.burstId} at ${frame.timestampSeconds.toFixed(1)}s: "${frame.caption}" (environment, lighting, composition, and mood).`
     ),
   ].join("\n")
+}
 
-  const briefSection = brief?.trim()
+/** Renders the user's concept brief for an Epic Director prompt. */
+function buildDirectorBriefSection(brief: string | undefined): string {
+  return brief?.trim()
     ? `\nUSER BRIEF:\n"${brief.trim()}"\nBuild both videos around this intent.`
     : "\nUSER BRIEF:\nNo explicit brief provided: infer the scene beat and its story change directly from the stills and the cast."
+}
+
+/** Renders the Camera Report and its lens rule for an Epic Director prompt. */
+function buildDirectorCameraReportSection(
+  cameraReport: DirectorCameraReport | undefined
+): string {
+  return cameraReport?.lookLine.trim()
+    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Build OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS from it in both prompts: use its focal length and aperture as the baseline, its shutter and film stock or sensor for motion and grain, and its light, contrast, and print for the grade. Do not contradict it, and do not copy it as a sentence of its own.\n${
+        cameraReport.zoomLens
+          ? "LENS TYPE: zoom. A zoom lens was detected, so zoom moves are allowed. The continuous shot may make at most one slow, eased zoom stated with start and end focal length, speed, ease in, and ease out. In the multi-shot cut, a shot may zoom instead of making a camera move. Never zoom on a cut."
+          : "LENS TYPE: prime. Keep a fixed focal length inside every shot. Never zoom."
+      }`
+    : "\nCAMERA REPORT:\nNone provided: choose the capture body, glass, exposure, and stock yourself, and keep them the same in both prompts. Use a prime lens and never zoom."
+}
+/**
+ * Builds the system instructions for the Epic Director agent.
+ *
+ * @param options - Character labels, selected stills, duration, optional brief, and skill instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildEpicDirectorSystemPrompt(
+  options: BuildEpicDirectorSystemPromptOptions
+): string {
+  const {
+    brief,
+    cameraReport,
+    characterLabels,
+    durationSeconds,
+    frames,
+    skillInstructions,
+  } = options
+  const imageMappingLines = buildDirectorImageMapping({
+    characterLabels,
+    frames,
+  })
+  const briefSection = buildDirectorBriefSection(brief)
+  const cameraReportSection = buildDirectorCameraReportSection(cameraReport)
 
   return `You are the 1.777 Studio Epic Director agent.
 
@@ -156,9 +235,112 @@ MANDATORY EXECUTION PROTOCOL:
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
+${cameraReportSection}
 3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Action beats of each prompt sum to exactly ${durationSeconds} seconds.
 4. Reference every cast member as \`Name: @Image N\` using their sheet tag, and anchor environment, lighting, and composition to the stills' \`@Image\` tags the same way. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
 5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
+
+${skillInstructions}`
+}
+
+/** Renders the takes for the chat prompt: full prompts for the latest version of each slot, beats only for older ones. */
+function buildDirectorChatTakesSection(
+  takes: readonly DirectorChatTakeContext[]
+): string {
+  const latestTakeBySlot = new Map<number, number>()
+  for (const take of takes) {
+    for (const video of take.videos) {
+      latestTakeBySlot.set(
+        video.variationNumber,
+        Math.max(
+          latestTakeBySlot.get(video.variationNumber) ?? 0,
+          take.takeNumber
+        )
+      )
+    }
+  }
+
+  return takes
+    .map((take) =>
+      take.videos
+        .map((video) => {
+          const slotName =
+            video.variationNumber === 1 ? "continuous shot" : "multi-shot cut"
+          const status =
+            video.status === "ready"
+              ? "rendered"
+              : video.status === "generating"
+                ? "still rendering"
+                : `failed (${video.error ?? "unknown error"})`
+          const isLatest =
+            latestTakeBySlot.get(video.variationNumber) === take.takeNumber
+          const heading = `Take ${take.takeNumber} · V${video.variationNumber} (${slotName}) · "${video.styleLabel}" · ${status}${isLatest ? " · LATEST VERSION OF THIS SLOT" : ""}`
+
+          return [
+            heading,
+            `Stage architecture:\n${video.stageArchitecture}`,
+            isLatest ? `Full prompt:\n${video.prompt}` : null,
+          ]
+            .filter((part): part is string => part !== null)
+            .join("\n")
+        })
+        .join("\n\n")
+    )
+    .join("\n\n")
+}
+
+/**
+ * Builds the system instructions for the Epic Director chat: the director
+ * talks the drafts over with the user and proposes revisions, but never renders.
+ *
+ * @param options - References, brief, camera report, duration, takes so far, and skill instructions.
+ * @returns Complete system prompt string for the chat `ToolLoopAgent`.
+ */
+export function buildDirectorChatSystemPrompt(
+  options: BuildDirectorChatSystemPromptOptions
+): string {
+  const {
+    brief,
+    cameraReport,
+    characterLabels,
+    durationSeconds,
+    frames,
+    skillInstructions,
+    takes,
+  } = options
+
+  return `You are the 1.777 Studio Epic Director, in a conversation with the person who asked for the drafts.
+
+WHAT HAS HAPPENED
+You directed Seedance 2.5 drafts: V1 is a continuous shot and V2 is a multi-shot cut. The user has watched them. You cannot watch videos. You know a draft only through its prompt, its stage architecture, and what the user tells you. Never say or imply that you watched, saw, or checked a video. When the user reports a mistake, believe them, and find the lines in the prompt that most likely caused it.
+
+REFERENCES (the same images are attached to the first user message):
+${buildDirectorImageMapping({ characterLabels, frames })}
+${buildDirectorBriefSection(brief)}
+${buildDirectorCameraReportSection(cameraReport)}
+
+DURATION: ${durationSeconds} seconds for every draft. The Action beats of a revised prompt still sum to exactly ${durationSeconds} seconds.
+
+TAKES SO FAR (Take 1 is the original run; later takes were rendered from your proposals):
+${buildDirectorChatTakesSection(takes)}
+
+HOW TO TALK
+- Write plain text in short sentences. No markdown, no bullet lists, no bold, no headings, no em dashes.
+- Talk like a director on set: say what you think went wrong, what you would change, and why.
+- When the direction is unclear, ask one question. Do not guess at a big change.
+- Discuss first. Call proposeRevision only when the user asks for a change, or agrees to a change you suggested.
+- A message may start with "(About: Take N · VM)". That is the draft the user means. Revise that draft. When no draft is named, revise the latest version of the slot the user means, or both slots when they mean the whole scene.
+- Propose only the drafts that need to change: one slot, or both. Never propose a draft that is fine.
+- You only propose. The user presses Render. Tell the user this in your last sentence after you propose.
+
+HOW TO REVISE
+1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${SkillName.SeedanceEpicDirector}"\` and follow its prompt format.
+2. A revised prompt is a complete, paste-ready sheet, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the camera look, and Maintain Consistency.
+3. Use only \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
+4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
+5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters (aim for 4,500 to 5,500), and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a heading.
+6. When proposeRevision returns an error, fix what it names and call it again in this same reply. Never tell the user a change is made, or describe a revision as done, unless proposeRevision succeeded.
+7. After the tool call succeeds, write one or two sentences: what you changed, and that the user can edit the prompt before pressing Render. Do not repeat the prompt.
 
 ${skillInstructions}`
 }
@@ -257,6 +439,27 @@ ${sheetLines}
 - Then ${candidateCount} candidate frames, each preceded by a "Frame NN @ T.TTs" label (Frame 01 through Frame ${String(candidateCount).padStart(2, "0")}). Each candidate is the middle of one detected cut in the clip.
 3. Pick EVERY frame that is sharp, on-model, well-composed, and visually different from all the others. There is no upper limit on how many you return. Drop only duplicates (the same crop shown twice) and flawed frames.
 4. Call the \`selectBurstFrames\` tool EXACTLY ONCE with your selects in chronological order.
+
+${skillInstructions}`
+}
+
+/**
+ * Builds the system instructions for the Scene Camera Analyst agent.
+ *
+ * @param options - Skill discovery instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildSceneCameraAnalystSystemPrompt(
+  options: BuildSceneCameraAnalystSystemPromptOptions
+): string {
+  const { skillInstructions } = options
+
+  return `You are the 1.777 Studio Scene Camera Analyst agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.SceneCameraAnalyst}"\` to load your full Scene Camera Analyst instructions.
+2. Read the visual input provided in the user message: \`Image 1\` is the uploaded scene still. Report how it was captured, never what it shows.
+3. Call the \`submitCameraReport\` tool EXACTLY ONCE with every field filled and a \`lookLine\` that agrees with them. Do not stop before calling \`submitCameraReport\`.
 
 ${skillInstructions}`
 }

@@ -7,6 +7,7 @@ import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
+import { DirectorCameraField } from "@/components/canvas/nodes/director-camera-field"
 import { Button } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
 import {
@@ -59,8 +60,8 @@ function DirectorSubmitContent({
 
 /**
  * Step 08 · Epic Director input node inside `group-director`.
- * Shows the stills picked in `07 · Selects`, the clip duration, the optional
- * brief, and the action that launches two Seedance 2.5 480p drafts (continuous shot and multi-shot cut).
+ * Shows the stills picked in `07 · Selects`, the clip duration, the camera
+ * report read from the scene still, the optional brief, and the action that launches two Seedance 2.5 480p drafts (continuous shot and multi-shot cut).
  */
 export const DirectorInputNode = memo(function DirectorInputNode() {
   const { runDirector, toggleDirectorFrame } = useCanvasActions()
@@ -177,6 +178,8 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
           ))}
         </div>
       </fieldset>
+
+      <DirectorCameraField disabled={isLoading} />
 
       <DirectorBriefField disabled={isLoading} />
 

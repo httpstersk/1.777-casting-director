@@ -12,15 +12,19 @@ import {
 import {
   activeThreadIdAtom,
   burstRunAtom,
+  cameraLookLineAtom,
+  cameraZoomLensAtom,
   type CanvasStepId,
   castingRunAtom,
   characterSheetsRecordAtom,
   directCastModeAtom,
   directorBriefAtom,
+  directorChatAtom,
   directorDurationAtom,
   directorFrameUrlsAtom,
   directorRunAtom,
   directorStoryIdeasAtom,
+  directorTakesAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
   propSheetsAtom,
@@ -53,12 +57,16 @@ import {
 
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
+  /** Aborts any in-flight scene still camera analysis. */
+  cancelCameraReport: () => void
   /** Aborts any in-flight Step 8 story-ideas request. */
   cancelStoryIdeas: () => void
   /** Aborts any in-flight Step 5 Burst Shooting Director stream. */
   resetBurstMutation: () => void
   /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
   resetCastingMutation: () => void
+  /** Stops the Epic Director's reply and clears the unsent chat state of the previous thread. */
+  resetDirectorChat: () => void
   /** Aborts any in-flight Step 8 Epic Director stream. */
   resetDirectorMutation: () => void
 }
@@ -72,13 +80,17 @@ export interface UseCastingThreadsOptions {
 type ThreadContentSignature = Pick<
   CastingThread,
   | "burstRun"
+  | "cameraLookLine"
+  | "cameraZoomLens"
   | "castingRun"
   | "characterSheets"
   | "directorBrief"
+  | "directorChat"
   | "directorDurationSeconds"
   | "directorFrameUrls"
   | "directorRun"
   | "directorStoryIdeas"
+  | "directorTakes"
   | "extraCharacters"
   | "id"
   | "propSheets"
@@ -107,13 +119,17 @@ function isSameThreadContent(
   if (!synced) return false
   return (
     synced.burstRun === current.burstRun &&
+    synced.cameraLookLine === current.cameraLookLine &&
+    synced.cameraZoomLens === current.cameraZoomLens &&
     synced.castingRun === current.castingRun &&
     synced.characterSheets === current.characterSheets &&
     synced.directorBrief === current.directorBrief &&
+    synced.directorChat === current.directorChat &&
     synced.directorDurationSeconds === current.directorDurationSeconds &&
     synced.directorFrameUrls === current.directorFrameUrls &&
     synced.directorRun === current.directorRun &&
     synced.directorStoryIdeas === current.directorStoryIdeas &&
+    synced.directorTakes === current.directorTakes &&
     synced.extraCharacters === current.extraCharacters &&
     synced.id === current.id &&
     synced.propSheets === current.propSheets &&
@@ -226,9 +242,11 @@ function collectOrphanedMediaUrls(
  * and cleans up local filesystem media (`public/generated/`) when threads are deleted or reset.
  */
 export function useCastingThreads({
+  cancelCameraReport,
   cancelStoryIdeas,
   resetBurstMutation,
   resetCastingMutation,
+  resetDirectorChat,
   resetDirectorMutation,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
@@ -257,6 +275,10 @@ export function useCastingThreads({
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
+  const [directorChat, setDirectorChat] = useAtom(directorChatAtom)
+  const [directorTakes, setDirectorTakes] = useAtom(directorTakesAtom)
+  const [cameraLookLine, setCameraLookLine] = useAtom(cameraLookLineAtom)
+  const [cameraZoomLens, setCameraZoomLens] = useAtom(cameraZoomLensAtom)
   const [directorStoryIdeas, setDirectorStoryIdeas] = useAtom(
     directorStoryIdeasAtom
   )
@@ -301,7 +323,9 @@ export function useCastingThreads({
     resetCastingMutation()
     resetBurstMutation()
     resetDirectorMutation()
+    resetDirectorChat()
     cancelStoryIdeas()
+    cancelCameraReport()
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)
     setSelfieFileName(thread.selfieFileName)
@@ -315,7 +339,11 @@ export function useCastingThreads({
     setPropSheets(thread.propSheets)
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)
+    setDirectorTakes(thread.directorTakes)
+    setDirectorChat(thread.directorChat)
     setDirectorBrief(thread.directorBrief)
+    setCameraLookLine(thread.cameraLookLine)
+    setCameraZoomLens(thread.cameraZoomLens)
     setDirectorStoryIdeas(thread.directorStoryIdeas)
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
@@ -374,13 +402,17 @@ export function useCastingThreads({
   const activeThreadContent = useMemo(
     (): ThreadContentSignature => ({
       burstRun,
+      cameraLookLine,
+      cameraZoomLens,
       castingRun,
       characterSheets: characterSheetsRecord,
       directorBrief,
+      directorChat,
       directorDurationSeconds,
       directorFrameUrls,
       directorRun,
       directorStoryIdeas,
+      directorTakes,
       extraCharacters,
       id: activeThreadId,
       propSheets,
@@ -395,13 +427,17 @@ export function useCastingThreads({
     [
       activeThreadId,
       burstRun,
+      cameraLookLine,
+      cameraZoomLens,
       castingRun,
       characterSheetsRecord,
       directorBrief,
+      directorChat,
       directorDurationSeconds,
       directorFrameUrls,
       directorRun,
       directorStoryIdeas,
+      directorTakes,
       extraCharacters,
       propSheets,
       sceneBrief,

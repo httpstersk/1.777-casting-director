@@ -104,6 +104,9 @@ export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
 /** Draft output resolution passed to Seedance 2.5 for rapid multi-camera coverage. */
 export const BURST_VIDEO_RESOLUTION = "1080p" as const
 
+/** Maximum character length permitted for the Camera Report look line sent to the Epic Director. */
+export const CAMERA_LOOK_LINE_MAX_LENGTH = 800
+
 /** Canonical mapping from legacy bare-name categories to their numbered subfolder. */
 export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   bursts: MEDIA_CATEGORY_VALUES.Bursts,
@@ -155,6 +158,18 @@ export const EXTRA_CHARACTER_LABEL_MAX_LENGTH = 40
 
 /** Maximum character length permitted for the optional Director concept brief. */
 export const DIRECTOR_BRIEF_MAX_LENGTH = 1_500
+
+/** Chat messages the Epic Director reads on each reply. Older turns are dropped. */
+export const DIRECTOR_CHAT_HISTORY_LIMIT = 30
+
+/** Maximum character length of one director chat message. */
+export const DIRECTOR_CHAT_MESSAGE_MAX_LENGTH = 4_000
+
+/** Maximum number of takes (the original run plus chat renders) sent as chat context. */
+export const DIRECTOR_CHAT_MAX_TAKES = 20
+
+/** Tool-loop steps the Epic Director may take in one chat reply: the skill read, a proposal, a retry after a rejected proposal, and the closing words. */
+export const DIRECTOR_CHAT_MAX_STEPS = 6
 
 /** Number of loglines the Epic Director suggests once the bursts finish. */
 export const DIRECTOR_STORY_IDEA_COUNT = 5
@@ -423,6 +438,7 @@ export const SkillName = {
   BurstShootingDirector: "burst-shooting-director",
   FaceVariationCastingDirector: "face-variation-casting-director",
   FrameSelectsEditor: "frame-selects-editor",
+  SceneCameraAnalyst: "scene-camera-analyst",
   SeedanceEpicDirector: "seedance-epic-director",
 } as const
 
@@ -440,7 +456,9 @@ export const ToolName = {
   GenerateBurstVideos: "generateBurstVideos",
   GenerateDirectorVideos: "generateDirectorVideos",
   GenerateFaceVariants: "generateFaceVariants",
+  ProposeRevision: "proposeRevision",
   SelectBurstFrames: "selectBurstFrames",
+  SubmitCameraReport: "submitCameraReport",
 } as const
 
 /** Union of valid {@link ToolName} values. */

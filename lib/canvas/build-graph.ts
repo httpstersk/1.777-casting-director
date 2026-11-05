@@ -1,6 +1,10 @@
 import type { Edge, Node } from "@xyflow/react"
 
-import type { CanvasStepId, ExtraCharacterSlotRef } from "@/lib/atoms"
+import type {
+  CanvasStepId,
+  DirectorTakeSlotRef,
+  ExtraCharacterSlotRef,
+} from "@/lib/atoms"
 import {
   BURST_DEFINITIONS,
   DIRECTOR_VIDEO_COUNT,
@@ -22,6 +26,7 @@ import {
   EXTRA_CHARACTER_HEIGHT,
   EXTRA_CHARACTER_WIDTH,
   getBurstTilePosition,
+  getDirectorTakeTilePosition,
   getDirectorTilePosition,
   getExtraCharacterPosition,
   getPropTilePosition,
@@ -91,8 +96,13 @@ export interface SelectRowNodeData extends Record<string, unknown> {
   defaultTitle: string
 }
 
-/** Data payload for a `directorTile` node (one of two Epic Director drafts). */
+/**
+ * Data payload for a `directorTile` node (one of two Epic Director drafts).
+ * Tiles of a chat take also carry that take's id and number.
+ */
 export interface DirectorTileNodeData extends Record<string, unknown> {
+  takeId?: string
+  takeNumber?: number
   variationNumber: DirectorVariationNumber
 }
 
@@ -104,6 +114,8 @@ export interface PipelineEdgeData extends Record<string, unknown> {
 
 /** Structural inputs that determine the set of nodes and edges on the canvas. */
 export interface BuildCanvasGraphInput {
+  /** Chat takes in render order, each with the draft slots it revises. */
+  directorTakes: readonly DirectorTakeSlotRef[]
   /** Additional characters beside the main one, in cast-slot order. Their sheets follow the main cast's. */
   extraCharacters: readonly ExtraCharacterSlotRef[]
   /** True when the "Skip casting" switch is on — live UI state, not tied to a run. */
@@ -118,11 +130,12 @@ export interface BuildCanvasGraphInput {
  * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
  *
  * Performance invariant: depends ONLY on `selectedVariantNumbers`, `extraCharacters`,
- * `isDirectCast`, and `propSheetIds` (structural state).
+ * `isDirectCast`, `propSheetIds`, and `directorTakes` (structural state).
  * Per-tile loading/ready/error updates flow directly through per-item Jotai atoms
  * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
  */
 export function buildCanvasGraph({
+  directorTakes,
   extraCharacters,
   isDirectCast,
   propSheetIds,
@@ -141,7 +154,8 @@ export function buildCanvasGraph({
       spec.stepId,
       castCount,
       propSheetIds.length,
-      extraCharacters.length
+      extraCharacters.length,
+      directorTakes.length
     )
 
     nodes.push({
@@ -399,7 +413,7 @@ export function buildCanvasGraph({
     })
   })
 
-  // 9. Step 08 · Epic Director input node + 2 draft tiles inside group-director
+  // 9. Step 08 · Epic Director input node, 2 draft tiles, and one row per chat take inside group-director
   nodes.push({
     data: {},
     draggable: false,
@@ -436,6 +450,31 @@ export function buildCanvasGraph({
       zIndex: 1,
     })
   }
+
+  directorTakes.forEach((take, takeRow) => {
+    for (const variationNumber of take.slots) {
+      nodes.push({
+        data: {
+          takeId: take.id,
+          takeNumber: take.takeNumber,
+          variationNumber,
+        } satisfies DirectorTileNodeData,
+        draggable: false,
+        extent: "parent",
+        id: `node-director-take-${take.id}-${variationNumber}`,
+        parentId: "group-director",
+        position: getDirectorTakeTilePosition(takeRow, variationNumber - 1),
+        selectable: false,
+        style: {
+          height: DIRECTOR_TILE_HEIGHT,
+          pointerEvents: "all",
+          width: DIRECTOR_TILE_WIDTH,
+        },
+        type: "directorTile",
+        zIndex: 1,
+      })
+    }
+  })
 
   // 10. Pipeline edges between groups (and per selected variant -> sheet)
   edges.push({

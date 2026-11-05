@@ -8,8 +8,11 @@ import type {
 import type {
   BurstStreamEvent,
   CastingStreamEvent,
+  DirectorChatStreamEvent,
   DirectorStreamEvent,
 } from "@/lib/pipeline/events"
+import type { DirectorChatHistoryMessage } from "@/lib/pipeline/director-chat"
+import type { DirectorChatTakeContext } from "@/lib/pipeline/prompts"
 import type {
   BurstCharacterSheetRef,
   BurstFrameSet,
@@ -18,12 +21,14 @@ import type {
   BurstVideoResultItem,
   CharacterSheetInput,
   CharacterSheetResult,
+  DirectorCameraReport,
   DirectorFrameRef,
   DirectorVariationNumber,
   DirectorVideoInputItem,
   DirectorVideoResultItem,
   FaceVariantInputItem,
   FaceVariantResultItem,
+  SceneCameraReport,
 } from "@/lib/pipeline/types"
 import { readErrorMessageFromResponse } from "@/lib/utils"
 
@@ -48,12 +53,34 @@ export interface FetchBurstVideosInput {
 export interface FetchDirectorVideosInput {
   /** Optional concept brief for the Epic Director. */
   brief?: string
+  /** Optional Camera Report read from the scene still, possibly edited by the user. */
+  cameraReport?: DirectorCameraReport
   /** Ordered character sheets (`@Image 1..N`) for the selected cast. */
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Setpiece duration in seconds (`15`, `20`, or `30`). */
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`). */
   frames: readonly DirectorFrameRef[]
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/** Request payload for talking with the Epic Director about the drafts (`POST /api/director-chat`). */
+export interface FetchDirectorChatInput {
+  /** Optional concept brief the drafts were directed from. */
+  brief?: string
+  /** Optional Camera Report read from the scene still. */
+  cameraReport?: DirectorCameraReport
+  /** Ordered character sheets (`@Image 1..N`) of the original run. */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Setpiece duration in seconds. */
+  durationSeconds: number
+  /** Ordered selected stills (`@Image N+1..`) of the original run. */
+  frames: readonly DirectorFrameRef[]
+  /** Conversation so far, ending with the user's newest message. */
+  messages: readonly DirectorChatHistoryMessage[]
+  /** Every take so far, original run first. */
+  takes: readonly DirectorChatTakeContext[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
 }
@@ -71,6 +98,12 @@ export interface FetchDirectorStoryIdeasInput {
   propLabels?: readonly string[]
   /** Optional Step 04 scene description. */
   sceneBrief?: string
+}
+
+/** Request payload for reading the scene still's camera details (`POST /api/scene-camera-report`). */
+export interface FetchSceneCameraReportInput {
+  /** Base64 data URI or local `/generated/...` path of the uploaded Scene Visual Still. */
+  sceneStillDataUri: string
 }
 
 /** Request payload for regenerating a single Director draft (`PUT /api/director-videos`). */
@@ -302,6 +335,28 @@ export function streamDirectorVideos(
 }
 
 /**
+ * Streams NDJSON events from `POST /api/director-chat` as the Epic Director
+ * answers the user about the drafts and, when asked, proposes a revision.
+ *
+ * @param payload - Conversation, takes so far, and the original run's references.
+ * @param onEvent - Callback invoked for each streamed `DirectorChatStreamEvent`.
+ * @param signal - Optional `AbortSignal` that stops the reply.
+ */
+export function streamDirectorChat(
+  payload: FetchDirectorChatInput,
+  onEvent: (event: DirectorChatStreamEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return postNdjsonStream<FetchDirectorChatInput, DirectorChatStreamEvent>(
+    "/api/director-chat",
+    payload,
+    "Epic Director chat failed",
+    onEvent,
+    signal
+  )
+}
+
+/**
  * Calls `POST /api/director-story-ideas` to have the Epic Director suggest
  * one Simplified Technical English logline per genre for the Step 08 brief,
  * from the finished burst prompts and the optional scene description.
@@ -317,6 +372,23 @@ export async function fetchDirectorStoryIdeas(
     { ideas: string[] }
   >("/api/director-story-ideas", payload, "Director story ideas failed", signal)
   return ideas
+}
+
+/**
+ * Calls `POST /api/scene-camera-report` to have the Scene Camera Analyst read
+ * the camera, lens, exposure, stock, light, and print of the scene still.
+ *
+ * @returns The technical Camera Report, including the paste-ready look line.
+ */
+export async function fetchSceneCameraReport(
+  payload: FetchSceneCameraReportInput,
+  signal?: AbortSignal
+): Promise<SceneCameraReport> {
+  const { report } = await postJson<
+    FetchSceneCameraReportInput,
+    { report: SceneCameraReport }
+  >("/api/scene-camera-report", payload, "Scene camera analysis failed", signal)
+  return report
 }
 
 /**

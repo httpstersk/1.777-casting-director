@@ -1,6 +1,7 @@
 import type {
   BurstVideoInputItem,
   BurstVideoResultItem,
+  DirectorRevisionVideo,
   DirectorVideoInputItem,
   DirectorVideoResultItem,
   FaceVariantInputItem,
@@ -73,6 +74,24 @@ export type DirectorStreamEvent =
       /** Emitted as soon as a single draft finishes or fails. */
       type: "director.video"
       video: DirectorVideoResultItem
+    }
+
+/** NDJSON events streamed by `POST /api/director-chat`. */
+export type DirectorChatStreamEvent =
+  | PipelineCommonEvent
+  | {
+      /** Next piece of the director's reply text. */
+      text: string
+      type: "chat.delta"
+    }
+  | {
+      /** Emitted when the director proposes a revision for the user to approve. */
+      proposal: {
+        id: string
+        summary: string
+        videos: DirectorRevisionVideo[]
+      }
+      type: "chat.proposal"
     }
 
 /** Callback used by server-side tools to push events into the response stream. */

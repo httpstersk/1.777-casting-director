@@ -208,10 +208,55 @@ export interface DirectorVideosBatchOutput {
   videos: DirectorVideoResultItem[]
 }
 
+/**
+ * Technical Camera Report the Scene Camera Analyst reads from the uploaded
+ * scene still. Every field except `confidence` and `lensType` is a short factual phrase.
+ */
+export interface SceneCameraReport {
+  /** Estimated aperture, e.g. `f/2.0` or `T2.8`. */
+  aperture: string
+  /** Camera body, or the class of camera when the evidence cannot name one. */
+  cameraBody: string
+  /** Film or digital, and the gate or sensor size. */
+  captureFormat: string
+  /** How well the image supports the report as a whole. */
+  confidence: "high" | "low" | "medium"
+  /** Film stock, or the sensor family for digital capture. */
+  filmStockOrSensor: string
+  /** Estimated focal length in millimetres, or a range for a zoom. */
+  focalLength: string
+  /** Grain, halation, and the print or grade. */
+  grainAndPrint: string
+  /** Rated ISO, with any push or pull. */
+  iso: string
+  /** Lens family and its optical character. */
+  lenses: string
+  /** Whether the still was captured on a fixed-focal-length lens or a zoom. */
+  lensType: "prime" | "zoom"
+  /** Studio or location, light source, direction, hardness, and colour temperature. */
+  lightingConditions: string
+  /** Paste-ready "Shot on ..." sentence the Epic Director writes into its prompts. */
+  lookLine: string
+  /** Estimated shutter speed, with the angle when useful. */
+  shutter: string
+  /** Contrast, shadows, highlights, and colour. */
+  tonalCharacter: string
+}
+
+/** The slice of a Camera Report the Epic Director receives. */
+export interface DirectorCameraReport {
+  /** Paste-ready "Shot on ..." sentence, possibly edited by the user. */
+  lookLine: string
+  /** True when zoom moves are allowed because the still was captured on a zoom lens. */
+  zoomLens: boolean
+}
+
 /** Exact inputs used for a Director run, retained so single drafts can be regenerated. */
 export interface DirectorRunInputs {
   /** Optional concept brief. */
   brief?: string
+  /** Optional Camera Report read from the scene still. */
+  cameraReport?: DirectorCameraReport
   /** Ordered character sheets (`@Image 1..N`). */
   characterSheets: BurstCharacterSheetRef[]
   /** Setpiece duration in seconds. */
@@ -234,6 +279,71 @@ export interface DirectorRun {
   status: RunStatus
   /** Ordered draft videos (empty until the agent submits its plan). */
   videos: DirectorVideoResultItem[]
+}
+
+/**
+ * A render requested from the director chat: one or two new drafts that sit in
+ * their own row on the canvas beside the original run's drafts, which are Take 1.
+ */
+export interface DirectorTake {
+  /** Epoch milliseconds when the take was created. */
+  createdAt: number
+  /** Stable client-generated identifier. */
+  id: string
+  /** Chat proposal this take was rendered from. */
+  proposalId: string
+  /** 1-based take number. Take 1 is the original run, so chat takes start at 2. */
+  takeNumber: number
+  /** Drafts of this take, only for the slots the proposal revised. */
+  videos: DirectorVideoResultItem[]
+}
+
+/** One revised draft inside a chat proposal. */
+export interface DirectorRevisionVideo extends DirectorVideoInputItem {
+  /** One short sentence naming what changed from the draft it revises. */
+  changeNote: string
+}
+
+/** Lifecycle of a chat proposal. */
+export type DirectorProposalState =
+  "dismissed" | "pending" | "rendered" | "rendering"
+
+/** A revision the director proposes in chat and renders only after the user approves it. */
+export interface DirectorRevisionProposal {
+  /** Stable identifier, assigned by the server. */
+  id: string
+  /** Lifecycle of this proposal. */
+  state: DirectorProposalState
+  /** One or two sentences saying what the revision does. */
+  summary: string
+  /** Take rendered from this proposal, set once rendering starts. */
+  takeId?: string
+  /** The revised drafts, one or two, each for a different slot. */
+  videos: DirectorRevisionVideo[]
+}
+
+/** A draft the user pointed at in a chat message. Take 1 is the original run. */
+export interface DirectorChatAttachment {
+  takeNumber: number
+  variationNumber: DirectorVariationNumber
+}
+
+/** One message in the director chat. */
+export interface DirectorChatMessage {
+  /** Drafts the user attached to this message. */
+  attachments?: DirectorChatAttachment[]
+  /** Epoch milliseconds when the message was created. */
+  createdAt: number
+  /** Failure text when the reply did not finish. */
+  error?: string
+  /** Stable client-generated identifier. */
+  id: string
+  /** Revision the director proposed with this reply. */
+  proposal?: DirectorRevisionProposal
+  /** `note` is a studio remark shown in the thread and never sent to the director. */
+  role: "assistant" | "note" | "user"
+  /** Message text. */
+  text: string
 }
 
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
