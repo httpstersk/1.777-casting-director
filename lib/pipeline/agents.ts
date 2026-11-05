@@ -484,10 +484,9 @@ export async function runFrameSelectsAgent(
         text: `Frame ${padTwoDigits(candidate.frameIndex + 1)} @ ${candidate.timestampSeconds.toFixed(2)}s`,
         type: "text" as const,
       },
-      {
-        image: `data:image/jpeg;base64,${Buffer.from(candidate.bytes).toString("base64")}`,
-        type: "image" as const,
-      },
+      ...toImageParts([
+        `data:image/jpeg;base64,${Buffer.from(candidate.bytes).toString("base64")}`,
+      ]),
     ]),
     {
       text: [

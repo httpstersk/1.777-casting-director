@@ -1,10 +1,4 @@
-import type { ModelMessage, ToolLoopAgent } from "ai"
-
-/** A single `{ type: "image" }` content part accepted by `ToolLoopAgent.generate`. */
-export interface ImageContentPart {
-  image: string
-  type: "image"
-}
+import type { FilePart, ModelMessage, ToolLoopAgent } from "ai"
 
 /**
  * Extracts a typed tool output from completed `ToolLoopAgent` steps, scanning
@@ -105,13 +99,15 @@ export async function generateWithForcedToolRetry<TOutput>(
 }
 
 /**
- * Maps data URIs to `ToolLoopAgent` image content parts.
+ * Maps data URIs to `ToolLoopAgent` file content parts with an image media type.
  *
  * @param dataUris - Ordered data URIs or remote image URLs.
- * @returns Ordered `{ type: "image" }` content parts.
+ * @returns Ordered `{ type: "file", mediaType: "image" }` content parts.
  */
-export function toImageParts(
-  dataUris: readonly string[]
-): ImageContentPart[] {
-  return dataUris.map((image) => ({ image, type: "image" as const }))
+export function toImageParts(dataUris: readonly string[]): FilePart[] {
+  return dataUris.map((data) => ({
+    data,
+    mediaType: "image",
+    type: "file" as const,
+  }))
 }
