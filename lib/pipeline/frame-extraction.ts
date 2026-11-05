@@ -18,8 +18,23 @@ import { resolveSafeGeneratedFilePath } from "./media-storage"
 /** Quality setting passed to ffmpeg's `-q:v` JPEG encoder flag (2 is visually lossless). */
 const FFMPEG_JPEG_QUALITY = "2"
 
-/** Protocols ffmpeg may use to read its input, blocking arbitrary scheme abuse in crafted containers. */
-const FFMPEG_PROTOCOL_WHITELIST = "file,http,https,tcp,tls"
+/** Protocols ffmpeg may use for a local clip; nothing else is needed to read one file. */
+const FFMPEG_LOCAL_PROTOCOLS = "file"
+
+/** Protocols ffmpeg may use for an allowlisted remote clip. */
+const FFMPEG_REMOTE_PROTOCOLS = "https,tls,tcp"
+
+/**
+ * Input flags that restrict ffmpeg to the protocols the input needs and force
+ * the MP4 demuxer, so a crafted playlist (HLS/concat) cannot pull in other
+ * files or hosts even if it passes the magic-byte check.
+ */
+function inputSecurityArgs(input: string): string[] {
+  const protocols = input.startsWith("https://")
+    ? FFMPEG_REMOTE_PROTOCOLS
+    : FFMPEG_LOCAL_PROTOCOLS
+  return ["-protocol_whitelist", protocols, "-f", "mp4"]
+}
 
 /** Number of trailing stderr characters retained in a thrown ffmpeg error. */
 const FFMPEG_STDERR_TAIL_LENGTH = 2_000
@@ -122,8 +137,7 @@ async function detectCuts(
     [
       "-hide_banner",
       "-nostats",
-      "-protocol_whitelist",
-      FFMPEG_PROTOCOL_WHITELIST,
+      ...inputSecurityArgs(input),
       "-i",
       input,
       "-an",
@@ -142,7 +156,9 @@ async function detectCuts(
 
   const duration = CLIP_DURATION_PATTERN.exec(stderr)
   const durationSeconds = duration
-    ? Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3])
+    ? Number(duration[1]) * 3600 +
+      Number(duration[2]) * 60 +
+      Number(duration[3])
     : null
 
   return { cutTimes, durationSeconds }
@@ -169,8 +185,7 @@ function buildSegments(cutTimes: number[], durationSeconds: number): Segment[] {
 
   return segments
     .toSorted(
-      (a, b) =>
-        b.endSeconds - b.startSeconds - (a.endSeconds - a.startSeconds)
+      (a, b) => b.endSeconds - b.startSeconds - (a.endSeconds - a.startSeconds)
     )
     .slice(0, FRAME_CANDIDATE_MAX)
     .toSorted((a, b) => a.startSeconds - b.startSeconds)
@@ -187,8 +202,7 @@ async function grabFrameAt(
       "-hide_banner",
       "-loglevel",
       "error",
-      "-protocol_whitelist",
-      FFMPEG_PROTOCOL_WHITELIST,
+      ...inputSecurityArgs(input),
       "-ss",
       seconds.toFixed(3),
       "-i",
@@ -225,8 +239,7 @@ async function sampleEvenFrames(
       "-hide_banner",
       "-loglevel",
       "error",
-      "-protocol_whitelist",
-      FFMPEG_PROTOCOL_WHITELIST,
+      ...inputSecurityArgs(input),
       "-ss",
       (interval / 2).toFixed(3),
       "-i",
@@ -250,7 +263,9 @@ async function sampleEvenFrames(
     files.map(async (file, frameIndex) => ({
       bytes: new Uint8Array(await readFile(path.join(workDir, file))),
       frameIndex,
-      timestampSeconds: Number((interval / 2 + frameIndex * interval).toFixed(2)),
+      timestampSeconds: Number(
+        (interval / 2 + frameIndex * interval).toFixed(2)
+      ),
     }))
   )
 }
@@ -308,7 +323,10 @@ export async function extractCandidateFrames(
           bytes: await grabFrameAt(
             input,
             midpoint,
-            path.join(workDir, `shot-${String(frameIndex).padStart(3, "0")}.jpg`),
+            path.join(
+              workDir,
+              `shot-${String(frameIndex).padStart(3, "0")}.jpg`
+            ),
             abortSignal
           ),
           frameIndex,

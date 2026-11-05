@@ -37,6 +37,67 @@ export function jsonError(
   )
 }
 
+const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "[::1]", "localhost"])
+
+/** Extra hostnames (comma-separated, no port) allowed via `ALLOWED_HOSTS`, e.g. a LAN name. */
+function isAllowedHostname(hostname: string): boolean {
+  if (LOOPBACK_HOSTNAMES.has(hostname)) return true
+  return (process.env.ALLOWED_HOSTS ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(hostname)
+}
+
+function hostnameOf(hostHeader: string): string | null {
+  try {
+    return new URL(`http://${hostHeader}`).hostname.toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Returns a 4xx `Response` when the request could be a cross-site or
+ * DNS-rebinding attempt against this unauthenticated local API, else `null`.
+ *
+ * Requires a JSON `Content-Type` (so a cross-origin "simple" `text/plain`
+ * POST cannot reach `request.json()`), a trusted `Host`, and, when the browser
+ * sends one, an `Origin` matching that `Host`.
+ */
+function rejectUntrustedRequest(request: Request): Response | null {
+  const contentType = request.headers.get("content-type") ?? ""
+  if (!/^application\/json\s*(;|$)/i.test(contentType)) {
+    return jsonError(415, "Content-Type must be application/json.")
+  }
+
+  const host = request.headers.get("host")
+  const hostname = host ? hostnameOf(host) : null
+  if (!host || !hostname || !isAllowedHostname(hostname)) {
+    return jsonError(403, "Request host is not allowed.")
+  }
+
+  const fetchSite = request.headers.get("sec-fetch-site")
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+    return jsonError(403, "Cross-site requests are not allowed.")
+  }
+
+  const origin = request.headers.get("origin")
+  if (origin) {
+    let originHost: string | null = null
+    try {
+      originHost = new URL(origin).host.toLowerCase()
+    } catch {
+      // Malformed or opaque ("null") origin is rejected below.
+    }
+    if (originHost !== host.toLowerCase()) {
+      return jsonError(403, "Cross-origin requests are not allowed.")
+    }
+  }
+
+  return null
+}
+
 /** Discriminated parse result returned by {@link parseJsonBody}. */
 export type ParsedJsonBody<TSchema extends z.ZodTypeAny> =
   | { data: z.infer<TSchema>; response?: undefined }
@@ -59,6 +120,9 @@ export async function parseJsonBody<TSchema extends z.ZodTypeAny>(
   schema: TSchema,
   invalidMessage: string
 ): Promise<ParsedJsonBody<TSchema>> {
+  const rejection = rejectUntrustedRequest(request)
+  if (rejection) return { response: rejection }
+
   let rawBody: unknown
   try {
     rawBody = await request.json()

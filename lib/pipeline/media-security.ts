@@ -1,5 +1,22 @@
 import { ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES } from "./constants"
 
+/** Major brands accepted for MP4 uploads (ISO base media, H.264/HEVC producers). */
+const MP4_BRANDS = new Set([
+  "avc1",
+  "dash",
+  "hvc1",
+  "iso2",
+  "iso4",
+  "iso5",
+  "iso6",
+  "isom",
+  "mp41",
+  "mp42",
+  "mmp4",
+  "M4V ",
+  "qt  ",
+])
+
 /**
  * Throws when `url` is not an `https:` URL whose hostname matches or ends
  * with one of {@link ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES}.
@@ -27,7 +44,12 @@ export function assertAllowedRemoteMediaUrl(url: string): void {
 export function detectExtensionFromBytes(
   bytes: Uint8Array
 ): "jpg" | "mp4" | "png" | "webp" | null {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+  if (
+    bytes.length >= 3 &&
+    bytes[0] === 0xff &&
+    bytes[1] === 0xd8 &&
+    bytes[2] === 0xff
+  ) {
     return "jpg"
   }
   if (
@@ -50,7 +72,11 @@ export function detectExtensionFromBytes(
   ) {
     return "webp"
   }
-  if (bytes.length >= 12 && readAscii(bytes, 4, 4) === "ftyp") {
+  if (
+    bytes.length >= 12 &&
+    readAscii(bytes, 4, 4) === "ftyp" &&
+    MP4_BRANDS.has(readAscii(bytes, 8, 4))
+  ) {
     return "mp4"
   }
   return null

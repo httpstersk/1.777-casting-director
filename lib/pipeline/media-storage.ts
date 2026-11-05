@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs"
 import {
   mkdir,
   readFile,
@@ -139,7 +140,35 @@ export function resolveSafeGeneratedFilePath(publicUrl: string): string {
   const relativePath = publicUrl.replace(/^\/generated\//, "")
   const resolvedPath = path.resolve(PUBLIC_GENERATED_ROOT, relativePath)
   assertInsideGeneratedRoot(resolvedPath, false)
+  assertRealPathInsideGeneratedRoot(resolvedPath)
   return resolvedPath
+}
+
+/**
+ * Rejects a path whose real location (after following symlinks) leaves
+ * `public/generated/`. A path that does not exist yet has nothing to follow.
+ */
+function assertRealPathInsideGeneratedRoot(resolvedPath: string): void {
+  let realPath: string
+  try {
+    realPath = realpathSync(resolvedPath)
+  } catch {
+    return
+  }
+  let realRoot: string
+  try {
+    realRoot = realpathSync(PUBLIC_GENERATED_ROOT)
+  } catch {
+    return
+  }
+  const relative = path.relative(realRoot, realPath)
+  if (
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error("Invalid generated media path traversal attempt.")
+  }
 }
 
 /**

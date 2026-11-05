@@ -1,9 +1,15 @@
+import { jsonError } from "@/lib/api/route-helpers"
 import { getErrorMessage } from "@/lib/utils"
 
 import type { EmitEvent, PipelineCommonEvent } from "./events"
 
 /** Interval between keep-alive `ping` events while an agent is thinking. */
 const HEARTBEAT_INTERVAL_MS = 15_000
+
+/** Maximum NDJSON agent runs in flight at once, capping concurrent paid provider usage. */
+const MAX_CONCURRENT_RUNS = 4
+
+let activeRuns = 0
 
 /**
  * Creates a streaming `application/x-ndjson` response. Each emitted event is
@@ -18,6 +24,14 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
   signal: AbortSignal,
   run: (emit: EmitEvent<TEvent | PipelineCommonEvent>) => Promise<void>
 ): Response {
+  if (activeRuns >= MAX_CONCURRENT_RUNS) {
+    return jsonError(
+      429,
+      "Too many generation runs in progress. Try again shortly."
+    )
+  }
+  activeRuns += 1
+
   const encoder = new TextEncoder()
 
   const stream = new ReadableStream<Uint8Array>({
@@ -49,6 +63,7 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
         }
       } finally {
         clearInterval(heartbeat)
+        activeRuns -= 1
         closed = true
         try {
           controller.close()
