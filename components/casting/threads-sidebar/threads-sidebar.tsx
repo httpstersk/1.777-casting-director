@@ -82,7 +82,12 @@ function ThreadsSidebarRoot({
   }
 
   return (
-    <Sidebar aria-label="Generation history threads" collapsible="offcanvas" variant="floating">
+    <Sidebar
+      aria-label="Generation history threads"
+      collapsible="offcanvas"
+      overlay
+      variant="floating"
+    >
       <SidebarHeader className="gap-2.5 p-2.5 pb-0">
         <div className="flex items-center justify-between gap-3 pl-2.5">
           <h2 className="flex items-baseline gap-2 text-xs font-medium text-foreground">

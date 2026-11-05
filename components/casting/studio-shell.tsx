@@ -20,8 +20,15 @@ export interface StudioShellRootProps {
   sidebar?: ReactNode
 }
 
+/** Width shared by the threads sidebar and the director chat panel. */
+export const STUDIO_SIDEBAR_WIDTH = "22rem"
+
+/** Slide motion shared by both overlay sidebars so they feel identical. */
+export const STUDIO_SIDEBAR_MOTION =
+  "transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+
 const SIDEBAR_STYLE: CSSProperties = {
-  "--sidebar-width": "17.5rem",
+  "--sidebar-width": STUDIO_SIDEBAR_WIDTH,
 }
 
 /**
@@ -38,7 +45,7 @@ export function StudioShellRoot({
 }: StudioShellRootProps) {
   return (
     <SidebarProvider
-      className="bg-background text-frame-foreground"
+      className="text-frame-foreground"
       defaultOpen={false}
       style={SIDEBAR_STYLE}
     >

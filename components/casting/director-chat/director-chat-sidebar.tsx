@@ -22,6 +22,8 @@ import type {
 } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
 
+import { STUDIO_SIDEBAR_MOTION } from "../studio-shell"
+
 import { ChatComposer } from "./chat-composer"
 import { ChatMessage } from "./chat-message"
 import { ProposalCard } from "./proposal-card"
@@ -164,7 +166,7 @@ function DirectorChatPanel({
 }
 
 /**
- * Right-hand director chat. On desktop it pushes the canvas aside like the
+ * Right-hand director chat. On desktop it floats over the canvas like the
  * thread sidebar does; on mobile it is a sheet. ⌘J (Ctrl+J) toggles it.
  */
 export function DirectorChatSidebar(props: DirectorChatSidebarProps) {
@@ -202,15 +204,14 @@ export function DirectorChatSidebar(props: DirectorChatSidebarProps) {
     <aside
       aria-label="Director chat"
       className={cn(
-        "relative hidden shrink-0 overflow-hidden transition-[width] duration-200 ease-linear motion-reduce:transition-none md:block",
-        isOpen ? "w-96" : "w-0"
+        "fixed inset-y-0 right-0 z-40 hidden w-(--sidebar-width) p-2 md:block",
+        STUDIO_SIDEBAR_MOTION,
+        isOpen ? "translate-x-0" : "invisible translate-x-full"
       )}
       inert={!isOpen}
     >
-      <div className="absolute inset-y-0 right-0 flex w-96 p-2">
-        <div className="flex size-full flex-col overflow-hidden rounded-group bg-sidebar text-sidebar-foreground">
-          <DirectorChatPanel {...props} onClose={close} />
-        </div>
+      <div className="flex size-full flex-col overflow-hidden rounded-group bg-sidebar text-sidebar-foreground">
+        <DirectorChatPanel {...props} onClose={close} />
       </div>
     </aside>
   )
