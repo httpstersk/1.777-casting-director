@@ -196,7 +196,7 @@ export function useBurstVideosMutation({
     setBurstRun({
       bursts: [],
       message:
-        "Synchronizing background GPT Image 2.5 Sunburst character sheets…",
+        "Synchronizing background GPT Image 2.6 Sunburst character sheets…",
       startedAt,
       status: "waiting",
     })

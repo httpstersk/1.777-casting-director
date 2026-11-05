@@ -115,7 +115,7 @@ export interface RegenerateCastingVariantInput {
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Stored variant specification to re-run on Nano Banana Pro. */
+  /** Stored variant specification to re-run on Seedream 5.0 Pro. */
   variant: FaceVariantInputItem
 }
 
@@ -353,7 +353,7 @@ export function fetchDirectorVideoUpscale(
 
 /**
  * Streams NDJSON events from `POST /api/casting-variants` as the Face Variation
- * Casting Director agent plans and generates 10 Nano Banana Pro character variants.
+ * Casting Director agent plans and generates 10 Seedream 5.0 Pro character variants.
  *
  * @param payload - Selfie URL/data URI and optional steering notes.
  * @param onEvent - Callback invoked for each streamed `CastingStreamEvent`.
@@ -420,7 +420,7 @@ export function selectBurstFrames(
 
 /**
  * Calls `POST /api/character-sheets` to generate a single 16:9 Three-Panel Body
- * Composite character sheet with GPT Image 2.5 Sunburst.
+ * Composite character sheet with GPT Image 2.6 Sunburst.
  *
  * @param payload - Variant label, transformation, wardrobe, and portrait URL.
  * @param signal - Optional `AbortSignal`.

@@ -256,7 +256,7 @@ export interface CharacterSheetInput {
 export interface CharacterSheetResult {
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
-  /** Exact prompt sent to GPT Image 2.5 Sunburst. */
+  /** Exact prompt sent to GPT Image 2.6 Sunburst. */
   prompt: string
   /** Public URL or data URI of the generated 16:9 Three-Panel Body Composite. */
   sheetImageUrl: string
@@ -284,7 +284,7 @@ export interface CharacterSheetStateEntry {
 export interface FaceVariantInputItem {
   /** Canonical name assigned from `variantNumber`, never invented by the agent. */
   label: string
-  /** Complete copy-ready Nano Banana Pro image generation prompt. */
+  /** Complete copy-ready Seedream 5.0 Pro image generation prompt. */
   prompt: string
   /** Physical transformation summary (hair, facial hair, grooming, age/weight shift, skin). */
   transformation: string
@@ -294,7 +294,7 @@ export interface FaceVariantInputItem {
   wardrobe: string
 }
 
-/** Result item for a single generated Nano Banana Pro face variant. */
+/** Result item for a single generated Seedream 5.0 Pro face variant. */
 export interface FaceVariantResultItem extends FaceVariantInputItem {
   /** Error message if generation failed for this variant. */
   error?: string

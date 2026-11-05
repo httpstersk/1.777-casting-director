@@ -19,21 +19,8 @@ interface CanvasBackgroundVariant {
 }
 
 interface CanvasBackgroundProps {
-  /** 1–10. Values outside that range fall back to the wide line field. */
+  /** 1–10. Values outside that range fall back to the default grid field. */
   variantId: number
-}
-
-const NUMPAD_CODE_TO_VARIANT_ID: Record<string, number> = {
-  Numpad1: 1,
-  Numpad2: 2,
-  Numpad3: 3,
-  Numpad4: 4,
-  Numpad5: 5,
-  Numpad6: 6,
-  Numpad7: 7,
-  Numpad8: 8,
-  Numpad9: 9,
-  Numpad0: 10,
 }
 
 function whiteMix(percent: number): string {
@@ -80,7 +67,7 @@ function crosses(
 }
 
 /**
- * Numpad 1–9 select variants 1–9. Numpad 0 selects variant 10.
+ * Shift + P cycles through these in order, wrapping back to the first.
  * Variant 1 is the default grid-paper field: fine minor lines with a
  * stronger line every fifth.
  */
@@ -98,20 +85,16 @@ const CANVAS_BACKGROUND_VARIANTS: readonly CanvasBackgroundVariant[] = [
 ]
 
 /**
- * Resolves a numpad digit to a canvas background variant id.
+ * Returns the variant id that follows `variantId`, wrapping from the last
+ * variant back to the first. Out-of-range ids restart at variant 1.
  *
- * Returns `undefined` when the event is not a numpad digit, including when
- * Num Lock is off and the key reports an arrow or navigation key instead.
- *
- * @param code - `KeyboardEvent.code` (`Numpad0`–`Numpad9`).
- * @param key - `KeyboardEvent.key`. Must be `"0"`–`"9"`.
+ * @param variantId - Current 1-based variant id.
+ * @returns Next 1-based variant id.
  */
-export function canvasBackgroundVariantIdFromNumpad(
-  code: string,
-  key: string
-): number | undefined {
-  if (key.length !== 1 || key < "0" || key > "9") return undefined
-  return NUMPAD_CODE_TO_VARIANT_ID[code]
+export function nextCanvasBackgroundVariantId(variantId: number): number {
+  const count = CANVAS_BACKGROUND_VARIANTS.length
+  if (variantId < 1 || variantId > count) return 1
+  return (variantId % count) + 1
 }
 
 /**

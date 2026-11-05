@@ -132,17 +132,17 @@ export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   variants: MEDIA_CATEGORY_VALUES.Variants,
 }
 
-/** Pixel height for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.5 Sunburst. */
+/** Pixel height for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
 export const CHARACTER_SHEET_HEIGHT = 1152
 
-/** fal.ai model identifier for GPT Image 2.5 Sunburst image editing. */
+/** fal.ai model identifier for GPT Image 2.6 Sunburst image editing. */
 export const CHARACTER_SHEET_MODEL_ID =
-  "openai/gpt-image-2.5/sunburst/edit" as const
+  "openai/gpt-image-2.6/sunburst/edit" as const
 
-/** Quality tier passed to GPT Image 2.5 Sunburst. */
+/** Quality tier passed to GPT Image 2.6 Sunburst. */
 export const CHARACTER_SHEET_QUALITY = "high" as const
 
-/** Pixel width for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.5 Sunburst. */
+/** Pixel width for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
 export const CHARACTER_SHEET_WIDTH = 2048
 
 /** Default category folder used when no explicit category is supplied for a persisted upload. */
@@ -259,23 +259,32 @@ export const DIRECTOR_VIDEO_POLL_TIMEOUT_MS = 480_000
 /** Draft output resolution produced when fal's `draft` flag is on. */
 export const DIRECTOR_VIDEO_RESOLUTION = "480p" as const
 
-/** Portrait aspect ratio used for the 10 Nano Banana Pro casting variants. */
+/** Portrait aspect ratio used for the 10 Seedream 5.0 Pro casting variants. */
 export const FACE_VARIANT_ASPECT_RATIO = "3:4" as const
 
-/** Maximum concurrent Nano Banana Pro image generation calls per batch. */
+/** Maximum concurrent Seedream 5.0 Pro image generation calls per batch. */
 export const FACE_VARIANT_CONCURRENCY = 5
 
 /** Exact number of character variants produced by the Face Variation Casting Director. */
 export const FACE_VARIANT_COUNT = 10
 
-/** fal.ai model identifier for Nano Banana Pro reference-guided portrait editing. */
-export const FACE_VARIANT_MODEL_ID = "fal-ai/nano-banana-pro/edit" as const
+/**
+ * Pixel height for a 3:4 Seedream 5.0 Pro casting portrait.
+ * 1536×2048 is 3,145,728 pixels, inside Seedream's 921,600–4,624,220 range, with a 2048 long edge.
+ */
+export const FACE_VARIANT_IMAGE_HEIGHT = 2048
+
+/**
+ * Pixel width for a 3:4 Seedream 5.0 Pro casting portrait.
+ * Paired with {@link FACE_VARIANT_IMAGE_HEIGHT}.
+ */
+export const FACE_VARIANT_IMAGE_WIDTH = 1536
+
+/** fal.ai model identifier for Seedream 5.0 Pro reference-guided portrait editing. */
+export const FACE_VARIANT_MODEL_ID = "bytedance/seedream/v5/pro/edit" as const
 
 /** Minimum character length required for a single face variant prompt. */
 export const FACE_VARIANT_PROMPT_MIN_LENGTH = 40
-
-/** Resolution tier passed to Nano Banana Pro. */
-export const FACE_VARIANT_RESOLUTION = "2K" as const
 
 /**
  * First cast slot reserved for an additional character. Slots 1 to

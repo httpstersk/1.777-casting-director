@@ -169,9 +169,7 @@ export function computeSheetsGroupHeight(selectedCount: number): number {
  */
 export function computePropsGroupHeight(propCount: number): number {
   const hasAddTile = propCount < MAX_PROP_SHEETS
-  return groupHeight(
-    span(propCount + (hasAddTile ? 1 : 0), PROP_TILE_HEIGHT)
-  )
+  return groupHeight(span(propCount + (hasAddTile ? 1 : 0), PROP_TILE_HEIGHT))
 }
 
 /**
@@ -221,7 +219,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
   {
     code: "02",
     groupId: "group-casting",
-    modelLabel: "Nano Banana Pro · 2K",
+    modelLabel: "Seedream 5.0 Pro · 2K",
     stepId: "casting",
     title: "Casting",
     width: groupWidth(span(VARIANT_GRID_COLS, VARIANT_TILE_WIDTH)),
@@ -229,7 +227,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
   {
     code: "03",
     groupId: "group-sheets",
-    modelLabel: "GPT Image 2.5 Sunburst",
+    modelLabel: "GPT Image 2.6 Sunburst",
     stepId: "sheets",
     title: "Sheets",
     width: groupWidth(SHEET_TILE_WIDTH),

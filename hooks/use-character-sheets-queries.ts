@@ -54,7 +54,7 @@ function areSheetMapsEqual(
 
 /**
  * Custom hook managing Step 2 (Variant selection) and Step 3 (Background
- * GPT Image 2.5 Sunburst Three-Panel Body Composite character sheet queries)
+ * GPT Image 2.6 Sunburst Three-Panel Body Composite character sheet queries)
  * scoped to the active thread ID, persisting completed sheets into Jotai & IndexedDB.
  *
  * Additional characters join the main character's selected variants as ready

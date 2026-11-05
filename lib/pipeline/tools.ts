@@ -30,10 +30,10 @@ import {
   DIRECTOR_VIDEO_MODEL_IDS,
   DIRECTOR_VIDEO_POLL_TIMEOUT_MS,
   DIRECTOR_VIDEO_RESOLUTION,
-  FACE_VARIANT_ASPECT_RATIO,
   FACE_VARIANT_CONCURRENCY,
+  FACE_VARIANT_IMAGE_HEIGHT,
+  FACE_VARIANT_IMAGE_WIDTH,
   FACE_VARIANT_MODEL_ID,
-  FACE_VARIANT_RESOLUTION,
   formatCharacterLabel,
   type GeneratedMediaCategory,
   MAX_FRAME_SELECTS,
@@ -140,7 +140,7 @@ export interface GenerateDirectorClipOptions {
   video: DirectorVideoInputItem
 }
 
-/** Options for generating a single Nano Banana Pro face variant. */
+/** Options for generating a single Seedream 5.0 Pro face variant. */
 export interface GenerateFaceVariantImageOptions {
   /** Optional abort signal to cancel the generation request. */
   abortSignal?: AbortSignal
@@ -392,7 +392,7 @@ export async function generateDirectorClip(
 }
 
 /**
- * Generates a single 3:4 Nano Banana Pro (`fal-ai/nano-banana-pro/edit`)
+ * Generates a single 3:4 Seedream 5.0 Pro (`bytedance/seedream/v5/pro/edit`)
  * portrait variant from the selfie reference and persists it locally.
  *
  * Never throws for generation failures (returns `status: "error"`), but
@@ -420,9 +420,11 @@ export async function generateFaceVariantImage(
       },
       providerOptions: {
         fal: {
-          aspect_ratio: FACE_VARIANT_ASPECT_RATIO,
+          image_size: {
+            height: FACE_VARIANT_IMAGE_HEIGHT,
+            width: FACE_VARIANT_IMAGE_WIDTH,
+          },
           image_urls: [selfieDataUri],
-          resolution: FACE_VARIANT_RESOLUTION,
           useMultipleImages: true,
         },
       },
@@ -632,7 +634,7 @@ export function createSelectBurstFramesTool(
  * Creates the `generateFaceVariants` AI SDK tool for the Face Variation Casting Director agent.
  *
  * Emits a `casting.plan` event as soon as the agent submits its 10 specs, then
- * a `casting.variant` event as each Nano Banana Pro portrait settles.
+ * a `casting.variant` event as each Seedream 5.0 Pro portrait settles.
  *
  * @param options - Uploaded selfie data URI (`Image 1`) and `emit`.
  * @returns An AI SDK `tool` instance.
@@ -644,7 +646,7 @@ export function createGenerateFaceVariantsTool(
 
   return tool({
     description:
-      "Generate all 10 character portrait variants using Nano Banana Pro (fal-ai/nano-banana-pro/edit) from the uploaded selfie reference. Call this tool exactly once with all 10 variants.",
+      "Generate all 10 character portrait variants using Seedream 5.0 Pro (bytedance/seedream/v5/pro/edit) from the uploaded selfie reference. Call this tool exactly once with all 10 variants.",
     execute: async (
       { coherenceNote, identityAnchor, referenceRead, variants },
       { abortSignal }
@@ -696,8 +698,8 @@ export function createGenerateFaceVariantsTool(
 /**
  * Generates a 16:9 Three-Panel Body Composite character reference sheet
  * (`Body Front` headless, `Rear` full-body, `Portrait` chest-up) from a
- * selected 3:4 portrait variant using GPT Image 2.5 Sunburst on fal.ai
- * (`openai/gpt-image-2.5/sunburst/edit`).
+ * selected 3:4 portrait variant using GPT Image 2.6 Sunburst on fal.ai
+ * (`openai/gpt-image-2.6/sunburst/edit`).
  *
  * @param options - Selected variant details and optional abort signal.
  * @returns Generated character sheet URL, prompt, and variant metadata.

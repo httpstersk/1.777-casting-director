@@ -7,7 +7,7 @@ import {
   resolveCharacterLabel,
 } from "@/lib/pipeline"
 
-/** Allow up to 5 minutes for GPT Image 2.5 Sunburst high-res 16:9 composite generation. */
+/** Allow up to 5 minutes for GPT Image 2.6 Sunburst high-res 16:9 composite generation. */
 export const maxDuration = 300
 
 /** Run in the full Node.js runtime for media resolution and persistence. */
@@ -18,7 +18,7 @@ export const runtime = "nodejs"
  *
  * Generates a 16:9 Three-Panel Body Composite character reference sheet
  * (`Body Front` headless, `Rear` full-body, `Portrait` chest-up) from a selected
- * Nano Banana Pro variant using GPT Image 2.5 Sunburst (`openai/gpt-image-2.5/sunburst/edit`).
+ * Seedream 5.0 Pro variant using GPT Image 2.6 Sunburst (`openai/gpt-image-2.5/sunburst/edit`).
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(

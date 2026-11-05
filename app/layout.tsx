@@ -19,7 +19,7 @@ const fontMono = Geist_Mono({
 /** Application metadata for the Casting & Burst Shooting Studio. */
 export const metadata: Metadata = {
   description:
-    "Casting and burst shooting studio built with Next.js 16, AI SDK v7, @ai-sdk/fal, Nano Banana Pro, GPT Image 2.5 Sunburst, and Seedance 2.5.",
+    "Casting and burst shooting studio built with Next.js 16, AI SDK v7, @ai-sdk/fal, Seedream 5.0 Pro, GPT Image 2.6 Sunburst, and Seedance 2.5.",
   title: "Casting Director",
 }
 

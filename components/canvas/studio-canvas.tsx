@@ -28,7 +28,7 @@ import { isGlobalShortcutEvent } from "@/lib/utils"
 
 import {
   CanvasBackground,
-  canvasBackgroundVariantIdFromNumpad,
+  nextCanvasBackgroundVariantId,
 } from "./canvas-background"
 import { CanvasZoomControls } from "./canvas-zoom-controls"
 
@@ -92,18 +92,14 @@ function StudioCanvasInner() {
     return () => window.cancelAnimationFrame(rafId)
   }, [fitBounds, focusRequest])
 
-  // Keyboard shortcuts: numpad 0–9 switches the field (0 is variant 10),
+  // Keyboard shortcuts: Shift + P cycles the background field,
   // top-row 1–8 focus steps 01–08, F fits the entire pipeline.
   useWindowKeydown((event) => {
     if (!isGlobalShortcutEvent(event)) return
 
-    const numpadVariantId = canvasBackgroundVariantIdFromNumpad(
-      event.code,
-      event.key
-    )
-    if (numpadVariantId !== undefined) {
+    if (event.shiftKey && event.code === "KeyP") {
       event.preventDefault()
-      setBackgroundVariantId(numpadVariantId)
+      setBackgroundVariantId(nextCanvasBackgroundVariantId)
       return
     }
 

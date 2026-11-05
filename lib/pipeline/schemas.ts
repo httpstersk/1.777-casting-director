@@ -315,7 +315,7 @@ export const faceVariantItemSchema = z.object({
     .string()
     .min(FACE_VARIANT_PROMPT_MIN_LENGTH)
     .describe(
-      "Complete copy-ready Nano Banana Pro image generation prompt embedding the Identity Anchor verbatim."
+      "Complete copy-ready Seedream 5.0 Pro image generation prompt embedding the Identity Anchor verbatim."
     ),
   transformation: z
     .string()

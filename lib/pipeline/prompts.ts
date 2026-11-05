@@ -296,12 +296,12 @@ ${skillInstructions}`
 }
 
 /**
- * Builds the prompt for GPT Image 2.5 Sunburst (`openai/gpt-image-2.5/sunburst/edit`)
+ * Builds the prompt for GPT Image 2.6 Sunburst (`openai/gpt-image-2.6/sunburst/edit`)
  * to generate a 16:9 Three-Panel Body Composite character reference sheet from a
  * selected 3:4 portrait variant.
  *
  * @param options - Canonical character label, transformation notes, and wardrobe.
- * @returns Copy-ready prompt for GPT Image 2.5 Sunburst.
+ * @returns Copy-ready prompt for GPT Image 2.6 Sunburst.
  */
 export function buildThreePanelCharacterSheetPrompt(
   options: BuildThreePanelCharacterSheetPromptOptions

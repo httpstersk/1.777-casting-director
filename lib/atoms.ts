@@ -41,7 +41,7 @@ export type CanvasStepId =
   | "selects"
   | "sheets"
 
-/** Summary metrics for background GPT Image 2.5 Sunburst character sheet generation. */
+/** Summary metrics for background GPT Image 2.6 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
   /** Number of selected character sheets that have finished generating. */
   completed: number
@@ -227,7 +227,9 @@ export const extraCharacterSlotsAtom = selectAtom(
     characters.map(({ id, slot }) => ({ id, slot })),
   (a, b) =>
     a.length === b.length &&
-    a.every((ref, index) => ref.id === b[index]?.id && ref.slot === b[index]?.slot)
+    a.every(
+      (ref, index) => ref.id === b[index]?.id && ref.slot === b[index]?.slot
+    )
 )
 
 /**

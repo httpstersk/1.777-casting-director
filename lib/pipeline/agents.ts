@@ -445,7 +445,7 @@ export async function runFrameSelectsAgent(
 /**
  * Runs the Face Variation Casting Director agent (`ToolLoopAgent`),
  * loading `.skills/face-variation-casting-director/SKILL.md` via `bash-tool` + `just-bash`
- * and generating 10 character variants with Nano Banana Pro (`fal-ai/nano-banana-pro/edit`).
+ * and generating 10 character variants with Seedream 5.0 Pro (`bytedance/seedream/v5/pro/edit`).
  *
  * @param options - Uploaded selfie data URI, optional steering notes, and optional `emit`.
  * @returns Reference read, identity anchor, coherence note, and 10 generated variants.

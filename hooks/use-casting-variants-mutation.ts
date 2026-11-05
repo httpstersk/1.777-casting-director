@@ -160,7 +160,7 @@ export function useCastingVariantsMutation() {
               setCastingRun((prev) => ({
                 coherenceNote: event.coherenceNote,
                 identityAnchor: event.identityAnchor,
-                message: "Rendering 10 portraits with Nano Banana Pro (2K)…",
+                message: "Rendering 10 portraits with Seedream 5.0 Pro (2K)…",
                 referenceRead: event.referenceRead,
                 startedAt: prev?.startedAt ?? startedAt,
                 status: "generating",
