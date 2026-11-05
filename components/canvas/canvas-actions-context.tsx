@@ -12,6 +12,8 @@ import type {
 
 /** Stable callbacks exposed to custom React Flow nodes via context. */
 export interface CanvasActionsContextValue {
+  /** Adds one Step 01 additional character per uploaded portrait (up to the character cap). */
+  addExtraCharacters: (files: readonly File[]) => Promise<void>
   /** Adds one Step 05 prop node per uploaded image file (up to the prop cap). */
   addPropSheets: (files: readonly File[]) => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
@@ -28,10 +30,16 @@ export interface CanvasActionsContextValue {
   playAllBursts: () => void
   /** Asks the Epic Director for a fresh set of story ideas from the finished bursts. */
   refreshStoryIdeas: () => Promise<void>
+  /** Removes an additional character, and its sheet, from the cast. */
+  removeExtraCharacter: (id: string) => Promise<void>
   /** Removes a prop node from Step 05. */
   removePropSheet: (id: string) => void
+  /** Renames an additional character. */
+  renameExtraCharacter: (id: string, label: string) => void
   /** Updates the display label of a prop node. */
   renamePropSheet: (id: string, label: string) => void
+  /** Swaps an additional character's portrait and regenerates its sheet. */
+  replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
   /** Regenerates a single Step 08 Epic Director draft in place. */

@@ -64,7 +64,7 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
           <ProgressiveImage
             alt={frame.caption}
             height={480}
-            sizes="208px"
+            sizes="195px"
             src={frame.imageUrl}
             width={854}
           />
@@ -75,11 +75,14 @@ export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
             {timestampLabel}
           </Badge>
         </TileNode.Media>
-        {isDetailVisible && (
-          <p className="line-clamp-2 px-2.5 py-1.5 text-xs leading-snug text-muted-foreground">
-            {frame.caption}
-          </p>
-        )}
+        {/* Fixed 56px caption bar, reserved even when zoomed out so the media keeps its 16:9 frame. */}
+        <div className="h-14 shrink-0 overflow-hidden px-2.5 py-1.5">
+          {isDetailVisible && (
+            <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+              {frame.caption}
+            </p>
+          )}
+        </div>
       </div>
 
       {isDetailVisible && (

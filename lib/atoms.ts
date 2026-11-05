@@ -9,6 +9,7 @@ import {
   BURST_DEFINITIONS,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   FACE_VARIANT_COUNT,
+  MAX_CAST_SIZE,
   MAX_DIRECTOR_FRAMES,
 } from "@/lib/pipeline/constants"
 import type {
@@ -23,6 +24,7 @@ import type {
   DirectorRun,
   DirectorVariationNumber,
   DirectorVideoResultItem,
+  ExtraCharacter,
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
@@ -68,6 +70,15 @@ export const activeThreadIdAtom = atom<string>("default-thread")
 
 /** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst F`). */
 export const burstRunAtom = atom<BurstRun | null>(null)
+
+/** True while a burst run is staging, directing, or generating, so inputs it already consumed are locked. */
+export const isBurstRunActiveAtom = selectAtom(
+  burstRunAtom,
+  (run) =>
+    run?.status === "waiting" ||
+    run?.status === "directing" ||
+    run?.status === "generating"
+)
 
 /**
  * Per-burst frame counts in the `07 · Selects` group (`A`..`F`).
@@ -200,6 +211,39 @@ export const sceneStillImageAtom = atom<string | null>(null)
 /** Ordered list of 1-based variant numbers selected by the user in Step 2. */
 export const selectedVariantNumbersAtom = atom<number[]>([])
 
+/** Additional characters uploaded beside the main character, ordered by cast slot. */
+export const extraCharactersAtom = atom<ExtraCharacter[]>([])
+
+/** Structural identity of one additional character: what the canvas graph needs to place its nodes. */
+export interface ExtraCharacterSlotRef {
+  id: string
+  slot: number
+}
+
+/** `{ id, slot }` per additional character; unchanged while a name is typed or an image is swapped. */
+export const extraCharacterSlotsAtom = selectAtom(
+  extraCharactersAtom,
+  (characters): ExtraCharacterSlotRef[] =>
+    characters.map(({ id, slot }) => ({ id, slot })),
+  (a, b) =>
+    a.length === b.length &&
+    a.every((ref, index) => ref.id === b[index]?.id && ref.slot === b[index]?.slot)
+)
+
+/**
+ * Cast slots that feed Sheets, Bursts and Director: the main character's
+ * selected variants first, then every additional character. This order is the
+ * `@Image` order of the character sheets.
+ */
+export const castVariantNumbersAtom = selectAtom(
+  atom((get) => [
+    ...get(selectedVariantNumbersAtom),
+    ...get(extraCharactersAtom).map((character) => character.slot),
+  ]),
+  (numbers) => numbers,
+  (a, b) => a.length === b.length && a.every((num, index) => num === b[index])
+)
+
 /** Filename of the uploaded user selfie. */
 export const selfieFileNameAtom = atom<string | null>(null)
 
@@ -246,7 +290,7 @@ const directorItemAtoms = new Map<
 >()
 const directorFrameOrderAtoms = new Map<string, Atom<number>>()
 
-for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
+for (let n = 1; n <= MAX_CAST_SIZE; n += 1) {
   variantItemAtoms.set(
     n,
     selectAtom(
@@ -255,10 +299,12 @@ for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
     )
   )
 
-  variantSelectedAtoms.set(
-    n,
-    selectAtom(selectedVariantNumbersAtom, (nums) => nums.includes(n))
-  )
+  if (n <= FACE_VARIANT_COUNT) {
+    variantSelectedAtoms.set(
+      n,
+      selectAtom(selectedVariantNumbersAtom, (nums) => nums.includes(n))
+    )
+  }
 
   sheetStateEntryAtoms.set(
     n,
@@ -308,6 +354,55 @@ export function getSheetStateEntryAtom(
   variantNumber: number
 ): Atom<CharacterSheetStateEntry | undefined> {
   return sheetStateEntryAtoms.get(variantNumber) ?? sheetStateEntryAtoms.get(1)!
+}
+
+const extraCharacterAtoms = new Map<string, Atom<ExtraCharacter | null>>()
+const extraCharacterBySlotAtoms = new Map<number, Atom<ExtraCharacter | null>>()
+const extraCharacterIndexAtoms = new Map<string, Atom<number>>()
+
+/** Returns a stable atom selecting one additional character by `id`. */
+export function getExtraCharacterAtom(id: string): Atom<ExtraCharacter | null> {
+  let cached = extraCharacterAtoms.get(id)
+  if (!cached) {
+    cached = selectAtom(
+      extraCharactersAtom,
+      (characters) => characters.find((item) => item.id === id) ?? null
+    )
+    extraCharacterAtoms.set(id, cached)
+  }
+  return cached
+}
+
+/** Returns a stable atom selecting the additional character that holds cast `slot`, if any. */
+export function getExtraCharacterBySlotAtom(
+  slot: number
+): Atom<ExtraCharacter | null> {
+  let cached = extraCharacterBySlotAtoms.get(slot)
+  if (!cached) {
+    cached = selectAtom(
+      extraCharactersAtom,
+      (characters) => characters.find((item) => item.slot === slot) ?? null
+    )
+    extraCharacterBySlotAtoms.set(slot, cached)
+  }
+  return cached
+}
+
+/**
+ * Returns a stable atom selecting the 0-based `@Image` position of an
+ * additional character within the whole cast (after the main character's
+ * selected variants), or `-1` when it no longer exists.
+ */
+export function getExtraCharacterCastIndexAtom(id: string): Atom<number> {
+  let cached = extraCharacterIndexAtoms.get(id)
+  if (!cached) {
+    cached = atom((get) => {
+      const slot = get(extraCharactersAtom).find((item) => item.id === id)?.slot
+      return slot === undefined ? -1 : get(castVariantNumbersAtom).indexOf(slot)
+    })
+    extraCharacterIndexAtoms.set(id, cached)
+  }
+  return cached
 }
 
 const propSheetAtoms = new Map<string, Atom<PropSheet | null>>()

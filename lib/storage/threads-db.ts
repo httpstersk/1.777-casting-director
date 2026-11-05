@@ -1,7 +1,10 @@
 import {
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   DIRECTOR_DURATION_OPTIONS,
+  FIRST_EXTRA_CHARACTER_SLOT,
   formatCharacterLabel,
+  MAX_CAST_SIZE,
+  resolveCharacterLabel,
 } from "@/lib/pipeline/constants"
 import type {
   BurstRun,
@@ -10,6 +13,7 @@ import type {
   CharacterSheetResult,
   DirectorRun,
   DirectorVideoResultItem,
+  ExtraCharacter,
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
@@ -46,6 +50,8 @@ export interface CastingThread {
   directorRun: DirectorRun | null
   /** Story progressions the Epic Director suggested for the Step 08 brief. */
   directorStoryIdeas: string[]
+  /** Additional characters beside the main one; their sheets live in `characterSheets` under slots `11`–`15`. */
+  extraCharacters: ExtraCharacter[]
   /** Unique thread UUID. */
   id: string
   /** Prop sheets uploaded into the `05 · Props` group. */
@@ -103,6 +109,7 @@ interface LegacyOrV2ThreadRecord {
   directorFrameUrls?: string[]
   directorRun?: DirectorRun | null
   directorStoryIdeas?: string[]
+  extraCharacters?: ExtraCharacter[]
   id: string
   propSheets?: PropSheet[]
   sceneBrief?: string
@@ -218,11 +225,38 @@ function sanitizeRestoredSheets(
     const variantNumber = sheet.variantNumber || Number(key)
     restored[variantNumber] = {
       ...sheet,
-      label: formatCharacterLabel(variantNumber),
+      label: resolveCharacterLabel(variantNumber, sheet.label),
       variantNumber,
     }
   }
   return restored
+}
+
+/** Drops malformed additional characters, keeping one per reserved cast slot in slot order. */
+function sanitizeRestoredExtraCharacters(
+  characters: ExtraCharacter[] | undefined
+): ExtraCharacter[] {
+  const bySlot = new Map<number, ExtraCharacter>()
+  for (const character of characters ?? []) {
+    if (
+      !character?.id ||
+      !character.imageUrl ||
+      !Number.isInteger(character.slot) ||
+      character.slot < FIRST_EXTRA_CHARACTER_SLOT ||
+      character.slot > MAX_CAST_SIZE ||
+      bySlot.has(character.slot)
+    ) {
+      continue
+    }
+    bySlot.set(character.slot, {
+      fileName: character.fileName ?? "",
+      id: character.id,
+      imageUrl: character.imageUrl,
+      label: resolveCharacterLabel(character.slot, character.label),
+      slot: character.slot,
+    })
+  }
+  return [...bySlot.values()].toSorted((a, b) => a.slot - b.slot)
 }
 
 function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
@@ -447,6 +481,7 @@ export function migrateThreadRecord(
     directorFrameUrls: raw.directorFrameUrls ?? [],
     directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
     directorStoryIdeas: raw.directorStoryIdeas ?? [],
+    extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
     id: raw.id,
     propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
@@ -478,6 +513,11 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
   for (const prop of thread.propSheets) {
     if (prop.imageUrl.startsWith("/generated/")) {
       urls.push(prop.imageUrl)
+    }
+  }
+  for (const character of thread.extraCharacters) {
+    if (character.imageUrl.startsWith("/generated/")) {
+      urls.push(character.imageUrl)
     }
   }
 
@@ -670,6 +710,10 @@ export function rebaseThreadMediaUrls(
           })),
         }
       : null,
+    extraCharacters: thread.extraCharacters.map((character) => ({
+      ...character,
+      imageUrl: rebase(character.imageUrl),
+    })),
     id: newId,
     propSheets: thread.propSheets.map((prop) => ({
       ...prop,
@@ -697,6 +741,7 @@ export function createEmptyThread(id?: string): CastingThread {
     directorFrameUrls: [],
     directorRun: null,
     directorStoryIdeas: [],
+    extraCharacters: [],
     id: threadId,
     propSheets: [],
     sceneBrief: "",
@@ -779,6 +824,7 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.sceneStillImage &&
     !thread.sceneBrief.trim() &&
     thread.propSheets.length === 0 &&
+    thread.extraCharacters.length === 0 &&
     !thread.burstRun &&
     !thread.directorRun &&
     Object.keys(thread.characterSheets).length === 0

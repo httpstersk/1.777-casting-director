@@ -1,8 +1,13 @@
 import type { CharacterSheetsProgress } from "@/lib/atoms"
+import {
+  DIRECT_CAST_VARIANT,
+  resolveCharacterLabel,
+} from "@/lib/pipeline/constants"
 import type {
   CastingRun,
   CharacterSheetResult,
   CharacterSheetStateEntry,
+  ExtraCharacter,
   FaceVariantResultItem,
 } from "@/lib/pipeline/types"
 
@@ -42,9 +47,11 @@ export function buildCharacterSheetStateEntry({
 }: BuildCharacterSheetEntryInput): CharacterSheetStateEntry {
   const resolvedSheet = queryData ?? cachedSheet
 
+  // The variant's label, not the sheet's: an additional character can be
+  // renamed after its sheet was generated, and the new name should win.
   if (resolvedSheet) {
     return {
-      label: resolvedSheet.label,
+      label: variant.label,
       prompt: resolvedSheet.prompt,
       sheetImageUrl: resolvedSheet.sheetImageUrl,
       status: "ready",
@@ -108,6 +115,25 @@ export function computeCharacterSheetsProgress(
     isAllReady: entries.length > 0 && completed === entries.length,
     pending,
     total: entries.length,
+  }
+}
+
+/**
+ * Presents an additional character as a ready variant, so it flows through the
+ * same character sheet query, progress, and retry machinery as the main cast.
+ * Like skip-casting, it uses the photo exactly as uploaded.
+ */
+export function buildExtraCharacterVariant(
+  character: ExtraCharacter
+): FaceVariantResultItem {
+  return {
+    imageUrl: character.imageUrl,
+    label: resolveCharacterLabel(character.slot, character.label),
+    prompt: DIRECT_CAST_VARIANT.prompt,
+    status: "ready",
+    transformation: DIRECT_CAST_VARIANT.transformation,
+    variantNumber: character.slot,
+    wardrobe: DIRECT_CAST_VARIANT.wardrobe,
   }
 }
 

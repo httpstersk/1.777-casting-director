@@ -173,8 +173,6 @@ function DirectorTileReadyBody({
   variationNumber,
   video,
 }: DirectorTileReadyBodyProps) {
-  const isDetailVisible = useCanvasDetailVisible()
-
   const isUpscaling = video.upscaleStatus === "generating"
   const upscaledVideoUrl =
     video.upscaleStatus === "ready" ? video.upscaledVideoUrl : undefined
@@ -247,23 +245,58 @@ function DirectorTileReadyBody({
             </>
           )}
         </TileNode.Subtitle>
-
-        {isDetailVisible && hasUpscaleError && video.upscaleError && (
-          <p
-            className="mt-1 line-clamp-3 text-xs text-destructive"
-            role="alert"
-          >
-            {DIRECTOR_UPSCALE_RESOLUTION} upscale failed: {video.upscaleError}
-          </p>
-        )}
-
-        {isDetailVisible && video.stageArchitecture && (
-          <p className="mt-2 line-clamp-[12] text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
-            {video.stageArchitecture}
-          </p>
-        )}
       </TileNode.Footer>
     </>
+  )
+}
+
+/** Props for {@link DirectorNotesCard}. */
+interface DirectorNotesCardProps {
+  isDetailVisible: boolean
+  video: DirectorVideoResultItem | null
+}
+
+/**
+ * Second module under each draft tile: the variation's stage architecture and
+ * any upscale error. Keeping the notes in their own module lets the draft
+ * itself stay a standard 16:9 tile that lines up with Bursts.
+ */
+function DirectorNotesCard({ isDetailVisible, video }: DirectorNotesCardProps) {
+  const upscaleError =
+    video?.upscaleStatus === "error" ? video.upscaleError : undefined
+  const stageArchitecture = video?.stageArchitecture
+
+  return (
+    <div className="studio-tile flex h-full w-full flex-col gap-1.5 overflow-hidden p-2.5">
+      <p className="flex h-6 shrink-0 items-center px-2.5 text-xs font-medium text-muted-foreground">
+        Stage notes
+      </p>
+
+      {isDetailVisible && upscaleError && (
+        <p
+          className="line-clamp-3 shrink-0 rounded-field bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
+          role="alert"
+        >
+          {DIRECTOR_UPSCALE_RESOLUTION} upscale failed: {upscaleError}
+        </p>
+      )}
+
+      {stageArchitecture ? (
+        isDetailVisible && (
+          <p className="nowheel min-h-0 flex-1 overflow-y-auto px-2.5 text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
+            {stageArchitecture}
+          </p>
+        )
+      ) : (
+        <div className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-card px-4 text-center">
+          {isDetailVisible && (
+            <p className="text-xs leading-snug text-muted-foreground">
+              Blocking and camera notes appear once this variation is planned.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -303,28 +336,38 @@ export const DirectorTileNode = memo(function DirectorTileNode({
   }
 
   return (
-    <TileNode.Root isDetailVisible={isDetailVisible}>
-      {status === "ready" && video?.videoUrl ? (
-        <DirectorTileReadyBody
-          code={code}
-          onRetry={handleRetry}
-          onUpscale={handleUpscale}
-          posterUrl={runState.posterUrl}
-          variationNumber={variationNumber}
-          video={video}
-        />
-      ) : (
-        <DirectorTilePlaceholder
-          code={code}
-          defaultTitle={defaultTitle}
-          durationSeconds={durationSeconds}
-          onRetry={handleRetry}
-          posterUrl={runState.posterUrl}
-          runState={runState}
-          status={status}
-          video={video}
-        />
-      )}
-    </TileNode.Root>
+    // Two stacked modules split by the shared 10px gap: the 16:9 draft tile on
+    // top, its stage notes below. Both are `flex-1`, so each is exactly one module.
+    <div className="flex h-full w-full flex-col gap-2.5">
+      <div className="min-h-0 flex-1">
+        <TileNode.Root isDetailVisible={isDetailVisible}>
+          {status === "ready" && video?.videoUrl ? (
+            <DirectorTileReadyBody
+              code={code}
+              onRetry={handleRetry}
+              onUpscale={handleUpscale}
+              posterUrl={runState.posterUrl}
+              variationNumber={variationNumber}
+              video={video}
+            />
+          ) : (
+            <DirectorTilePlaceholder
+              code={code}
+              defaultTitle={defaultTitle}
+              durationSeconds={durationSeconds}
+              onRetry={handleRetry}
+              posterUrl={runState.posterUrl}
+              runState={runState}
+              status={status}
+              video={video}
+            />
+          )}
+        </TileNode.Root>
+      </div>
+
+      <div className="min-h-0 flex-1">
+        <DirectorNotesCard isDetailVisible={isDetailVisible} video={video} />
+      </div>
+    </div>
   )
 })

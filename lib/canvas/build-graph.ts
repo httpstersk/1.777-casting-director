@@ -1,10 +1,11 @@
 import type { Edge, Node } from "@xyflow/react"
 
-import type { CanvasStepId } from "@/lib/atoms"
+import type { CanvasStepId, ExtraCharacterSlotRef } from "@/lib/atoms"
 import {
   BURST_DEFINITIONS,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
+  MAX_EXTRA_CHARACTERS,
   MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
@@ -18,10 +19,14 @@ import {
   DIRECTOR_INPUT_WIDTH,
   DIRECTOR_TILE_HEIGHT,
   DIRECTOR_TILE_WIDTH,
+  EXTRA_CHARACTER_ADD_HEIGHT,
+  EXTRA_CHARACTER_HEIGHT,
+  EXTRA_CHARACTER_WIDTH,
   FRAME_TILE_HEIGHT,
   FRAME_TILE_WIDTH,
   getBurstTilePosition,
   getDirectorTilePosition,
+  getExtraCharacterPosition,
   getFrameTilePosition,
   getPropTilePosition,
   getSelectRowPosition,
@@ -29,8 +34,6 @@ import {
   getVariantTilePosition,
   GROUP_HEADER_OFFSET_Y,
   GROUP_PADDING_X,
-  PROP_ADD_TILE_EMPTY_HEIGHT,
-  PROP_ADD_TILE_HEIGHT,
   PROP_TILE_HEIGHT,
   PROP_TILE_WIDTH,
   SCENE_INPUT_HEIGHT,
@@ -65,6 +68,11 @@ export interface VariantTileNodeData extends Record<string, unknown> {
 export interface SheetTileNodeData extends Record<string, unknown> {
   castIndex: number
   variantNumber: number
+}
+
+/** Data payload for an `extraCharacter` node (carries only the character ID). */
+export interface ExtraCharacterNodeData extends Record<string, unknown> {
+  characterId: string
 }
 
 /** Data payload for a `propTile` node (carries only the prop sheet ID). */
@@ -109,6 +117,8 @@ export interface PipelineEdgeData extends Record<string, unknown> {
 export interface BuildCanvasGraphInput {
   /** Number of selected frames per burst in the `07 · Selects` group. */
   burstSelectCounts: Readonly<Record<BurstId, number>>
+  /** Additional characters beside the main one, in cast-slot order. Their sheets follow the main cast's. */
+  extraCharacters: readonly ExtraCharacterSlotRef[]
   /** True when the "Skip casting" switch is on — live UI state, not tied to a run. */
   isDirectCast: boolean
   /** Ordered IDs of the prop sheets in the `05 · Props` group. */
@@ -120,13 +130,14 @@ export interface BuildCanvasGraphInput {
 /**
  * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
  *
- * Performance invariant: depends ONLY on `selectedVariantNumbers`, `isDirectCast`,
- * `propSheetIds`, and `burstSelectCounts` (structural state).
+ * Performance invariant: depends ONLY on `selectedVariantNumbers`, `extraCharacters`,
+ * `isDirectCast`, `propSheetIds`, and `burstSelectCounts` (structural state).
  * Per-tile loading/ready/error updates flow directly through per-item Jotai atoms
  * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
  */
 export function buildCanvasGraph({
   burstSelectCounts,
+  extraCharacters,
   isDirectCast,
   propSheetIds,
   selectedVariantNumbers,
@@ -136,16 +147,19 @@ export function buildCanvasGraph({
 } {
   const nodes: Node[] = []
   const edges: Edge<PipelineEdgeData>[] = []
+  const castCount = selectedVariantNumbers.length + extraCharacters.length
 
   // 1. Group container nodes, each as tall as its own content
   for (const spec of STEP_GROUP_SPECS) {
     const height = computeStepGroupHeight(
       spec.stepId,
-      selectedVariantNumbers.length,
-      propSheetIds.length
+      castCount,
+      propSheetIds.length,
+      extraCharacters.length
     )
 
     nodes.push({
+      className: "canvas-node-glide",
       data: {
         code: spec.code,
         height,
@@ -186,6 +200,46 @@ export function buildCanvasGraph({
     zIndex: 1,
   })
 
+  // 2b. Step 01 · Additional characters stacked under the selfie, then the add tile
+  extraCharacters.forEach(({ id }, index) => {
+    nodes.push({
+      data: { characterId: id } satisfies ExtraCharacterNodeData,
+      draggable: false,
+      extent: "parent",
+      id: `node-extra-${id}`,
+      parentId: "group-reference",
+      position: getExtraCharacterPosition(index),
+      selectable: false,
+      style: {
+        height: EXTRA_CHARACTER_HEIGHT,
+        pointerEvents: "all",
+        width: EXTRA_CHARACTER_WIDTH,
+      },
+      type: "extraCharacter",
+      zIndex: 1,
+    })
+  })
+
+  if (extraCharacters.length < MAX_EXTRA_CHARACTERS) {
+    nodes.push({
+      className: "canvas-node-glide",
+      data: {},
+      draggable: false,
+      extent: "parent",
+      id: "node-extra-add",
+      parentId: "group-reference",
+      position: getExtraCharacterPosition(extraCharacters.length),
+      selectable: false,
+      style: {
+        height: EXTRA_CHARACTER_ADD_HEIGHT,
+        pointerEvents: "all",
+        width: EXTRA_CHARACTER_WIDTH,
+      },
+      type: "extraCharacterAdd",
+      zIndex: 1,
+    })
+  }
+
   // 3. Step 02 · 10 Variant tile nodes (5×2) inside group-casting
   for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
     nodes.push({
@@ -206,8 +260,9 @@ export function buildCanvasGraph({
     })
   }
 
-  // 4. Step 03 · Character Sheet tile nodes inside group-sheets (or empty placeholder)
-  if (selectedVariantNumbers.length === 0) {
+  // 4. Step 03 · Character Sheet tile nodes inside group-sheets (or empty placeholder).
+  // The main character's selected variants come first, then each additional character.
+  if (castCount === 0) {
     nodes.push({
       data: {},
       draggable: false,
@@ -225,7 +280,11 @@ export function buildCanvasGraph({
       zIndex: 1,
     })
   } else {
-    selectedVariantNumbers.forEach((variantNumber, castIndex) => {
+    const castVariantNumbers = [
+      ...selectedVariantNumbers,
+      ...extraCharacters.map(({ slot }) => slot),
+    ]
+    castVariantNumbers.forEach((variantNumber, castIndex) => {
       nodes.push({
         data: {
           castIndex,
@@ -296,10 +355,7 @@ export function buildCanvasGraph({
       position: getPropTilePosition(propSheetIds.length),
       selectable: false,
       style: {
-        height:
-          propSheetIds.length === 0
-            ? PROP_ADD_TILE_EMPTY_HEIGHT
-            : PROP_ADD_TILE_HEIGHT,
+        height: PROP_TILE_HEIGHT,
         pointerEvents: "all",
         width: PROP_TILE_WIDTH,
       },
@@ -432,7 +488,7 @@ export function buildCanvasGraph({
     type: "pipelineEdge",
   })
 
-  if (selectedVariantNumbers.length === 0 || isDirectCast) {
+  if (isDirectCast || castCount === 0) {
     edges.push({
       data: { fromStep: "casting", toStep: "sheets" },
       id: "edge-casting-to-sheets",
@@ -450,6 +506,17 @@ export function buildCanvasGraph({
         type: "pipelineEdge",
       })
     }
+  }
+
+  // Additional characters skip casting, so each feeds its sheet directly.
+  for (const { id, slot } of extraCharacters) {
+    edges.push({
+      data: { fromStep: "reference", toStep: "sheets" },
+      id: `edge-extra-${id}-to-sheet`,
+      source: `node-extra-${id}`,
+      target: `node-sheet-${slot}`,
+      type: "pipelineEdge",
+    })
   }
 
   edges.push({

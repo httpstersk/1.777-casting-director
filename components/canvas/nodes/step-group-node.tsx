@@ -54,8 +54,8 @@ export function resolveStepGroupStatus(
             ? "Directing"
             : counts.castingRun?.status === "generating"
               ? `${counts.readyVariantsCount}/10`
-              : counts.selectedCount > 0
-                ? `${counts.selectedCount} selected`
+              : counts.mainSelectedCount > 0
+                ? `${counts.mainSelectedCount} selected`
                 : null,
       }
     case "sheets":
@@ -155,7 +155,9 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const isActiveSurface = isUnlocked && !isDimmed
 
   const canStageSceneFromCasting =
-    stepId === "casting" && counts.selectedCount > 0 && !counts.isDirectCast
+    stepId === "casting" &&
+    counts.mainSelectedCount > 0 &&
+    !counts.isDirectCast
   const canStageSceneFromSheets =
     stepId === "sheets" &&
     counts.selectedCount > 0 &&

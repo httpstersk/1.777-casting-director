@@ -30,6 +30,7 @@ function queryBurstMonitorVideos(): NodeListOf<HTMLVideoElement> {
 export function CastingStudioRoot() {
   const {
     activeThreadId,
+    addExtraCharacters,
     addPropSheets,
     confirmCastAndProceedToScene,
     createNewThread,
@@ -39,9 +40,12 @@ export function CastingStudioRoot() {
     handleSelfieUpload,
     isThreadsHydrated,
     refreshStoryIdeas,
+    removeExtraCharacter,
     removePropSheet,
+    renameExtraCharacter,
     renamePropSheet,
     renameThread,
+    replaceExtraCharacter,
     replacePropSheet,
     resetWorkflow,
     retryBurstFrames,
@@ -79,6 +83,7 @@ export function CastingStudioRoot() {
   }
 
   const actionsContextValue: CanvasActionsContextValue = {
+    addExtraCharacters,
     addPropSheets,
     confirmCastAndProceedToScene,
     focusStep,
@@ -87,8 +92,11 @@ export function CastingStudioRoot() {
     pauseAllBursts,
     playAllBursts,
     refreshStoryIdeas,
+    removeExtraCharacter,
     removePropSheet,
+    renameExtraCharacter,
     renamePropSheet,
+    replaceExtraCharacter,
     replacePropSheet,
     retryBurstFrames,
     retryBurstVideo,

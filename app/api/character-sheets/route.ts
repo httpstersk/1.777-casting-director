@@ -3,8 +3,8 @@ import { NextResponse } from "next/server"
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
 import {
   characterSheetRequestSchema,
-  formatCharacterLabel,
   generateCharacterSheetWithSunburst,
+  resolveCharacterLabel,
 } from "@/lib/pipeline"
 
 /** Allow up to 5 minutes for GPT Image 2.5 Sunburst high-res 16:9 composite generation. */
@@ -31,7 +31,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const result = await generateCharacterSheetWithSunburst({
       abortSignal: request.signal,
-      label: formatCharacterLabel(parsed.data.variantNumber),
+      label: resolveCharacterLabel(
+        parsed.data.variantNumber,
+        parsed.data.label
+      ),
       threadId: parsed.data.threadId,
       transformation: parsed.data.transformation,
       variantImageUrl: parsed.data.variantImageUrl,

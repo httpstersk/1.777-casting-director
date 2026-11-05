@@ -118,12 +118,16 @@ export interface TileNodeFooterProps {
   layout?: "column" | "row"
 }
 
-/** Caption bar below the tile's media area. */
+/**
+ * Caption bar below the tile's media area. Fixed at 56px (`h-14`, the layout's
+ * `TILE_FOOTER_HEIGHT`) so every tile, placeholder, and empty slot shares one
+ * media edge and one caption edge regardless of state.
+ */
 function TileNodeFooter({ children, layout = "row" }: TileNodeFooterProps) {
   return (
     <div
       className={cn(
-        "flex flex-1 px-2.5 py-1.5",
+        "flex h-14 shrink-0 overflow-hidden px-2.5 py-1.5",
         layout === "row"
           ? "items-center justify-between gap-2"
           : "flex-col justify-center"
@@ -156,23 +160,18 @@ function TileNodeHandle({ position, style, type }: TileNodeHandleProps) {
 
 /** Props for {@link TileNodeMedia}. */
 export interface TileNodeMediaProps {
-  /** Aspect-ratio utility class, e.g. `"aspect-video"` or `"aspect-[3/4]"`. */
-  aspectClassName?: string
   children: ReactNode
 }
 
-/** Aspect-ratio-constrained media area hosting an image, video, or placeholder. */
-function TileNodeMedia({
-  aspectClassName = "aspect-video",
-  children,
-}: TileNodeMediaProps) {
+/**
+ * Media area hosting an image, video, or placeholder. It fills whatever the
+ * node box leaves above the fixed {@link TileNodeFooter}, so the media's
+ * aspect ratio comes from `lib/canvas/layout.ts` alone (16:9 for full-module
+ * tiles, 13:15 for half-module portraits) instead of a per-tile class.
+ */
+function TileNodeMedia({ children }: TileNodeMediaProps) {
   return (
-    <div
-      className={cn(
-        "relative w-full shrink-0 overflow-hidden",
-        aspectClassName
-      )}
-    >
+    <div className="relative min-h-0 w-full flex-1 overflow-hidden">
       {children}
     </div>
   )
@@ -183,8 +182,6 @@ export interface TileNodePlaceholderProps extends Omit<
   GeneratingPlaceholderProps,
   "aspectClassName" | "isDetailVisible"
 > {
-  /** Aspect-ratio class of the finished media this placeholder stands in for. Defaults to `"aspect-video"`. */
-  aspectClassName?: string
   /** Secondary footer line, shown under the title like the finished tile's subtitle. */
   subtitle?: string
 }
@@ -196,7 +193,6 @@ export interface TileNodePlaceholderProps extends Omit<
  * video replaces it.
  */
 function TileNodePlaceholder({
-  aspectClassName,
   subtitle,
   title,
   ...placeholderProps
@@ -205,7 +201,7 @@ function TileNodePlaceholder({
 
   return (
     <>
-      <TileNodeMedia aspectClassName={aspectClassName}>
+      <TileNodeMedia>
         <GeneratingPlaceholder
           {...placeholderProps}
           aspectClassName="h-full"
@@ -243,6 +239,89 @@ function TileNodeRegenerateAction({
       <RegenerateIcon aria-hidden="true" />
     </TileNodeActionButton>
   )
+}
+
+/** Props for {@link TileNodeSlot}. */
+export interface TileNodeSlotProps {
+  /**
+   * When set, the whole slot renders as a `<button>` carrying these props
+   * (click, drag-and-drop, `disabled`); otherwise it is a static `<div>`.
+   */
+  buttonProps?: Omit<ComponentPropsWithoutRef<"button">, "children" | "type">
+  /** Icon shown in the round badge at the centre of the media frame. */
+  icon: ReactNode
+  /** Highlights the frame, e.g. while files are dragged over a drop target. */
+  isActive?: boolean
+  /** Whether the subtitle should render at the current zoom level. */
+  isDetailVisible: boolean
+  /** Secondary caption line under the title. */
+  subtitle?: string
+  /** Primary caption line. */
+  title: string
+}
+
+/**
+ * Empty or "add" stand-in for a tile that does not exist yet (no cast picked,
+ * room for another prop). It is a complete tile with the same media frame and
+ * fixed caption bar as {@link TileNodePlaceholder} and the finished tile, so
+ * a column of slots, placeholders, and results reads as one even grid.
+ */
+function TileNodeSlot({
+  buttonProps,
+  icon,
+  isActive = false,
+  isDetailVisible,
+  subtitle,
+  title,
+}: TileNodeSlotProps) {
+  const isInteractive = buttonProps !== undefined
+
+  const content = (
+    <>
+      <div className="relative min-h-0 w-full flex-1 p-2.5 pb-0">
+        <div
+          className={cn(
+            "flex h-full w-full items-center justify-center rounded-field bg-card transition-colors",
+            isInteractive &&
+              "group-hover:bg-accent group-disabled:group-hover:bg-card",
+            isActive && "bg-accent"
+          )}
+        >
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            {icon}
+          </span>
+        </div>
+      </div>
+
+      <TileNodeFooter layout="column">
+        <TileNodeTitle>{title}</TileNodeTitle>
+        {subtitle && isDetailVisible && (
+          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+        )}
+      </TileNodeFooter>
+    </>
+  )
+
+  const rootClassName =
+    "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left select-none"
+
+  if (isInteractive) {
+    return (
+      <button
+        {...buttonProps}
+        className={cn(
+          rootClassName,
+          "nodrag nopan focus-ring disabled:cursor-not-allowed disabled:opacity-40",
+          buttonProps.className
+        )}
+        type="button"
+      >
+        {content}
+      </button>
+    )
+  }
+
+  return <div className={rootClassName}>{content}</div>
 }
 
 /** Props for {@link TileNodeRoot}. */
@@ -341,7 +420,7 @@ function TileNodeTitle({ children }: TileNodeTitleProps) {
  * @example
  * ```tsx
  * <TileNode.Root isDetailVisible={isDetailVisible}>
- *   <TileNode.Media aspectClassName="aspect-[3/4]">
+ *   <TileNode.Media>
  *     <ProgressiveImage ... />
  *     <TileNode.Badge variant="solid">01</TileNode.Badge>
  *     <TileNode.Actions>
@@ -364,6 +443,7 @@ export const TileNode = {
   Placeholder: TileNodePlaceholder,
   RegenerateAction: TileNodeRegenerateAction,
   Root: TileNodeRoot,
+  Slot: TileNodeSlot,
   StatusDot: TileNodeStatusDot,
   Subtitle: TileNodeSubtitle,
   Title: TileNodeTitle,

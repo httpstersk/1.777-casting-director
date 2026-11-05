@@ -1,6 +1,7 @@
 export {
   type BuildCharacterSheetEntryInput,
   buildCharacterSheetStateEntry,
+  buildExtraCharacterVariant,
   cn,
   computeCharacterSheetsProgress,
   createConcurrencyLimiter,

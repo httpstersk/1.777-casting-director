@@ -10,10 +10,18 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
-import { getSheetStateEntryAtom, getVariantItemAtom } from "@/lib/atoms"
+import {
+  getExtraCharacterBySlotAtom,
+  getSheetStateEntryAtom,
+  getVariantItemAtom,
+} from "@/lib/atoms"
 import type { SheetTileNodeData } from "@/lib/canvas/build-graph"
 import { CastIcon } from "@/lib/icons"
-import { formatCharacterLabel } from "@/lib/pipeline/constants"
+import {
+  FIRST_EXTRA_CHARACTER_SLOT,
+  formatCharacterLabel,
+  resolveCharacterLabel,
+} from "@/lib/pipeline/constants"
 import type { CharacterSheetStateEntry } from "@/lib/pipeline/types"
 import { padTwoDigits } from "@/lib/utils"
 
@@ -37,22 +45,19 @@ function resolveSheetTileStatus(
 }
 
 /**
- * Empty-state card rendered inside `Sheets` when no cast members
- * have been selected yet in Casting.
+ * Empty slot rendered inside `Sheets` when no cast members have been selected
+ * yet in Casting. Shares the sheet tile's media frame and caption bar.
  */
 export const SheetsEmptyNode = memo(function SheetsEmptyNode() {
+  const isDetailVisible = useCanvasDetailVisible()
+
   return (
-    <div className="studio-tile flex h-full w-full flex-col items-center justify-center gap-2.5 p-4 text-center select-none">
-      <div className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
-        <CastIcon aria-hidden="true" className="size-5" />
-      </div>
-      <div className="max-w-[240px] space-y-0.5">
-        <p className="text-xs font-medium text-foreground">Select your cast</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Pick portraits in Casting to generate full-body turnarounds.
-        </p>
-      </div>
-    </div>
+    <TileNode.Slot
+      icon={<CastIcon aria-hidden="true" className="size-5" />}
+      isDetailVisible={isDetailVisible}
+      subtitle="Pick portraits in Casting to generate turnarounds."
+      title="Select your cast"
+    />
   )
 })
 
@@ -68,14 +73,17 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   const isDetailVisible = useCanvasDetailVisible()
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
+  const extraCharacter = useAtomValue(getExtraCharacterBySlotAtom(variantNumber))
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
   // Lazily seeded once; there is no server-tracked start time for this query,
   // only how long this tile has been mounted and showing a busy state.
   const [startedAt, setStartedAt] = useState(() => Date.now())
 
   const status = resolveSheetTileStatus(sheetEntry)
-  const label =
-    sheetEntry?.label ?? variant?.label ?? formatCharacterLabel(variantNumber)
+  const isExtra = variantNumber >= FIRST_EXTRA_CHARACTER_SLOT
+  const label = extraCharacter
+    ? resolveCharacterLabel(variantNumber, extraCharacter.label)
+    : (sheetEntry?.label ?? variant?.label ?? formatCharacterLabel(variantNumber))
 
   function handleRetry() {
     setStartedAt(Date.now())
@@ -83,7 +91,10 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   }
 
   return (
-    <TileNode.Root isDetailVisible={isDetailVisible}>
+    <TileNode.Root
+      className={isExtra ? "canvas-node-enter" : undefined}
+      isDetailVisible={isDetailVisible}
+    >
       <TileNode.Handle
         position={Position.Left}
         style={{ top: "50%" }}
@@ -118,7 +129,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
           <TileNode.Footer>
             <TileNode.Title>{label}</TileNode.Title>
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {paddedNumber}
+              {isExtra ? "Extra" : paddedNumber}
             </span>
           </TileNode.Footer>
         </>
@@ -132,7 +143,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
         />
       ) : (
         <TileNode.Placeholder
-          backdropImageUrl={variant?.imageUrl}
+          backdropImageUrl={variant?.imageUrl ?? extraCharacter?.imageUrl}
           code={imageRefTag}
           mode="generating"
           startedAt={startedAt}

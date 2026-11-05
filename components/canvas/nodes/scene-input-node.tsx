@@ -10,9 +10,9 @@ import { LiveDot } from "@/components/ui/live-dot"
 import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
+  castVariantNumbersAtom,
   sceneBriefAtom,
   sceneStillImageAtom,
-  selectedVariantNumbersAtom,
 } from "@/lib/atoms"
 import { ProceedIcon, UploadIcon } from "@/lib/icons"
 import type { BurstRun } from "@/lib/pipeline/types"
@@ -58,7 +58,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
-  const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
+  const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
   const burstRun = useAtomValue(burstRunAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -69,7 +69,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
     burstRun?.status === "generating"
   const error = burstRun?.status === "error" ? (burstRun.error ?? null) : null
 
-  const selectedCount = selectedVariantNumbers.length
+  const castCount = castVariantNumbers.length
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -135,7 +135,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
         <InputNode.SubmitButton
-          disabled={!sceneStillImage || selectedCount === 0 || isLoading}
+          disabled={!sceneStillImage || castCount === 0 || isLoading}
         >
           <SceneSubmitContent burstRun={burstRun} isLoading={isLoading} />
         </InputNode.SubmitButton>

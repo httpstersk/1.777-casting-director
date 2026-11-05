@@ -10,6 +10,7 @@ import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
 import { useDirectorStoryIdeas } from "./use-director-story-ideas"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
+import { useExtraCharacters } from "./use-extra-characters"
 import { usePropSheets } from "./use-prop-sheets"
 
 /**
@@ -17,6 +18,7 @@ import { usePropSheets } from "./use-prop-sheets"
  * thread hooks for the 8-step canvas pipeline:
  * - {@link useCastingThreads} (IndexedDB multi-thread history & local media lifecycle)
  * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 02 Casting)
+ * - {@link useExtraCharacters} (Step 01 additional characters)
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
  * - {@link usePropSheets} (Step 05 Props)
  * - {@link useBurstVideosMutation} (Step 04 Scene & Step 06 Bursts)
@@ -26,6 +28,7 @@ export function useCastingWorkflow() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const castingVariants = useCastingVariantsMutation()
+  const extraCharacters = useExtraCharacters()
   const characterSheets = useCharacterSheetsQueries()
   const propSheets = usePropSheets()
   const storyIdeas = useDirectorStoryIdeas()
@@ -46,6 +49,7 @@ export function useCastingWorkflow() {
 
   return {
     activeThreadId: threadHistory.activeThreadId,
+    addExtraCharacters: extraCharacters.addExtraCharacters,
     addPropSheets: propSheets.addPropSheets,
     burstError: burstVideos.burstError,
     burstRun: burstVideos.burstRun,
@@ -67,9 +71,12 @@ export function useCastingWorkflow() {
     isThreadsHydrated: threadHistory.isThreadsHydrated,
     propSheets: propSheets.propSheets,
     refreshStoryIdeas: storyIdeas.refreshStoryIdeas,
+    removeExtraCharacter: extraCharacters.removeExtraCharacter,
     removePropSheet: propSheets.removePropSheet,
+    renameExtraCharacter: extraCharacters.renameExtraCharacter,
     renamePropSheet: propSheets.renamePropSheet,
     renameThread: threadHistory.renameThread,
+    replaceExtraCharacter: extraCharacters.replaceExtraCharacter,
     replacePropSheet: propSheets.replacePropSheet,
     resetWorkflow: threadHistory.resetActiveThread,
     retryBurstFrames: burstVideos.retryBurstFrames,

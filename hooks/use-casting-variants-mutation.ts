@@ -1,6 +1,6 @@
 "use client"
 
-import { useQueryClient } from "@tanstack/react-query"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 
 import {
@@ -20,7 +20,11 @@ import {
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
-import { DIRECT_CAST_VARIANT } from "@/lib/pipeline/constants"
+import {
+  DIRECT_CAST_VARIANT,
+  FACE_VARIANT_COUNT,
+} from "@/lib/pipeline/constants"
+import type { CharacterSheetResult } from "@/lib/pipeline/types"
 import {
   failPendingItems,
   markError,
@@ -31,6 +35,38 @@ import {
   writeIfActiveThread,
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
+
+/** True for a sheet query that belongs to the main character's variants, not an additional character. */
+function isMainCastSheetQuery(queryKey: readonly unknown[]): boolean {
+  const variantNumber = queryKey[3]
+  return typeof variantNumber === "number" && variantNumber <= FACE_VARIANT_COUNT
+}
+
+/**
+ * Drops the main character's cached character sheets. Additional characters
+ * are not part of casting, so recasting must leave their sheets in place.
+ */
+function clearMainCastSheets(
+  queryClient: QueryClient,
+  threadId: string,
+  setCharacterSheetsRecord: (
+    update: (
+      prev: Record<number, CharacterSheetResult>
+    ) => Record<number, CharacterSheetResult>
+  ) => void
+): void {
+  queryClient.removeQueries({
+    predicate: (query) => isMainCastSheetQuery(query.queryKey),
+    queryKey: castingQueryKeys.characterSheets(threadId),
+  })
+  setCharacterSheetsRecord((prev) =>
+    Object.fromEntries(
+      Object.entries(prev).filter(
+        ([variantNumber]) => Number(variantNumber) > FACE_VARIANT_COUNT
+      )
+    )
+  )
+}
 
 /**
  * Custom hook managing Step 1 (Selfie upload + optional steering notes) and
@@ -81,10 +117,7 @@ export function useCastingVariantsMutation() {
     const threadId = activeThreadId
     const controller = castingDirectorRun.start()
 
-    queryClient.removeQueries({
-      queryKey: castingQueryKeys.characterSheets(threadId),
-    })
-    setCharacterSheetsRecord({})
+    clearMainCastSheets(queryClient, threadId, setCharacterSheetsRecord)
     setSelectedVariantNumbers([])
     setBurstRun(null)
 
@@ -201,10 +234,7 @@ export function useCastingVariantsMutation() {
 
     castingDirectorRun.reset()
 
-    queryClient.removeQueries({
-      queryKey: castingQueryKeys.characterSheets(activeThreadId),
-    })
-    setCharacterSheetsRecord({})
+    clearMainCastSheets(queryClient, activeThreadId, setCharacterSheetsRecord)
     setBurstRun(null)
 
     setCastingRun({

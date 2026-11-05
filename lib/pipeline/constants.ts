@@ -168,6 +168,9 @@ export const DIRECT_CAST_VARIANT: FaceVariantInputItem = {
     "Garments, collar, and outfit exactly as photographed in the reference portrait, extended naturally to matching footwear.",
 }
 
+/** Maximum character length permitted for an additional character's display name. */
+export const EXTRA_CHARACTER_LABEL_MAX_LENGTH = 40
+
 /** Maximum character length permitted for the optional Director concept brief. */
 export const DIRECTOR_BRIEF_MAX_LENGTH = 1_500
 
@@ -274,6 +277,13 @@ export const FACE_VARIANT_PROMPT_MIN_LENGTH = 40
 /** Resolution tier passed to Nano Banana Pro. */
 export const FACE_VARIANT_RESOLUTION = "2K" as const
 
+/**
+ * First cast slot reserved for an additional character. Slots 1 to
+ * {@link FACE_VARIANT_COUNT} belong to the main character's casting variants,
+ * so extra characters never collide with them in sheet records or query keys.
+ */
+export const FIRST_EXTRA_CHARACTER_SLOT = FACE_VARIANT_COUNT + 1
+
 /** Step count forcing a single corrective tool call when an agent stops without invoking its required tool. */
 export const FORCED_TOOL_RETRY_STEP_COUNT = 2
 
@@ -282,6 +292,31 @@ export const FORCED_TOOL_RETRY_STEP_COUNT = 2
  */
 export function formatCharacterLabel(variantNumber: number): string {
   return `Character ${String(variantNumber).padStart(2, "0")}`
+}
+
+/**
+ * Resolves the name a cast member goes by in prompts. Slots 1 to
+ * {@link FACE_VARIANT_COUNT} are always `Character NN`. An additional
+ * character uses its own name, stripped of quotes and line breaks (they are
+ * embedded in quoted prompt text) and capped at
+ * {@link EXTRA_CHARACTER_LABEL_MAX_LENGTH}, falling back to `Character NN`.
+ */
+export function resolveCharacterLabel(
+  variantNumber: number,
+  requestedLabel?: string
+): string {
+  if (variantNumber <= FACE_VARIANT_COUNT) {
+    return formatCharacterLabel(variantNumber)
+  }
+
+  const cleaned = (requestedLabel ?? "")
+    .replace(/["`\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, EXTRA_CHARACTER_LABEL_MAX_LENGTH)
+    .trim()
+
+  return cleaned || formatCharacterLabel(variantNumber)
 }
 
 /** Number of evenly spaced candidate frames extracted from each 5-second burst clip. */
@@ -328,6 +363,16 @@ export const MAX_DATA_URI_LENGTH = Math.ceil((UPLOAD_BYTE_LIMIT * 4) / 3) + 64
 
 /** Maximum number of Step 07 stills the user may select as Director references. */
 export const MAX_DIRECTOR_FRAMES = 8
+
+/** Maximum number of additional characters a thread can hold beside the main character. */
+export const MAX_EXTRA_CHARACTERS = 5
+
+/**
+ * Largest cast a thread can hold: the main character's variants plus every
+ * additional character slot. Declared after {@link MAX_EXTRA_CHARACTERS}
+ * because a `const` cannot be read before its declaration runs.
+ */
+export const MAX_CAST_SIZE = FACE_VARIANT_COUNT + MAX_EXTRA_CHARACTERS
 
 /** Maximum number of frames the Frame Selects Editor may pick per burst. */
 export const MAX_FRAME_SELECTS = 6

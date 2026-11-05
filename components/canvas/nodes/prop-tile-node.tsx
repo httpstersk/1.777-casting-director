@@ -23,10 +23,10 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
   burstRunAtom,
+  castVariantNumbersAtom,
   getPropSheetAtom,
   propSheetIdsAtom,
   propSheetsAtom,
-  selectedVariantNumbersAtom,
 } from "@/lib/atoms"
 import type { PropTileNodeData } from "@/lib/canvas/build-graph"
 import { AddIcon, DeleteIcon, SwapIcon } from "@/lib/icons"
@@ -61,7 +61,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
     [propId]
   )
   const includedIndex = useAtomValue(includedIndexAtom)
-  const selectedCount = useAtomValue(selectedVariantNumbersAtom).length
+  const castCount = useAtomValue(castVariantNumbersAtom).length
   const isLocked = useIsBurstRunActive()
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -72,7 +72,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
   const displayLabel = prop.label.trim() || "Prop"
   const imageRefTag =
     prop.isIncluded && includedIndex >= 0
-      ? `@Image ${selectedCount + 2 + includedIndex}`
+      ? `@Image ${castCount + 2 + includedIndex}`
       : null
 
   async function handleReplace(event: ChangeEvent<HTMLInputElement>) {
@@ -134,12 +134,13 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         </TileNode.Actions>
       </TileNode.Media>
 
-      <div className="nodrag nopan flex flex-1 flex-col justify-center gap-2 px-2.5 py-2">
+      {/* Same fixed 56px caption bar as `TileNode.Footer`, holding the name + include controls. */}
+      <div className="nodrag nopan flex h-14 shrink-0 items-center gap-2.5 px-2.5">
         <label className="sr-only" htmlFor={labelInputId}>
           Prop name
         </label>
         <Input
-          className="h-8"
+          className="h-8 min-w-0 flex-1"
           disabled={isLocked}
           id={labelInputId}
           maxLength={PROP_LABEL_MAX_LENGTH}
@@ -147,8 +148,8 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
           placeholder="Name this prop…"
           value={prop.label}
         />
-        <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>Include in bursts</span>
+        <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          <span>Include</span>
           <Switch
             aria-label={`Include ${displayLabel} in bursts`}
             checked={prop.isIncluded}
@@ -162,11 +163,13 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
 })
 
 /**
- * Trailing "Add props" tile inside `group-props`. Accepts one or many images
+ * Trailing "Add props" slot inside `group-props`. Accepts one or many images
  * via the file picker or drag-and-drop; each image becomes its own prop node.
+ * Renders as a {@link TileNode.Slot} so it matches the prop tiles above it.
  */
 export const PropAddNode = memo(function PropAddNode() {
   const { addPropSheets } = useCanvasActions()
+  const isDetailVisible = useCanvasDetailVisible()
   const propCount = useAtomValue(propSheetIdsAtom).length
   const isLocked = useIsBurstRunActive()
   const [isDragActive, setIsDragActive] = useState(false)
@@ -200,44 +203,27 @@ export const PropAddNode = memo(function PropAddNode() {
         ref={fileInputRef}
         type="file"
       />
-      <button
-        className={cn(
-          "nodrag nopan studio-tile flex h-full w-full items-center justify-center gap-2.5 p-4 text-center transition-colors hover:bg-accent focus-ring disabled:cursor-not-allowed disabled:opacity-40",
-          isEmpty ? "flex-col" : "flex-row text-left",
-          isDragActive && "bg-accent"
-        )}
-        disabled={isLocked}
-        onClick={() => fileInputRef.current?.click()}
-        onDragLeave={() => setIsDragActive(false)}
-        onDragOver={(event) => {
-          event.preventDefault()
-          setIsDragActive(true)
+      <TileNode.Slot
+        buttonProps={{
+          disabled: isLocked,
+          onClick: () => fileInputRef.current?.click(),
+          onDragLeave: () => setIsDragActive(false),
+          onDragOver: (event) => {
+            event.preventDefault()
+            setIsDragActive(true)
+          },
+          onDrop: handleDrop,
         }}
-        onDrop={handleDrop}
-        type="button"
-      >
-        <span
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground",
-            isEmpty ? "size-12" : "size-9"
-          )}
-        >
-          <AddIcon
-            aria-hidden="true"
-            className={isEmpty ? "size-5" : "size-4"}
-          />
-        </span>
-        <span className="space-y-0.5">
-          <span className="block text-xs font-medium text-foreground">
-            {isEmpty ? "Add prop sheets" : "Add more props"}
-          </span>
-          <span className="block text-xs leading-relaxed text-muted-foreground">
-            {isEmpty
-              ? `Drop one or more images, or click to browse. Optional, up to ${MAX_PROP_SHEETS}.`
-              : `${remainingSlots} of ${MAX_PROP_SHEETS} slots left`}
-          </span>
-        </span>
-      </button>
+        icon={<AddIcon aria-hidden="true" className="size-5" />}
+        isActive={isDragActive}
+        isDetailVisible={isDetailVisible}
+        subtitle={
+          isEmpty
+            ? `Optional · drop images or browse · up to ${MAX_PROP_SHEETS}`
+            : `${remainingSlots} of ${MAX_PROP_SHEETS} slots left`
+        }
+        title={isEmpty ? "Add prop sheets" : "Add more props"}
+      />
     </>
   )
 })

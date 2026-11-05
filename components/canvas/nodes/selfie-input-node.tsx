@@ -15,6 +15,7 @@ import {
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
+import { SELFIE_DROPZONE_HEIGHT } from "@/lib/canvas/layout"
 import { ProceedIcon, SkipIcon, UploadIcon } from "@/lib/icons"
 import type { CastingRun } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
@@ -103,17 +104,19 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
       <InputNode.Dropzone
         accept="image/jpeg,image/png,image/webp"
         ariaLabel="Upload reference selfie photo"
-        className="min-h-0 flex-1"
+        className="min-h-0 shrink"
         disabled={isLoading}
         fileInputRef={fileInputRef}
         onFileSelected={handleSelfieUpload}
+        // Grid-snapped height; still allowed to shrink if an error banner needs room.
+        style={{ flexBasis: SELFIE_DROPZONE_HEIGHT }}
       >
         {selfieImage ? (
           <>
             <ProgressiveImage
               alt="Uploaded reference portrait"
               height={800}
-              sizes="312px"
+              sizes="400px"
               src={selfieImage}
               width={600}
             />
@@ -137,7 +140,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
       </InputNode.Dropzone>
 
       {/* Skip Casting Switch + Notes/Explainer + Submit Button */}
-      <div className="space-y-2.5">
+      <div className="mt-auto space-y-2.5">
         {/* Skip-casting mode toggle */}
         <div className="flex h-9 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">

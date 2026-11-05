@@ -6,6 +6,7 @@ import {
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
   MAX_DIRECTOR_FRAMES,
+  MAX_EXTRA_CHARACTERS,
   MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
@@ -49,46 +50,82 @@ export const GROUP_PADDING_BOTTOM = TILE_GAP
 export const GROUP_HEADER_OFFSET_Y = 36
 const STEP_GROUP_GAP = 72
 
-export const SELFIE_INPUT_WIDTH = 312
-export const SELFIE_INPUT_HEIGHT = 568
+/*
+ * Every tile and panel is cut from one module so the groups read as a single
+ * grid. A module is 400 wide: a 225-tall media frame (16:9 at full width) over
+ * a fixed caption bar. Narrow tiles take half a module's width, and tall
+ * panels span two modules' height, both including the {@link TILE_GAP} they
+ * swallow, so any mix of them lines up edge to edge.
+ */
+const MODULE_WIDTH = 400
+const HALF_MODULE_WIDTH = (MODULE_WIDTH - TILE_GAP) / 2
+/** Caption bar under every tile's media; `TileNode.Footer` fills it. */
+const TILE_FOOTER_HEIGHT = 56
+/** Media frame height shared by every one-module tile (16:9 at {@link MODULE_WIDTH}). */
+const MODULE_MEDIA_HEIGHT = (MODULE_WIDTH * 9) / 16
+const MODULE_HEIGHT = MODULE_MEDIA_HEIGHT + TILE_FOOTER_HEIGHT
+const TALL_MODULE_HEIGHT = span(2, MODULE_HEIGHT)
 
-export const VARIANT_TILE_WIDTH = 216
-export const VARIANT_TILE_HEIGHT = 344
+export const SELFIE_INPUT_WIDTH = MODULE_WIDTH
+export const SELFIE_INPUT_HEIGHT = TALL_MODULE_HEIGHT
+/**
+ * Portrait dropzone at the top of the Reference panel: one and a half modules
+ * tall, so it ends level with the middle of Casting's second row and leaves
+ * the panel's lower half-module for the skip toggle, notes, and submit button.
+ */
+export const SELFIE_DROPZONE_HEIGHT = MODULE_HEIGHT * 1.5 + TILE_GAP / 2
+
+/**
+ * Additional characters stack under the selfie at its width. Each, and the
+ * trailing "Add character" tile, is half a module tall: two of them plus the
+ * {@link TILE_GAP} between them make exactly one module.
+ */
+export const EXTRA_CHARACTER_WIDTH = SELFIE_INPUT_WIDTH
+export const EXTRA_CHARACTER_HEIGHT = (MODULE_HEIGHT - TILE_GAP) / 2
+export const EXTRA_CHARACTER_ADD_HEIGHT = EXTRA_CHARACTER_HEIGHT
+
+/** Half-width portraits whose media matches {@link MODULE_MEDIA_HEIGHT}, so two rows equal one tall module. */
+export const VARIANT_TILE_WIDTH = HALF_MODULE_WIDTH
+export const VARIANT_TILE_HEIGHT = MODULE_HEIGHT
 export const VARIANT_GRID_COLS = 5
 const VARIANT_GRID_ROWS = Math.ceil(FACE_VARIANT_COUNT / VARIANT_GRID_COLS)
 
-export const SHEET_TILE_WIDTH = 400
-export const SHEET_TILE_HEIGHT = 282
+export const SHEET_TILE_WIDTH = MODULE_WIDTH
+export const SHEET_TILE_HEIGHT = MODULE_HEIGHT
 
-export const SCENE_INPUT_WIDTH = 400
-export const SCENE_INPUT_HEIGHT = 540
+export const SCENE_INPUT_WIDTH = MODULE_WIDTH
+export const SCENE_INPUT_HEIGHT = TALL_MODULE_HEIGHT
 
-export const PROP_TILE_WIDTH = 400
-export const PROP_TILE_HEIGHT = 304
-export const PROP_ADD_TILE_HEIGHT = 120
-/** The lone "Add props" tile stands in for a prop sheet, so it takes a full tile's height. */
-export const PROP_ADD_TILE_EMPTY_HEIGHT = PROP_TILE_HEIGHT
+/** Prop sheets and the trailing "Add props" tile all fill one module. */
+export const PROP_TILE_WIDTH = MODULE_WIDTH
+export const PROP_TILE_HEIGHT = MODULE_HEIGHT
 
-export const BURST_TILE_WIDTH = 352
-export const BURST_TILE_HEIGHT = 268
+export const BURST_TILE_WIDTH = MODULE_WIDTH
+export const BURST_TILE_HEIGHT = MODULE_HEIGHT
 export const BURST_GRID_COLS = 3
 const BURST_GRID_ROWS = Math.ceil(BURST_VIDEO_COUNT / BURST_GRID_COLS)
 
-export const FRAME_TILE_WIDTH = 208
-export const FRAME_TILE_HEIGHT = 156
-export const SELECT_ROW_LABEL_WIDTH = 128
+export const FRAME_TILE_WIDTH = HALF_MODULE_WIDTH
+export const SELECT_ROW_LABEL_WIDTH = HALF_MODULE_WIDTH
 /** Inset of the frame tiles inside a row, the same 10px as every other gutter. */
 export const SELECT_ROW_PADDING = TILE_GAP
-export const SELECT_ROW_HEIGHT = FRAME_TILE_HEIGHT + SELECT_ROW_PADDING * 2
+/** The six burst rows together span two tall modules, so Selects ends on the shared grid line. */
+export const SELECT_ROW_HEIGHT =
+  (span(2, TALL_MODULE_HEIGHT) - (BURST_VIDEO_COUNT - 1) * TILE_GAP) /
+  BURST_VIDEO_COUNT
+export const FRAME_TILE_HEIGHT = SELECT_ROW_HEIGHT - SELECT_ROW_PADDING * 2
 export const SELECT_ROW_WIDTH =
   SELECT_ROW_LABEL_WIDTH +
   span(MAX_FRAME_SELECTS, FRAME_TILE_WIDTH) +
   SELECT_ROW_PADDING
 
-export const DIRECTOR_INPUT_WIDTH = 400
-export const DIRECTOR_TILE_WIDTH = 424
-/** Draft tiles and the input panel share one height so the group has no dead space under either. */
-export const DIRECTOR_TILE_HEIGHT = 640
+export const DIRECTOR_INPUT_WIDTH = MODULE_WIDTH
+export const DIRECTOR_TILE_WIDTH = MODULE_WIDTH
+/**
+ * Each draft node is a tall module: a one-module 16:9 draft tile stacked over a
+ * one-module stage-notes card. The input panel matches so the group has no dead space.
+ */
+export const DIRECTOR_TILE_HEIGHT = TALL_MODULE_HEIGHT
 export const DIRECTOR_INPUT_HEIGHT = DIRECTOR_TILE_HEIGHT
 
 /** Total length of `count` items of `size` separated by {@link TILE_GAP}. */
@@ -107,6 +144,19 @@ function groupHeight(contentHeight: number): number {
 }
 
 /**
+ * Computes the height of the `01 · Reference` group: the selfie, then one tile
+ * per additional character, then the "Add character" tile while below the cap.
+ */
+export function computeReferenceGroupHeight(extraCount: number): number {
+  const hasAddTile = extraCount < MAX_EXTRA_CHARACTERS
+  const stackedCount = extraCount + (hasAddTile ? 1 : 0)
+
+  return groupHeight(
+    SELFIE_INPUT_HEIGHT + stackedCount * (TILE_GAP + EXTRA_CHARACTER_HEIGHT)
+  )
+}
+
+/**
  * Computes the height of the `03 · Character Sheets` group for `selectedCount` cast members.
  */
 export function computeSheetsGroupHeight(selectedCount: number): number {
@@ -119,28 +169,26 @@ export function computeSheetsGroupHeight(selectedCount: number): number {
  */
 export function computePropsGroupHeight(propCount: number): number {
   const hasAddTile = propCount < MAX_PROP_SHEETS
-  const addTileHeight =
-    propCount === 0 ? PROP_ADD_TILE_EMPTY_HEIGHT : PROP_ADD_TILE_HEIGHT
-  const tilesHeight =
-    propCount * PROP_TILE_HEIGHT + (hasAddTile ? addTileHeight : 0)
-  const itemCount = propCount + (hasAddTile ? 1 : 0)
-
-  return groupHeight(tilesHeight + (itemCount - 1) * TILE_GAP)
+  return groupHeight(
+    span(propCount + (hasAddTile ? 1 : 0), PROP_TILE_HEIGHT)
+  )
 }
 
 /**
  * Computes the height of one step group: its own content plus header and
  * padding. Groups are not equalised, so each ends where its content does.
- * Only Sheets (`selectedCount`) and Props (`propCount`) change size at runtime.
+ * Only Reference (`extraCount`), Sheets (`selectedCount`, the whole cast) and
+ * Props (`propCount`) change size at runtime.
  */
 export function computeStepGroupHeight(
   stepId: CanvasStepId,
   selectedCount = 0,
-  propCount = 0
+  propCount = 0,
+  extraCount = 0
 ): number {
   switch (stepId) {
     case "reference":
-      return groupHeight(SELFIE_INPUT_HEIGHT)
+      return computeReferenceGroupHeight(extraCount)
     case "casting":
       return groupHeight(span(VARIANT_GRID_ROWS, VARIANT_TILE_HEIGHT))
     case "sheets":
@@ -249,6 +297,25 @@ const SPEC_BY_STEP_ID = new Map<CanvasStepId, StepGroupLayoutSpec>(
 )
 
 /**
+ * Computes the child position of an additional character (`0..N-1`) relative to
+ * `group-reference`, stacked under the selfie. Index `N` positions the trailing
+ * "Add character" tile.
+ */
+export function getExtraCharacterPosition(extraIndex: number): {
+  x: number
+  y: number
+} {
+  return {
+    x: GROUP_PADDING_X,
+    y:
+      GROUP_HEADER_OFFSET_Y +
+      SELFIE_INPUT_HEIGHT +
+      TILE_GAP +
+      extraIndex * (EXTRA_CHARACTER_HEIGHT + TILE_GAP),
+  }
+}
+
+/**
  * Computes the child position of a prop tile (`0..N-1`) relative to `group-props`.
  * Index `N` positions the trailing "Add props" tile.
  */
@@ -269,12 +336,18 @@ export function getPropTilePosition(propIndex: number): {
 export function getStepGroupRect(
   stepId: CanvasStepId,
   selectedCount = 0,
-  propCount = 0
+  propCount = 0,
+  extraCount = 0
 ): Rect {
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
 
   return {
-    height: computeStepGroupHeight(stepId, selectedCount, propCount),
+    height: computeStepGroupHeight(
+      stepId,
+      selectedCount,
+      propCount,
+      extraCount
+    ),
     width: spec.width,
     x: spec.x,
     y: spec.y,

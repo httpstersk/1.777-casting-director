@@ -15,6 +15,7 @@ import {
   type CanvasStepId,
   canvasFocusRequestAtom,
   directCastModeAtom,
+  extraCharacterSlotsAtom,
   propSheetIdsAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
@@ -40,6 +41,7 @@ function StudioCanvasInner() {
 
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const isDirectCast = useAtomValue(directCastModeAtom)
+  const extraCharacters = useAtomValue(extraCharacterSlotsAtom)
   const propSheetIds = useAtomValue(propSheetIdsAtom)
   const burstSelectCounts = useAtomValue(burstSelectCountsAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
@@ -52,11 +54,17 @@ function StudioCanvasInner() {
   // An Effect Event reads the latest counts when a focus request arrives
   // without the glide effect re-running every time a count changes.
   const getFocusRect = useEffectEvent((stepId: CanvasStepId) =>
-    getStepGroupRect(stepId, selectedVariantNumbers.length, propSheetIds.length)
+    getStepGroupRect(
+      stepId,
+      selectedVariantNumbers.length + extraCharacters.length,
+      propSheetIds.length,
+      extraCharacters.length
+    )
   )
 
   const { edges, nodes } = buildCanvasGraph({
     burstSelectCounts,
+    extraCharacters,
     isDirectCast,
     propSheetIds,
     selectedVariantNumbers,

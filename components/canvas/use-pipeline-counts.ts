@@ -6,6 +6,7 @@ import { selectAtom } from "jotai/utils"
 import {
   burstRunAtom,
   castingRunAtom,
+  castVariantNumbersAtom,
   characterSheetsStateMapAtom,
   directCastModeAtom,
   directorFramesAtom,
@@ -56,7 +57,9 @@ export interface PipelineCounts {
   directorIsBusy: boolean
   directorRun: DirectorRun | null
   isDirectCast: boolean
-  /** Selected variants whose character sheet is still being composited. */
+  /** Casting variants the user picked for the main character (excludes additional characters). */
+  mainSelectedCount: number
+  /** Cast members whose character sheet is still being composited. */
   pendingSheetsCount: number
   propCounts: { included: number; total: number }
   readyBurstsCount: number
@@ -64,13 +67,14 @@ export interface PipelineCounts {
   readySheetsCount: number
   readyVariantsCount: number
   sceneStillImage: string | null
+  /** Whole cast: the main character's selected variants plus every additional character. */
   selectedCount: number
   selectedFramesCount: number
   selectSets: (BurstFrameSet | undefined)[]
   /** True while any burst's Frame Selects Editor run is in flight. */
   selectsIsBusy: boolean
   selfieImage: string | null
-  /** True while any selected variant's character sheet is still generating. */
+  /** True while any cast member's character sheet is still generating. */
   sheetsIsBusy: boolean
 }
 
@@ -79,7 +83,8 @@ export function usePipelineCounts(): PipelineCounts {
   const selfieImage = useAtomValue(selfieImageAtom)
   const castingRun = useAtomValue(castingRunAtom)
   const isDirectCast = useAtomValue(directCastModeAtom)
-  const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
+  const mainSelectedCount = useAtomValue(selectedVariantNumbersAtom).length
+  const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const propCounts = useAtomValue(propCountsAtom)
@@ -87,17 +92,17 @@ export function usePipelineCounts(): PipelineCounts {
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
 
-  const selectedCount = selectedVariantNumbers.length
+  const selectedCount = castVariantNumbers.length
   const readyVariantsCount =
     castingRun?.variants.filter(
       (variant) => variant.status === "ready" && Boolean(variant.imageUrl)
     ).length ?? 0
-  const readySheetsCount = selectedVariantNumbers.filter(
+  const readySheetsCount = castVariantNumbers.filter(
     (num) =>
       sheetsMap[num]?.status === "ready" &&
       Boolean(sheetsMap[num]?.sheetImageUrl)
   ).length
-  const pendingSheetsCount = selectedVariantNumbers.filter(
+  const pendingSheetsCount = castVariantNumbers.filter(
     (num) => sheetsMap[num]?.status === "pending"
   ).length
   const readyBurstsCount =
@@ -134,6 +139,7 @@ export function usePipelineCounts(): PipelineCounts {
       directorRun?.status === "generating",
     directorRun,
     isDirectCast,
+    mainSelectedCount,
     pendingSheetsCount,
     propCounts,
     readyBurstsCount,

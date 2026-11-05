@@ -71,11 +71,11 @@ export interface BurstVideosBatchOutput {
 
 /** Reference to a generated character sheet passed to the Burst Shooting Director. */
 export interface BurstCharacterSheetRef {
-  /** Canonical name, `Character 01` through `Character 10`. */
+  /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
   /** Public URL or data URI of the 16:9 Three-Panel Body Composite. */
   sheetImageUrl: string
-  /** 1-based variant index (`1` to `10`). */
+  /** 1-based cast slot: `1`–`10` for the main character's variants, `11`–`15` for additional characters. */
   variantNumber: number
 }
 
@@ -91,6 +91,24 @@ export interface PropSheet {
   isIncluded: boolean
   /** Short display name describing the prop (e.g. "Brass pocket watch"). */
   label: string
+}
+
+/**
+ * An additional character uploaded beside the main character. It skips
+ * casting: its character sheet is generated straight from this photo, and it
+ * joins the cast for Bursts and Director under its own name.
+ */
+export interface ExtraCharacter {
+  /** Original filename of the uploaded portrait. */
+  fileName: string
+  /** Stable client-generated identifier. */
+  id: string
+  /** Local `/generated/...` URL or data URI of the uploaded portrait. */
+  imageUrl: string
+  /** Name the character goes by in prompts. May be empty while the user is typing. */
+  label: string
+  /** Reserved cast slot (`11`–`15`) keying this character's sheet record and query. */
+  slot: number
 }
 
 /** Reference to an included prop sheet passed to the Burst Shooting Director. */
@@ -220,7 +238,7 @@ export interface DirectorRun {
 
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
 export interface CharacterSheetInput {
-  /** Canonical name, `Character 01` through `Character 10`. */
+  /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
@@ -228,7 +246,7 @@ export interface CharacterSheetInput {
   transformation: string
   /** Public URL or data URI of the selected 3:4 casting variant portrait. */
   variantImageUrl: string
-  /** 1-based variant index (`1` to `10`). */
+  /** 1-based cast slot (`1` to `15`). */
   variantNumber: number
   /** Wardrobe and collar/garment notes from the casting variant. */
   wardrobe: string
@@ -236,13 +254,13 @@ export interface CharacterSheetInput {
 
 /** Result returned when a Three-Panel Body Composite character sheet finishes. */
 export interface CharacterSheetResult {
-  /** Canonical name, `Character 01` through `Character 10`. */
+  /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
   /** Exact prompt sent to GPT Image 2.5 Sunburst. */
   prompt: string
   /** Public URL or data URI of the generated 16:9 Three-Panel Body Composite. */
   sheetImageUrl: string
-  /** 1-based variant index (`1` to `10`). */
+  /** 1-based cast slot: `1` to `10` for casting variants, `11` to `15` for additional characters. */
   variantNumber: number
 }
 
@@ -250,7 +268,7 @@ export interface CharacterSheetResult {
 export interface CharacterSheetStateEntry {
   /** Error description when `status` is `"error"`. */
   error?: string
-  /** Canonical name, `Character 01` through `Character 10`. */
+  /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
   /** Prompt used to generate the character sheet. */
   prompt?: string
@@ -258,7 +276,7 @@ export interface CharacterSheetStateEntry {
   sheetImageUrl?: string
   /** Lifecycle status of the background Sunburst generation request. */
   status: "error" | "idle" | "pending" | "ready"
-  /** 1-based variant index (`1` to `10`). */
+  /** 1-based cast slot: `1` to `10` for casting variants, `11` to `15` for additional characters. */
   variantNumber: number
 }
 

@@ -50,9 +50,10 @@ export function getThreadStageLabel(thread: CastingThread): string {
 
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "Scene"
 
-  const selectedCount = thread.selectedVariantNumbers.length
-  if (Object.keys(thread.characterSheets).length > 0 || selectedCount > 0) {
-    return `${selectedCount} selected`
+  const castCount =
+    thread.selectedVariantNumbers.length + thread.extraCharacters.length
+  if (Object.keys(thread.characterSheets).length > 0 || castCount > 0) {
+    return `${castCount} selected`
   }
 
   const hasPortraits = thread.castingRun?.variants.some(

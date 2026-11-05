@@ -39,6 +39,7 @@ import {
   MAX_FRAME_SELECTS,
   MAX_VIDEO_DOWNLOAD_BYTES,
   MediaCategory,
+  resolveCharacterLabel,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
 } from "./constants"
@@ -711,7 +712,7 @@ export async function generateCharacterSheetWithSunburst(
     variantNumber,
     wardrobe,
   } = options
-  const label = formatCharacterLabel(variantNumber)
+  const label = resolveCharacterLabel(variantNumber, options.label)
 
   const variantDataUri = await resolveMediaToDataUri(variantImageUrl)
   const prompt = buildThreePanelCharacterSheetPrompt({

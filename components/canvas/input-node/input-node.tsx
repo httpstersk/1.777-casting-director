@@ -3,6 +3,7 @@
 import {
   type ChangeEvent,
   type ComponentPropsWithoutRef,
+  type CSSProperties,
   type DragEvent,
   type ReactNode,
   type RefObject,
@@ -23,6 +24,8 @@ export interface InputNodeDropzoneProps {
   disabled?: boolean
   fileInputRef: RefObject<HTMLInputElement | null>
   onFileSelected: (file: File) => Promise<void> | void
+  /** Inline style for the frame, e.g. a grid-snapped `flexBasis`. */
+  style?: CSSProperties
 }
 
 /**
@@ -38,6 +41,7 @@ function InputNodeDropzone({
   disabled,
   fileInputRef,
   onFileSelected,
+  style,
 }: InputNodeDropzoneProps) {
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -65,6 +69,7 @@ function InputNodeDropzone({
       )}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
+      style={style}
     >
       <input
         accept={accept}

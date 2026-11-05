@@ -18,12 +18,14 @@ import {
   DIRECTOR_STORY_IDEA_GENRES,
   DIRECTOR_VIDEO_COUNT,
   type DirectorDraftModelId,
+  EXTRA_CHARACTER_LABEL_MAX_LENGTH,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
   FRAME_CANDIDATE_COUNT,
   FRAME_CAPTION_MAX_LENGTH,
   GENERATED_MEDIA_CATEGORIES,
   IDENTITY_ANCHOR_MIN_LENGTH,
+  MAX_CAST_SIZE,
   MAX_DATA_URI_LENGTH,
   MAX_DIRECTOR_FRAMES,
   MAX_FRAME_SELECTS,
@@ -55,16 +57,16 @@ const threadIdFieldSchema = z
 
 /** Schema for a single character sheet reference passed to `POST /api/burst-videos`. */
 export const burstCharacterSheetRefSchema = z.object({
-  label: z.string().min(1),
+  label: z.string().min(1).max(EXTRA_CHARACTER_LABEL_MAX_LENGTH),
   sheetImageUrl: z.string().min(1).max(MAX_DATA_URI_LENGTH),
-  variantNumber: z.number().int().min(1).max(FACE_VARIANT_COUNT),
+  variantNumber: z.number().int().min(1).max(MAX_CAST_SIZE),
 })
 
 /** Reusable schema for the generated character sheets attached to a burst request. */
 const characterSheetsFieldSchema = z
   .array(burstCharacterSheetRefSchema)
   .min(1)
-  .max(FACE_VARIANT_COUNT)
+  .max(MAX_CAST_SIZE)
   .describe("Generated 16:9 Three-Panel Body Composite character sheets.")
 
 /** Schema for a single prop sheet reference passed to `POST /api/burst-videos`. */
@@ -114,7 +116,7 @@ export const burstFramesRequestSchema = z.object({
   }),
   characterSheets: z
     .array(burstCharacterSheetRefSchema)
-    .max(FACE_VARIANT_COUNT)
+    .max(MAX_CAST_SIZE)
     .default([])
     .describe("Character sheets used to judge whether frames are on-model."),
   threadId: threadIdFieldSchema,
@@ -159,10 +161,10 @@ export const castingVariantsRequestSchema = z.object({
 export const characterSheetRequestSchema = z.object({
   label: z
     .string()
-    .min(1)
+    .max(EXTRA_CHARACTER_LABEL_MAX_LENGTH)
     .optional()
     .describe(
-      "Ignored. The server assigns Character 01–10 from variantNumber."
+      "Name of an additional character (slots 11–15). Ignored for slots 1–10, where the server assigns Character 01–10 from variantNumber."
     ),
   threadId: threadIdFieldSchema,
   transformation: z
@@ -178,8 +180,8 @@ export const characterSheetRequestSchema = z.object({
     .number()
     .int()
     .min(1)
-    .max(FACE_VARIANT_COUNT)
-    .describe("1-based variant number (1 to 10)."),
+    .max(MAX_CAST_SIZE)
+    .describe("1-based cast slot (1 to 15)."),
   wardrobe: z
     .string()
     .min(1)
@@ -273,7 +275,7 @@ export const directorStoryIdeasRequestSchema = z.object({
   characterLabels: z
     .array(z.string().min(1).max(PROP_LABEL_MAX_LENGTH))
     .min(1)
-    .max(FACE_VARIANT_COUNT),
+    .max(MAX_CAST_SIZE),
   propLabels: z
     .array(z.string().min(1).max(PROP_LABEL_MAX_LENGTH))
     .max(MAX_PROP_SHEETS)

@@ -87,7 +87,6 @@ function VariantTilePlaceholder({
     case "generating":
       return (
         <TileNode.Placeholder
-          aspectClassName="aspect-[3/4]"
           backdropImageUrl={selfieImage}
           code={paddedNumber}
           mode="generating"
@@ -99,7 +98,6 @@ function VariantTilePlaceholder({
     case "directing":
       return (
         <TileNode.Placeholder
-          aspectClassName="aspect-[3/4]"
           backdropImageUrl={selfieImage}
           code={paddedNumber}
           mode="directing"
@@ -110,7 +108,6 @@ function VariantTilePlaceholder({
     case "error":
       return (
         <TileNode.Placeholder
-          aspectClassName="aspect-[3/4]"
           code={paddedNumber}
           error={variant?.error}
           mode="error"
@@ -121,7 +118,6 @@ function VariantTilePlaceholder({
     case "idle":
       return (
         <TileNode.Placeholder
-          aspectClassName="aspect-[3/4]"
           code={paddedNumber}
           mode="idle"
         />
@@ -161,7 +157,7 @@ function VariantTileReadyBody({
 
   return (
     <>
-      <TileNode.Media aspectClassName="aspect-[3/4]">
+      <TileNode.Media>
         <ProgressiveImage
           alt={variant.label}
           height={576}
@@ -198,7 +194,7 @@ function VariantTileReadyBody({
 }
 
 /**
- * Step 02 · Single 3:4 portrait tile node (`01`–`10`) inside `group-casting`.
+ * Step 02 · Single portrait tile node (`01`–`10`) inside `group-casting`.
  *
  * Subscribes only to its own `variantNumber` atom slice so streaming completions
  * re-render only the finished tile.

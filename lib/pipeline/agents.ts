@@ -11,8 +11,8 @@ import {
   AGENT_MAX_STEPS,
   AGENT_MODEL_ID,
   FORCED_TOOL_RETRY_STEP_COUNT,
-  formatCharacterLabel,
   MAX_FRAME_SELECTS,
+  resolveCharacterLabel,
   SkillName,
   ToolName,
 } from "./constants"
@@ -155,7 +155,7 @@ export async function runBurstShootingDirectorAgent(
   })
 
   const characterLabels = characterSheets.map((sheet) =>
-    formatCharacterLabel(sheet.variantNumber)
+    resolveCharacterLabel(sheet.variantNumber, sheet.label)
   )
 
   const propLabels = propSheets.map((prop) => prop.label)
@@ -265,7 +265,7 @@ export async function runEpicDirectorAgent(
   })
 
   const characterLabels = characterSheets.map((sheet) =>
-    formatCharacterLabel(sheet.variantNumber)
+    resolveCharacterLabel(sheet.variantNumber, sheet.label)
   )
 
   const systemPrompt = buildEpicDirectorSystemPrompt({
@@ -384,7 +384,9 @@ export async function runFrameSelectsAgent(
 
   const systemPrompt = buildFrameSelectsSystemPrompt({
     candidateCount: candidates.length,
-    characterLabels: characterSheets.map((sheet) => sheet.label),
+    characterLabels: characterSheets.map((sheet) =>
+      resolveCharacterLabel(sheet.variantNumber, sheet.label)
+    ),
     maxSelects: MAX_FRAME_SELECTS,
     skillInstructions: instructions,
   })

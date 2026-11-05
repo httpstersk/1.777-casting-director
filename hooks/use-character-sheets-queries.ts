@@ -11,6 +11,7 @@ import {
   type CharacterSheetsProgress,
   characterSheetsRecordAtom,
   characterSheetsStateMapAtom,
+  extraCharactersAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
 } from "@/lib/atoms"
@@ -21,6 +22,7 @@ import type {
 } from "@/lib/pipeline/types"
 import {
   buildCharacterSheetStateEntry,
+  buildExtraCharacterVariant,
   computeCharacterSheetsProgress,
   selectActiveVariants,
 } from "@/lib/utils"
@@ -54,6 +56,10 @@ function areSheetMapsEqual(
  * Custom hook managing Step 2 (Variant selection) and Step 3 (Background
  * GPT Image 2.5 Sunburst Three-Panel Body Composite character sheet queries)
  * scoped to the active thread ID, persisting completed sheets into Jotai & IndexedDB.
+ *
+ * Additional characters join the main character's selected variants as ready
+ * variants of their own, so their sheets generate, retry, and feed Bursts and
+ * Director through the same queries.
  */
 export function useCharacterSheetsQueries() {
   const queryClient = useQueryClient()
@@ -63,6 +69,7 @@ export function useCharacterSheetsQueries() {
     characterSheetsRecordAtom
   )
   const setCharacterSheetsStateMap = useSetAtom(characterSheetsStateMapAtom)
+  const extraCharacters = useAtomValue(extraCharactersAtom)
   const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
     selectedVariantNumbersAtom
   )
@@ -75,9 +82,16 @@ export function useCharacterSheetsQueries() {
     }))
   }
 
-  const selectedNumbersSet = new Set(selectedVariantNumbers)
-  const selectedVariants = selectActiveVariants(castingRun, selectedNumbersSet)
-  const allVariants = castingRun?.variants ?? []
+  const extraVariants = extraCharacters.map(buildExtraCharacterVariant)
+  const selectedNumbersSet = new Set([
+    ...selectedVariantNumbers,
+    ...extraVariants.map((variant) => variant.variantNumber),
+  ])
+  const selectedVariants = [
+    ...selectActiveVariants(castingRun, selectedNumbersSet),
+    ...extraVariants,
+  ]
+  const allVariants = [...(castingRun?.variants ?? []), ...extraVariants]
 
   const sheetQueries = useQueries({
     queries: allVariants.map((variant) => ({
@@ -192,8 +206,8 @@ export function useCharacterSheetsQueries() {
     CharacterSheetResult[]
   > {
     return Promise.all(
-      selectedVariants.map((variant) =>
-        queryClient.ensureQueryData(
+      selectedVariants.map(async (variant) => {
+        const sheet = await queryClient.ensureQueryData(
           characterSheetQueryOptions(
             activeThreadId,
             variant,
@@ -201,7 +215,9 @@ export function useCharacterSheetsQueries() {
             handleSheetResolved
           )
         )
-      )
+        // An additional character may have been renamed since its sheet was made.
+        return { ...sheet, label: variant.label }
+      })
     )
   }
 

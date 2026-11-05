@@ -4,6 +4,10 @@ import { PipelineEdge } from "@/components/canvas/edges/pipeline-edge"
 import { BurstTileNode } from "@/components/canvas/nodes/burst-tile-node"
 import { DirectorInputNode } from "@/components/canvas/nodes/director-input-node"
 import { DirectorTileNode } from "@/components/canvas/nodes/director-tile-node"
+import {
+  ExtraCharacterAddNode,
+  ExtraCharacterNode,
+} from "@/components/canvas/nodes/extra-character-node"
 import { FrameTileNode } from "@/components/canvas/nodes/frame-tile-node"
 import {
   PropAddNode,
@@ -27,6 +31,8 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   burstTile: BurstTileNode,
   directorInput: DirectorInputNode,
   directorTile: DirectorTileNode,
+  extraCharacter: ExtraCharacterNode,
+  extraCharacterAdd: ExtraCharacterAddNode,
   frameTile: FrameTileNode,
   propAdd: PropAddNode,
   propTile: PropTileNode,

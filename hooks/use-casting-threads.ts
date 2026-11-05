@@ -21,6 +21,7 @@ import {
   directorFrameUrlsAtom,
   directorRunAtom,
   directorStoryIdeasAtom,
+  extraCharactersAtom,
   isThreadsHydratedAtom,
   propSheetsAtom,
   requestCanvasFocusAtom,
@@ -78,6 +79,7 @@ type ThreadContentSignature = Pick<
   | "directorFrameUrls"
   | "directorRun"
   | "directorStoryIdeas"
+  | "extraCharacters"
   | "id"
   | "propSheets"
   | "sceneBrief"
@@ -112,6 +114,7 @@ function isSameThreadContent(
     synced.directorFrameUrls === current.directorFrameUrls &&
     synced.directorRun === current.directorRun &&
     synced.directorStoryIdeas === current.directorStoryIdeas &&
+    synced.extraCharacters === current.extraCharacters &&
     synced.id === current.id &&
     synced.propSheets === current.propSheets &&
     synced.sceneBrief === current.sceneBrief &&
@@ -129,7 +132,12 @@ function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   if (thread.burstRun) return "bursts"
   if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
-  if (thread.selectedVariantNumbers.length > 0) return "sheets"
+  if (
+    thread.selectedVariantNumbers.length > 0 ||
+    thread.extraCharacters.length > 0
+  ) {
+    return "sheets"
+  }
   if (thread.castingRun) return "casting"
   return "reference"
 }
@@ -257,6 +265,7 @@ export function useCastingThreads({
   const [directorFrameUrls, setDirectorFrameUrls] = useAtom(
     directorFrameUrlsAtom
   )
+  const [extraCharacters, setExtraCharacters] = useAtom(extraCharactersAtom)
   const setDirectCastMode = useSetAtom(directCastModeAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -310,6 +319,7 @@ export function useCastingThreads({
     setDirectorStoryIdeas(thread.directorStoryIdeas)
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
+    setExtraCharacters(thread.extraCharacters)
     setDirectCastMode(thread.castingRun?.isDirectCast === true)
     requestCanvasFocus({
       reason: "user",
@@ -371,6 +381,7 @@ export function useCastingThreads({
       directorFrameUrls,
       directorRun,
       directorStoryIdeas,
+      extraCharacters,
       id: activeThreadId,
       propSheets,
       sceneBrief,
@@ -391,6 +402,7 @@ export function useCastingThreads({
       directorFrameUrls,
       directorRun,
       directorStoryIdeas,
+      extraCharacters,
       propSheets,
       sceneBrief,
       sceneStillFileName,
