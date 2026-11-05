@@ -46,7 +46,7 @@ export interface CastingThread {
   directorDurationSeconds: number
   /** Ordered `imageUrl`s of the Step 07 stills selected as Epic Director references. */
   directorFrameUrls: string[]
-  /** Progressive or completed Epic Director run (three 480p Seedance 2.5 drafts). */
+  /** Progressive or completed Epic Director run (two 480p Seedance 2.5 drafts). */
   directorRun: DirectorRun | null
   /** Story progressions the Epic Director suggested for the Step 08 brief. */
   directorStoryIdeas: string[]

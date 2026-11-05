@@ -149,8 +149,8 @@ export interface BurstRun {
   status: RunStatus
 }
 
-/** 1-based slot of one of the three Epic Director variations. */
-export type DirectorVariationNumber = 1 | 2 | 3
+/** 1-based slot of an Epic Director video: `1` is the continuous shot, `2` is the multi-shot cut. */
+export type DirectorVariationNumber = 1 | 2
 
 /** A Step 07 still the user selected as a Director reference. */
 export interface DirectorFrameRef {
@@ -164,19 +164,19 @@ export interface DirectorFrameRef {
   timestampSeconds: number
 }
 
-/** Input item describing one of the three Epic Director variations. */
+/** Input item describing one of the two Epic Director videos (continuous shot or multi-shot cut). */
 export interface DirectorVideoInputItem {
-  /** Full paste-ready Seedance 2.5 prompt with `@Image` role map and timed stages. */
+  /** Full paste-ready Seedance 2.5 sheet (16 headings) with `@Image` references and timed action. */
   prompt: string
-  /** Compact stage architecture (time, event, composition, end state) plus Maintain Consistency. */
+  /** Compact beat list (time, event, placement, end state) plus the landing frame and Maintain Consistency. */
   stageArchitecture: string
-  /** Director-informed grammar and frame grammar label. */
+  /** Label naming the shot type: continuous take or multi-shot cut, plus its camera path. */
   styleLabel: string
-  /** Slot (`1`–`3`), assigned by the studio from the agent's output order. */
+  /** Slot (`1`–`2`), assigned by the studio from the agent's output order. */
   variationNumber: DirectorVariationNumber
 }
 
-/** Output item returned for one of the three Epic Director draft videos. */
+/** Output item returned for one of the two Epic Director draft videos. */
 export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   /** fal.ai `draft_id` used to complete this draft at 1080p. Absent on drafts rendered before upscaling existed. */
   draftId?: string
@@ -204,7 +204,7 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
 
 /** Complete output returned by the Epic Director agent. */
 export interface DirectorVideosBatchOutput {
-  /** Ordered array of three generated draft videos. */
+  /** Ordered array of the two generated draft videos (continuous, then multi-shot). */
   videos: DirectorVideoResultItem[]
 }
 

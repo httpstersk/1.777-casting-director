@@ -91,7 +91,7 @@ export interface SelectRowNodeData extends Record<string, unknown> {
   defaultTitle: string
 }
 
-/** Data payload for a `directorTile` node (one of three Epic Director drafts). */
+/** Data payload for a `directorTile` node (one of two Epic Director drafts). */
 export interface DirectorTileNodeData extends Record<string, unknown> {
   variationNumber: DirectorVariationNumber
 }
@@ -399,7 +399,7 @@ export function buildCanvasGraph({
     })
   })
 
-  // 9. Step 08 · Epic Director input node + 3 draft tiles inside group-director
+  // 9. Step 08 · Epic Director input node + 2 draft tiles inside group-director
   nodes.push({
     data: {},
     draggable: false,

@@ -59,8 +59,8 @@ function DirectorSubmitContent({
 
 /**
  * Step 08 · Epic Director input node inside `group-director`.
- * Shows the stills picked in `07 · Selects`, the setpiece duration, the optional
- * brief, and the action that launches three Seedance 2.5 480p draft variations.
+ * Shows the stills picked in `07 · Selects`, the clip duration, the optional
+ * brief, and the action that launches two Seedance 2.5 480p drafts (continuous shot and multi-shot cut).
  */
 export const DirectorInputNode = memo(function DirectorInputNode() {
   const { runDirector, toggleDirectorFrame } = useCanvasActions()

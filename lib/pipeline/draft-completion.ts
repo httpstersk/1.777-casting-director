@@ -28,7 +28,7 @@ export interface CompleteDirectorDraftOptions {
   draftModelId: DirectorDraftModelId
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Variation slot (`1`–`3`), used to name the persisted file. */
+  /** Video slot (`1`–`2`), used to name the persisted file. */
   variationNumber: DirectorVariationNumber
 }
 

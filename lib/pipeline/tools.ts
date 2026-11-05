@@ -518,8 +518,8 @@ export function createGenerateBurstVideosTool(
 /**
  * Creates the `generateDirectorVideos` AI SDK tool for the Epic Director agent.
  *
- * Emits a `director.plan` event as soon as the agent submits its three
- * variations, then a `director.video` event as each 480p draft settles.
+ * Emits a `director.plan` event as soon as the agent submits its two
+ * videos (continuous shot, then multi-shot cut), then a `director.video` event as each 480p draft settles.
  *
  * @param options - Ordered reference images (`@Image 1..N`), duration, and `emit`.
  * @returns An AI SDK `tool` instance.
@@ -531,7 +531,7 @@ export function createGenerateDirectorVideosTool(
 
   return tool({
     description:
-      "Render the three Seedance 2.5 Epic Director variations as 480p drafts, anchored to the character sheets and selected stills. Call this tool exactly once with exactly three variations.",
+      "Render the two Seedance 2.5 Epic Director videos as 480p drafts, anchored to the character sheets and selected stills: videos[0] is the continuous shot and videos[1] is the multi-shot cut. Call this tool exactly once with exactly two videos.",
     execute: async (
       { videos },
       { abortSignal }

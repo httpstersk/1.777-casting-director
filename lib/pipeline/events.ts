@@ -65,7 +65,7 @@ export type BurstStreamEvent =
 export type DirectorStreamEvent =
   | PipelineCommonEvent
   | {
-      /** Emitted once the agent submits its 3 variation specs (before videos exist). */
+      /** Emitted once the agent submits its 2 video specs (before videos exist). */
       type: "director.plan"
       videos: DirectorVideoInputItem[]
     }

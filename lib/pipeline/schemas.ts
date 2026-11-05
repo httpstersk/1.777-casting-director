@@ -228,20 +228,22 @@ export const directorVideoItemSchema = z.object({
     .min(DIRECTOR_PROMPT_MIN_LENGTH)
     .max(DIRECTOR_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete paste-ready Seedance 2.5 prompt opening with the @Image role map, followed by timed stages with end states, visual treatment, and Maintain Consistency."
+      "Complete paste-ready Seedance 2.5 sheet with the 16 headings in order (SCENE CONTEXT through POSITIVE LOCKS), listing every @Image in ACTIVE REFERENCES."
     ),
   stageArchitecture: z
     .string()
     .min(1)
     .max(DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH)
     .describe(
-      "Compact stage architecture (time, event, composition, end state per beat) plus Maintain Consistency."
+      "Compact beat list (time, event, placement, end state per beat or shot) plus the landing frame and Maintain Consistency."
     ),
   styleLabel: z
     .string()
     .min(1)
     .max(120)
-    .describe("Director-informed grammar and distinct frame grammar label."),
+    .describe(
+      "Label naming the shot type (continuous take or multi-shot cut) and its camera path."
+    ),
 })
 
 /** Schema for `POST /api/director-videos` request body. */
@@ -347,7 +349,9 @@ export const generateDirectorVideosInputSchema = z.object({
   videos: z
     .array(directorVideoItemSchema)
     .length(DIRECTOR_VIDEO_COUNT)
-    .describe("Exactly 3 distinct variations, each rendered as a draft video."),
+    .describe(
+      "Exactly 2 videos in order: [0] the continuous shot, [1] the multi-shot cut. Each is rendered as a draft video."
+    ),
 })
 
 /** Schema for the `generateFaceVariants` tool input called by the Face Variation Casting Director agent. */
@@ -428,8 +432,8 @@ export const regenerateDirectorVideoRequestSchema = z.object({
   threadId: threadIdFieldSchema,
   video: directorVideoItemSchema.extend({
     variationNumber: z
-      .union([z.literal(1), z.literal(2), z.literal(3)])
-      .describe("1-based variation slot (1 to 3)."),
+      .union([z.literal(1), z.literal(2)])
+      .describe("1-based video slot (1 to 2)."),
   }),
 })
 
@@ -504,6 +508,6 @@ export const upscaleDirectorVideoRequestSchema = z.object({
     .describe("fal.ai endpoint that rendered the draft."),
   threadId: threadIdFieldSchema,
   variationNumber: z
-    .union([z.literal(1), z.literal(2), z.literal(3)])
-    .describe("1-based variation slot (1 to 3)."),
+    .union([z.literal(1), z.literal(2)])
+    .describe("1-based video slot (1 to 2)."),
 })

@@ -27,7 +27,7 @@ import type { DirectorVideoResultItem } from "@/lib/pipeline/types"
 type DirectorTileStatus =
   "directing" | "error" | "generating" | "idle" | "ready"
 
-/** Run-level state shared by all three tiles before the agent's plan arrives. */
+/** Run-level state shared by both tiles before the agent's plan arrives. */
 interface DirectorRunTileState {
   durationSeconds: number
   posterUrl: string | null
@@ -301,8 +301,8 @@ function DirectorNotesCard({ isDetailVisible, video }: DirectorNotesCardProps) {
 }
 
 /**
- * Step 08 · One of three 16:9 Seedance 2.5 480p draft tiles (`V1`–`V3`) inside
- * `group-director`, each rendered from a distinct Epic Director variation.
+ * Step 08 · One of two 16:9 Seedance 2.5 480p draft tiles (`V1`–`V2`) inside
+ * `group-director`: `V1` is the continuous shot and `V2` is the multi-shot cut.
  *
  * Subscribes only to its own variation atom slice so streaming completions
  * re-render only the finished tile.

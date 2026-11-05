@@ -60,7 +60,7 @@ export interface CanvasActionsContextValue {
   runCastingDirector: () => Promise<void>
   /** Skips Step 02 entirely and generates the character sheet directly from the selfie. */
   runDirectCast: () => void
-  /** Launches the Step 08 Epic Director run (three 480p Seedance 2.5 drafts). */
+  /** Launches the Step 08 Epic Director run (two 480p Seedance 2.5 drafts). */
   runDirector: () => Promise<void>
   /** Adds or removes a Step 07 still (by `imageUrl`) from the Director's selection. */
   toggleDirectorFrame: (imageUrl: string) => void

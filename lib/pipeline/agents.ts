@@ -234,11 +234,11 @@ export async function runBurstShootingDirectorAgent(
 /**
  * Runs the Epic Director agent (`ToolLoopAgent`), loading
  * `.skills/seedance-epic-director/SKILL.md` via `bash-tool` + `just-bash` and
- * rendering three Seedance 2.5 Draft (480p) setpiece variations from the
+ * rendering two Seedance 2.5 Draft (480p) videos (a continuous shot and a multi-shot cut) from the
  * character sheets, selected stills, and the user's brief.
  *
  * @param options - Character sheets, selected stills, duration, optional brief, and optional `emit`.
- * @returns The three generated draft videos.
+ * @returns The two generated draft videos.
  */
 export async function runEpicDirectorAgent(
   options: RunEpicDirectorAgentOptions
@@ -283,7 +283,7 @@ export async function runEpicDirectorAgent(
   })
 
   emit?.({
-    message: `Directing 3 ${durationSeconds}s Seedance 2.5 draft variations…`,
+    message: `Directing 2 ${durationSeconds}s Seedance 2.5 drafts (continuous + multi-shot)…`,
     type: "status",
   })
 
@@ -302,10 +302,10 @@ export async function runEpicDirectorAgent(
           ),
         ].join(
           ", "
-        )}, and then call generateDirectorVideos once with exactly 3 ${durationSeconds}-second variations.`,
+        )}, and then call generateDirectorVideos once with exactly 2 ${durationSeconds}-second videos: the continuous shot first, then the multi-shot cut.`,
         brief?.trim()
           ? `Director Brief: ${brief.trim()}`
-          : "No written brief provided — derive the setpiece directly from the stills and character sheets.",
+          : "No written brief provided — derive the scene beat directly from the stills and character sheets.",
       ].join("\n"),
       type: "text" as const,
     },

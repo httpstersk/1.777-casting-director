@@ -281,7 +281,7 @@ export function streamBurstVideos(
 
 /**
  * Streams NDJSON events from `POST /api/director-videos` as the Epic Director
- * agent writes three variations and renders them as Seedance 2.5 480p drafts.
+ * agent writes a continuous shot and a multi-shot cut and renders them as Seedance 2.5 480p drafts.
  *
  * @param payload - Resolved character sheets, selected stills, duration, and optional brief.
  * @param onEvent - Callback invoked for each streamed `DirectorStreamEvent`.

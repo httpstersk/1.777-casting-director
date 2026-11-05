@@ -146,8 +146,8 @@ export function buildEpicDirectorSystemPrompt(
   ].join("\n")
 
   const briefSection = brief?.trim()
-    ? `\nUSER BRIEF:\n"${brief.trim()}"\nBuild all 3 variations around this intent.`
-    : "\nUSER BRIEF:\nNo explicit brief provided: infer the setpiece, escalation, and emotional spine directly from the stills and the cast."
+    ? `\nUSER BRIEF:\n"${brief.trim()}"\nBuild both videos around this intent.`
+    : "\nUSER BRIEF:\nNo explicit brief provided: infer the scene beat and its story change directly from the stills and the cast."
 
   return `You are the 1.777 Studio Epic Director agent.
 
@@ -156,9 +156,9 @@ MANDATORY EXECUTION PROTOCOL:
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
-3. TARGET DURATION: ${durationSeconds} seconds for every variation. Pace the beats of each prompt to fill exactly ${durationSeconds} seconds.
-4. Reference every cast member by their \`@Image\` sheet tag and anchor environment, lighting, and composition to the stills' \`@Image\` tags. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
-5. Write exactly 3 distinct variations, then call the \`generateDirectorVideos\` tool EXACTLY ONCE with all 3 in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
+3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Action beats of each prompt sum to exactly ${durationSeconds} seconds.
+4. Reference every cast member as \`Name: @Image N\` using their sheet tag, and anchor environment, lighting, and composition to the stills' \`@Image\` tags the same way. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
+5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
 
 ${skillInstructions}`
 }

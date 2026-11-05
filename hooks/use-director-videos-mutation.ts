@@ -72,7 +72,7 @@ export function useDirectorVideosMutation() {
 
   /**
    * Step 08: Streams the Epic Director agent (`POST /api/director-videos`) to
-   * write three variations and render each as a Seedance 2.5 480p draft from
+   * write a continuous shot and a multi-shot cut and render each as a Seedance 2.5 480p draft from
    * the character sheets, selected stills, and brief.
    */
   async function runDirector(): Promise<void> {
@@ -120,7 +120,7 @@ export function useDirectorVideosMutation() {
             writeIfActiveThread(threadId, () => {
               setDirectorRun((prev) => ({
                 inputs: prev?.inputs ?? inputs,
-                message: `Rendering 3 × ${inputs.durationSeconds}s Seedance 2.5 drafts (480p) in parallel…`,
+                message: `Rendering 2 × ${inputs.durationSeconds}s Seedance 2.5 drafts (480p) in parallel…`,
                 startedAt: prev?.startedAt ?? startedAt,
                 status: "generating",
                 videos: event.videos.map((spec) => ({

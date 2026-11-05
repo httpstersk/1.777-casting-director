@@ -143,7 +143,7 @@ export const toggleDirectorFrameAtom = atom(
   }
 )
 
-/** Progressive state of the Epic Director run (three 480p Seedance 2.5 drafts). */
+/** Progressive state of the Epic Director run (two 480p Seedance 2.5 drafts). */
 export const directorRunAtom = atom<DirectorRun | null>(null)
 
 /** Progressive state of the Face Variation Casting Director run (10 variants). */
@@ -313,7 +313,7 @@ for (const def of BURST_DEFINITIONS) {
   )
 }
 
-for (const n of [1, 2, 3] as const) {
+for (const n of [1, 2] as const) {
   directorItemAtoms.set(
     n,
     selectAtom(
@@ -420,7 +420,7 @@ export function getBurstSelectsAtom(
   return burstSelectsAtoms.get(burstId) ?? burstSelectsAtoms.get("A")!
 }
 
-/** Returns a stable atom selecting a single Epic Director draft (`1..3`) from `directorRunAtom`. */
+/** Returns a stable atom selecting a single Epic Director draft (`1..2`) from `directorRunAtom`. */
 export function getDirectorItemAtom(
   variationNumber: DirectorVariationNumber
 ): Atom<DirectorVideoResultItem | null> {

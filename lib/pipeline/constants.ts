@@ -221,10 +221,10 @@ export const DIRECTOR_UPSCALE_RESOLUTION = "1080p" as const
 export const DIRECTOR_VIDEO_ASPECT_RATIO = "16:9" as const
 
 /** Maximum concurrent Seedance 2.5 draft jobs dispatched in parallel by the Director. */
-export const DIRECTOR_VIDEO_CONCURRENCY = 3
+export const DIRECTOR_VIDEO_CONCURRENCY = 2
 
-/** Exact number of draft videos (one per variation) produced by the Epic Director. */
-export const DIRECTOR_VIDEO_COUNT = 3
+/** Exact number of draft videos produced by the Epic Director: V1 continuous shot, V2 multi-shot cut. */
+export const DIRECTOR_VIDEO_COUNT = 2
 
 /**
  * Ordered fal.ai model identifiers for Director draft generation. Draft mode is
