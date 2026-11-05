@@ -27,6 +27,9 @@ import {
 
 const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
 
+/** Extensions of the files {@link writeFalRequestRecord} writes next to the media. */
+const FAL_REQUEST_SIDECAR_EXTENSIONS = ["json", "txt"] as const
+
 /** Options for persisting a base64 `data:` URI to `public/generated/`. */
 export interface PersistDataUriMediaOptions {
   /** Subdirectory under `public/generated/<threadId>/`. Defaults to `"01-uploads"`. */
@@ -47,6 +50,11 @@ export interface PersistGeneratedMediaOptions {
   category: GeneratedMediaCategory
   /** File extension without a leading dot. */
   extension: GeneratedMediaExtension
+  /**
+   * JSON payload sent to fal to generate this media. When set, it is written
+   * next to the media as `<name>.json`, and its `prompt` (if any) as `<name>.txt`.
+   */
+  falPayload?: unknown
   /** Descriptive filename prefix. */
   mediaType?: string
   /** Descriptive filename prefix. */
@@ -75,6 +83,11 @@ function assertInsideGeneratedRoot(
   if (escapesRoot || (relativeFromRoot === "" && !allowRoot)) {
     throw new Error("Invalid generated media path traversal attempt.")
   }
+}
+
+function replaceExtension(filePath: string, extension: string): string {
+  const parsed = path.parse(filePath)
+  return path.join(parsed.dir, `${parsed.name}.${extension}`)
 }
 
 async function pathExists(targetPath: string): Promise<boolean> {
@@ -190,6 +203,14 @@ export async function deleteGeneratedMediaFiles(
         await unlink(resolvedPath)
         deletedCount += 1
 
+        await Promise.all(
+          FAL_REQUEST_SIDECAR_EXTENSIONS.map((extension) =>
+            unlink(replaceExtension(resolvedPath, extension)).catch(() => {
+              // Media generated without a fal request record
+            })
+          )
+        )
+
         // Attempt to clean up empty parent directories up to PUBLIC_GENERATED_ROOT
         try {
           let parentDir = path.dirname(resolvedPath)
@@ -281,7 +302,7 @@ export async function persistDataUriMedia(
 export async function persistGeneratedMedia(
   options: PersistGeneratedMediaOptions
 ): Promise<string> {
-  const { bytes, category, extension, prefix, threadId } = options
+  const { bytes, category, extension, falPayload, prefix, threadId } = options
 
   if (bytes.length > MAX_PERSISTED_MEDIA_BYTES) {
     throw new Error(
@@ -311,7 +332,42 @@ export async function persistGeneratedMedia(
   const absoluteFilePath = path.join(directoryPath, filename)
   await writeFile(absoluteFilePath, bytes)
 
+  if (falPayload !== undefined) {
+    await writeFalRequestRecord(absoluteFilePath, falPayload)
+  }
+
   return publicUrl
+}
+
+/**
+ * Writes the fal request payload next to `mediaFilePath` as `<name>.json`, and
+ * its `prompt` string as `<name>.txt`.
+ *
+ * Base64 `data:` URIs (reference images) are replaced by a short placeholder
+ * stating their media type and size, so each record stays a few kilobytes
+ * instead of duplicating every reference image.
+ */
+async function writeFalRequestRecord(
+  mediaFilePath: string,
+  payload: unknown
+): Promise<void> {
+  const json = JSON.stringify(
+    payload,
+    (_key, value: unknown) => {
+      if (typeof value !== "string") return value
+      const match = /^data:([^;,]+);base64,(.*)$/s.exec(value)
+      if (!match) return value
+      const bytes = Buffer.byteLength(match[2] ?? "", "base64")
+      return `data:${match[1]};base64,<${bytes} bytes omitted>`
+    },
+    2
+  )
+  await writeFile(replaceExtension(mediaFilePath, "json"), `${json}\n`)
+
+  const prompt = (payload as { prompt?: unknown } | null)?.prompt
+  if (typeof prompt === "string") {
+    await writeFile(replaceExtension(mediaFilePath, "txt"), prompt)
+  }
 }
 
 /**

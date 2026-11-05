@@ -133,11 +133,12 @@ export async function completeDirectorDraft(
   const authorization = { Authorization: `Key ${getFalApiKey()}` }
   const completeModelId = DIRECTOR_DRAFT_COMPLETE_MODEL_IDS[draftModelId]
 
+  const payload = {
+    draft_id: draftId,
+    resolution: DIRECTOR_UPSCALE_RESOLUTION,
+  }
   const submitResponse = await fetch(`${FAL_QUEUE_ORIGIN}/${completeModelId}`, {
-    body: JSON.stringify({
-      draft_id: draftId,
-      resolution: DIRECTOR_UPSCALE_RESOLUTION,
-    }),
+    body: JSON.stringify(payload),
     headers: { ...authorization, "Content-Type": "application/json" },
     method: "POST",
     signal: abortSignal,
@@ -180,6 +181,7 @@ export async function completeDirectorDraft(
     bytes: data,
     category: MediaCategory.Director,
     extension: "mp4",
+    falPayload: payload,
     mediaType: mediaType || "video/mp4",
     prefix: `director-v${variationNumber}-${DIRECTOR_UPSCALE_RESOLUTION}`,
     threadId,

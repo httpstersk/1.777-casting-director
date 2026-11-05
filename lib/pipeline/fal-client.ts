@@ -189,30 +189,48 @@ export const falClient = createFal({
   fetch: falQueueAwareFetch,
 })
 
-/** Provider instance plus the `draft_id` it observed, from {@link createDraftCapturingFalClient}. */
-export interface DraftCapturingFalClient {
-  /** `@ai-sdk/fal` provider whose responses are inspected for a `draft_id`. */
+/** Provider instance plus what it observed, from {@link createRecordingFalClient}. */
+export interface RecordingFalClient {
+  /** `@ai-sdk/fal` provider whose requests and responses are recorded. */
   client: typeof falClient
   /** The `draft_id` seen in a completed queue result, or `undefined` when none arrived. */
   getDraftId: () => string | undefined
+  /** The parsed JSON body of the generation request sent to fal, or `undefined` before it is sent. */
+  getRequestPayload: () => unknown
 }
 
 /**
- * Creates a one-shot `@ai-sdk/fal` provider that records the `draft_id` fal
- * returns for a draft-mode render.
+ * Creates a one-shot `@ai-sdk/fal` provider that records the JSON payload it
+ * submits to fal and the `draft_id` fal returns for a draft-mode render.
+ *
+ * The payload is the body of the first `POST` (the generation request); later
+ * requests are queue status and result polls.
  *
  * `FalVideoModel` validates results against a fixed schema that discards
  * `draft_id`, so the id never reaches `experimental_generateVideo`'s result.
  * Without it the draft cannot be completed at 1080p, so it is read here from a
  * cloned copy of the queue result response before the SDK parses it.
  *
- * Use one instance per generation attempt so the id always pairs with the
- * endpoint that produced it.
+ * Use one instance per generation attempt so what it records always pairs with
+ * the endpoint that produced it.
  */
-export function createDraftCapturingFalClient(): DraftCapturingFalClient {
+export function createRecordingFalClient(): RecordingFalClient {
   let draftId: string | undefined
+  let requestPayload: unknown
 
   const capturingFetch: typeof fetch = async (input, init) => {
+    if (
+      requestPayload === undefined &&
+      init?.method === "POST" &&
+      typeof init.body === "string"
+    ) {
+      try {
+        requestPayload = JSON.parse(init.body)
+      } catch {
+        // Not a JSON request body; nothing to record.
+      }
+    }
+
     const response = await falQueueAwareFetch(input, init)
 
     if (
@@ -236,6 +254,7 @@ export function createDraftCapturingFalClient(): DraftCapturingFalClient {
   return {
     client: createFal({ fetch: capturingFetch }),
     getDraftId: () => draftId,
+    getRequestPayload: () => requestPayload,
   }
 }
 

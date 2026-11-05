@@ -42,7 +42,7 @@ import {
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
 } from "./constants"
-import { createDraftCapturingFalClient, falClient } from "./fal-client"
+import { createRecordingFalClient } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import type {
@@ -215,15 +215,13 @@ async function renderSeedanceReferenceVideo(
     modelIndex += 1
   ) {
     const modelId = candidateModelIds[modelIndex]
-    const draftCapture = captureDraftId
-      ? createDraftCapturingFalClient()
-      : undefined
+    const fal = createRecordingFalClient()
     try {
       const { video } = await generateVideo({
         abortSignal,
         aspectRatio,
         download: downloadVideo,
-        model: (draftCapture?.client ?? falClient).video(modelId),
+        model: fal.client.video(modelId),
         poll: {
           intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
           timeoutMs: pollTimeoutMs,
@@ -243,12 +241,17 @@ async function renderSeedanceReferenceVideo(
         bytes: video.uint8Array,
         category,
         extension: "mp4",
+        falPayload: fal.getRequestPayload(),
         mediaType: video.mediaType || "video/mp4",
         prefix,
         threadId,
       })
 
-      return { draftId: draftCapture?.getDraftId(), modelId, videoUrl }
+      return {
+        draftId: captureDraftId ? fal.getDraftId() : undefined,
+        modelId,
+        videoUrl,
+      }
     } catch (error) {
       if (abortSignal?.aborted) {
         throw abortSignal.reason
@@ -406,9 +409,10 @@ export async function generateFaceVariantImage(
     label: formatCharacterLabel(options.variant.variantNumber),
   }
   try {
+    const fal = createRecordingFalClient()
     const { image } = await generateImage({
       abortSignal,
-      model: falClient.image(FACE_VARIANT_MODEL_ID),
+      model: fal.client.image(FACE_VARIANT_MODEL_ID),
       prompt: {
         images: [selfieDataUri],
         text: variant.prompt,
@@ -427,6 +431,7 @@ export async function generateFaceVariantImage(
       bytes: image.uint8Array,
       category: MediaCategory.Variants,
       extension: "jpg",
+      falPayload: fal.getRequestPayload(),
       mediaType: image.mediaType || "image/jpeg",
       prefix: `variant-${padTwoDigits(variant.variantNumber)}`,
       threadId: options.threadId,
@@ -715,9 +720,10 @@ export async function generateCharacterSheetWithSunburst(
     wardrobe,
   })
 
+  const fal = createRecordingFalClient()
   const { image } = await generateImage({
     abortSignal,
-    model: falClient.image(CHARACTER_SHEET_MODEL_ID),
+    model: fal.client.image(CHARACTER_SHEET_MODEL_ID),
     prompt: {
       images: [variantDataUri],
       text: prompt,
@@ -739,6 +745,7 @@ export async function generateCharacterSheetWithSunburst(
     bytes: image.uint8Array,
     category: MediaCategory.Sheets,
     extension: "png",
+    falPayload: fal.getRequestPayload(),
     mediaType: image.mediaType || "image/png",
     prefix: `sheet-variant-${padTwoDigits(variantNumber)}`,
     threadId: options.threadId,
