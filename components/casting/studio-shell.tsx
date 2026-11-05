@@ -2,7 +2,15 @@
 
 import type { CSSProperties, ReactNode } from "react"
 
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { useAtomValue, useSetAtom } from "jotai"
+
+import {
+  SidebarInset,
+  SidebarProvider,
+  useSidebar,
+} from "@/components/ui/sidebar"
+import { useWindowKeydown } from "@/hooks/use-window-keydown"
+import { directorChatOpenAtom, toggleDirectorChatAtom } from "@/lib/atoms"
 
 /**
  * DOM id of the main workspace landmark. Shared with `app/layout.tsx`'s
@@ -32,6 +40,34 @@ const SIDEBAR_STYLE: CSSProperties = {
 }
 
 /**
+ * ⌘. (Ctrl+.) collapses both sidebars when either is open, and reopens both
+ * when neither is.
+ */
+function SidebarsShortcut() {
+  const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
+  const isChatOpen = useAtomValue(directorChatOpenAtom)
+  const setChatOpen = useSetAtom(toggleDirectorChatAtom)
+
+  useWindowKeydown((event) => {
+    if (
+      event.key !== "." ||
+      !(event.metaKey || event.ctrlKey) ||
+      event.altKey ||
+      event.shiftKey
+    ) {
+      return
+    }
+    event.preventDefault()
+    const next = !((isMobile ? openMobile : open) || isChatOpen)
+    if (isMobile) setOpenMobile(next)
+    else setOpen(next)
+    setChatOpen(next)
+  })
+
+  return null
+}
+
+/**
  * Root full-viewport studio shell wrapping the shadcn `SidebarProvider`
  * (collapsed by default so the React Flow canvas has full-screen breathing room)
  * and `SidebarInset` workspace. `SidebarInset` is exposed as the page's `main`
@@ -49,6 +85,7 @@ export function StudioShellRoot({
       defaultOpen={false}
       style={SIDEBAR_STYLE}
     >
+      <SidebarsShortcut />
       {sidebar}
       <SidebarInset
         className="relative flex h-dvh w-full flex-col overflow-hidden"
