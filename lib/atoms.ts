@@ -68,7 +68,7 @@ export interface CanvasFocusRequest {
 /** Currently active thread ID in the studio sidebar. */
 export const activeThreadIdAtom = atom<string>("default-thread")
 
-/** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst F`). */
+/** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst C`). */
 export const burstRunAtom = atom<BurstRun | null>(null)
 
 /** True while a burst run is staging, directing, or generating, so inputs it already consumed are locked. */
@@ -78,22 +78,6 @@ export const isBurstRunActiveAtom = selectAtom(
     run?.status === "waiting" ||
     run?.status === "directing" ||
     run?.status === "generating"
-)
-
-/**
- * Per-burst frame counts in the `07 · Selects` group (`A`..`F`).
- * Only changes when a row gains or loses frames, so status updates never rebuild the graph.
- */
-export const burstSelectCountsAtom = selectAtom(
-  burstRunAtom,
-  (run): Record<BurstId, number> =>
-    Object.fromEntries(
-      BURST_DEFINITIONS.map((def) => [
-        def.burstId,
-        run?.selects?.[def.burstId]?.frames.length ?? 0,
-      ])
-    ) as Record<BurstId, number>,
-  (a, b) => BURST_DEFINITIONS.every((def) => a[def.burstId] === b[def.burstId])
 )
 
 /** Optional concept brief for the Step 08 Epic Director. */

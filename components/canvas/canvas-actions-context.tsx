@@ -24,9 +24,9 @@ export interface CanvasActionsContextValue {
   handleSceneStillUpload: (file: File) => Promise<void>
   /** Uploads and persists the 3:4 reference portrait (`Image 1`). */
   handleSelfieUpload: (file: File) => Promise<void>
-  /** Pauses all 6 burst monitor `<video>` elements simultaneously. */
+  /** Pauses all 3 burst monitor `<video>` elements simultaneously. */
   pauseAllBursts: () => void
-  /** Synchronizes and plays all 6 burst monitor `<video>` elements from `0:00`. */
+  /** Synchronizes and plays all 3 burst monitor `<video>` elements from `0:00`. */
   playAllBursts: () => void
   /** Asks the Epic Director for a fresh set of story ideas from the finished bursts. */
   refreshStoryIdeas: () => Promise<void>

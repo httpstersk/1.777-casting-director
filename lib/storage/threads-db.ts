@@ -32,7 +32,7 @@ export const DEFAULT_THREAD_TITLE = "Untitled Casting"
 
 /** Persisted generation thread stored in IndexedDB (`threads` object store, schema v2). */
 export interface CastingThread {
-  /** Progressive or completed Burst Shooting Director run (`Burst A`–`Burst F`). */
+  /** Progressive or completed Burst Shooting Director run (`Burst A`–`Burst C`). */
   burstRun: BurstRun | null
   /** Progressive or completed Face Variation Casting Director run (10 variants). */
   castingRun: CastingRun | null

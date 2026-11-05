@@ -36,7 +36,6 @@ import {
   FACE_VARIANT_MODEL_ID,
   formatCharacterLabel,
   type GeneratedMediaCategory,
-  MAX_FRAME_SELECTS,
   MAX_VIDEO_DOWNLOAD_BYTES,
   MediaCategory,
   resolveCharacterLabel,
@@ -461,7 +460,7 @@ export async function generateFaceVariantImage(
  * Creates the `generateBurstVideos` AI SDK tool for the Burst Shooting Director agent.
  *
  * Emits a `burst.plan` event as soon as the agent submits its specs, then a
- * `burst.video` event as each of the six clips (`Burst A`–`Burst F`) settles.
+ * `burst.video` event as each of the three clips (`Burst A`–`Burst C`) settles.
  *
  * @param options - Scene still data URI (`@Image 1`), character sheet data URIs (`@Image 2..N`), optional prop sheet data URIs, and `emit`.
  * @returns An AI SDK `tool` instance.
@@ -483,7 +482,7 @@ export function createGenerateBurstVideosTool(
 
   return tool({
     description:
-      "Generate six 5-second Seedance 2.5 Draft burst videos (Burst A through Burst F) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.",
+      "Generate three 5-second Seedance 2.5 Draft burst videos (Burst A through Burst C) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.",
     execute: async (
       { bursts },
       { abortSignal }
@@ -591,7 +590,8 @@ export function createSelectBurstFramesTool(
   const { burstId, candidates, threadId } = options
 
   return tool({
-    description: `Submit between 1 and ${MAX_FRAME_SELECTS} selected stills for this burst by their 1-based candidate frame number. Call this tool exactly once.`,
+    description:
+      "Submit every sharp, on-model, distinct still for this burst (at least 1) by their 1-based candidate frame number. Call this tool exactly once.",
     execute: async ({ selects }): Promise<BurstFrameSelect[]> => {
       const seenIndexes = new Set<number>()
       const picks = selects
@@ -609,7 +609,6 @@ export function createSelectBurstFramesTool(
           }
         )
         .sort((a, b) => a.candidate.frameIndex - b.candidate.frameIndex)
-        .slice(0, MAX_FRAME_SELECTS)
 
       return Promise.all(
         picks.map(async ({ candidate, caption }) => ({

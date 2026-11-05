@@ -16,8 +16,8 @@ export const runtime = "nodejs"
 /**
  * `POST /api/burst-frames`
  *
- * Extracts evenly spaced candidate frames from one 5-second burst clip and runs
- * the Frame Selects Editor agent to pick and persist up to 6 distinct selects.
+ * Extracts one candidate frame per detected cut from one 5-second burst clip and
+ * runs the Frame Selects Editor agent to pick and persist every distinct select.
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(

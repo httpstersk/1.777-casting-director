@@ -16,6 +16,7 @@ import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import { GROUP_HEADER_OFFSET_Y } from "@/lib/canvas/layout"
 import { PauseIcon, PlayIcon, ProceedIcon } from "@/lib/icons"
 import {
+  BURST_VIDEO_COUNT,
   DIRECTOR_VIDEO_COUNT,
   MAX_DIRECTOR_FRAMES,
 } from "@/lib/pipeline/constants"
@@ -102,7 +103,7 @@ export function resolveStepGroupStatus(
           counts.burstRun?.status === "directing"
             ? "Staging"
             : counts.burstRun?.status === "generating"
-              ? `${counts.readyBurstsCount}/6`
+              ? `${counts.readyBurstsCount}/${BURST_VIDEO_COUNT}`
               : null,
       }
     case "selects":

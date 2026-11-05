@@ -259,7 +259,7 @@ export async function renameThreadMediaFolder(payload: {
 
 /**
  * Streams NDJSON events from `POST /api/burst-videos` as the Burst Shooting Director
- * agent stages and generates six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
+ * agent stages and generates three 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst C`).
  *
  * @param payload - Scene still URL/data URI, resolved character sheets, and optional brief.
  * @param onEvent - Callback invoked for each streamed `BurstStreamEvent`.

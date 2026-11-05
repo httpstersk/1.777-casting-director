@@ -1,6 +1,5 @@
 "use client"
 
-import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
 
@@ -12,37 +11,39 @@ import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  directorIsAtCapAtom,
-  getBurstSelectsAtom,
-  getDirectorFrameOrderAtom,
-} from "@/lib/atoms"
-import type { FrameTileNodeData } from "@/lib/canvas/build-graph"
+import { directorIsAtCapAtom, getDirectorFrameOrderAtom } from "@/lib/atoms"
 import { AddIcon } from "@/lib/icons"
 import { MAX_DIRECTOR_FRAMES } from "@/lib/pipeline/constants"
+import type { BurstFrameSelect, BurstId } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
 
 const FRAME_ENTER_STAGGER_MS = 60
 
+/** Props for {@link FrameTile}. */
+interface FrameTileProps {
+  /** Burst the still was cut from. */
+  burstId: BurstId
+  /** The still picked by the Frame Selects Editor. */
+  frame: BurstFrameSelect
+  /** 0-based position of the still in its row, used for the title and entry stagger. */
+  frameIndex: number
+}
+
 /**
  * Step 07 · A single still picked by the Frame Selects Editor, shown with the
  * editor's slate caption; the corner toggle adds the still to the Step 08 Epic
- * Director's references.
+ * Director's references. Sits inside the row's horizontal slider.
  */
-export const FrameTileNode = memo(function FrameTileNode({ data }: NodeProps) {
-  const { burstId, frameIndex } = data as FrameTileNodeData
-
+export const FrameTile = memo(function FrameTile({
+  burstId,
+  frame,
+  frameIndex,
+}: FrameTileProps) {
   const { toggleDirectorFrame } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
-  const selects = useAtomValue(getBurstSelectsAtom(burstId))
-  const frame = selects?.frames[frameIndex]
 
-  const directorOrder = useAtomValue(
-    getDirectorFrameOrderAtom(frame?.imageUrl ?? "")
-  )
+  const directorOrder = useAtomValue(getDirectorFrameOrderAtom(frame.imageUrl))
   const isDirectorAtCap = useAtomValue(directorIsAtCapAtom)
-
-  if (!frame) return null
 
   const timestampLabel = `${frame.timestampSeconds.toFixed(2)}s`
   const title = `Burst ${burstId} · Select ${frameIndex + 1}`

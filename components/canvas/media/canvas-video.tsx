@@ -11,7 +11,7 @@ import { isSafeMediaSrc } from "@/lib/utils"
 export interface CanvasVideoProps {
   /**
    * Whether this video is controlled by the "Play all bursts" monitor wall.
-   * Pass `false` for clips that are not one of the six bursts.
+   * Pass `false` for clips that are not one of the three bursts.
    * @default true
    */
   isBurstMonitor?: boolean

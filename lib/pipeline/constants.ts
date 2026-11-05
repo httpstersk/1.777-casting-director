@@ -34,7 +34,7 @@ export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [
   "fal.media",
 ] as const
 
-/** Canonical metadata for the six 5-second Seedance 2.5 Draft bursts. */
+/** Canonical metadata for the three 5-second Seedance 2.5 Draft bursts. */
 export const BURST_DEFINITIONS = [
   {
     burstId: "A",
@@ -44,30 +44,12 @@ export const BURST_DEFINITIONS = [
   },
   {
     burstId: "B",
-    grammar: "Focal length",
-    subtitle: "24mm to 100mm lens shift",
-    title: "Focal Length",
-  },
-  {
-    burstId: "C",
-    grammar: "3D Orbit",
-    subtitle: "360° camera sweep",
-    title: "3D Orbit",
-  },
-  {
-    burstId: "D",
     grammar: "Occlusion",
     subtitle: "Foreground reveal into hold",
     title: "Occlusion",
   },
   {
-    burstId: "E",
-    grammar: "Camera",
-    subtitle: "Continuous rig trajectory",
-    title: "Tracking",
-  },
-  {
-    burstId: "F",
+    burstId: "C",
     grammar: "Angle",
     subtitle: "Low, eye-level, and overhead",
     title: "Elevation",
@@ -101,7 +83,7 @@ export const BURST_VIDEO_ASPECT_RATIO = "16:9" as const
 export const BURST_VIDEO_CONCURRENCY = 3
 
 /** Exact number of 5-second burst videos produced by the Burst Shooting Director. */
-export const BURST_VIDEO_COUNT = 6
+export const BURST_VIDEO_COUNT = 3
 
 /** Fixed clip duration in seconds for every Seedance 2.5 burst video. */
 export const BURST_VIDEO_DURATION_SECONDS = 5
@@ -328,8 +310,14 @@ export function resolveCharacterLabel(
   return cleaned || formatCharacterLabel(variantNumber)
 }
 
-/** Number of evenly spaced candidate frames extracted from each 5-second burst clip. */
+/**
+ * Number of evenly spaced candidate frames extracted from a burst clip when no
+ * cuts can be detected in it.
+ */
 export const FRAME_CANDIDATE_COUNT = 20
+
+/** Upper bound on candidate frames (one per detected cut) extracted from a burst clip. */
+export const FRAME_CANDIDATE_MAX = 30
 
 /** Maximum character length permitted for a frame-select caption. */
 export const FRAME_CAPTION_MAX_LENGTH = 160
@@ -382,9 +370,6 @@ export const MAX_EXTRA_CHARACTERS = 5
  * because a `const` cannot be read before its declaration runs.
  */
 export const MAX_CAST_SIZE = FACE_VARIANT_COUNT + MAX_EXTRA_CHARACTERS
-
-/** Maximum number of frames the Frame Selects Editor may pick per burst. */
-export const MAX_FRAME_SELECTS = 6
 
 /** Maximum byte size permitted when persisting any generated image or video asset (150 MiB). */
 export const MAX_PERSISTED_MEDIA_BYTES = 150 * 1024 * 1024

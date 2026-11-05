@@ -44,8 +44,6 @@ export interface BuildFrameSelectsSystemPromptOptions {
   candidateCount: number
   /** Ordered character labels for the attached character sheets. */
   characterLabels: readonly string[]
-  /** Maximum number of selects permitted. */
-  maxSelects: number
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
 }
@@ -103,7 +101,7 @@ export function buildBurstShootingSystemPrompt(
       : ""
 
   const briefSection = sceneBrief?.trim()
-    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into all 6 bursts.`
+    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into all 3 bursts.`
     : "\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from `@Image 1` and the cast in `@Image 2+`."
 
   return `You are the 1.777 Studio Burst Shooting Director agent.
@@ -118,7 +116,7 @@ ${briefSection}
    - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.${propsRule}
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
-   - \`bursts\`: All 6 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`, \`D\`, \`E\`, \`F\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
+   - \`bursts\`: All 3 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
 
 ${skillInstructions}`
 }
@@ -232,14 +230,13 @@ DO NOT:
 /**
  * Builds the system instructions for the Frame Selects Editor agent.
  *
- * @param options - Candidate count, character labels, select cap, and skill instructions.
+ * @param options - Candidate count, character labels, and skill instructions.
  * @returns Complete system prompt string for `ToolLoopAgent`.
  */
 export function buildFrameSelectsSystemPrompt(
   options: BuildFrameSelectsSystemPromptOptions
 ): string {
-  const { candidateCount, characterLabels, maxSelects, skillInstructions } =
-    options
+  const { candidateCount, characterLabels, skillInstructions } = options
 
   const sheetLines =
     characterLabels.length > 0
@@ -257,8 +254,8 @@ MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.FrameSelectsEditor}"\` to load your full Frame Selects Editor instructions.
 2. Read the visual inputs provided in the user message:
 ${sheetLines}
-- Then ${candidateCount} candidate frames, each preceded by a "Frame NN @ T.TTs" label (Frame 01 through Frame ${String(candidateCount).padStart(2, "0")}).
-3. Pick between 1 and ${maxSelects} frames that are sharp, on-model, well-composed, and visually distinct from each other. Never pad with near-duplicates or flawed frames.
+- Then ${candidateCount} candidate frames, each preceded by a "Frame NN @ T.TTs" label (Frame 01 through Frame ${String(candidateCount).padStart(2, "0")}). Each candidate is the middle of one detected cut in the clip.
+3. Pick EVERY frame that is sharp, on-model, well-composed, and visually different from all the others. There is no upper limit on how many you return. Drop only duplicates (the same crop shown twice) and flawed frames.
 4. Call the \`selectBurstFrames\` tool EXACTLY ONCE with your selects in chronological order.
 
 ${skillInstructions}`

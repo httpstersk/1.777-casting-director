@@ -6,7 +6,6 @@ import {
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
   MAX_EXTRA_CHARACTERS,
-  MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
 import type { BurstId, DirectorVariationNumber } from "@/lib/pipeline/types"
@@ -22,12 +21,9 @@ import {
   EXTRA_CHARACTER_ADD_HEIGHT,
   EXTRA_CHARACTER_HEIGHT,
   EXTRA_CHARACTER_WIDTH,
-  FRAME_TILE_HEIGHT,
-  FRAME_TILE_WIDTH,
   getBurstTilePosition,
   getDirectorTilePosition,
   getExtraCharacterPosition,
-  getFrameTilePosition,
   getPropTilePosition,
   getSelectRowPosition,
   getSheetTilePosition,
@@ -93,13 +89,6 @@ export interface SelectRowNodeData extends Record<string, unknown> {
   burstId: BurstId
   defaultGrammar: string
   defaultTitle: string
-  frameCount: number
-}
-
-/** Data payload for a `frameTile` node (a single selected still). */
-export interface FrameTileNodeData extends Record<string, unknown> {
-  burstId: BurstId
-  frameIndex: number
 }
 
 /** Data payload for a `directorTile` node (one of three Epic Director drafts). */
@@ -115,8 +104,6 @@ export interface PipelineEdgeData extends Record<string, unknown> {
 
 /** Structural inputs that determine the set of nodes and edges on the canvas. */
 export interface BuildCanvasGraphInput {
-  /** Number of selected frames per burst in the `07 · Selects` group. */
-  burstSelectCounts: Readonly<Record<BurstId, number>>
   /** Additional characters beside the main one, in cast-slot order. Their sheets follow the main cast's. */
   extraCharacters: readonly ExtraCharacterSlotRef[]
   /** True when the "Skip casting" switch is on — live UI state, not tied to a run. */
@@ -131,12 +118,11 @@ export interface BuildCanvasGraphInput {
  * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
  *
  * Performance invariant: depends ONLY on `selectedVariantNumbers`, `extraCharacters`,
- * `isDirectCast`, `propSheetIds`, and `burstSelectCounts` (structural state).
+ * `isDirectCast`, and `propSheetIds` (structural state).
  * Per-tile loading/ready/error updates flow directly through per-item Jotai atoms
  * inside each custom node component, avoiding graph-wide node rebuilds during streaming.
  */
 export function buildCanvasGraph({
-  burstSelectCounts,
   extraCharacters,
   isDirectCast,
   propSheetIds,
@@ -364,7 +350,7 @@ export function buildCanvasGraph({
     })
   }
 
-  // 7. Step 06 · 6 Burst video monitor tile nodes (3×2) inside group-bursts
+  // 7. Step 06 · 3 Burst video monitor tile nodes (3×1) inside group-bursts
   BURST_DEFINITIONS.forEach((def, index) => {
     nodes.push({
       data: {
@@ -389,19 +375,13 @@ export function buildCanvasGraph({
     })
   })
 
-  // 8. Step 07 · One selects row per burst, plus up to 6 frame tiles each
+  // 8. Step 07 · One selects row per burst. Its frames scroll inside the row node.
   BURST_DEFINITIONS.forEach((def, burstIndex) => {
-    const frameCount = Math.min(
-      burstSelectCounts[def.burstId] ?? 0,
-      MAX_FRAME_SELECTS
-    )
-
     nodes.push({
       data: {
         burstId: def.burstId,
         defaultGrammar: def.grammar,
         defaultTitle: def.title,
-        frameCount,
       } satisfies SelectRowNodeData,
       draggable: false,
       extent: "parent",
@@ -417,28 +397,6 @@ export function buildCanvasGraph({
       type: "selectRow",
       zIndex: 1,
     })
-
-    for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
-      nodes.push({
-        data: {
-          burstId: def.burstId,
-          frameIndex,
-        } satisfies FrameTileNodeData,
-        draggable: false,
-        extent: "parent",
-        id: `node-select-${def.burstId}-${frameIndex}`,
-        parentId: "group-selects",
-        position: getFrameTilePosition(burstIndex, frameIndex),
-        selectable: false,
-        style: {
-          height: FRAME_TILE_HEIGHT,
-          pointerEvents: "all",
-          width: FRAME_TILE_WIDTH,
-        },
-        type: "frameTile",
-        zIndex: 2,
-      })
-    }
   })
 
   // 9. Step 08 · Epic Director input node + 3 draft tiles inside group-director

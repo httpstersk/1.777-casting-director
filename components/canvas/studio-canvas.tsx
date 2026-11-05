@@ -11,7 +11,6 @@ import { useTheme } from "next-themes"
 import { memo, useEffect, useEffectEvent, useRef, useState } from "react"
 
 import {
-  burstSelectCountsAtom,
   type CanvasStepId,
   canvasFocusRequestAtom,
   directCastModeAtom,
@@ -43,7 +42,6 @@ function StudioCanvasInner() {
   const isDirectCast = useAtomValue(directCastModeAtom)
   const extraCharacters = useAtomValue(extraCharacterSlotsAtom)
   const propSheetIds = useAtomValue(propSheetIdsAtom)
-  const burstSelectCounts = useAtomValue(burstSelectCountsAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -63,7 +61,6 @@ function StudioCanvasInner() {
   )
 
   const { edges, nodes } = buildCanvasGraph({
-    burstSelectCounts,
     extraCharacters,
     isDirectCast,
     propSheetIds,

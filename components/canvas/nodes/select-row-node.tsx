@@ -8,14 +8,18 @@ import {
   useCanvasActions,
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
+import { FrameTile } from "@/components/canvas/nodes/frame-tile"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Button } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
 import { getBurstItemAtom, getBurstSelectsAtom } from "@/lib/atoms"
 import type { SelectRowNodeData } from "@/lib/canvas/build-graph"
-import { SELECT_ROW_LABEL_WIDTH } from "@/lib/canvas/layout"
+import {
+  FRAME_TILE_WIDTH,
+  SELECT_ROW_LABEL_WIDTH,
+  SELECT_ROW_VISIBLE_FRAMES,
+} from "@/lib/canvas/layout"
 import { ErrorIcon, RegenerateIcon } from "@/lib/icons"
-import { FRAME_CANDIDATE_COUNT } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
 /** Visual state of a select row's frame area while it has zero selected frames. */
@@ -61,9 +65,7 @@ function SelectRowFrameArea({
   switch (status) {
     case "analysing":
       return (
-        <p className="text-xs text-muted-foreground">
-          Analysing {FRAME_CANDIDATE_COUNT} frames…
-        </p>
+        <p className="text-xs text-muted-foreground">Detecting cuts…</p>
       )
     case "needs-attention":
       return (
@@ -103,16 +105,18 @@ function SelectRowFrameArea({
 /**
  * Step 07 · Row strip for one burst inside `group-selects`. Shows the burst
  * label and, until frames arrive, the Frame Selects Editor status in the
- * frame area. Frame tiles are sibling nodes laid over the row.
+ * frame area. Once frames arrive they sit in a CSS scroll-snap strip that
+ * scrolls sideways when the burst has more stills than fit.
  */
 export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
-  const { burstId, defaultGrammar, defaultTitle, frameCount } =
-    data as SelectRowNodeData
+  const { burstId, defaultGrammar, defaultTitle } = data as SelectRowNodeData
 
   const { retryBurstFrames } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
   const burst = useAtomValue(getBurstItemAtom(burstId))
   const selects = useAtomValue(getBurstSelectsAtom(burstId))
+  const frames = selects?.frames ?? []
+  const frameCount = frames.length
 
   const isBurstReady = Boolean(burst?.status === "ready" && burst.videoUrl)
   const isAnalysing = selects?.status === "generating"
@@ -161,6 +165,32 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
           </div>
         )}
       </div>
+
+      {frameCount > 0 && (
+        <div
+          aria-label={`Burst ${burstId} selects`}
+          className={cn(
+            "flex min-w-0 flex-1 snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain py-2.5 pr-2.5 [scrollbar-width:thin]",
+            // Only claim wheel/trackpad scrolling when there is something to scroll, so rows that fit still pan the canvas.
+            frameCount > SELECT_ROW_VISIBLE_FRAMES && "nowheel"
+          )}
+          role="region"
+        >
+          {frames.map((frame, frameIndex) => (
+            <div
+              className="shrink-0 snap-start"
+              key={frame.imageUrl}
+              style={{ width: FRAME_TILE_WIDTH }}
+            >
+              <FrameTile
+                burstId={burstId}
+                frame={frame}
+                frameIndex={frameIndex}
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
       {frameCount === 0 && (
         <div

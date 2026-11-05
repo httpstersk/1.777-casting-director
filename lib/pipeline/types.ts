@@ -1,5 +1,5 @@
-/** Identifier for one of the six 5-second Seedance 2.5 bursts. */
-export type BurstId = "A" | "B" | "C" | "D" | "E" | "F"
+/** Identifier for one of the three 5-second Seedance 2.5 bursts. */
+export type BurstId = "A" | "B" | "C"
 
 /** Lifecycle status of a single generated asset (portrait, sheet, or video). */
 export type AssetStatus = "error" | "generating" | "ready"
@@ -13,9 +13,9 @@ export type AssetStatus = "error" | "generating" | "ready"
 export type RunStatus =
   "directing" | "done" | "error" | "generating" | "waiting"
 
-/** Input item describing one of the six 5-second burst videos requested by the agent. */
+/** Input item describing one of the three 5-second burst videos requested by the agent. */
 export interface BurstVideoInputItem {
-  /** Burst letter (`A` through `F`). */
+  /** Burst letter (`A` through `C`). */
   burstId: BurstId
   /** Primary camera grammar axis explored in this burst. */
   grammar: string
@@ -25,7 +25,7 @@ export interface BurstVideoInputItem {
   title: string
 }
 
-/** Output item returned for one of the six 5-second burst videos. */
+/** Output item returned for one of the three 5-second burst videos. */
 export interface BurstVideoResultItem extends BurstVideoInputItem {
   /** Clip duration in seconds (always 5). */
   durationSeconds: number
@@ -51,11 +51,11 @@ export interface BurstFrameSelect {
 
 /** Frame Selects Editor result (or in-flight state) for one burst clip. */
 export interface BurstFrameSet {
-  /** Burst letter (`A` through `F`). */
+  /** Burst letter (`A` through `C`). */
   burstId: BurstId
   /** Error message if selection failed. */
   error?: string
-  /** Ordered selects (at most 6), chronological. */
+  /** Ordered selects, one per distinct cut, chronological. */
   frames: BurstFrameSelect[]
   /** Burst `videoUrl` the frames were pulled from; guards against stale results. */
   sourceVideoUrl: string
@@ -65,7 +65,7 @@ export interface BurstFrameSet {
 
 /** Complete output returned by the Burst Shooting Director agent. */
 export interface BurstVideosBatchOutput {
-  /** Ordered array of six 5-second burst video results (`A` through `F`). */
+  /** Ordered array of three 5-second burst video results (`A` through `C`). */
   bursts: BurstVideoResultItem[]
 }
 

@@ -13,7 +13,10 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { type CanvasStepId, canvasFocusRequestAtom } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
 import { AddIcon, ResetIcon } from "@/lib/icons"
-import { DIRECTOR_VIDEO_COUNT } from "@/lib/pipeline/constants"
+import {
+  BURST_VIDEO_COUNT,
+  DIRECTOR_VIDEO_COUNT,
+} from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
 /** Progress badge and busy/completed state for one dock step pill. */
@@ -86,7 +89,7 @@ function resolveTopBarStepStatus(
       return {
         badge:
           counts.burstsIsBusy && counts.readyBurstsCount > 0
-            ? `${counts.readyBurstsCount}/6`
+            ? `${counts.readyBurstsCount}/${BURST_VIDEO_COUNT}`
             : undefined,
         isBusy: counts.burstsIsBusy,
         isCompleted: counts.readyBurstsCount > 0 && !counts.burstsIsBusy,

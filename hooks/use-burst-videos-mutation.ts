@@ -88,7 +88,7 @@ export function useBurstVideosMutation({
 
   /**
    * Runs the Frame Selects Editor (`POST /api/burst-frames`) on a ready burst
-   * clip and writes up to 6 selects into `burstRun.selects`. Results are dropped
+   * clip and writes every distinct select into `burstRun.selects`. Results are dropped
    * if the burst's `videoUrl` changed, or the active thread changed, while the
    * request was in flight.
    */
@@ -180,7 +180,7 @@ export function useBurstVideosMutation({
 
   /**
    * Step 6: Synchronizes background character sheets and streams the Burst Shooting
-   * Director agent (`POST /api/burst-videos`) to generate six 5-second Seedance 2.5 bursts,
+   * Director agent (`POST /api/burst-videos`) to generate three 5-second Seedance 2.5 bursts,
    * passing along any Step 05 props that are switched on.
    */
   async function runBurstShooting(): Promise<void> {
@@ -278,7 +278,7 @@ export function useBurstVideosMutation({
                 })),
                 inputs: prev?.inputs ?? inputs,
                 message:
-                  "Rendering 6 × 5s Seedance 2.5 Draft bursts in parallel…",
+                  "Rendering 3 × 5s Seedance 2.5 Draft bursts in parallel…",
                 startedAt: prev?.startedAt ?? startedAt,
                 status: "generating",
               }))

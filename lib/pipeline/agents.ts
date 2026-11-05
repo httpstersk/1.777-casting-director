@@ -11,7 +11,6 @@ import {
   AGENT_MAX_STEPS,
   AGENT_MODEL_ID,
   FORCED_TOOL_RETRY_STEP_COUNT,
-  MAX_FRAME_SELECTS,
   resolveCharacterLabel,
   SkillName,
   ToolName,
@@ -109,10 +108,10 @@ export interface RunFaceVariationCastingAgentOptions {
 /**
  * Runs the Burst Shooting Director agent (`ToolLoopAgent`),
  * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
- * and generating six 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst F`).
+ * and generating three 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst C`).
  *
  * @param options - Scene visual still, character sheets, optional scene brief, and optional `emit`.
- * @returns The six generated 5-second burst videos, scene lock, and run order.
+ * @returns The three generated 5-second burst videos, scene lock, and run order.
  */
 export async function runBurstShootingDirectorAgent(
   options: RunBurstShootingDirectorAgentOptions
@@ -199,7 +198,7 @@ export async function runBurstShootingDirectorAgent(
           ),
         ].join(
           ", "
-        )}, and then call generateBurstVideos with all 6 5-second Seedance 2.5 Draft bursts (A through F).`,
+        )}, and then call generateBurstVideos with all 3 5-second Seedance 2.5 Draft bursts (A through C).`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         sceneBrief?.trim()
           ? `Scene Brief: ${sceneBrief.trim()}`
@@ -351,8 +350,8 @@ export interface RunFrameSelectsAgentOptions {
 
 /**
  * Runs the Frame Selects Editor agent (`ToolLoopAgent` vision),
- * loading `.skills/frame-selects-editor/SKILL.md`, reviewing evenly spaced
- * candidate frames from one burst clip, and persisting up to 6 selects.
+ * loading `.skills/frame-selects-editor/SKILL.md`, reviewing one candidate frame
+ * per detected cut in a burst clip, and persisting every distinct select.
  *
  * @param options - Burst spec, video URL, character sheets, and optional threadId.
  * @returns The chronological selects with persisted image URLs.
@@ -387,7 +386,6 @@ export async function runFrameSelectsAgent(
     characterLabels: characterSheets.map((sheet) =>
       resolveCharacterLabel(sheet.variantNumber, sheet.label)
     ),
-    maxSelects: MAX_FRAME_SELECTS,
     skillInstructions: instructions,
   })
 
@@ -411,7 +409,7 @@ export async function runFrameSelectsAgent(
     ]),
     {
       text: [
-        `Load the "${SkillName.FrameSelectsEditor}" skill first, review all ${candidates.length} candidate frames from Burst ${burst.burstId} — ${burst.title} (${burst.grammar}), and call selectBurstFrames with up to ${MAX_FRAME_SELECTS} distinct, sharp, on-model selects.`,
+        `Load the "${SkillName.FrameSelectsEditor}" skill first, review all ${candidates.length} candidate frames from Burst ${burst.burstId} — ${burst.title} (${burst.grammar}), and call selectBurstFrames with every distinct, sharp, on-model frame (no upper limit; skip only duplicates and flawed frames).`,
         `Burst prompt for context:\n${burst.prompt}`,
       ].join("\n"),
       type: "text" as const,

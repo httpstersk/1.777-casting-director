@@ -8,7 +8,6 @@ import {
   ExtraCharacterAddNode,
   ExtraCharacterNode,
 } from "@/components/canvas/nodes/extra-character-node"
-import { FrameTileNode } from "@/components/canvas/nodes/frame-tile-node"
 import {
   PropAddNode,
   PropTileNode,
@@ -33,7 +32,6 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   directorTile: DirectorTileNode,
   extraCharacter: ExtraCharacterNode,
   extraCharacterAdd: ExtraCharacterAddNode,
-  frameTile: FrameTileNode,
   propAdd: PropAddNode,
   propTile: PropTileNode,
   sceneInput: SceneInputNode,

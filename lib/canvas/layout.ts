@@ -7,7 +7,6 @@ import {
   FACE_VARIANT_COUNT,
   MAX_DIRECTOR_FRAMES,
   MAX_EXTRA_CHARACTERS,
-  MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
 
@@ -109,14 +108,15 @@ export const FRAME_TILE_WIDTH = HALF_MODULE_WIDTH
 export const SELECT_ROW_LABEL_WIDTH = HALF_MODULE_WIDTH
 /** Inset of the frame tiles inside a row, the same 10px as every other gutter. */
 export const SELECT_ROW_PADDING = TILE_GAP
-/** The six burst rows together span two tall modules, so Selects ends on the shared grid line. */
+/** Frames a selects row shows at once. Rows with more frames scroll horizontally. */
+export const SELECT_ROW_VISIBLE_FRAMES = 6
+/** The three burst rows together span one tall module, so Selects ends on the shared grid line. */
 export const SELECT_ROW_HEIGHT =
-  (span(2, TALL_MODULE_HEIGHT) - (BURST_VIDEO_COUNT - 1) * TILE_GAP) /
-  BURST_VIDEO_COUNT
+  (TALL_MODULE_HEIGHT - (BURST_VIDEO_COUNT - 1) * TILE_GAP) / BURST_VIDEO_COUNT
 export const FRAME_TILE_HEIGHT = SELECT_ROW_HEIGHT - SELECT_ROW_PADDING * 2
 export const SELECT_ROW_WIDTH =
   SELECT_ROW_LABEL_WIDTH +
-  span(MAX_FRAME_SELECTS, FRAME_TILE_WIDTH) +
+  span(SELECT_ROW_VISIBLE_FRAMES, FRAME_TILE_WIDTH) +
   SELECT_ROW_PADDING
 
 export const DIRECTOR_INPUT_WIDTH = MODULE_WIDTH
@@ -251,7 +251,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
   {
     code: "06",
     groupId: "group-bursts",
-    modelLabel: "Seedance 2.5 · 6 × 5s",
+    modelLabel: `Seedance 2.5 · ${BURST_VIDEO_COUNT} × 5s`,
     stepId: "bursts",
     title: "Bursts",
     width: groupWidth(span(BURST_GRID_COLS, BURST_TILE_WIDTH)),
@@ -259,7 +259,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
   {
     code: "07",
     groupId: "group-selects",
-    modelLabel: `Up to ${MAX_FRAME_SELECTS} per burst`,
+    modelLabel: "Every distinct cut",
     stepId: "selects",
     title: "Selects",
     width: groupWidth(SELECT_ROW_WIDTH),
@@ -382,7 +382,7 @@ export function getSheetTilePosition(castIndex: number): {
 }
 
 /**
- * Computes the child position of a burst's selects row (`0..5`) relative to `group-selects`.
+ * Computes the child position of a burst's selects row (`0..2`) relative to `group-selects`.
  */
 export function getSelectRowPosition(burstIndex: number): {
   x: number
@@ -391,27 +391,6 @@ export function getSelectRowPosition(burstIndex: number): {
   return {
     x: GROUP_PADDING_X,
     y: GROUP_HEADER_OFFSET_Y + burstIndex * (SELECT_ROW_HEIGHT + TILE_GAP),
-  }
-}
-
-/**
- * Computes the child position of a selected frame tile relative to `group-selects`,
- * laid out left-to-right after the row's label column.
- */
-export function getFrameTilePosition(
-  burstIndex: number,
-  frameIndex: number
-): {
-  x: number
-  y: number
-} {
-  const row = getSelectRowPosition(burstIndex)
-  return {
-    x:
-      row.x +
-      SELECT_ROW_LABEL_WIDTH +
-      frameIndex * (FRAME_TILE_WIDTH + TILE_GAP),
-    y: row.y + SELECT_ROW_PADDING,
   }
 }
 
@@ -433,7 +412,7 @@ export function getDirectorTilePosition(videoIndex: number): {
 }
 
 /**
- * Computes the child position of a burst monitor tile (`0..5`) relative to `group-bursts`.
+ * Computes the child position of a burst monitor tile (`0..2`) relative to `group-bursts`.
  */
 export function getBurstTilePosition(burstIndex: number): {
   x: number

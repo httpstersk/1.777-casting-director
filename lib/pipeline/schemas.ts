@@ -21,14 +21,13 @@ import {
   EXTRA_CHARACTER_LABEL_MAX_LENGTH,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
-  FRAME_CANDIDATE_COUNT,
+  FRAME_CANDIDATE_MAX,
   FRAME_CAPTION_MAX_LENGTH,
   GENERATED_MEDIA_CATEGORIES,
   IDENTITY_ANCHOR_MIN_LENGTH,
   MAX_CAST_SIZE,
   MAX_DATA_URI_LENGTH,
   MAX_DIRECTOR_FRAMES,
-  MAX_FRAME_SELECTS,
   MAX_PROP_SHEETS,
   MEDIA_PREFIX_DEFAULT,
   MEDIA_PREFIX_MAX_LENGTH,
@@ -86,12 +85,12 @@ const propSheetsFieldSchema = z
 
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
 export const burstVideoItemSchema = z.object({
-  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
+  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through C."),
   grammar: z
     .string()
     .min(1)
     .describe(
-      "Camera grammar axis (Framing, Focal length, 3D Orbit, Occlusion, Camera, or Angle)."
+      "Camera grammar axis (Framing, Occlusion, or Angle)."
     ),
   prompt: z
     .string()
@@ -340,7 +339,7 @@ export const generateBurstVideosInputSchema = z.object({
   bursts: z
     .array(burstVideoItemSchema)
     .length(BURST_VIDEO_COUNT)
-    .describe("Exactly 6 5-second burst video specifications (A through F)."),
+    .describe("Exactly 3 5-second burst video specifications (A through C)."),
 })
 
 /** Schema for the `generateDirectorVideos` tool input called by the Epic Director agent. */
@@ -473,14 +472,13 @@ export const selectBurstFramesInputSchema = z.object({
           .number()
           .int()
           .min(1)
-          .max(FRAME_CANDIDATE_COUNT)
+          .max(FRAME_CANDIDATE_MAX)
           .describe("1-based candidate frame number (the NN in 'Frame NN')."),
       })
     )
     .min(1)
-    .max(MAX_FRAME_SELECTS)
     .describe(
-      `Between 1 and ${MAX_FRAME_SELECTS} distinct, sharp, on-model selects in chronological order.`
+      "Every distinct, sharp, on-model frame (one per distinct cut) in chronological order."
     ),
 })
 
