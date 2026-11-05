@@ -31,6 +31,7 @@ import type {
   FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
+import { isRunInFlight } from "@/lib/runs/run-status"
 import type { CastingThread } from "@/lib/storage"
 
 /** Identifier for the eight pipeline step groups on the React Flow canvas. */
@@ -77,12 +78,8 @@ export const activeThreadIdAtom = atom<string>("default-thread")
 export const burstRunAtom = atom<BurstRun | null>(null)
 
 /** True while a burst run is staging, directing, or generating, so inputs it already consumed are locked. */
-export const isBurstRunActiveAtom = selectAtom(
-  burstRunAtom,
-  (run) =>
-    run?.status === "waiting" ||
-    run?.status === "directing" ||
-    run?.status === "generating"
+export const isBurstRunActiveAtom = selectAtom(burstRunAtom, (run) =>
+  isRunInFlight(run)
 )
 
 /**
@@ -96,8 +93,7 @@ export const cameraLookLineAtom = atom<string>("")
 export type SceneCameraReportStatus = "analyzing" | "error" | "idle"
 
 /** Whether the scene still is being analysed, the analysis failed, or it is at rest. */
-export const sceneCameraReportStatusAtom =
-  atom<SceneCameraReportStatus>("idle")
+export const sceneCameraReportStatusAtom = atom<SceneCameraReportStatus>("idle")
 
 /** True when the scene still was shot on a zoom lens, which allows the Epic Director to zoom. */
 export const cameraZoomLensAtom = atom<boolean>(false)
@@ -224,14 +220,11 @@ export const directorChatOpenAtom = atom<boolean>(false)
 export const directorChatUnreadAtom = atom<boolean>(false)
 
 /** Opens (`true`), closes (`false`), or toggles (no argument) the director chat; opening clears the unread marker. */
-export const toggleDirectorChatAtom = atom(
-  null,
-  (get, set, open?: boolean) => {
-    const next = open ?? !get(directorChatOpenAtom)
-    set(directorChatOpenAtom, next)
-    if (next) set(directorChatUnreadAtom, false)
-  }
-)
+export const toggleDirectorChatAtom = atom(null, (get, set, open?: boolean) => {
+  const next = open ?? !get(directorChatOpenAtom)
+  set(directorChatOpenAtom, next)
+  if (next) set(directorChatUnreadAtom, false)
+})
 
 /** Drafts attached to the message the user is composing. */
 export const directorChatAttachmentsAtom = atom<DirectorChatAttachment[]>([])

@@ -19,6 +19,7 @@ import { SELFIE_DROPZONE_HEIGHT } from "@/lib/canvas/layout"
 import { ProceedIcon, SkipIcon, UploadIcon } from "@/lib/icons"
 import type { CastingRun } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
+import { isRunInFlight } from "@/lib/runs"
 
 /** Props for {@link SelfieSubmitContent}. */
 interface SelfieSubmitContentProps {
@@ -84,8 +85,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const isLoading =
-    castingRun?.status === "directing" || castingRun?.status === "generating"
+  const isLoading = isRunInFlight(castingRun)
   const error =
     castingRun?.status === "error" ? (castingRun.error ?? null) : null
   const hasDirectCastRun = castingRun?.isDirectCast === true

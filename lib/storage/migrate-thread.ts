@@ -1,0 +1,443 @@
+import {
+  DIRECTOR_DEFAULT_DURATION_SECONDS,
+  DIRECTOR_DURATION_OPTIONS,
+  FIRST_EXTRA_CHARACTER_SLOT,
+  formatCharacterLabel,
+  MAX_CAST_SIZE,
+  resolveCharacterLabel,
+} from "@/lib/pipeline/constants"
+import type {
+  BurstRun,
+  BurstVideoResultItem,
+  CastingRun,
+  CharacterSheetResult,
+  DirectorChatMessage,
+  DirectorRun,
+  DirectorTake,
+  DirectorVideoResultItem,
+  ExtraCharacter,
+  FaceVariantResultItem,
+  PropSheet,
+} from "@/lib/pipeline/types"
+
+import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
+
+interface LegacyV1Variant extends Omit<FaceVariantResultItem, "status"> {
+  status?: FaceVariantResultItem["status"]
+  success?: boolean
+}
+
+interface LegacyV1Burst extends Omit<BurstVideoResultItem, "status"> {
+  status?: BurstVideoResultItem["status"]
+  success?: boolean
+}
+
+export interface LegacyOrV2ThreadRecord {
+  burstResult?: {
+    bursts: LegacyV1Burst[]
+  } | null
+  burstRun?: BurstRun | null
+  castingResult?: {
+    coherenceNote: string
+    identityAnchor: string
+    referenceRead: string
+    variants: LegacyV1Variant[]
+  } | null
+  castingRun?: CastingRun | null
+  cameraLookLine?: string
+  cameraZoomLens?: boolean
+  characterSheets?: Record<number, CharacterSheetResult>
+  createdAt?: number
+  directorBrief?: string
+  directorChat?: DirectorChatMessage[]
+  directorDurationSeconds?: number
+  directorFrameUrls?: string[]
+  directorRun?: DirectorRun | null
+  directorStoryIdeas?: string[]
+  directorTakes?: DirectorTake[]
+  extraCharacters?: ExtraCharacter[]
+  id: string
+  propSheets?: PropSheet[]
+  sceneBrief?: string
+  sceneStillFileName?: string | null
+  sceneStillImage?: string | null
+  schemaVersion?: number
+  selectedVariantNumbers?: number[]
+  selfieFileName?: string | null
+  selfieImage?: string | null
+  steeringNotes?: string
+  title?: string
+  titleManuallyEdited?: boolean
+  updatedAt?: number
+}
+
+function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
+  const isReady =
+    (item.status === "ready" || item.success === true) && Boolean(item.imageUrl)
+
+  if (isReady) {
+    return {
+      imageUrl: item.imageUrl,
+      label: formatCharacterLabel(item.variantNumber),
+      prompt: item.prompt,
+      status: "ready",
+      transformation: item.transformation,
+      variantNumber: item.variantNumber,
+      wardrobe: item.wardrobe,
+    }
+  }
+
+  return {
+    error:
+      item.error ??
+      (item.status === "generating"
+        ? "Generation interrupted before completion."
+        : "Portrait generation failed."),
+    label: formatCharacterLabel(item.variantNumber),
+    prompt: item.prompt,
+    status: "error",
+    transformation: item.transformation,
+    variantNumber: item.variantNumber,
+    wardrobe: item.wardrobe,
+  }
+}
+
+function sanitizeRestoredSheets(
+  sheets: Record<number, CharacterSheetResult> | undefined
+): Record<number, CharacterSheetResult> {
+  if (!sheets) return {}
+
+  const restored: Record<number, CharacterSheetResult> = {}
+  for (const [key, sheet] of Object.entries(sheets)) {
+    if (!sheet) continue
+    const variantNumber = sheet.variantNumber || Number(key)
+    restored[variantNumber] = {
+      ...sheet,
+      label: resolveCharacterLabel(variantNumber, sheet.label),
+      variantNumber,
+    }
+  }
+  return restored
+}
+
+/** Drops malformed additional characters, keeping one per reserved cast slot in slot order. */
+function sanitizeRestoredExtraCharacters(
+  characters: ExtraCharacter[] | undefined
+): ExtraCharacter[] {
+  const bySlot = new Map<number, ExtraCharacter>()
+  for (const character of characters ?? []) {
+    if (
+      !character?.id ||
+      !character.imageUrl ||
+      !Number.isInteger(character.slot) ||
+      character.slot < FIRST_EXTRA_CHARACTER_SLOT ||
+      character.slot > MAX_CAST_SIZE ||
+      bySlot.has(character.slot)
+    ) {
+      continue
+    }
+    bySlot.set(character.slot, {
+      fileName: character.fileName ?? "",
+      id: character.id,
+      imageUrl: character.imageUrl,
+      label: resolveCharacterLabel(character.slot, character.label),
+      slot: character.slot,
+    })
+  }
+  return [...bySlot.values()].toSorted((a, b) => a.slot - b.slot)
+}
+
+function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
+  const isReady =
+    (item.status === "ready" || item.success === true) && Boolean(item.videoUrl)
+
+  if (isReady) {
+    return {
+      burstId: item.burstId,
+      durationSeconds: item.durationSeconds ?? 5,
+      grammar: item.grammar,
+      prompt: item.prompt,
+      status: "ready",
+      title: item.title,
+      videoUrl: item.videoUrl,
+    }
+  }
+
+  return {
+    burstId: item.burstId,
+    durationSeconds: item.durationSeconds ?? 5,
+    error:
+      item.error ??
+      (item.status === "generating"
+        ? "Generation interrupted before completion."
+        : "Burst video generation failed."),
+    grammar: item.grammar,
+    prompt: item.prompt,
+    status: "error",
+    title: item.title,
+  }
+}
+
+/**
+ * Restores a draft's 1080p completion state. A completion that was still
+ * running when the page closed is surfaced as an error so it can be retried,
+ * since its result can no longer be delivered to this session.
+ */
+function sanitizeRestoredDirectorUpscale(
+  item: DirectorVideoResultItem
+): Pick<
+  DirectorVideoResultItem,
+  "upscaledVideoUrl" | "upscaleError" | "upscaleStatus"
+> {
+  if (item.upscaleStatus === "ready" && item.upscaledVideoUrl) {
+    return { upscaledVideoUrl: item.upscaledVideoUrl, upscaleStatus: "ready" }
+  }
+
+  if (item.upscaleStatus === "generating") {
+    return {
+      upscaleError: "Upscale interrupted before completion.",
+      upscaleStatus: "error",
+    }
+  }
+
+  if (item.upscaleStatus === "error") {
+    return {
+      upscaleError: item.upscaleError ?? "Director 1080p upscale failed.",
+      upscaleStatus: "error",
+    }
+  }
+
+  return {}
+}
+
+function sanitizeRestoredDirectorVideo(
+  item: DirectorVideoResultItem,
+  fallbackDurationSeconds: number
+): DirectorVideoResultItem {
+  const base = {
+    durationSeconds: item.durationSeconds ?? fallbackDurationSeconds,
+    prompt: item.prompt,
+    stageArchitecture: item.stageArchitecture,
+    styleLabel: item.styleLabel,
+    variationNumber: item.variationNumber,
+  }
+
+  if (item.status === "ready" && item.videoUrl) {
+    return {
+      ...base,
+      draftId: item.draftId,
+      draftModelId: item.draftModelId,
+      ...sanitizeRestoredDirectorUpscale(item),
+      status: "ready",
+      videoUrl: item.videoUrl,
+    }
+  }
+
+  return {
+    ...base,
+    error:
+      item.error ??
+      (item.status === "generating"
+        ? "Generation interrupted before completion."
+        : "Director draft generation failed."),
+    status: "error",
+  }
+}
+
+function sanitizeRestoredDirectorRun(
+  run: DirectorRun | null | undefined
+): DirectorRun | null {
+  if (!run) return null
+
+  const fallbackDurationSeconds =
+    run.inputs?.durationSeconds ?? DIRECTOR_DEFAULT_DURATION_SECONDS
+  const videos = (run.videos ?? []).map((video) =>
+    sanitizeRestoredDirectorVideo(video, fallbackDurationSeconds)
+  )
+  const hasVideos = videos.length > 0
+
+  return {
+    error:
+      run.status === "error"
+        ? run.error
+        : !hasVideos && run.status !== "done"
+          ? "Epic Director run was interrupted."
+          : undefined,
+    inputs: run.inputs,
+    status: hasVideos ? "done" : "error",
+    videos,
+  }
+}
+
+/** Restores chat takes, turning a draft that was still rendering into a retryable error. */
+function sanitizeRestoredDirectorTakes(
+  takes: DirectorTake[] | undefined,
+  fallbackDurationSeconds: number
+): DirectorTake[] {
+  return (takes ?? [])
+    .filter(
+      (take) =>
+        Boolean(take?.id) &&
+        Array.isArray(take.videos) &&
+        take.videos.length > 0
+    )
+    .map((take) => ({
+      ...take,
+      videos: take.videos.map((video) =>
+        sanitizeRestoredDirectorVideo(video, fallbackDurationSeconds)
+      ),
+    }))
+}
+
+/** Restores the director chat; a proposal that was mid-render counts as rendered once its take exists. */
+function sanitizeRestoredDirectorChat(
+  messages: DirectorChatMessage[] | undefined,
+  takes: readonly DirectorTake[]
+): DirectorChatMessage[] {
+  return (messages ?? [])
+    .filter(
+      (message) =>
+        Boolean(message?.id) &&
+        typeof message.text === "string" &&
+        (message.role === "assistant" ||
+          message.role === "note" ||
+          message.role === "user")
+    )
+    .map((message) => {
+      const { proposal } = message
+      if (proposal?.state !== "rendering") return message
+
+      const hasTake = takes.some((take) => take.id === proposal.takeId)
+      return {
+        ...message,
+        proposal: { ...proposal, state: hasTake ? "rendered" : "pending" },
+      }
+    })
+}
+
+function sanitizeRestoredSelects(
+  selects: BurstRun["selects"]
+): BurstRun["selects"] {
+  if (!selects) return undefined
+
+  const restored: NonNullable<BurstRun["selects"]> = {}
+  for (const set of Object.values(selects)) {
+    if (!set) continue
+    restored[set.burstId] =
+      set.status === "generating"
+        ? {
+            ...set,
+            error: "Frame selection interrupted before completion.",
+            frames: [],
+            status: "error",
+          }
+        : { ...set, frames: set.frames ?? [] }
+  }
+  return restored
+}
+
+/**
+ * Migrates a v1 or v2 IndexedDB thread record into a clean v2 `CastingThread`,
+ * converting any interrupted in-flight assets into recoverable `"error"` states.
+ */
+export function migrateThreadRecord(
+  raw: LegacyOrV2ThreadRecord
+): CastingThread {
+  const now = Date.now()
+
+  let castingRun: CastingRun | null = null
+  if (raw.castingRun) {
+    const variants = (raw.castingRun.variants ?? []).map((v) =>
+      sanitizeRestoredVariant(v)
+    )
+    const hasVariants = variants.length > 0
+    castingRun = {
+      coherenceNote: raw.castingRun.coherenceNote,
+      error:
+        raw.castingRun.status === "error"
+          ? raw.castingRun.error
+          : !hasVariants && raw.castingRun.status !== "done"
+            ? "Casting run was interrupted."
+            : undefined,
+      identityAnchor: raw.castingRun.identityAnchor,
+      referenceRead: raw.castingRun.referenceRead,
+      status: hasVariants ? "done" : "error",
+      variants,
+    }
+  } else if (raw.castingResult) {
+    castingRun = {
+      coherenceNote: raw.castingResult.coherenceNote,
+      identityAnchor: raw.castingResult.identityAnchor,
+      referenceRead: raw.castingResult.referenceRead,
+      status: "done",
+      variants: raw.castingResult.variants.map((v) =>
+        sanitizeRestoredVariant(v)
+      ),
+    }
+  }
+
+  let burstRun: BurstRun | null = null
+  if (raw.burstRun) {
+    const bursts = (raw.burstRun.bursts ?? []).map((b) =>
+      sanitizeRestoredBurst(b)
+    )
+    const hasBursts = bursts.length > 0
+    burstRun = {
+      bursts,
+      error:
+        raw.burstRun.status === "error"
+          ? raw.burstRun.error
+          : !hasBursts && raw.burstRun.status !== "done"
+            ? "Burst shooting run was interrupted."
+            : undefined,
+      inputs: raw.burstRun.inputs,
+      selects: sanitizeRestoredSelects(raw.burstRun.selects),
+      status: hasBursts ? "done" : "error",
+    }
+  } else if (raw.burstResult) {
+    burstRun = {
+      bursts: raw.burstResult.bursts.map((b) => sanitizeRestoredBurst(b)),
+      status: "done",
+    }
+  }
+
+  const directorTakes = sanitizeRestoredDirectorTakes(
+    raw.directorTakes,
+    raw.directorRun?.inputs?.durationSeconds ??
+      DIRECTOR_DEFAULT_DURATION_SECONDS
+  )
+
+  return {
+    burstRun,
+    cameraLookLine: raw.cameraLookLine ?? "",
+    cameraZoomLens: raw.cameraZoomLens ?? false,
+    castingRun,
+    characterSheets: sanitizeRestoredSheets(raw.characterSheets),
+    createdAt: raw.createdAt ?? now,
+    directorBrief: raw.directorBrief ?? "",
+    directorChat: sanitizeRestoredDirectorChat(raw.directorChat, directorTakes),
+    directorDurationSeconds: (
+      DIRECTOR_DURATION_OPTIONS as readonly number[]
+    ).includes(raw.directorDurationSeconds ?? -1)
+      ? raw.directorDurationSeconds!
+      : DIRECTOR_DEFAULT_DURATION_SECONDS,
+    directorFrameUrls: raw.directorFrameUrls ?? [],
+    directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
+    directorStoryIdeas: raw.directorStoryIdeas ?? [],
+    directorTakes,
+    extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
+    id: raw.id,
+    propSheets: raw.propSheets ?? [],
+    sceneBrief: raw.sceneBrief ?? "",
+    sceneStillFileName: raw.sceneStillFileName ?? null,
+    sceneStillImage: raw.sceneStillImage ?? null,
+    schemaVersion: 2,
+    selectedVariantNumbers: raw.selectedVariantNumbers ?? [],
+    selfieFileName: raw.selfieFileName ?? null,
+    selfieImage: raw.selfieImage ?? null,
+    steeringNotes: raw.steeringNotes ?? "",
+    title: raw.title ?? DEFAULT_THREAD_TITLE,
+    titleManuallyEdited: raw.titleManuallyEdited ?? false,
+    updatedAt: raw.updatedAt ?? now,
+  }
+}

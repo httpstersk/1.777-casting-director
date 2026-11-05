@@ -23,6 +23,7 @@ import {
 } from "@/lib/pipeline/constants"
 import type { DirectorRun } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
+import { isRunInFlight } from "@/lib/runs"
 
 /** Props for {@link DirectorSubmitContent}. */
 interface DirectorSubmitContentProps {
@@ -72,10 +73,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const [duration, setDuration] = useAtom(directorDurationAtom)
 
   const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0
-  const isLoading =
-    directorRun?.status === "waiting" ||
-    directorRun?.status === "directing" ||
-    directorRun?.status === "generating"
+  const isLoading = isRunInFlight(directorRun)
   const error =
     directorRun?.status === "error" ? (directorRun.error ?? null) : null
   const canRun = !isLoading && frames.length > 0 && sheetCount > 0
@@ -166,7 +164,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
               />
               <span
                 className={cn(
-                  "flex h-8 cursor-pointer text-xs tabular-nums items-center justify-center rounded-full transition-[background-color,color] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40",
+                  "flex h-8 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums transition-[background-color,color] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40",
                   duration === option
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:text-foreground"

@@ -32,6 +32,7 @@ import type { PropTileNodeData } from "@/lib/canvas/build-graph"
 import { AddIcon, DeleteIcon, SwapIcon } from "@/lib/icons"
 import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
+import { isRunInFlight } from "@/lib/runs"
 
 const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
 const PROP_LABEL_MAX_LENGTH = 60
@@ -230,9 +231,5 @@ export const PropAddNode = memo(function PropAddNode() {
 
 function useIsBurstRunActive(): boolean {
   const burstRun = useAtomValue(burstRunAtom)
-  return (
-    burstRun?.status === "waiting" ||
-    burstRun?.status === "directing" ||
-    burstRun?.status === "generating"
-  )
+  return isRunInFlight(burstRun)
 }

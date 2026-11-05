@@ -16,6 +16,7 @@ import {
 } from "@/lib/atoms"
 import { ProceedIcon, UploadIcon } from "@/lib/icons"
 import type { BurstRun } from "@/lib/pipeline/types"
+import { isRunInFlight } from "@/lib/runs"
 
 /** Props for {@link SceneSubmitContent}. */
 interface SceneSubmitContentProps {
@@ -63,10 +64,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  const isLoading =
-    burstRun?.status === "waiting" ||
-    burstRun?.status === "directing" ||
-    burstRun?.status === "generating"
+  const isLoading = isRunInFlight(burstRun)
   const error = burstRun?.status === "error" ? (burstRun.error ?? null) : null
 
   const castCount = castVariantNumbers.length

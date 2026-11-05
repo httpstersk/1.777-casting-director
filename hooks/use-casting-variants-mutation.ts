@@ -27,6 +27,7 @@ import {
 import type { CharacterSheetResult } from "@/lib/pipeline/types"
 import {
   failPendingItems,
+  isRunInFlight,
   markError,
   markGenerating,
   updateItemBy,
@@ -39,7 +40,9 @@ import { getErrorMessage } from "@/lib/utils"
 /** True for a sheet query that belongs to the main character's variants, not an additional character. */
 function isMainCastSheetQuery(queryKey: readonly unknown[]): boolean {
   const variantNumber = queryKey[3]
-  return typeof variantNumber === "number" && variantNumber <= FACE_VARIANT_COUNT
+  return (
+    typeof variantNumber === "number" && variantNumber <= FACE_VARIANT_COUNT
+  )
 }
 
 /**
@@ -104,8 +107,7 @@ export function useCastingVariantsMutation() {
     })
   }
 
-  const isCastingLoading =
-    castingRun?.status === "directing" || castingRun?.status === "generating"
+  const isCastingLoading = isRunInFlight(castingRun)
 
   /**
    * Step 2: Streams the Face Variation Casting Director agent (`POST /api/casting-variants`),

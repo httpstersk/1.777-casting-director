@@ -22,6 +22,7 @@ import type {
   CastingRun,
   DirectorRun,
 } from "@/lib/pipeline/types"
+import { isRunInFlight } from "@/lib/runs"
 
 const propCountsAtom = selectAtom(
   propSheetsAtom,
@@ -125,18 +126,11 @@ export function usePipelineCounts(): PipelineCounts {
   return {
     analysingSelectsCount,
     burstRun,
-    burstsIsBusy:
-      burstRun?.status === "waiting" ||
-      burstRun?.status === "directing" ||
-      burstRun?.status === "generating",
-    castingIsBusy:
-      castingRun?.status === "directing" || castingRun?.status === "generating",
+    burstsIsBusy: isRunInFlight(burstRun),
+    castingIsBusy: isRunInFlight(castingRun),
     castingRun,
     directorFramesCount: directorFrames.length,
-    directorIsBusy:
-      directorRun?.status === "waiting" ||
-      directorRun?.status === "directing" ||
-      directorRun?.status === "generating",
+    directorIsBusy: isRunInFlight(directorRun),
     directorRun,
     isDirectCast,
     mainSelectedCount,

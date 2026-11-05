@@ -32,6 +32,7 @@ import type {
 } from "@/lib/pipeline/types"
 import {
   failPendingItems,
+  isRunInFlight,
   markError,
   markGenerating,
   updateItemBy,
@@ -72,10 +73,7 @@ export function useDirectorVideosMutation() {
   const characterSheets =
     burstRun?.inputs?.characterSheets ?? NO_CHARACTER_SHEETS
 
-  const isDirectorLoading =
-    directorRun?.status === "waiting" ||
-    directorRun?.status === "directing" ||
-    directorRun?.status === "generating"
+  const isDirectorLoading = isRunInFlight(directorRun)
 
   const canRunDirector =
     !isDirectorLoading &&
@@ -298,9 +296,7 @@ export function useDirectorVideosMutation() {
       const message = getErrorMessage(error, "Director regeneration failed.")
 
       writeIfActiveThread(threadId, () => {
-        patchDraft(takeId, variationNumber, (item) =>
-          markError(item, message)
-        )
+        patchDraft(takeId, variationNumber, (item) => markError(item, message))
       })
     }
   }

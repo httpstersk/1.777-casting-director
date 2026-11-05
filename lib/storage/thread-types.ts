@@ -1,0 +1,71 @@
+import type {
+  BurstRun,
+  CastingRun,
+  CharacterSheetResult,
+  DirectorChatMessage,
+  DirectorRun,
+  DirectorTake,
+  ExtraCharacter,
+  PropSheet,
+} from "@/lib/pipeline/types"
+
+/** Default title assigned to a newly created casting thread. */
+export const DEFAULT_THREAD_TITLE = "Untitled Casting"
+
+/** Persisted generation thread stored in IndexedDB (`threads` object store, schema v2). */
+export interface CastingThread {
+  /** Progressive or completed Burst Shooting Director run (`Burst A`–`Burst C`). */
+  burstRun: BurstRun | null
+  /** Progressive or completed Face Variation Casting Director run (10 variants). */
+  castingRun: CastingRun | null
+  /** Editable "Shot on ..." look line the Scene Camera Analyst read from the scene still. */
+  cameraLookLine: string
+  /** True when the scene still was shot on a zoom lens, which allows the Epic Director to zoom. */
+  cameraZoomLens: boolean
+  /** Completed 16:9 Three-Panel Body Composite character sheets keyed by 1-based `variantNumber`. */
+  characterSheets: Record<number, CharacterSheetResult>
+  /** Epoch milliseconds when this thread was first created. */
+  createdAt: number
+  /** Optional concept brief for the Step 08 Epic Director. */
+  directorBrief: string
+  /** Conversation with the Epic Director about the drafts, oldest first. */
+  directorChat: DirectorChatMessage[]
+  /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Epic Director. */
+  directorDurationSeconds: number
+  /** Ordered `imageUrl`s of the Step 07 stills selected as Epic Director references. */
+  directorFrameUrls: string[]
+  /** Progressive or completed Epic Director run (two 480p Seedance 2.5 drafts). */
+  directorRun: DirectorRun | null
+  /** Story progressions the Epic Director suggested for the Step 08 brief. */
+  directorStoryIdeas: string[]
+  /** Takes rendered from the director chat; `directorRun` is Take 1. */
+  directorTakes: DirectorTake[]
+  /** Additional characters beside the main one; their sheets live in `characterSheets` under slots `11`–`15`. */
+  extraCharacters: ExtraCharacter[]
+  /** Unique thread UUID. */
+  id: string
+  /** Prop sheets uploaded into the `05 · Props` group. */
+  propSheets: PropSheet[]
+  /** Schema version (`2` for canvas-based normalized run records). */
+  schemaVersion: 2
+  /** Optional user-provided scene brief for Step 4. */
+  sceneBrief: string
+  /** Filename of the uploaded 16:9 Scene Visual Still. */
+  sceneStillFileName: string | null
+  /** Local `/generated/uploads/...` URL or data URI of the uploaded 16:9 Scene Visual Still. */
+  sceneStillImage: string | null
+  /** Ordered list of 1-based variant numbers selected by the user in Step 2. */
+  selectedVariantNumbers: number[]
+  /** Filename of the uploaded user selfie. */
+  selfieFileName: string | null
+  /** Local `/generated/uploads/...` URL or data URI of the uploaded user selfie. */
+  selfieImage: string | null
+  /** Optional 1-line creative direction or world/era steering note for Step 1. */
+  steeringNotes: string
+  /** Display title shown in the shadcn sidebar thread list. */
+  title: string
+  /** True when the user explicitly renamed the thread in the sidebar. */
+  titleManuallyEdited?: boolean
+  /** Epoch milliseconds when this thread was last updated. */
+  updatedAt: number
+}

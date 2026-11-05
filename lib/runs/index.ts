@@ -12,4 +12,5 @@ export {
   type UploadAndPersistOptions,
   useMediaUploadPersistence,
 } from "./media-upload"
+export { isRunInFlight } from "./run-status"
 export { type AbortableRun, useAbortableRun } from "./use-abortable-run"

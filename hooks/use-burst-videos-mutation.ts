@@ -30,6 +30,7 @@ import type {
 } from "@/lib/pipeline/types"
 import {
   failPendingItems,
+  isRunInFlight,
   markError,
   markGenerating,
   updateItemBy,
@@ -186,10 +187,7 @@ export function useBurstVideosMutation({
     if (latestSceneStill) onSceneStillUploaded?.(latestSceneStill, threadId)
   }
 
-  const isBurstLoading =
-    burstRun?.status === "waiting" ||
-    burstRun?.status === "directing" ||
-    burstRun?.status === "generating"
+  const isBurstLoading = isRunInFlight(burstRun)
 
   /**
    * Step 6: Synchronizes background character sheets and streams the Burst Shooting
