@@ -272,10 +272,11 @@ MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.ShotListPlanner}"\` to load your full Shot List Planner instructions, and again with \`skillName: "${SkillName.ShotListFormat}"\` for the shot format.
 2. Read the visual inputs provided in the user message:
 ${buildDirectorImageMapping({ characterLabels, frames })}
-${buildDirectorBriefSection(brief)}
-3. TARGET DURATION: ${durationSeconds} seconds. The shots' \`durationSeconds\` sum to exactly ${durationSeconds}, and no shot is shorter than 3 seconds.
-4. Name cast members by their labels only: ${characterLabels.map((label) => `"${label}"`).join(", ")}. Never write an \`@Image\` tag in any field.
-5. Call the \`submitShotList\` tool EXACTLY ONCE with 3 to 5 ordered shots, each with \`action\`, \`dialogue\`, \`camera\`, and \`durationSeconds\`.
+${brief?.trim() ? `\nUSER BRIEF:\n"${brief.trim()}"\nThe brief sets the story. The stills set what can be shown.` : "\nUSER BRIEF:\nNo explicit brief provided: infer the scene beat and its story change directly from the stills and the cast."}
+3. THE SELECTED STILLS ARE THE COVERAGE. The user chose exactly these ${frames.length} still${frames.length === 1 ? "" : "s"} for this draft, in this order, and may have changed the selection since an earlier draft. Plan from these stills only. Each shot's place, light, framing, and subject placement come from a still it is based on, and every still is used by at least one shot where the shot count allows. Do not carry over assumptions from any earlier list.
+4. TARGET DURATION: ${durationSeconds} seconds. The shots' \`durationSeconds\` sum to exactly ${durationSeconds}, and no shot is shorter than 3 seconds.
+5. Name cast members by their labels only: ${characterLabels.map((label) => `"${label}"`).join(", ")}. Never write an \`@Image\` tag in any field.
+6. Call the \`submitShotList\` tool EXACTLY ONCE with 3 to 5 ordered shots, each with \`action\`, \`dialogue\`, \`camera\`, and \`durationSeconds\`.
 
 ${skillInstructions}`
 }

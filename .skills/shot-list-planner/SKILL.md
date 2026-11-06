@@ -28,13 +28,14 @@ Load `shot-list-format` and follow its fields, limits, and rules. This skill cov
 
 ## How to Plan
 
-1. **Find the beat.** One state at the start, one different state at the end. Read the brief first, then the stills. When the stills show different places or moments, choose the order that tells the clearest change.
-2. **Choose the count.** 15s: 3 shots. 20s: 4 shots. 30s: 4 or 5 shots. Never below 3 seconds per shot.
-3. **Open wide, land close.** Shot 1 is the widest view that still reads the relationship. The last shot is the detail where the beat lands. Vary size and placement between shots, and avoid a centered eye-level hero frame in more than one shot.
-4. **One event per shot.** Make each `action` observable: positions, contact, who is in frame at the end.
-5. **Place the dialogue.** Only when the brief or the stills imply speech, or the beat needs it. Short lines, about 2.5 words per second, as `Name: line`. Otherwise leave `dialogue` empty.
-6. **Write the camera.** Size, height or angle, placement, and move, per `shot-list-format`.
-7. **Check the sum.** Add the durations. Fix any mismatch before the tool call.
+1. **Start from the stills.** The selected stills are the coverage the user picked, and the selection changes between drafts. List what each still shows (place, light, who is in frame, size and angle) before you write anything. Every shot is based on at least one still, and every still feeds at least one shot when the shot count allows. A different set of stills gives a different list.
+2. **Find the beat.** One state at the start, one different state at the end. The brief sets the story, and the stills set what can be shown. When the stills show different places or moments, choose the order that tells the clearest change.
+3. **Choose the count.** 15s: 3 shots. 20s: 4 shots. 30s: 4 or 5 shots. Never below 3 seconds per shot.
+4. **Open wide, land close.** Shot 1 is the widest view that still reads the relationship. The last shot is the detail where the beat lands. Vary size and placement between shots, and avoid a centered eye-level hero frame in more than one shot.
+5. **One event per shot.** Make each `action` observable: positions, contact, who is in frame at the end.
+6. **Place the dialogue.** Only when the brief or the stills imply speech, or the beat needs it. Short lines, about 2.5 words per second, as `Name: line`. Otherwise leave `dialogue` empty.
+7. **Write the camera.** Size, height or angle, placement, and move, per `shot-list-format`.
+8. **Check the sum.** Add the durations. Fix any mismatch before the tool call.
 
 ---
 
