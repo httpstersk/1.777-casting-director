@@ -38,10 +38,23 @@ This skill runs inside the 1.777 Studio **Director** step. The inputs below repl
 
 Two prompts. One scene. They are not two phrasings of the same shot.
 
-1. **Continuous shot (V1).** One setup. One physical path. A stated speed, an ease in, and an ease out. The camera does not cut, whip, or snap. It does not zoom, unless the Camera Report says `LENS TYPE: zoom`. Then it may make one slow zoom, as set out in OPTICS.
+1. **Continuous shot (V1).** One setup. One physical path. A stated speed, an ease in, and an ease out. The camera does not cut, and it does not whip or snap as a style choice. The one exception is a concealed transition set out in "Joining Frames in the Continuous Shot". It does not zoom, unless the Camera Report says `LENS TYPE: zoom`. Then it may make one slow zoom, as set out in OPTICS.
 2. **Multi-shot (V2).** The same beat cut into three to five setups, none shorter than 3 seconds. Hard cuts only at the boundaries you declare. Each shot holds or makes one simple move. The lens may change between shots. It does not zoom inside a shot, unless the Camera Report says `LENS TYPE: zoom`. Then a shot may zoom in place of its camera move, as set out in OPTICS.
 
 Both prompts can be pasted alone. They share the people, the place, the wardrobe, the light, and the story change. They do not share a camera.
+
+---
+
+## Joining Frames in the Continuous Shot
+
+Apply this to the continuous shot (V1) only, when two or more stills differ in place, angle, or composition and the brief does not say how to join them. If the brief does say how, follow the brief and add no transition. The multi-shot cut keeps its hard cuts.
+
+The take stays unbroken. Hide each join inside a camera move so the viewer sees no cut:
+
+1. **Pick one transition per join.** Choose the one that fits the geography: a whip-pan with heavy directional motion blur, a pan that passes a foreground object or a person's shoulder and wipes the frame, a pass through a moving subject or a dark mass, or a focus pull through an out-of-focus foreground.
+2. **Time it.** State the start, the peak blur, and the end in seconds. It lasts 0.4 to 0.8 seconds. State the direction, the speed, and the ease in and ease out.
+3. **Match the exit and the entry.** The frame before the blur matches the outgoing still. The frame after it matches the incoming still's composition and subject size. Name both.
+4. **Write it once.** Put it in Action and Camera, as one beat in `stageArchitecture`, and in the `Landing frame:` line if it leads to the landing. Keep the blur at the Camera Report's shutter. One transition per join, and no extra joins.
 
 ---
 
@@ -301,6 +314,7 @@ POSITIVE LOCKS
 4. **Images.** Read every sheet and every still. Give each attached image one pair: `Name: @Image N`. Choose the still for each purpose: geography and light for Location Map and Lighting, a composition for First Frame or a landing frame. Identity comes from the sheets only.
 5. **The change.** One state at 0.0s, one different state at the end. The continuous path arrives there in one move. The multi-shot list advances it by one event per shot. Shot 1 is the widest view that still reads the relationship. The last shot is the detail the beat lands on.
 6. **Scale the beat to the duration.** At 30 seconds, slow the camera and lengthen holds. Do not add events the brief does not contain.
+7. **Do the stills connect?** If two or more stills differ in place or composition and the brief does not say how to join them, apply "Joining Frames in the Continuous Shot" to the continuous shot.
 
 ---
 

@@ -239,6 +239,7 @@ ${cameraReportSection}
 3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Action beats of each prompt sum to exactly ${durationSeconds} seconds.
 4. Reference every cast member as \`Name: @Image N\` using their sheet tag, and anchor environment, lighting, and composition to the stills' \`@Image\` tags the same way. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
 5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
+6. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining Frames in the Continuous Shot".
 
 ${skillInstructions}`
 }
@@ -340,7 +341,8 @@ HOW TO REVISE
 4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
 5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters (aim for 4,500 to 5,500), and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a heading.
 6. When proposeRevision returns an error, fix what it names and call it again in this same reply. Never tell the user a change is made, or describe a revision as done, unless proposeRevision succeeded.
-7. After the tool call succeeds, write one or two sentences: what you changed, and that the user can edit the prompt before pressing Render. Do not repeat the prompt.
+7. When a revised continuous shot must join stills that do not connect, and the user did not say how, hide the join with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining Frames in the Continuous Shot".
+8. After the tool call succeeds, write one or two sentences: what you changed, and that the user can edit the prompt before pressing Render. Do not repeat the prompt.
 
 ${skillInstructions}`
 }
