@@ -41,6 +41,7 @@ import {
   resolveCharacterLabel,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
+  SHOT_MIN_DURATION_SECONDS,
 } from "./constants"
 import { createRecordingFalClient } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
@@ -60,6 +61,7 @@ import {
   proposeRevisionInputSchema,
   selectBurstFramesInputSchema,
   submitCameraReportInputSchema,
+  submitShotListInputSchema,
 } from "./schemas"
 import type {
   BurstFrameSelect,
@@ -77,6 +79,7 @@ import type {
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
   SceneCameraReport,
+  ShotListDraft,
 } from "./types"
 
 const downloadVideo = createDownload({ maxBytes: MAX_VIDEO_DOWNLOAD_BYTES })
@@ -645,6 +648,48 @@ export function createSubmitCameraReportTool() {
       "Submit the technical Camera Report for the scene still: capture format, camera, lenses, exposure, stock or sensor, light, tone, and the paste-ready look line. Call this tool exactly once.",
     execute: async (report): Promise<SceneCameraReport> => report,
     inputSchema: submitCameraReportInputSchema,
+  })
+}
+
+/**
+ * Creates the `submitShotList` tool the Shot List Planner calls once to hand
+ * back its drafted shots, each given a stable id.
+ *
+ * @param options - `durationSeconds`, the total the shots must sum to.
+ * @returns An AI SDK tool whose output is the validated {@link ShotListDraft}.
+ */
+export function createSubmitShotListTool(options: {
+  durationSeconds: number
+}) {
+  const { durationSeconds } = options
+
+  return tool({
+    description:
+      "Submit the shot list: 3 to 5 ordered shots, each with action, dialogue, camera/framing, and a whole-second duration of at least 3. Durations must sum to the target duration. Call this tool exactly once.",
+    execute: async ({ shots }): Promise<ShotListDraft> => {
+      // A model that miscounts is corrected here, not failed: the last shots
+      // absorb the difference, never dropping below the minimum shot length.
+      const durations = shots.map((shot) => shot.durationSeconds)
+      let remainder =
+        durationSeconds - durations.reduce((sum, value) => sum + value, 0)
+      for (let i = durations.length - 1; i >= 0 && remainder !== 0; i -= 1) {
+        const next = Math.max(
+          SHOT_MIN_DURATION_SECONDS,
+          durations[i]! + remainder
+        )
+        remainder -= next - durations[i]!
+        durations[i] = next
+      }
+
+      return {
+        shots: shots.map((shot, index) => ({
+          ...shot,
+          durationSeconds: durations[index]!,
+          id: crypto.randomUUID(),
+        })),
+      }
+    },
+    inputSchema: submitShotListInputSchema,
   })
 }
 

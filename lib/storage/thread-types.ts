@@ -7,6 +7,7 @@ import type {
   DirectorTake,
   ExtraCharacter,
   PropSheet,
+  ShotListItem,
 } from "@/lib/pipeline/types"
 
 /** Default title assigned to a newly created casting thread. */
@@ -26,7 +27,7 @@ export interface CastingThread {
   characterSheets: Record<number, CharacterSheetResult>
   /** Epoch milliseconds when this thread was first created. */
   createdAt: number
-  /** Optional concept brief for the Step 08 Epic Director. */
+  /** Optional concept brief for the Step 09 Epic Director. */
   directorBrief: string
   /** Conversation with the Epic Director about the drafts, oldest first. */
   directorChat: DirectorChatMessage[]
@@ -36,7 +37,7 @@ export interface CastingThread {
   directorFrameUrls: string[]
   /** Progressive or completed Epic Director run (two 480p Seedance 2.5 drafts). */
   directorRun: DirectorRun | null
-  /** Story progressions the Epic Director suggested for the Step 08 brief. */
+  /** Story progressions the Epic Director suggested for the Step 09 brief. */
   directorStoryIdeas: string[]
   /** Takes rendered from the director chat; `directorRun` is Take 1. */
   directorTakes: DirectorTake[]
@@ -62,6 +63,8 @@ export interface CastingThread {
   selfieImage: string | null
   /** Optional 1-line creative direction or world/era steering note for Step 1. */
   steeringNotes: string
+  /** Ordered Step 08 shots that drive the Epic Director's multi-shot cut. */
+  shotList: ShotListItem[]
   /** Display title shown in the shadcn sidebar thread list. */
   title: string
   /** True when the user explicitly renamed the thread in the sidebar. */

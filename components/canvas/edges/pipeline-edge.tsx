@@ -54,6 +54,11 @@ function resolveEdgeStatus(
         isAnimated: counts.selectsIsBusy,
         isUnlocked: counts.readyBurstsCount > 0,
       }
+    case "shotList":
+      return {
+        isAnimated: counts.shotListIsBusy,
+        isUnlocked: counts.selectedFramesCount > 0 || counts.shotCount > 0,
+      }
     case "director":
       return {
         isAnimated: counts.directorIsBusy,

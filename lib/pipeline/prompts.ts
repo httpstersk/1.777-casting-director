@@ -4,7 +4,11 @@ import {
   type DirectorStoryIdeaGenre,
   SkillName,
 } from "./constants"
-import type { DirectorCameraReport, DirectorFrameRef } from "./types"
+import type {
+  DirectorCameraReport,
+  DirectorFrameRef,
+  ShotListItem,
+} from "./types"
 
 /** Options for building the Burst Shooting Director system prompt. */
 export interface BuildBurstShootingSystemPromptOptions {
@@ -27,6 +31,25 @@ export interface BuildEpicDirectorSystemPromptOptions {
   /** Ordered character labels corresponding to `@Image 1..N`. */
   characterLabels: readonly string[]
   /** Target duration in seconds applied to every variation. */
+  durationSeconds: number
+  /** Ordered selected stills corresponding to `@Image N+1..`. */
+  frames: readonly Pick<
+    DirectorFrameRef,
+    "burstId" | "caption" | "timestampSeconds"
+  >[]
+  /** Optional user-edited shot list that drives the multi-shot cut (V2) only. */
+  shotList?: readonly ShotListItem[]
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+}
+
+/** Options for building the Shot List Planner system prompt. */
+export interface BuildShotListPlannerSystemPromptOptions {
+  /** Optional creative brief from the user. */
+  brief?: string
+  /** Ordered character labels corresponding to `@Image 1..N`. */
+  characterLabels: readonly string[]
+  /** Target total duration of the shots, in seconds. */
   durationSeconds: number
   /** Ordered selected stills corresponding to `@Image N+1..`. */
   frames: readonly Pick<
@@ -204,6 +227,58 @@ function buildDirectorCameraReportSection(
       }`
     : "\nCAMERA REPORT:\nNone provided: choose the capture body, glass, exposure, and stock yourself, and keep them the same in both prompts. Use a prime lens and never zoom."
 }
+
+/** Renders the user's shot list for an Epic Director prompt; it binds the multi-shot cut only. */
+function buildDirectorShotListSection(
+  shotList: readonly ShotListItem[] | undefined,
+  durationSeconds: number
+): string {
+  if (!shotList || shotList.length === 0) return ""
+
+  let elapsed = 0
+  const lines = shotList.map((shot, index) => {
+    const start = elapsed
+    elapsed += shot.durationSeconds
+    return [
+      `Shot ${index + 1} (${start}s to ${elapsed}s, ${shot.durationSeconds}s)`,
+      `  Action: ${shot.action}`,
+      `  Dialogue: ${shot.dialogue.trim() || "none"}`,
+      `  Camera: ${shot.camera}`,
+    ].join("\n")
+  })
+
+  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Follow "Shot List (Optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${
+    elapsed === durationSeconds
+      ? ""
+      : `\nThe list totals ${elapsed}s but the target is ${durationSeconds}s. Keep every shot, in order, and stretch or trim the durations of the last shots so the multi-shot cut sums to exactly ${durationSeconds}s, with none under 3s.`
+  }`
+}
+
+/**
+ * Builds the system instructions for the Shot List Planner agent.
+ *
+ * @param options - Character labels, selected stills, duration, optional brief, and skill instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildShotListPlannerSystemPrompt(
+  options: BuildShotListPlannerSystemPromptOptions
+): string {
+  const { brief, characterLabels, durationSeconds, frames, skillInstructions } =
+    options
+
+  return `You are the 1.777 Studio Shot List Planner agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.ShotListPlanner}"\` to load your full Shot List Planner instructions, and again with \`skillName: "${SkillName.ShotListFormat}"\` for the shot format.
+2. Read the visual inputs provided in the user message:
+${buildDirectorImageMapping({ characterLabels, frames })}
+${buildDirectorBriefSection(brief)}
+3. TARGET DURATION: ${durationSeconds} seconds. The shots' \`durationSeconds\` sum to exactly ${durationSeconds}, and no shot is shorter than 3 seconds.
+4. Name cast members by their labels only: ${characterLabels.map((label) => `"${label}"`).join(", ")}. Never write an \`@Image\` tag in any field.
+5. Call the \`submitShotList\` tool EXACTLY ONCE with 3 to 5 ordered shots, each with \`action\`, \`dialogue\`, \`camera\`, and \`durationSeconds\`.
+
+${skillInstructions}`
+}
 /**
  * Builds the system instructions for the Epic Director agent.
  *
@@ -219,6 +294,7 @@ export function buildEpicDirectorSystemPrompt(
     characterLabels,
     durationSeconds,
     frames,
+    shotList,
     skillInstructions,
   } = options
   const imageMappingLines = buildDirectorImageMapping({
@@ -227,6 +303,10 @@ export function buildEpicDirectorSystemPrompt(
   })
   const briefSection = buildDirectorBriefSection(brief)
   const cameraReportSection = buildDirectorCameraReportSection(cameraReport)
+  const shotListSection = buildDirectorShotListSection(
+    shotList,
+    durationSeconds
+  )
 
   return `You are the 1.777 Studio Epic Director agent.
 
@@ -235,7 +315,7 @@ MANDATORY EXECUTION PROTOCOL:
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
-${cameraReportSection}
+${cameraReportSection}${shotListSection}
 3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Action beats of each prompt sum to exactly ${durationSeconds} seconds.
 4. Reference every cast member as \`Name: @Image N\` using their sheet tag, and anchor environment, lighting, and composition to the stills' \`@Image\` tags the same way. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
 5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
@@ -358,7 +438,7 @@ const STORY_IDEA_GENRE_SITUATIONS: Record<DirectorStoryIdeaGenre, string> = {
 
 /**
  * Builds the system instructions that make the Epic Director write one
- * Simplified Technical English logline per genre for the Step 08 brief.
+ * Simplified Technical English logline per genre for the Step 09 brief.
  *
  * @param options - Genres in card order and the character ceiling for each logline.
  * @returns Complete system prompt string for a single structured generation.

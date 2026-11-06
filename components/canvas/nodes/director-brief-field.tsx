@@ -38,7 +38,7 @@ interface DirectorBriefFieldProps {
 }
 
 /**
- * Step 08 brief: the Epic Director's loglines as pickable cards, above the
+ * Step 09 brief: the Epic Director's loglines as pickable cards, above the
  * brief textarea. Picking a card copies it into the textarea, which stays the
  * single editable source of truth the run reads. Nothing is ever written into
  * the brief without the user choosing it.

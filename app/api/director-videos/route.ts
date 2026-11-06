@@ -45,6 +45,10 @@ export async function POST(request: Request): Promise<Response> {
         durationSeconds: parsed.data.durationSeconds,
         emit,
         frames: parsed.data.frames,
+        shotList: parsed.data.shotList?.map((shot, index) => ({
+          ...shot,
+          id: `shot-${index + 1}`,
+        })),
         threadId: parsed.data.threadId,
       })
       emit({ type: "done" })

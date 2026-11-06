@@ -27,7 +27,7 @@ export interface AnalyzeSceneStillOptions {
 /**
  * Custom hook that has the Scene Camera Analyst read the uploaded Step 04
  * scene still (`POST /api/scene-camera-report`) and writes the result into the
- * editable Camera field of Step 08.
+ * editable Camera field of Step 09.
  *
  * The analysis is advisory: a failure is reported through
  * `sceneCameraReportStatusAtom` so the node can offer a retry, and the user

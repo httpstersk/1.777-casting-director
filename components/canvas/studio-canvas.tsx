@@ -167,8 +167,8 @@ function StudioCanvasInner() {
 }
 
 /**
- * Full-bleed React Flow pipeline canvas hosting all 8 step groups (`01 · Reference`
- * through `08 · Director`) with trackpad-native pan/zoom and smooth step focus.
+ * Full-bleed React Flow pipeline canvas hosting all 9 step groups (`01 · Reference`
+ * through `09 · Director`) with trackpad-native pan/zoom and smooth step focus.
  */
 export const StudioCanvas = memo(function StudioCanvas() {
   return (

@@ -30,6 +30,7 @@ import {
   buildFaceVariationSystemPrompt,
   buildFrameSelectsSystemPrompt,
   buildSceneCameraAnalystSystemPrompt,
+  buildShotListPlannerSystemPrompt,
 } from "./prompts"
 import {
   createGenerateBurstVideosTool,
@@ -37,6 +38,7 @@ import {
   createGenerateFaceVariantsTool,
   createSelectBurstFramesTool,
   createSubmitCameraReportTool,
+  createSubmitShotListTool,
 } from "./tools"
 import type {
   BurstCharacterSheetRef,
@@ -49,6 +51,8 @@ import type {
   DirectorVideosBatchOutput,
   FaceVariantsBatchOutput,
   SceneCameraReport,
+  ShotListDraft,
+  ShotListItem,
 } from "./types"
 
 /** Options for running the Burst Shooting Director agent. */
@@ -93,8 +97,24 @@ export interface RunEpicDirectorAgentOptions {
   emit?: EmitEvent<DirectorStreamEvent>
   /** Selected Step 07 stills, referenced after the character sheets. */
   frames: readonly DirectorFrameRef[]
+  /** Optional Step 08 shot list. It drives the multi-shot cut only. */
+  shotList?: readonly ShotListItem[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+}
+
+/** Options for running the Shot List Planner agent. */
+export interface RunShotListPlannerAgentOptions {
+  /** Optional abort signal to cancel the agent. */
+  abortSignal?: AbortSignal
+  /** Optional creative brief from the user. */
+  brief?: string
+  /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Target total duration of the shots in seconds. */
+  durationSeconds: number
+  /** Selected Step 07 stills, referenced after the character sheets. */
+  frames: readonly DirectorFrameRef[]
 }
 
 /** Options for running the Scene Camera Analyst agent. */
@@ -265,6 +285,7 @@ export async function runEpicDirectorAgent(
     durationSeconds,
     emit,
     frames,
+    shotList,
   } = options
 
   emit?.({
@@ -294,6 +315,7 @@ export async function runEpicDirectorAgent(
     characterLabels,
     durationSeconds,
     frames,
+    shotList,
     skillInstructions: instructions,
   })
 
@@ -353,6 +375,93 @@ export async function runEpicDirectorAgent(
       }),
     messages,
     toolName: ToolName.GenerateDirectorVideos,
+  })
+}
+
+/**
+ * Runs the Shot List Planner agent (`ToolLoopAgent` vision), loading
+ * `.skills/shot-list-planner/SKILL.md` and drafting 3 to 5 shots from the
+ * character sheets, the selected stills, and the optional brief.
+ *
+ * @param options - Sheets, stills, duration, optional brief, and an optional abort signal.
+ * @returns The drafted shots, which the user then edits.
+ */
+export async function runShotListPlannerAgent(
+  options: RunShotListPlannerAgentOptions
+): Promise<ShotListDraft> {
+  const { abortSignal, brief, characterSheets, durationSeconds, frames } =
+    options
+
+  const [
+    { frameDataUris, sheetDataUris },
+    { files, instructions, skill },
+  ] = await Promise.all([
+    resolveDirectorReferenceImages({ characterSheets, frames }),
+    getSkillTool(),
+  ])
+  const { tools: bashTools } = await createSkillBashToolkit({
+    extraInstructions: instructions,
+    files,
+  })
+
+  const characterLabels = characterSheets.map((sheet) =>
+    resolveCharacterLabel(sheet.variantNumber, sheet.label)
+  )
+
+  const systemPrompt = buildShotListPlannerSystemPrompt({
+    brief,
+    characterLabels,
+    durationSeconds,
+    frames,
+    skillInstructions: instructions,
+  })
+
+  const submitShotList = createSubmitShotListTool({ durationSeconds })
+
+  const firstFrameImageIndex = sheetDataUris.length + 1
+  const userContent = [
+    ...toImageParts([...sheetDataUris, ...frameDataUris]),
+    {
+      text: [
+        `Load the "${SkillName.ShotListPlanner}" skill first, inspect ${[
+          ...sheetDataUris.map(
+            (_, i) => `@Image ${i + 1} (${characterLabels[i]})`
+          ),
+          ...frames.map(
+            (frame, i) =>
+              `@Image ${firstFrameImageIndex + i} (Burst ${frame.burstId} still)`
+          ),
+        ].join(
+          ", "
+        )}, and then call submitShotList once with 3 to 5 shots totalling ${durationSeconds} seconds.`,
+        brief?.trim()
+          ? `Director Brief: ${brief.trim()}`
+          : "No written brief provided — derive the scene beat directly from the stills and character sheets.",
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+  const messages = [{ content: userContent, role: "user" as const }]
+
+  return generateWithForcedToolRetry<ShotListDraft>({
+    abortSignal,
+    agent: new ToolLoopAgent({
+      instructions: systemPrompt,
+      model: openai(AGENT_MODEL_ID),
+      stopWhen: stepCountIs(AGENT_MAX_STEPS),
+      tools: { ...bashTools, skill, submitShotList },
+    }),
+    agentLabel: "Shot List Planner",
+    buildForcedAgent: () =>
+      new ToolLoopAgent({
+        instructions: systemPrompt,
+        model: openai(AGENT_MODEL_ID),
+        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
+        toolChoice: { toolName: ToolName.SubmitShotList, type: "tool" },
+        tools: { submitShotList },
+      }),
+    messages,
+    toolName: ToolName.SubmitShotList,
   })
 }
 

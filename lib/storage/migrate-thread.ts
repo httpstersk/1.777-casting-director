@@ -18,6 +18,7 @@ import type {
   ExtraCharacter,
   FaceVariantResultItem,
   PropSheet,
+  ShotListItem,
 } from "@/lib/pipeline/types"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
@@ -62,6 +63,7 @@ export interface LegacyOrV2ThreadRecord {
   sceneStillFileName?: string | null
   sceneStillImage?: string | null
   schemaVersion?: number
+  shotList?: ShotListItem[]
   selectedVariantNumbers?: number[]
   selfieFileName?: string | null
   selfieImage?: string | null
@@ -433,6 +435,7 @@ export function migrateThreadRecord(
     sceneStillImage: raw.sceneStillImage ?? null,
     schemaVersion: 2,
     selectedVariantNumbers: raw.selectedVariantNumbers ?? [],
+    shotList: raw.shotList ?? [],
     selfieFileName: raw.selfieFileName ?? null,
     selfieImage: raw.selfieImage ?? null,
     steeringNotes: raw.steeringNotes ?? "",

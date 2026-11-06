@@ -75,7 +75,7 @@ function formatStoryIdea(
 }
 
 /**
- * Suggests one Simplified Technical English logline per genre for the Step 08
+ * Suggests one Simplified Technical English logline per genre for the Step 09
  * brief from the finished burst coverage and the optional scene description.
  * Uses one structured text generation, so it skips the skill and bash toolkit
  * that the full Epic Director run loads.

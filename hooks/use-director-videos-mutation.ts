@@ -21,14 +21,19 @@ import {
   directorTakesAtom,
   patchDirectorTakeVideoAtom,
   requestCanvasFocusAtom,
+  shotListAtom,
   toggleDirectorFrameAtom,
 } from "@/lib/atoms"
-import type { DirectorDraftModelId } from "@/lib/pipeline/constants"
+import {
+  type DirectorDraftModelId,
+  SHOT_MIN_DURATION_SECONDS,
+} from "@/lib/pipeline/constants"
 import type {
   BurstCharacterSheetRef,
   DirectorRunInputs,
   DirectorVariationNumber,
   DirectorVideoResultItem,
+  ShotListItem,
 } from "@/lib/pipeline/types"
 import {
   failPendingItems,
@@ -41,10 +46,33 @@ import {
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
 
+/** Camera note used when the user leaves a shot's camera field empty. */
+const DEFAULT_SHOT_CAMERA = "Locked frame composed to fit the action"
+
+/**
+ * Prepares the user's shot list for the Director: drops shots with no action
+ * and keeps every duration at the minimum the Director accepts. Returns
+ * `undefined` when nothing usable is left, so the multi-shot cut plans itself.
+ */
+function toDirectorShotList(shots: readonly ShotListItem[]) {
+  const usable = shots
+    .filter((shot) => shot.action.trim())
+    .map((shot) => ({
+      action: shot.action.trim(),
+      camera: shot.camera.trim() || DEFAULT_SHOT_CAMERA,
+      dialogue: shot.dialogue.trim(),
+      durationSeconds: Math.max(
+        SHOT_MIN_DURATION_SECONDS,
+        Math.round(shot.durationSeconds)
+      ),
+    }))
+  return usable.length > 0 ? usable : undefined
+}
+
 const NO_CHARACTER_SHEETS: readonly BurstCharacterSheetRef[] = []
 
 /**
- * Custom hook managing Step 08 (Epic Director): the selected Step 07 stills,
+ * Custom hook managing Step 09 (Epic Director): the selected Step 07 stills,
  * the brief and duration, the streaming Epic Director run
  * (`POST /api/director-videos`), per-draft regeneration, and one-click 1080p
  * completion of a finished draft (`POST /api/director-videos/upscale`).
@@ -60,6 +88,7 @@ export function useDirectorVideosMutation() {
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
   const cameraLookLine = useAtomValue(cameraLookLineAtom)
   const cameraZoomLens = useAtomValue(cameraZoomLensAtom)
+  const shotList = useAtomValue(shotListAtom)
   const [directorDuration, setDirectorDuration] = useAtom(directorDurationAtom)
   const toggleDirectorFrame = useSetAtom(toggleDirectorFrameAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
@@ -108,7 +137,7 @@ export function useDirectorVideosMutation() {
   }
 
   /**
-   * Step 08: Streams the Epic Director agent (`POST /api/director-videos`) to
+   * Step 09: Streams the Epic Director agent (`POST /api/director-videos`) to
    * write a continuous shot and a multi-shot cut and render each as a Seedance 2.5 480p draft from
    * the character sheets, selected stills, and brief.
    */
@@ -145,7 +174,11 @@ export function useDirectorVideosMutation() {
 
     try {
       await streamDirectorVideos(
-        { ...inputs, threadId },
+        {
+          ...inputs,
+          shotList: toDirectorShotList(shotList),
+          threadId,
+        },
         (event) => {
           if (controller.signal.aborted) return
 

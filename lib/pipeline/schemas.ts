@@ -15,6 +15,7 @@ import {
   DIRECTOR_CHAT_MESSAGE_MAX_LENGTH,
   DIRECTOR_DRAFT_COMPLETE_MODEL_IDS,
   DIRECTOR_DURATION_OPTIONS,
+  DIRECTOR_MAX_DURATION_SECONDS,
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
@@ -37,6 +38,12 @@ import {
   MEDIA_PREFIX_MAX_LENGTH,
   PROP_LABEL_MAX_LENGTH,
   SCENE_BRIEF_MAX_LENGTH,
+  SHOT_ACTION_MAX_LENGTH,
+  SHOT_CAMERA_MAX_LENGTH,
+  SHOT_DIALOGUE_MAX_LENGTH,
+  SHOT_LIST_MAX_SHOTS,
+  SHOT_LIST_MIN_SHOTS,
+  SHOT_MIN_DURATION_SECONDS,
   STEERING_NOTES_MAX_LENGTH,
   THREAD_ID_MAX_LENGTH,
 } from "./constants"
@@ -214,6 +221,39 @@ export const directorCameraReportSchema = z.object({
     .describe("True when the still was captured on a zoom lens."),
 })
 
+/** Schema for one shot of a shot list, as the planner submits it and the Director receives it. */
+export const shotListShotSchema = z.object({
+  action: z
+    .string()
+    .trim()
+    .min(1)
+    .max(SHOT_ACTION_MAX_LENGTH)
+    .describe(
+      "One primary physical event, naming cast members by their labels."
+    ),
+  camera: z
+    .string()
+    .trim()
+    .min(1)
+    .max(SHOT_CAMERA_MAX_LENGTH)
+    .describe(
+      "Shot size, height or angle, subject placement in frame, and the move (or locked)."
+    ),
+  dialogue: z
+    .string()
+    .trim()
+    .max(SHOT_DIALOGUE_MAX_LENGTH)
+    .describe(
+      "Spoken lines as 'Name: line', one per line. Empty string when no one speaks."
+    ),
+  durationSeconds: z
+    .number()
+    .int()
+    .min(SHOT_MIN_DURATION_SECONDS)
+    .max(DIRECTOR_MAX_DURATION_SECONDS)
+    .describe("Whole seconds the shot runs, at least 3."),
+})
+
 /** Schema for a Step 07 still passed to the Epic Director as a reference. */
 export const directorFrameRefSchema = z.object({
   burstId: z.enum(BURST_IDS),
@@ -267,6 +307,12 @@ export const directorVideoItemSchema = z.object({
 
 /** Schema for `POST /api/director-videos` request body. */
 export const directorVideosRequestSchema = z.object({
+  shotList: z
+    .array(shotListShotSchema)
+    .min(1)
+    .max(SHOT_LIST_MAX_SHOTS)
+    .optional()
+    .describe("Optional shot list that drives the multi-shot cut (V2) only."),
   brief: z
     .string()
     .max(DIRECTOR_BRIEF_MAX_LENGTH)
@@ -595,6 +641,30 @@ export const sceneCameraReportRequestSchema = z.object({
   sceneStillDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
   ),
+})
+
+/** Schema for the `submitShotList` tool input called by the Shot List Planner agent. */
+export const submitShotListInputSchema = z.object({
+  shots: z
+    .array(shotListShotSchema)
+    .min(SHOT_LIST_MIN_SHOTS)
+    .max(SHOT_LIST_MAX_SHOTS)
+    .describe("Ordered shots whose durations sum to the target duration."),
+})
+
+/** Inferred TypeScript type for `submitShotListInputSchema`. */
+export type SubmitShotListInput = z.infer<typeof submitShotListInputSchema>
+
+/** Schema for `POST /api/shot-list` request body. */
+export const shotListRequestSchema = z.object({
+  brief: z
+    .string()
+    .max(DIRECTOR_BRIEF_MAX_LENGTH)
+    .optional()
+    .describe("Optional concept brief for the shot list."),
+  characterSheets: characterSheetsFieldSchema,
+  durationSeconds: directorDurationFieldSchema,
+  frames: directorFramesFieldSchema,
 })
 
 /** Schema for the `selectBurstFrames` tool input called by the Frame Selects Editor agent. */

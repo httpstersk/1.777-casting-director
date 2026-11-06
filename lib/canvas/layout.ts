@@ -10,9 +10,9 @@ import {
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
 
-/** Metadata and geometry for each of the 8 pipeline step groups on the canvas. */
+/** Metadata and geometry for each of the 9 pipeline step groups on the canvas. */
 export interface StepGroupLayoutSpec {
-  /** Two-digit step badge (`"01"`–`"08"`). */
+  /** Two-digit step badge (`"01"`–`"09"`). */
   code: string
   /** Height in canvas pixels with no cast or props yet; Sheets and Props grow past it. */
   defaultHeight: number
@@ -138,6 +138,14 @@ const DIRECTOR_CAMERA_FIELD_HEIGHT = 24 + 72 + 24 + 2 * 8
 export const DIRECTOR_INPUT_HEIGHT =
   DIRECTOR_TILE_HEIGHT + DIRECTOR_CAMERA_FIELD_HEIGHT + 10
 
+/**
+ * The shot list is one editor panel a module and a half wide, as tall as the
+ * Director's input panel so the two groups end on the same grid line. Its rows
+ * scroll inside it.
+ */
+export const SHOT_LIST_WIDTH = MODULE_WIDTH + HALF_MODULE_WIDTH + TILE_GAP
+export const SHOT_LIST_HEIGHT = DIRECTOR_INPUT_HEIGHT
+
 /** Top of the Epic Director row `rowIndex` (`0` is the original run, `1..` are chat takes), inside its group. */
 function getDirectorRowTop(rowIndex: number): number {
   return GROUP_HEADER_OFFSET_Y + rowIndex * (DIRECTOR_TILE_HEIGHT + TILE_GAP)
@@ -188,7 +196,7 @@ export function computePropsGroupHeight(propCount: number): number {
 }
 
 /**
- * Computes the height of the `08 · Director` group: the original drafts and
+ * Computes the height of the `09 · Director` group: the original drafts and
  * the input panel, then one more row of draft tiles for each chat take.
  */
 export function computeDirectorGroupHeight(takeCount: number): number {
@@ -229,6 +237,8 @@ export function computeStepGroupHeight(
       return groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT))
     case "selects":
       return groupHeight(span(BURST_VIDEO_COUNT, SELECT_ROW_HEIGHT))
+    case "shotList":
+      return groupHeight(SHOT_LIST_HEIGHT)
     case "director":
       return computeDirectorGroupHeight(takeCount)
   }
@@ -296,6 +306,14 @@ const STEP_GROUP_SEEDS: readonly Omit<
   },
   {
     code: "08",
+    groupId: "group-shotlist",
+    modelLabel: "Action · Dialogue · Camera",
+    stepId: "shotList",
+    title: "Shot List",
+    width: groupWidth(SHOT_LIST_WIDTH),
+  },
+  {
+    code: "09",
     groupId: "group-director",
     modelLabel: `Seedance 2.5 · Draft 480p · Up to ${MAX_DIRECTOR_FRAMES} stills`,
     stepId: "director",
@@ -307,7 +325,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
   },
 ]
 
-/** Canonical ordered layout specifications for the 8 step groups, laid out left to right. */
+/** Canonical ordered layout specifications for the 9 step groups, laid out left to right. */
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
   STEP_GROUP_SEEDS.reduce<StepGroupLayoutSpec[]>((specs, seed) => {
     const previous = specs[specs.length - 1]

@@ -30,11 +30,12 @@ import type {
   ExtraCharacter,
   FaceVariantResultItem,
   PropSheet,
+  ShotListItem,
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs/run-status"
 import type { CastingThread } from "@/lib/storage"
 
-/** Identifier for the eight pipeline step groups on the React Flow canvas. */
+/** Identifier for the nine pipeline step groups on the React Flow canvas. */
 export type CanvasStepId =
   | "bursts"
   | "casting"
@@ -44,6 +45,7 @@ export type CanvasStepId =
   | "scene"
   | "selects"
   | "sheets"
+  | "shotList"
 
 /** Summary metrics for background GPT Image 2.6 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -84,7 +86,7 @@ export const isBurstRunActiveAtom = selectAtom(burstRunAtom, (run) =>
 
 /**
  * Editable "Shot on ..." look line the Scene Camera Analyst read from the scene
- * still. The Step 08 Epic Director builds its optics, light, and grade from it.
+ * still. The Step 09 Epic Director builds its optics, light, and grade from it.
  * Empty until analysed, and the user may rewrite it.
  */
 export const cameraLookLineAtom = atom<string>("")
@@ -98,10 +100,22 @@ export const sceneCameraReportStatusAtom = atom<SceneCameraReportStatus>("idle")
 /** True when the scene still was shot on a zoom lens, which allows the Epic Director to zoom. */
 export const cameraZoomLensAtom = atom<boolean>(false)
 
-/** Optional concept brief for the Step 08 Epic Director. */
+/** Ordered shots of the Step 08 shot list, drafted by the Shot List Planner and edited by the user. */
+export const shotListAtom = atom<ShotListItem[]>([])
+
+/** Lifecycle of the Shot List Planner's draft for the active thread. */
+export type ShotListStatus = "drafting" | "error" | "idle"
+
+/** Whether the shot list is being drafted, the draft failed, or it is at rest. */
+export const shotListStatusAtom = atom<ShotListStatus>("idle")
+
+/** Message of the last failed shot list draft, or `null`. */
+export const shotListErrorAtom = atom<string | null>(null)
+
+/** Optional concept brief for the Step 09 Epic Director. */
 export const directorBriefAtom = atom<string>("")
 
-/** Story progressions the Epic Director suggested for the Step 08 brief (empty until suggested). */
+/** Story progressions the Epic Director suggested for the Step 09 brief (empty until suggested). */
 export const directorStoryIdeasAtom = atom<string[]>([])
 
 /** Lifecycle of the Epic Director's story-idea suggestions for the active thread. */
@@ -111,7 +125,7 @@ export type DirectorStoryIdeasStatus = "drafting" | "error" | "idle"
 export const directorStoryIdeasStatusAtom =
   atom<DirectorStoryIdeasStatus>("idle")
 
-/** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 08 Epic Director. */
+/** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 09 Epic Director. */
 export const directorDurationAtom = atom<number>(
   DIRECTOR_DEFAULT_DURATION_SECONDS
 )

@@ -24,7 +24,7 @@ function queryBurstMonitorVideos(): NodeListOf<HTMLVideoElement> {
 }
 
 /**
- * Main interactive studio workspace orchestrating all 8 step groups of the
+ * Main interactive studio workspace orchestrating all 9 step groups of the
  * Face Variation Casting Director, Burst Shooting Director, and Epic Director pipeline on a
  * full-bleed React Flow canvas, with IndexedDB multi-thread history in the sidebar.
  */
@@ -38,6 +38,7 @@ export function CastingStudioRoot() {
     deleteThread,
     discussDirectorVideo,
     dismissProposal,
+    draftShotList,
     focusStep,
     handleSceneStillUpload,
     handleSelfieUpload,
@@ -96,6 +97,7 @@ export function CastingStudioRoot() {
     addPropSheets,
     confirmCastAndProceedToScene,
     discussDirectorVideo,
+    draftShotList,
     focusStep,
     handleSceneStillUpload,
     handleSelfieUpload,

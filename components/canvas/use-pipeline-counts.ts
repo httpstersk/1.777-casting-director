@@ -15,6 +15,8 @@ import {
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
+  shotListAtom,
+  shotListStatusAtom,
 } from "@/lib/atoms"
 import type {
   BurstFrameSet,
@@ -52,9 +54,13 @@ export interface PipelineCounts {
   /** True while Step 02 is directing or generating. */
   castingIsBusy: boolean
   castingRun: CastingRun | null
+  /** Shots currently in the Step 08 shot list. */
+  shotCount: number
+  /** True while the Shot List Planner is drafting. */
+  shotListIsBusy: boolean
   /** Step 07 stills currently selected as Epic Director references. */
   directorFramesCount: number
-  /** True while Step 08 is directing or generating. */
+  /** True while Step 09 is directing or generating. */
   directorIsBusy: boolean
   directorRun: DirectorRun | null
   isDirectCast: boolean
@@ -92,6 +98,8 @@ export function usePipelineCounts(): PipelineCounts {
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
+  const shotCount = useAtomValue(shotListAtom).length
+  const shotListStatus = useAtomValue(shotListStatusAtom)
 
   const selectedCount = castVariantNumbers.length
   const readyVariantsCount =
@@ -130,6 +138,8 @@ export function usePipelineCounts(): PipelineCounts {
     castingIsBusy: isRunInFlight(castingRun),
     castingRun,
     directorFramesCount: directorFrames.length,
+    shotCount,
+    shotListIsBusy: shotListStatus === "drafting",
     directorIsBusy: isRunInFlight(directorRun),
     directorRun,
     isDirectCast,

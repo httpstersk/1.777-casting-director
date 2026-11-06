@@ -12,6 +12,8 @@ export {
   fetchDirectorVideoUpscale,
   type FetchSceneCameraReportInput,
   fetchSceneCameraReport,
+  type FetchShotListInput,
+  fetchShotList,
   persistUploadedMedia,
   type PersistUploadedMediaInput,
   regenerateBurstVideo,

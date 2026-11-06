@@ -15,7 +15,7 @@ export const runtime = "nodejs"
 /**
  * `POST /api/director-story-ideas`
  *
- * Suggests one Simplified Technical English logline per genre for the Step 08
+ * Suggests one Simplified Technical English logline per genre for the Step 09
  * Epic Director brief from the finished burst prompts and the optional scene
  * description. Responds with `{ ideas }`.
  */

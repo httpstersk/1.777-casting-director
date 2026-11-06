@@ -208,6 +208,12 @@ export interface DirectorVideosBatchOutput {
   videos: DirectorVideoResultItem[]
 }
 
+/** Complete output returned by the Shot List Planner agent. */
+export interface ShotListDraft {
+  /** Ordered shots, 3 to 5, summing to the target duration. */
+  shots: ShotListItem[]
+}
+
 /**
  * Technical Camera Report the Scene Camera Analyst reads from the uploaded
  * scene still. Every field except `confidence` and `lensType` is a short factual phrase.
@@ -241,6 +247,20 @@ export interface SceneCameraReport {
   shutter: string
   /** Contrast, shadows, highlights, and colour. */
   tonalCharacter: string
+}
+
+/** One shot of the Step 08 shot list. The user can edit every field. */
+export interface ShotListItem {
+  /** One primary physical event, naming the cast by their labels. */
+  action: string
+  /** Shot size, angle or height, subject placement, and move. */
+  camera: string
+  /** Spoken lines as `Name: line`, one per line. Empty when no one speaks. */
+  dialogue: string
+  /** Whole seconds the shot runs in the multi-shot cut. */
+  durationSeconds: number
+  /** Stable identifier used as a React key and for reordering. */
+  id: string
 }
 
 /** The slice of a Camera Report the Epic Director receives. */

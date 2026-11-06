@@ -18,6 +18,8 @@ export interface CanvasActionsContextValue {
   addPropSheets: (files: readonly File[]) => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
+  /** Has the Shot List Planner draft the Step 08 shots from the selected stills, replacing the list. */
+  draftShotList: () => Promise<void>
   /** Opens the director chat with one draft attached so the user can say what to change. */
   discussDirectorVideo: (
     takeNumber: number,
@@ -49,7 +51,7 @@ export interface CanvasActionsContextValue {
   replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
-  /** Regenerates a single Step 08 Epic Director draft in place; `takeId` is `null` for the original run. */
+  /** Regenerates a single Step 09 Epic Director draft in place; `takeId` is `null` for the original run. */
   retryDirectorVideo: (
     takeId: string | null,
     variationNumber: DirectorVariationNumber
@@ -68,7 +70,7 @@ export interface CanvasActionsContextValue {
   runCastingDirector: () => Promise<void>
   /** Skips Step 02 entirely and generates the character sheet directly from the selfie. */
   runDirectCast: () => void
-  /** Launches the Step 08 Epic Director run (two 480p Seedance 2.5 drafts). */
+  /** Launches the Step 09 Epic Director run (two 480p Seedance 2.5 drafts). */
   runDirector: () => Promise<void>
   /** Adds or removes a Step 07 still (by `imageUrl`) from the Director's selection. */
   toggleDirectorFrame: (imageUrl: string) => void
@@ -76,7 +78,7 @@ export interface CanvasActionsContextValue {
   togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
-  /** Completes a ready Step 08 draft at 1080p and swaps the finished clip into its tile; `takeId` is `null` for the original run. */
+  /** Completes a ready Step 09 draft at 1080p and swaps the finished clip into its tile; `takeId` is `null` for the original run. */
   upscaleDirectorVideo: (
     takeId: string | null,
     variationNumber: DirectorVariationNumber

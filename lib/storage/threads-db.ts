@@ -340,6 +340,7 @@ export function createEmptyThread(id?: string): CastingThread {
     sceneStillImage: null,
     schemaVersion: 2,
     selectedVariantNumbers: [],
+    shotList: [],
     selfieFileName: null,
     selfieImage: null,
     steeringNotes: "",
@@ -419,6 +420,7 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     thread.extraCharacters.length === 0 &&
     !thread.burstRun &&
     !thread.directorRun &&
+    thread.shotList.length === 0 &&
     Object.keys(thread.characterSheets).length === 0
   )
 }

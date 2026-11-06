@@ -175,7 +175,7 @@ export const DIRECTOR_CHAT_MAX_STEPS = 6
 export const DIRECTOR_STORY_IDEA_COUNT = 5
 
 /**
- * Genres for the Step 08 loglines, in card order. Each logline covers one,
+ * Genres for the Step 09 loglines, in card order. Each logline covers one,
  * and the set is the same length as {@link DIRECTOR_STORY_IDEA_COUNT}.
  */
 export const DIRECTOR_STORY_IDEA_GENRES = [
@@ -197,6 +197,9 @@ export const DIRECTOR_DEFAULT_DURATION_SECONDS = 15
 
 /** Setpiece durations (seconds) the Seedance 2.5 Epic Director supports. */
 export const DIRECTOR_DURATION_OPTIONS = [15, 20, 30] as const
+
+/** Longest setpiece duration the Director supports, and so the longest a single shot can run. */
+export const DIRECTOR_MAX_DURATION_SECONDS = 30
 
 /** Union of valid {@link DIRECTOR_DURATION_OPTIONS} values. */
 export type DirectorDurationSeconds = (typeof DIRECTOR_DURATION_OPTIONS)[number]
@@ -427,6 +430,24 @@ export const PROP_LABEL_MAX_LENGTH = 80
 /** Maximum character length permitted for the optional scene brief. */
 export const SCENE_BRIEF_MAX_LENGTH = 1_000
 
+/** Maximum character length of one shot's action. */
+export const SHOT_ACTION_MAX_LENGTH = 300
+
+/** Maximum character length of one shot's camera and framing note. */
+export const SHOT_CAMERA_MAX_LENGTH = 200
+
+/** Maximum character length of one shot's dialogue. */
+export const SHOT_DIALOGUE_MAX_LENGTH = 300
+
+/** Shortest a single shot may run in the Director's multi-shot cut. */
+export const SHOT_MIN_DURATION_SECONDS = 3
+
+/** Most shots a shot list may hold. */
+export const SHOT_LIST_MAX_SHOTS = 5
+
+/** Fewest shots the planner drafts. */
+export const SHOT_LIST_MIN_SHOTS = 3
+
 /** Maximum reference images accepted by the Seedance 2.0 fallback endpoint. */
 export const SEEDANCE_2_0_MAX_REFERENCE_IMAGES = 9
 
@@ -440,6 +461,8 @@ export const SkillName = {
   FrameSelectsEditor: "frame-selects-editor",
   SceneCameraAnalyst: "scene-camera-analyst",
   SeedanceEpicDirector: "seedance-epic-director",
+  ShotListFormat: "shot-list-format",
+  ShotListPlanner: "shot-list-planner",
 } as const
 
 /** Union of valid skill name literals. */
@@ -459,6 +482,7 @@ export const ToolName = {
   ProposeRevision: "proposeRevision",
   SelectBurstFrames: "selectBurstFrames",
   SubmitCameraReport: "submitCameraReport",
+  SubmitShotList: "submitShotList",
 } as const
 
 /** Union of valid {@link ToolName} values. */

@@ -29,6 +29,8 @@ import type {
   FaceVariantInputItem,
   FaceVariantResultItem,
   SceneCameraReport,
+  ShotListDraft,
+  ShotListItem,
 } from "@/lib/pipeline/types"
 import { readErrorMessageFromResponse } from "@/lib/utils"
 
@@ -49,7 +51,7 @@ export interface FetchBurstVideosInput {
   threadId?: string
 }
 
-/** Request payload for Step 8 (`POST /api/director-videos`). */
+/** Request payload for Step 9 (`POST /api/director-videos`). */
 export interface FetchDirectorVideosInput {
   /** Optional concept brief for the Epic Director. */
   brief?: string
@@ -61,6 +63,8 @@ export interface FetchDirectorVideosInput {
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`). */
   frames: readonly DirectorFrameRef[]
+  /** Optional shot list that drives the multi-shot cut (V2) only. */
+  shotList?: readonly Omit<ShotListItem, "id">[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
 }
@@ -85,7 +89,7 @@ export interface FetchDirectorChatInput {
   threadId?: string
 }
 
-/** Request payload for suggesting Step 08 loglines (`POST /api/director-story-ideas`). */
+/** Request payload for suggesting Step 09 loglines (`POST /api/director-story-ideas`). */
 export interface FetchDirectorStoryIdeasInput {
   /** Burst clips that finished rendering. */
   bursts: readonly Pick<
@@ -104,6 +108,18 @@ export interface FetchDirectorStoryIdeasInput {
 export interface FetchSceneCameraReportInput {
   /** Base64 data URI or local `/generated/...` path of the uploaded Scene Visual Still. */
   sceneStillDataUri: string
+}
+
+/** Request payload for drafting the shot list (`POST /api/shot-list`). */
+export interface FetchShotListInput {
+  /** Optional concept brief. */
+  brief?: string
+  /** Ordered character sheets (`@Image 1..N`) for the selected cast. */
+  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Target total duration of the shots in seconds. */
+  durationSeconds: number
+  /** Ordered selected stills (`@Image N+1..`). */
+  frames: readonly DirectorFrameRef[]
 }
 
 /** Request payload for regenerating a single Director draft (`PUT /api/director-videos`). */
@@ -358,7 +374,7 @@ export function streamDirectorChat(
 
 /**
  * Calls `POST /api/director-story-ideas` to have the Epic Director suggest
- * one Simplified Technical English logline per genre for the Step 08 brief,
+ * one Simplified Technical English logline per genre for the Step 09 brief,
  * from the finished burst prompts and the optional scene description.
  *
  * @returns The suggested loglines, each `Genre: logline` and at most two sentences.
@@ -389,6 +405,23 @@ export async function fetchSceneCameraReport(
     { report: SceneCameraReport }
   >("/api/scene-camera-report", payload, "Scene camera analysis failed", signal)
   return report
+}
+
+/**
+ * Calls `POST /api/shot-list` to have the Shot List Planner draft 3 to 5 shots
+ * from the selected stills, the cast, and the brief.
+ *
+ * @returns The drafted shots, each with a fresh id.
+ */
+export async function fetchShotList(
+  payload: FetchShotListInput,
+  signal?: AbortSignal
+): Promise<ShotListDraft> {
+  const { shotList } = await postJson<
+    FetchShotListInput,
+    { shotList: ShotListDraft }
+  >("/api/shot-list", payload, "Shot list drafting failed", signal)
+  return shotList
 }
 
 /**

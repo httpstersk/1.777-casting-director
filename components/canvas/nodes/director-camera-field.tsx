@@ -26,7 +26,7 @@ interface DirectorCameraFieldProps {
 }
 
 /**
- * Step 08 camera report: the "Shot on ..." look line the Scene Camera Analyst
+ * Step 09 camera report: the "Shot on ..." look line the Scene Camera Analyst
  * read from the Step 04 scene still, plus whether it was a zoom lens. Both stay
  * editable and are what the Epic Director reads. Fixed rows (24 + 72 + 24px)
  * so the node height matches `DIRECTOR_INPUT_HEIGHT` in the canvas layout.

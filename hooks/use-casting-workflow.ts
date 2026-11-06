@@ -14,19 +14,21 @@ import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { useExtraCharacters } from "./use-extra-characters"
 import { usePropSheets } from "./use-prop-sheets"
 import { useSceneCameraReport } from "./use-scene-camera-report"
+import { useShotList } from "./use-shot-list"
 
 /**
  * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
- * thread hooks for the 8-step canvas pipeline:
+ * thread hooks for the 9-step canvas pipeline:
  * - {@link useCastingThreads} (IndexedDB multi-thread history & local media lifecycle)
  * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 02 Casting)
  * - {@link useExtraCharacters} (Step 01 additional characters)
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
  * - {@link usePropSheets} (Step 05 Props)
  * - {@link useBurstVideosMutation} (Step 04 Scene & Step 06 Bursts)
- * - {@link useSceneCameraReport} (Step 04 scene still camera read, shown in Step 08)
- * - {@link useDirectorVideosMutation} (Step 08 Epic Director)
- * - {@link useDirectorChat} (Step 08 chat with the Epic Director and its revision takes)
+ * - {@link useSceneCameraReport} (Step 04 scene still camera read, shown in Step 09)
+ * - {@link useShotList} (Step 08 Shot List Planner)
+ * - {@link useDirectorVideosMutation} (Step 09 Epic Director)
+ * - {@link useDirectorChat} (Step 09 chat with the Epic Director and its revision takes)
  */
 export function useCastingWorkflow() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
@@ -37,6 +39,7 @@ export function useCastingWorkflow() {
   const propSheets = usePropSheets()
   const storyIdeas = useDirectorStoryIdeas()
   const cameraReport = useSceneCameraReport()
+  const shotList = useShotList()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
     onBurstsDone: (options) => void storyIdeas.draftFromBursts(options),
@@ -54,6 +57,7 @@ export function useCastingWorkflow() {
   const directorChat = useDirectorChat()
   const threadHistory = useCastingThreads({
     cancelCameraReport: cameraReport.cancelCameraReport,
+    cancelShotList: shotList.cancelShotList,
     cancelStoryIdeas: storyIdeas.cancelStoryIdeas,
     resetBurstMutation: burstVideos.resetBurstMutation,
     resetCastingMutation: castingVariants.resetCastingMutation,
@@ -76,6 +80,7 @@ export function useCastingWorkflow() {
     createNewThread: threadHistory.createNewThread,
     deleteThread: threadHistory.deleteThread,
     discussDirectorVideo: directorChat.discussDirectorVideo,
+    draftShotList: shotList.draftShotList,
     dismissProposal: directorChat.dismissProposal,
     focusStep: (stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]) =>
       requestCanvasFocus({ reason: "user", stepId }),

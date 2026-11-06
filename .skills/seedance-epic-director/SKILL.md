@@ -45,6 +45,12 @@ Both prompts can be pasted alone. They share the people, the place, the wardrobe
 
 ---
 
+## Shot List (Optional)
+
+When the system prompt has a `SHOT LIST` block, load `shot-list-format` and follow its "How the Epic Director Reads a Shot List" section. The list drives **only the multi-shot cut (V2)**: one setup per shot, in order, with each shot's duration, action, dialogue, and camera. The continuous shot (V1) ignores the list and follows the brief. When there is no `SHOT LIST` block, the multi-shot cut is yours to plan as described below.
+
+---
+
 ## Joining Frames in the Continuous Shot
 
 Apply this to the continuous shot (V1) only, when two or more stills differ in place, angle, or composition and the brief does not say how to join them. If the brief does say how, follow the brief and add no transition. The multi-shot cut keeps its hard cuts.

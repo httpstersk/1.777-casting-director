@@ -45,6 +45,8 @@ import {
   SELFIE_INPUT_WIDTH,
   SHEET_TILE_HEIGHT,
   SHEET_TILE_WIDTH,
+  SHOT_LIST_HEIGHT,
+  SHOT_LIST_WIDTH,
   STEP_GROUP_SPECS,
   VARIANT_TILE_HEIGHT,
   VARIANT_TILE_WIDTH,
@@ -413,7 +415,25 @@ export function buildCanvasGraph({
     })
   })
 
-  // 9. Step 08 · Epic Director input node, 2 draft tiles, and one row per chat take inside group-director
+  // 9a. Step 08 · Shot list editor inside group-shotlist
+  nodes.push({
+    data: {},
+    draggable: false,
+    extent: "parent",
+    id: "node-shot-list",
+    parentId: "group-shotlist",
+    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
+    selectable: false,
+    style: {
+      height: SHOT_LIST_HEIGHT,
+      pointerEvents: "all",
+      width: SHOT_LIST_WIDTH,
+    },
+    type: "shotListEditor",
+    zIndex: 1,
+  })
+
+  // 9b. Step 09 · Epic Director input node, 2 draft tiles, and one row per chat take inside group-director
   nodes.push({
     data: {},
     draggable: false,
@@ -549,9 +569,17 @@ export function buildCanvasGraph({
   })
 
   edges.push({
-    data: { fromStep: "selects", toStep: "director" },
-    id: "edge-selects-to-director",
+    data: { fromStep: "selects", toStep: "shotList" },
+    id: "edge-selects-to-shot-list",
     source: "group-selects",
+    target: "group-shotlist",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "shotList", toStep: "director" },
+    id: "edge-shot-list-to-director",
+    source: "group-shotlist",
     target: "group-director",
     type: "pipelineEdge",
   })

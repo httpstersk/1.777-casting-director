@@ -35,6 +35,7 @@ import {
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
   selfieImageAtom,
+  shotListAtom,
   steeringNotesAtom,
   threadsListAtom,
 } from "@/lib/atoms"
@@ -57,9 +58,11 @@ import {
 
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
+  /** Aborts any in-flight Step 8 shot list draft. */
+  cancelShotList: () => void
   /** Aborts any in-flight scene still camera analysis. */
   cancelCameraReport: () => void
-  /** Aborts any in-flight Step 8 story-ideas request. */
+  /** Aborts any in-flight Step 9 story-ideas request. */
   cancelStoryIdeas: () => void
   /** Aborts any in-flight Step 5 Burst Shooting Director stream. */
   resetBurstMutation: () => void
@@ -67,7 +70,7 @@ export interface UseCastingThreadsOptions {
   resetCastingMutation: () => void
   /** Stops the Epic Director's reply and clears the unsent chat state of the previous thread. */
   resetDirectorChat: () => void
-  /** Aborts any in-flight Step 8 Epic Director stream. */
+  /** Aborts any in-flight Step 9 Epic Director stream. */
   resetDirectorMutation: () => void
 }
 
@@ -100,6 +103,7 @@ type ThreadContentSignature = Pick<
   | "selectedVariantNumbers"
   | "selfieFileName"
   | "selfieImage"
+  | "shotList"
   | "steeringNotes"
 >
 
@@ -139,12 +143,14 @@ function isSameThreadContent(
     synced.selectedVariantNumbers === current.selectedVariantNumbers &&
     synced.selfieFileName === current.selfieFileName &&
     synced.selfieImage === current.selfieImage &&
+    synced.shotList === current.shotList &&
     synced.steeringNotes === current.steeringNotes
   )
 }
 
 function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   if (thread.directorRun) return "director"
+  if (thread.shotList.length > 0) return "shotList"
   if (thread.burstRun) return "bursts"
   if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
@@ -243,6 +249,7 @@ function collectOrphanedMediaUrls(
  */
 export function useCastingThreads({
   cancelCameraReport,
+  cancelShotList,
   cancelStoryIdeas,
   resetBurstMutation,
   resetCastingMutation,
@@ -288,6 +295,7 @@ export function useCastingThreads({
     directorFrameUrlsAtom
   )
   const [extraCharacters, setExtraCharacters] = useAtom(extraCharactersAtom)
+  const [shotList, setShotList] = useAtom(shotListAtom)
   const setDirectCastMode = useSetAtom(directCastModeAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -326,6 +334,7 @@ export function useCastingThreads({
     resetDirectorChat()
     cancelStoryIdeas()
     cancelCameraReport()
+    cancelShotList()
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)
     setSelfieFileName(thread.selfieFileName)
@@ -348,6 +357,7 @@ export function useCastingThreads({
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
     setExtraCharacters(thread.extraCharacters)
+    setShotList(thread.shotList)
     setDirectCastMode(thread.castingRun?.isDirectCast === true)
     requestCanvasFocus({
       reason: "user",
@@ -422,6 +432,7 @@ export function useCastingThreads({
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
+      shotList,
       steeringNotes,
     }),
     [
@@ -446,6 +457,7 @@ export function useCastingThreads({
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
+      shotList,
       steeringNotes,
     ]
   )

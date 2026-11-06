@@ -117,6 +117,17 @@ export function resolveStepGroupStatus(
             ? `${counts.selectedFramesCount} selects`
             : null,
       }
+    case "shotList":
+      return {
+        isBusy: counts.shotListIsBusy,
+        isDimmed: false,
+        isUnlocked: counts.selectedFramesCount > 0 || counts.shotCount > 0,
+        statusPill: counts.shotListIsBusy
+          ? "Drafting"
+          : counts.shotCount > 0
+            ? `${counts.shotCount} shot${counts.shotCount === 1 ? "" : "s"}`
+            : null,
+      }
     case "director":
       return {
         isBusy: counts.directorIsBusy,
@@ -136,7 +147,7 @@ export function resolveStepGroupStatus(
 }
 
 /**
- * Container node framing one of the 8 pipeline steps on the React Flow canvas.
+ * Container node framing one of the 9 pipeline steps on the React Flow canvas.
  * A medium-weight ink title, prefixed by its muted step number and an em dash,
  * with a muted status beside it, sits on a tonal surface (never a border).
  * A busy step shows the red live dot; locked steps dim their title instead of

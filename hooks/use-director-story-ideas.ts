@@ -52,7 +52,7 @@ function readOptionsFromBurstRun(): DraftStoryIdeasFromBurstsOptions | null {
 
 /**
  * Custom hook that has the Epic Director suggest one Simplified Technical
- * English logline per genre for the Step 08 brief once the Burst Shooting
+ * English logline per genre for the Step 09 brief once the Burst Shooting
  * Director has finished (`POST /api/director-story-ideas`).
  *
  * Suggestions land in `directorStoryIdeasAtom` and never touch the brief the

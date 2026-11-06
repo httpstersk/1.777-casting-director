@@ -60,7 +60,7 @@ function DirectorSubmitContent({
 }
 
 /**
- * Step 08 · Epic Director input node inside `group-director`.
+ * Step 09 · Epic Director input node inside `group-director`.
  * Shows the stills picked in `07 · Selects`, the clip duration, the camera
  * report read from the scene still, the optional brief, and the action that launches two Seedance 2.5 480p drafts (continuous shot and multi-shot cut).
  */

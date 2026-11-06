@@ -11,6 +11,8 @@
 export {
   ArrowCounterClockwise as RegenerateIcon,
   ArrowRight as NextStepIcon,
+  ArrowDown as MoveDownIcon,
+  ArrowUp as MoveUpIcon,
   ArrowUp as SendIcon,
   ArrowsClockwise as SwapIcon,
   ArrowsCounterClockwise as ResetIcon,

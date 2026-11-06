@@ -19,6 +19,7 @@ import {
   SheetsEmptyNode,
   SheetTileNode,
 } from "@/components/canvas/nodes/sheet-tile-node"
+import { ShotListNode } from "@/components/canvas/nodes/shot-list-node"
 import { StepGroupNode } from "@/components/canvas/nodes/step-group-node"
 import { VariantTileNode } from "@/components/canvas/nodes/variant-tile-node"
 
@@ -39,6 +40,7 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   selfieInput: SelfieInputNode,
   sheetsEmpty: SheetsEmptyNode,
   sheetTile: SheetTileNode,
+  shotListEditor: ShotListNode,
   stepGroup: StepGroupNode,
   variantTile: VariantTileNode,
 }

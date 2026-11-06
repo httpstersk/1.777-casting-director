@@ -31,7 +31,7 @@ interface FrameTileProps {
 
 /**
  * Step 07 · A single still picked by the Frame Selects Editor, shown with the
- * editor's slate caption; the corner toggle adds the still to the Step 08 Epic
+ * editor's slate caption; the corner toggle adds the still to the Step 09 Epic
  * Director's references. Sits inside the row's horizontal slider.
  */
 export const FrameTile = memo(function FrameTile({
