@@ -27,7 +27,7 @@ This skill runs inside the 1.777 Studio **Director** step. The inputs below repl
 - **Aspect** is always `16:9`. Duration, resolution, aspect ratio, and seed are owned by the tool. The prompt states duration and look intent in prose only (FORMAT MODE, OUTPUT SETTINGS). Never write a parameter flag, a seed, or the name of an AI model. Camera, lens, and film stock names from the Camera Report are allowed.
 - **Attached assets** are images only, bound by the runtime in strict order:
   - **`@Image 1` .. `@Image N`**: the selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite per character). They come first because early references carry the most weight. Each sheet controls face, hair, build, and wardrobe only. Never inherit a sheet's studio backdrop, panel layout, or camera.
-  - **`@Image N+1` .. `@Image N+M`**: the user's selected **still frames** pulled from earlier burst coverage of the same scene. A still controls place geography, light, palette, wardrobe in context, or a composition to open on or land on. Identity always comes from the sheets, never from a still. Do not copy a still's camera angle into a shot whose composition is different.
+  - **`@Image N+1` .. `@Image N+M`**: the user's selected **still frames** pulled from earlier burst coverage of the same scene. A still controls place geography, light, palette, wardrobe in context, or a composition the shot may open on or land near. The stills are references, not keyframes: neither video has to start or end on a still's exact frame, and the opening and landing only need to stay consistent with the scene's place, light, and people. Identity always comes from the sheets, never from a still. Do not copy a still's camera angle into a shot whose composition is different.
   - There is **no** `@Video` and **no** `@Audio`. Never write either tag. Never write an `@Image` index outside the range the system prompt lists.
 - The system prompt lists the exact `@Image` index of every sheet and still. Use those indexes.
 - **Camera Report** is an optional block in the system prompt: one `Shot on ...` look line read from the user's scene still, plus a `LENS TYPE` of `prime` or `zoom`. When it is present, it is the capture the scene was shot with. It sets the camera body, the glass, the focal length and aperture, the shutter, the film stock or sensor with ISO, the light, the contrast, and the print or grade. Build OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS from it in both prompts, and keep them the same across the two. Do not paste the look line as a sentence of its own. Split it across those sections as concrete values. Do not contradict it. When it is absent, choose these yourself, keep them the same in both prompts, and use a prime lens.
@@ -53,7 +53,7 @@ The take stays unbroken. Hide each join inside a camera move so the viewer sees 
 
 1. **Pick one transition per join.** Choose the one that fits the geography: a whip-pan with heavy directional motion blur, a pan that passes a foreground object or a person's shoulder and wipes the frame, a pass through a moving subject or a dark mass, or a focus pull through an out-of-focus foreground.
 2. **Time it.** State the start, the peak blur, and the end in seconds. It lasts 0.4 to 0.8 seconds. State the direction, the speed, and the ease in and ease out.
-3. **Match the exit and the entry.** The frame before the blur matches the outgoing still. The frame after it matches the incoming still's composition and subject size. Name both.
+3. **Name the exit and the entry.** The frame before the blur resembles the outgoing still's place and light, and the frame after it resembles the incoming still's. An exact match of composition or subject size is not required.
 4. **Write it once.** Put it in Action and Camera, as one beat in `stageArchitecture`, and in the `Landing frame:` line if it leads to the landing. Keep the blur at the Camera Report's shutter. One transition per join, and no extra joins.
 
 ---
@@ -212,8 +212,8 @@ Short declarative sentences.
 
 Continuous, true in every frame:
 
-- The opening matches the blocking, and any attached image cited in First Frame, in framing, light, and positions.
-- No cut occurs.
+- The opening matches the blocking, and stays close to any attached image cited in First Frame in light and positions. It need not match that image's framing exactly.
+- No visible cut occurs.
 - The hero object keeps one size relative to a hand or a body. Name that size.
 - Each person keeps their name, wardrobe, and screen direction.
 - A practical that is already on at frame one stays on until Action turns it off.
@@ -221,7 +221,7 @@ Continuous, true in every frame:
 
 Multi-shot, true across every shot:
 
-- Shot 1 matches the blocking and any attached image cited in First Frame.
+- Shot 1 matches the blocking and stays close to any attached image cited in First Frame. It need not match that image's framing exactly.
 - Cuts occur only at the boundaries named in Action.
 - The hero object keeps the same named size.
 - Each person keeps their name, wardrobe, and screen direction across the cut.
@@ -311,7 +311,7 @@ POSITIVE LOCKS
 1. **Duration.** Use the number in the system prompt. Both prompts sum their Action beats to it.
 2. **Aspect.** 16:9. It does not become a flag inside either prompt.
 3. **Names.** Take every person from the character labels, and the place and objects from the brief and the stills. If the beat needs someone the labels do not name, do not invent a second person: use only the cast.
-4. **Images.** Read every sheet and every still. Give each attached image one pair: `Name: @Image N`. Choose the still for each purpose: geography and light for Location Map and Lighting, a composition for First Frame or a landing frame. Identity comes from the sheets only.
+4. **Images.** Read every sheet and every still. Give each attached image one pair: `Name: @Image N`. Choose the still for each purpose: geography and light for Location Map and Lighting, a composition as a loose guide for First Frame or the landing, not an exact frame to hit. Identity comes from the sheets only.
 5. **The change.** One state at 0.0s, one different state at the end. The continuous path arrives there in one move. The multi-shot list advances it by one event per shot. Shot 1 is the widest view that still reads the relationship. The last shot is the detail the beat lands on.
 6. **Scale the beat to the duration.** At 30 seconds, slow the camera and lengthen holds. Do not add events the brief does not contain.
 7. **Do the stills connect?** If two or more stills differ in place or composition and the brief does not say how to join them, apply "Joining Frames in the Continuous Shot" to the continuous shot.
