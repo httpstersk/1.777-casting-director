@@ -150,7 +150,7 @@ export interface CanvasTopBarProps {
  *   navigation pills (1–8 hotkeys), and the reset / new-thread actions.
  *
  * The active step is a filled pill; locked steps stay dimmed. A busy step
- * carries the studio's only red marker, a small dot at its corner. Step
+ * shimmers its label text. Step
  * titles hide below the `xl` breakpoint so the dock stays one row.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
@@ -210,10 +210,20 @@ export const CanvasTopBar = memo(function CanvasTopBar({
                   title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
                   variant={isActive ? "hud-active" : "hud"}
                 >
-                  <span className={cn(!isActive && "opacity-60")}>
+                  <span
+                    className={cn(
+                      !isActive && "opacity-60",
+                      isBusy && "text-shimmer"
+                    )}
+                  >
                     {spec.code}
                   </span>
-                  <span className={cn(isActive ? "inline" : "hidden xl:inline")}>
+                  <span
+                    className={cn(
+                      isActive ? "inline" : "hidden xl:inline",
+                      isBusy && "text-shimmer"
+                    )}
+                  >
                     {spec.title}
                   </span>
                   {badge && (
@@ -221,15 +231,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
                       {badge}
                     </span>
                   )}
-                  {isBusy && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-1 right-1 size-1.5 rounded-full bg-signal motion-safe:animate-pulse"
-                      />
-                      <span className="sr-only">(running)</span>
-                    </>
-                  )}
+                  {isBusy && <span className="sr-only">(running)</span>}
                 </Button>
               )
             })}
