@@ -235,6 +235,11 @@ function buildDirectorShotListSection(
       `  Action: ${shot.action}`,
       `  Dialogue: ${shot.dialogue.trim() || "none"}`,
       `  Camera: ${shot.camera}`,
+      ...(shot.referenceImage
+        ? [
+            `  Storyboard still: @Image ${shot.referenceImage} (the intended look of this shot's opening frame)`,
+          ]
+        : []),
     ].join("\n")
   })
 

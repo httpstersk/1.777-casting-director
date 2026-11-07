@@ -5,21 +5,19 @@ import { type FormEvent, memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
-import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
 import { DirectorCameraField } from "@/components/canvas/nodes/director-camera-field"
-import { Button } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
 import {
   burstRunAtom,
   directorDurationAtom,
   directorFramesAtom,
   directorRunAtom,
+  shotListAtom,
 } from "@/lib/atoms"
-import { CloseIcon, ProceedIcon } from "@/lib/icons"
+import { ProceedIcon } from "@/lib/icons"
 import {
   DIRECTOR_DURATION_OPTIONS,
-  MAX_DIRECTOR_FRAMES,
 } from "@/lib/pipeline/constants"
 import type { DirectorRun } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
@@ -61,13 +59,14 @@ function DirectorSubmitContent({
 
 /**
  * Step 09 · Epic Director input node inside `group-director`.
- * Shows the stills picked in `07 · Selects`, the clip duration, the camera
+ * Summarises the stills (shown in `08 · Shot List`), the clip duration, the camera
  * report read from the scene still, the optional brief, and the action that launches two Seedance 2.5 480p drafts (continuous shot and multi-shot cut).
  */
 export const DirectorInputNode = memo(function DirectorInputNode() {
-  const { runDirector, toggleDirectorFrame } = useCanvasActions()
+  const { runDirector } = useCanvasActions()
 
   const frames = useAtomValue(directorFramesAtom)
+  const shots = useAtomValue(shotListAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const [duration, setDuration] = useAtom(directorDurationAtom)
@@ -85,67 +84,16 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
 
   return (
     <InputNode.Root onSubmit={handleSubmit}>
-      <section
-        aria-labelledby="canvas-director-stills-label"
-        className="space-y-2"
+      <p
+        className="rounded-field bg-secondary px-3 py-2 text-xs leading-snug text-muted-foreground tabular-nums"
+        role="status"
       >
-        <div className="flex items-baseline justify-between gap-2">
-          <h3
-            className="text-xs font-medium text-foreground"
-            id="canvas-director-stills-label"
-          >
-            Selected stills
-          </h3>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {frames.length}/{MAX_DIRECTOR_FRAMES}
-          </span>
-        </div>
-
-        {frames.length === 0 ? (
-          <p className="flex h-[110px] items-center justify-center rounded-field bg-secondary px-4 text-center text-xs leading-snug text-muted-foreground">
-            Use the + on any still in 07 · Selects to add it here as a
-            reference.
-          </p>
-        ) : (
-          <ul className="grid h-[110px] grid-cols-4 content-start gap-2">
-            {frames.map((frame, index) => (
-              <li
-                className="group/still relative aspect-video overflow-hidden rounded-field"
-                key={frame.imageUrl}
-              >
-                <ProgressiveImage
-                  alt={`Still ${index + 1}: ${frame.caption}`}
-                  height={90}
-                  sizes="96px"
-                  src={frame.imageUrl}
-                  width={160}
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-1 left-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-primary-foreground"
-                >
-                  {index + 1}
-                </span>
-                <Button
-                  aria-label={`Remove still ${index + 1} (Burst ${frame.burstId})`}
-                  className="absolute top-1 right-1 opacity-0 transition-[opacity,background-color,color,scale] group-hover/still:opacity-100 focus-visible:opacity-100 disabled:hidden pointer-coarse:opacity-100"
-                  disabled={isLoading}
-                  onClick={() => toggleDirectorFrame(frame.imageUrl)}
-                  size="icon-xs"
-                >
-                  <CloseIcon aria-hidden="true" />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {sheetCount === 0
-            ? "Run Step 06 to unlock character sheets."
-            : `${sheetCount} character sheet${sheetCount === 1 ? "" : "s"} + ${frames.length} still${frames.length === 1 ? "" : "s"} → @Image 1–${sheetCount + frames.length}`}
-        </p>
-      </section>
+        {sheetCount === 0
+          ? "Run Step 06 to unlock character sheets."
+          : frames.length === 0
+            ? "Pick stills in 07 · Selects. They show in 08 · Shot List."
+            : `${sheetCount} sheet${sheetCount === 1 ? "" : "s"} + ${frames.length} still${frames.length === 1 ? "" : "s"} → @Image 1–${sheetCount + frames.length} · ${shots.length} shot${shots.length === 1 ? "" : "s"} planned`}
+      </p>
 
       <fieldset className="space-y-2" disabled={isLoading}>
         <legend className="text-xs font-medium text-foreground">

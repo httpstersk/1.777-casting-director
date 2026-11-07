@@ -143,7 +143,7 @@ export const DIRECTOR_INPUT_HEIGHT =
  * Director's input panel so the two groups end on the same grid line. Its rows
  * scroll inside it.
  */
-export const SHOT_LIST_WIDTH = MODULE_WIDTH + HALF_MODULE_WIDTH + TILE_GAP
+export const SHOT_LIST_WIDTH = 2 * MODULE_WIDTH + TILE_GAP
 export const SHOT_LIST_HEIGHT = DIRECTOR_INPUT_HEIGHT
 
 /** Top of the Epic Director row `rowIndex` (`0` is the original run, `1..` are chat takes), inside its group. */

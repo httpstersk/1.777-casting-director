@@ -252,6 +252,11 @@ export const shotListShotSchema = z.object({
     .describe("Whole seconds the shot runs, at least 3."),
 })
 
+/** A shot as the Director receives it: the planner's fields plus an optional `@Image` number for its storyboard still. */
+const directorShotSchema = shotListShotSchema.extend({
+  referenceImage: z.number().int().min(1).max(99).optional(),
+})
+
 /** Schema for a Step 07 still passed to the Epic Director as a reference. */
 export const directorFrameRefSchema = z.object({
   burstId: z.enum(BURST_IDS),
@@ -306,7 +311,7 @@ export const directorVideoItemSchema = z.object({
 /** Schema for `POST /api/director-videos` request body. */
 export const directorVideosRequestSchema = z.object({
   shotList: z
-    .array(shotListShotSchema)
+    .array(directorShotSchema)
     .min(1)
     .max(SHOT_LIST_MAX_SHOTS)
     .optional()

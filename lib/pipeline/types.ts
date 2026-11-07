@@ -259,8 +259,12 @@ export interface ShotListItem {
   dialogue: string
   /** Whole seconds the shot runs in the multi-shot cut. */
   durationSeconds: number
+  /** `imageUrl` of the selected still this shot is storyboarded from. Editor state only. */
+  frameUrl?: string
   /** Stable identifier used as a React key and for reordering. */
   id: string
+  /** 1-based `@Image` number of the still, resolved when the Director request is built. */
+  referenceImage?: number
 }
 
 /** The slice of a Camera Report the Epic Director receives. */

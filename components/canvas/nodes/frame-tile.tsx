@@ -90,8 +90,8 @@ export const FrameTile = memo(function FrameTile({
         <Button
           aria-label={
             isDirectorSelected
-              ? `Remove ${title} from Director stills`
-              : `Add ${title} to Director stills`
+              ? `Remove ${title} from the Shot List stills`
+              : `Add ${title} to the Shot List stills`
           }
           aria-pressed={isDirectorSelected}
           className={cn(
@@ -105,10 +105,10 @@ export const FrameTile = memo(function FrameTile({
           variant={isDirectorSelected ? "default" : "raised"}
           title={
             isToggleDisabled
-              ? `Director stills are full (${MAX_DIRECTOR_FRAMES} max)`
+              ? `Shot List stills are full (${MAX_DIRECTOR_FRAMES} max)`
               : isDirectorSelected
-                ? "Remove from Director (08)"
-                : "Add to Director (08)"
+                ? "Remove from Shot List (08)"
+                : "Add to Shot List (08)"
           }
         >
           {isDirectorSelected ? (

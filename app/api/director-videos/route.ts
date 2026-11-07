@@ -48,6 +48,7 @@ export async function POST(request: Request): Promise<Response> {
         shotList: parsed.data.shotList?.map((shot, index) => ({
           ...shot,
           id: `shot-${index + 1}`,
+          referenceImage: shot.referenceImage,
         })),
         threadId: parsed.data.threadId,
       })

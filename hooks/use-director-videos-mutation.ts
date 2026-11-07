@@ -54,10 +54,22 @@ const DEFAULT_SHOT_CAMERA = "Locked frame composed to fit the action"
  * and keeps every duration at the minimum the Director accepts. Returns
  * `undefined` when nothing usable is left, so the multi-shot cut plans itself.
  */
-function toDirectorShotList(shots: readonly ShotListItem[]) {
+function toDirectorShotList(
+  shots: readonly ShotListItem[],
+  frameUrls: readonly string[],
+  sheetCount: number
+) {
   const usable = shots
     .filter((shot) => shot.action.trim())
-    .map((shot) => ({
+    .map((shot) => {
+      const stillIndex = shot.frameUrl ? frameUrls.indexOf(shot.frameUrl) : -1
+      return {
+        referenceImage: stillIndex >= 0 ? sheetCount + stillIndex + 1 : undefined,
+        shot,
+      }
+    })
+    .map(({ referenceImage, shot }) => ({
+      referenceImage,
       action: shot.action.trim(),
       camera: shot.camera.trim() || DEFAULT_SHOT_CAMERA,
       dialogue: shot.dialogue.trim(),
@@ -176,7 +188,11 @@ export function useDirectorVideosMutation() {
       await streamDirectorVideos(
         {
           ...inputs,
-          shotList: toDirectorShotList(shotList),
+          shotList: toDirectorShotList(
+            shotList,
+            directorFrames.map((frame) => frame.imageUrl),
+            characterSheets.length
+          ),
           threadId,
         },
         (event) => {
