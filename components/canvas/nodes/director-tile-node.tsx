@@ -29,13 +29,14 @@ import type { DirectorVideoResultItem } from "@/lib/pipeline/types"
 
 /** Which visual state a {@link DirectorTileNode} is currently in. */
 type DirectorTileStatus =
-  "directing" | "error" | "generating" | "idle" | "ready"
+  "directing" | "error" | "generating" | "idle" | "prompts" | "ready"
 
 /** Run-level state shared by both tiles before the agent's plan arrives. */
 interface DirectorRunTileState {
   durationSeconds: number
   posterUrl: string | null
   prePlanMessage: string | undefined
+  promptsOnly: boolean
   runError: string | undefined
   startedAt: number | undefined
   status: "directing" | "other"
@@ -48,6 +49,7 @@ const selectDirectorRunTileState = selectAtom(
       run?.inputs?.durationSeconds ?? DIRECTOR_DEFAULT_DURATION_SECONDS,
     posterUrl: run?.inputs?.frames[0]?.imageUrl ?? null,
     prePlanMessage: run?.message,
+    promptsOnly: run?.promptsOnly ?? false,
     runError: run?.status === "error" ? run.error : undefined,
     startedAt: run?.startedAt,
     status:
@@ -59,6 +61,7 @@ const selectDirectorRunTileState = selectAtom(
     a.durationSeconds === b.durationSeconds &&
     a.posterUrl === b.posterUrl &&
     a.prePlanMessage === b.prePlanMessage &&
+    a.promptsOnly === b.promptsOnly &&
     a.runError === b.runError &&
     a.startedAt === b.startedAt &&
     a.status === b.status
@@ -76,6 +79,7 @@ function resolveDirectorTileStatus(options: {
 }): DirectorTileStatus {
   const { isPrePlan, runError, video } = options
   if (video?.status === "ready" && video.videoUrl) return "ready"
+  if (video?.status === "ready" && video.promptJsonUrl) return "prompts"
   if (video?.status === "generating") return "generating"
   if (isPrePlan) return "directing"
   if (video?.status === "error") return "error"
@@ -107,7 +111,8 @@ function DirectorTilePlaceholder({
   video,
 }: DirectorTilePlaceholderProps) {
   switch (status) {
-    // Unreachable: the caller only renders this component when `status !== "ready"`.
+    // Unreachable: the caller renders dedicated bodies for these statuses.
+    case "prompts":
     case "ready":
       return null
     case "generating":
@@ -117,7 +122,11 @@ function DirectorTilePlaceholder({
           code={code}
           mode="generating"
           startedAt={video?.startedAt}
-          subtitle={`Rendering ${durationSeconds}s draft · ${DIRECTOR_VIDEO_RESOLUTION}`}
+          subtitle={
+            runState.promptsOnly
+              ? "Saving prompt files"
+              : `Rendering ${durationSeconds}s draft · ${DIRECTOR_VIDEO_RESOLUTION}`
+          }
           title={video?.styleLabel ?? defaultTitle}
         />
       )
@@ -152,6 +161,56 @@ function DirectorTilePlaceholder({
         />
       )
   }
+}
+
+/** Body for a variation whose prompts were saved without rendering a video. */
+function DirectorTilePromptsBody({
+  code,
+  video,
+}: {
+  code: string
+  video: DirectorVideoResultItem
+}) {
+  return (
+    <>
+      <TileNode.Media>
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-card px-4 text-center">
+          <TileNode.Badge variant="solid">
+            <span>{code}</span>
+            <span className="opacity-45">·</span>
+            <span>Prompts only</span>
+          </TileNode.Badge>
+          <div className="flex gap-3 text-xs">
+            <a
+              className="underline underline-offset-2 hover:text-foreground"
+              download
+              href={video.promptTxtUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              Prompt .txt
+            </a>
+            <a
+              className="underline underline-offset-2 hover:text-foreground"
+              download
+              href={video.promptJsonUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              Request .json
+            </a>
+          </div>
+        </div>
+      </TileNode.Media>
+
+      <TileNode.Footer layout="column">
+        <TileNode.Title>{video.styleLabel}</TileNode.Title>
+        <TileNode.Subtitle>
+          Saved · {video.durationSeconds}s · no video rendered
+        </TileNode.Subtitle>
+      </TileNode.Footer>
+    </>
+  )
 }
 
 /** Props for {@link DirectorTileReadyBody}. */
@@ -378,6 +437,8 @@ export const DirectorTileNode = memo(function DirectorTileNode({
               variationNumber={variationNumber}
               video={video}
             />
+          ) : status === "prompts" && video ? (
+            <DirectorTilePromptsBody code={code} video={video} />
           ) : (
             <DirectorTilePlaceholder
               code={code}

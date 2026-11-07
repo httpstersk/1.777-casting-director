@@ -115,6 +115,9 @@ export const shotListErrorAtom = atom<string | null>(null)
 /** Optional concept brief for the Step 09 Epic Director. */
 export const directorBriefAtom = atom<string>("")
 
+/** When on, Step 09 saves the JSON + TXT prompts and skips rendering videos. */
+export const directorPromptsOnlyAtom = atom<boolean>(false)
+
 /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 09 Epic Director. */
 export const directorDurationAtom = atom<number>(
   DIRECTOR_DEFAULT_DURATION_SECONDS

@@ -97,6 +97,8 @@ export interface RunEpicDirectorAgentOptions {
   emit?: EmitEvent<DirectorStreamEvent>
   /** Selected Step 07 stills, referenced after the character sheets. */
   frames: readonly DirectorFrameRef[]
+  /** Save the JSON + TXT prompts without rendering videos. */
+  promptsOnly?: boolean
   /** Optional Step 08 shot list. It drives the multi-shot cut only. */
   shotList?: readonly ShotListItem[]
   /** Optional thread identifier for folder scoping. */
@@ -290,6 +292,7 @@ export async function runEpicDirectorAgent(
     durationSeconds,
     emit,
     frames,
+    promptsOnly,
     shotList,
   } = options
 
@@ -328,6 +331,7 @@ export async function runEpicDirectorAgent(
     durationSeconds,
     emit,
     orderedReferenceImages,
+    promptsOnly,
     threadId: options.threadId,
   })
 

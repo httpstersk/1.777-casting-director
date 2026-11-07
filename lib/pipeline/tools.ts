@@ -45,7 +45,11 @@ import {
 } from "./constants"
 import { createRecordingFalClient } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
-import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
+import {
+  persistFalRequestRecord,
+  persistGeneratedMedia,
+  resolveMediaToDataUri,
+} from "./media-storage"
 import type {
   BurstStreamEvent,
   CastingStreamEvent,
@@ -107,6 +111,8 @@ export interface CreateGenerateDirectorVideosToolOptions {
   emit?: EmitEvent<DirectorStreamEvent>
   /** Ordered data URIs for `@Image 1..N`: character sheets, then selected stills. */
   orderedReferenceImages: readonly string[]
+  /** Save the JSON + TXT prompts for each variation instead of rendering videos. */
+  promptsOnly?: boolean
   /** Optional thread identifier for folder scoping. */
   threadId?: string
 }
@@ -399,6 +405,58 @@ export async function generateDirectorClip(
 }
 
 /**
+ * Saves the Seedance request for a Director variation as `.json` + `.txt`
+ * without rendering it. The JSON mirrors the body a real draft render sends.
+ */
+async function saveDirectorPromptRecord(options: {
+  durationSeconds: number
+  orderedReferenceImages: readonly string[]
+  threadId?: string
+  video: DirectorVideoInputItem
+}): Promise<DirectorVideoResultItem> {
+  const { durationSeconds, orderedReferenceImages, video } = options
+  const prompt = normalizeSeedanceImageReferences(
+    video.prompt,
+    orderedReferenceImages.length
+  )
+
+  try {
+    const { jsonUrl, txtUrl } = await persistFalRequestRecord({
+      category: MediaCategory.Director,
+      payload: {
+        aspect_ratio: DIRECTOR_VIDEO_ASPECT_RATIO,
+        draft: true,
+        duration: String(durationSeconds),
+        generate_audio: true,
+        image_urls: [...orderedReferenceImages],
+        model: DIRECTOR_VIDEO_MODEL_IDS[0],
+        prompt,
+        resolution: DIRECTOR_VIDEO_RESOLUTION,
+        task: "reference",
+      },
+      prefix: `director-v${video.variationNumber}`,
+      threadId: options.threadId,
+    })
+    return {
+      ...video,
+      durationSeconds,
+      prompt,
+      promptJsonUrl: jsonUrl,
+      promptTxtUrl: txtUrl,
+      status: "ready",
+    }
+  } catch (error) {
+    return {
+      ...video,
+      durationSeconds,
+      error: getErrorMessage(error, "Saving the prompt files failed."),
+      prompt,
+      status: "error",
+    }
+  }
+}
+
+/**
  * Generates a single 3:4 Seedream 5.0 Pro (`bytedance/seedream/v5/pro/edit`)
  * portrait variant from the selfie reference and persists it locally.
  *
@@ -535,7 +593,7 @@ export function createGenerateBurstVideosTool(
 export function createGenerateDirectorVideosTool(
   options: CreateGenerateDirectorVideosToolOptions
 ) {
-  const { durationSeconds, emit, orderedReferenceImages } = options
+  const { durationSeconds, emit, orderedReferenceImages, promptsOnly } = options
 
   return tool({
     description:
@@ -555,13 +613,20 @@ export function createGenerateDirectorVideosTool(
         plan,
         DIRECTOR_VIDEO_CONCURRENCY,
         async (video) => {
-          const result = await generateDirectorClip({
-            abortSignal,
-            durationSeconds,
-            orderedReferenceImages,
-            threadId: options.threadId,
-            video,
-          })
+          const result = promptsOnly
+            ? await saveDirectorPromptRecord({
+                durationSeconds,
+                orderedReferenceImages,
+                threadId: options.threadId,
+                video,
+              })
+            : await generateDirectorClip({
+                abortSignal,
+                durationSeconds,
+                orderedReferenceImages,
+                threadId: options.threadId,
+                video,
+              })
           emit?.({ type: "director.video", video: result })
           return result
         }

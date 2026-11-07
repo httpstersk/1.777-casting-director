@@ -17,6 +17,7 @@ import {
   directorChatOpenAtom,
   directorDurationAtom,
   directorFramesAtom,
+  directorPromptsOnlyAtom,
   directorRunAtom,
   directorTakesAtom,
   patchDirectorTakeVideoAtom,
@@ -98,6 +99,7 @@ export function useDirectorVideosMutation() {
   const directorFrames = useAtomValue(directorFramesAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
+  const promptsOnly = useAtomValue(directorPromptsOnlyAtom)
   const cameraLookLine = useAtomValue(cameraLookLineAtom)
   const cameraZoomLens = useAtomValue(cameraZoomLensAtom)
   const shotList = useAtomValue(shotListAtom)
@@ -176,6 +178,7 @@ export function useDirectorVideosMutation() {
     setDirectorRun({
       inputs,
       message: "Epic Director is reading character sheets & selected stills…",
+      promptsOnly,
       startedAt,
       status: "directing",
       videos: [],
@@ -188,6 +191,7 @@ export function useDirectorVideosMutation() {
       await streamDirectorVideos(
         {
           ...inputs,
+          promptsOnly,
           shotList: toDirectorShotList(
             shotList,
             directorFrames.map((frame) => frame.imageUrl),
@@ -212,7 +216,10 @@ export function useDirectorVideosMutation() {
             writeIfActiveThread(threadId, () => {
               setDirectorRun((prev) => ({
                 inputs: prev?.inputs ?? inputs,
-                message: `Rendering 2 × ${inputs.durationSeconds}s Seedance 2.5 drafts (480p) in parallel…`,
+                message: promptsOnly
+                  ? "Saving prompt files…"
+                  : `Rendering 2 × ${inputs.durationSeconds}s Seedance 2.5 drafts (480p) in parallel…`,
+                promptsOnly,
                 startedAt: prev?.startedAt ?? startedAt,
                 status: "generating",
                 videos: event.videos.map((spec) => ({
@@ -249,7 +256,7 @@ export function useDirectorVideosMutation() {
               setDirectorRun((prev) =>
                 prev ? { ...prev, message: undefined, status: "done" } : prev
               )
-              if (isFirstRun) setDirectorChatOpen(true)
+              if (isFirstRun && !promptsOnly) setDirectorChatOpen(true)
             })
           }
         },

@@ -45,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
         durationSeconds: parsed.data.durationSeconds,
         emit,
         frames: parsed.data.frames,
+        promptsOnly: parsed.data.promptsOnly,
         shotList: parsed.data.shotList?.map((shot, index) => ({
           ...shot,
           id: `shot-${index + 1}`,

@@ -63,6 +63,8 @@ export interface FetchDirectorVideosInput {
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`). */
   frames: readonly DirectorFrameRef[]
+  /** Save the JSON + TXT prompts without rendering videos. */
+  promptsOnly?: boolean
   /** Optional shot list that drives the multi-shot cut (V2) only. */
   shotList?: readonly Omit<ShotListItem, "id">[]
   /** Optional thread identifier for folder scoping. */

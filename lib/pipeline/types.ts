@@ -186,6 +186,10 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   durationSeconds: number
   /** Error message if generation failed for this variation. */
   error?: string
+  /** Public URL of the saved fal request JSON, set when the run only wrote prompts. */
+  promptJsonUrl?: string
+  /** Public URL of the saved prompt TXT, set when the run only wrote prompts. */
+  promptTxtUrl?: string
   /** Epoch milliseconds when generation of this clip started (client-side). */
   startedAt?: number
   /** Lifecycle status of this draft. */
@@ -299,6 +303,8 @@ export interface DirectorRun {
   error?: string
   /** Inputs used for this run (sheets, stills, brief, duration). */
   inputs?: DirectorRunInputs
+  /** True when the run saves prompts only and renders no videos. */
+  promptsOnly?: boolean
   /** Latest human-readable progress message from the server. */
   message?: string
   /** Epoch milliseconds when this run started. */

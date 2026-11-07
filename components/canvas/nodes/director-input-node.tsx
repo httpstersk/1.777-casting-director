@@ -7,11 +7,13 @@ import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
 import { DirectorCameraField } from "@/components/canvas/nodes/director-camera-field"
+import { Switch } from "@/components/ui/switch"
 import { LiveDot } from "@/components/ui/live-dot"
 import {
   burstRunAtom,
   directorDurationAtom,
   directorFramesAtom,
+  directorPromptsOnlyAtom,
   directorRunAtom,
   shotListAtom,
 } from "@/lib/atoms"
@@ -27,12 +29,14 @@ import { isRunInFlight } from "@/lib/runs"
 interface DirectorSubmitContentProps {
   directorRun: DirectorRun | null
   isLoading: boolean
+  promptsOnly: boolean
 }
 
 /** Resolves the submit button's label + icon for the loading/idle run states. */
 function DirectorSubmitContent({
   directorRun,
   isLoading,
+  promptsOnly,
 }: DirectorSubmitContentProps) {
   if (isLoading) {
     return (
@@ -49,7 +53,15 @@ function DirectorSubmitContent({
 
   return (
     <>
-      <span>{directorRun ? "Re-direct drafts" : "Direct drafts"}</span>
+      <span>
+        {promptsOnly
+          ? directorRun
+            ? "Re-write prompts"
+            : "Write prompts"
+          : directorRun
+            ? "Re-direct drafts"
+            : "Direct drafts"}
+      </span>
       <InputNode.SubmitIconBubble>
         <ProceedIcon aria-hidden="true" />
       </InputNode.SubmitIconBubble>
@@ -70,6 +82,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const [duration, setDuration] = useAtom(directorDurationAtom)
+  const [promptsOnly, setPromptsOnly] = useAtom(directorPromptsOnlyAtom)
 
   const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0
   const isLoading = isRunInFlight(directorRun)
@@ -132,6 +145,23 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
 
       <DirectorBriefField disabled={isLoading} />
 
+      <div className="flex items-center justify-between gap-3">
+        <label className="space-y-0.5" htmlFor="canvas-director-prompts-only">
+          <span className="block text-xs font-medium text-foreground">
+            Prompts only
+          </span>
+          <span className="block text-xs leading-snug text-muted-foreground">
+            Save JSON + TXT prompts, skip video generation.
+          </span>
+        </label>
+        <Switch
+          checked={promptsOnly}
+          disabled={isLoading}
+          id="canvas-director-prompts-only"
+          onCheckedChange={setPromptsOnly}
+        />
+      </div>
+
       <div className="space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
@@ -139,6 +169,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
           <DirectorSubmitContent
             directorRun={directorRun}
             isLoading={isLoading}
+            promptsOnly={promptsOnly}
           />
         </InputNode.SubmitButton>
       </div>

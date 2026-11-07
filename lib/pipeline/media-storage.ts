@@ -400,6 +400,39 @@ async function writeFalRequestRecord(
 }
 
 /**
+ * Saves a fal request payload as `<name>.json` and its `prompt` as `<name>.txt`
+ * without any media file, for runs that skip rendering.
+ *
+ * @returns Public URLs of the JSON and TXT files.
+ */
+export async function persistFalRequestRecord(options: {
+  category: GeneratedMediaCategory
+  payload: { prompt: string } & Record<string, unknown>
+  prefix: string
+  threadId?: string
+}): Promise<{ jsonUrl: string; txtUrl: string }> {
+  const { category, payload, prefix, threadId } = options
+  const safeThreadId = threadId ? slugify(threadId, "") : null
+  if (threadId && !safeThreadId) {
+    throw new Error(`Invalid thread identifier: ${threadId}`)
+  }
+
+  const name = `${slugify(prefix, "media")}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`
+  const subfolder = resolveCategorySubdirectory(category)
+  const directoryPath = safeThreadId
+    ? path.join(PUBLIC_GENERATED_ROOT, safeThreadId, subfolder)
+    : path.join(PUBLIC_GENERATED_ROOT, subfolder)
+  const publicBase = safeThreadId
+    ? `/generated/${safeThreadId}/${subfolder}/${name}`
+    : `/generated/${subfolder}/${name}`
+
+  await mkdir(directoryPath, { recursive: true })
+  await writeFalRequestRecord(path.join(directoryPath, `${name}.json`), payload)
+
+  return { jsonUrl: `${publicBase}.json`, txtUrl: `${publicBase}.txt` }
+}
+
+/**
  * Resolves a public `/generated/...` asset path or existing `data:` / allowlisted
  * `https:` URL into a string suitable for passing to `@ai-sdk/fal` and
  * `@ai-sdk/openai` inputs.

@@ -327,6 +327,10 @@ export const directorVideosRequestSchema = z.object({
   characterSheets: characterSheetsFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
+  promptsOnly: z
+    .boolean()
+    .optional()
+    .describe("Save the JSON + TXT prompts without rendering videos."),
   threadId: threadIdFieldSchema,
 })
 
