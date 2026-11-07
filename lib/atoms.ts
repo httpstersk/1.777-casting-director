@@ -115,16 +115,6 @@ export const shotListErrorAtom = atom<string | null>(null)
 /** Optional concept brief for the Step 09 Epic Director. */
 export const directorBriefAtom = atom<string>("")
 
-/** Story progressions the Epic Director suggested for the Step 09 brief (empty until suggested). */
-export const directorStoryIdeasAtom = atom<string[]>([])
-
-/** Lifecycle of the Epic Director's story-idea suggestions for the active thread. */
-export type DirectorStoryIdeasStatus = "drafting" | "error" | "idle"
-
-/** Whether story ideas are being written, failed, or at rest (none yet or ready). */
-export const directorStoryIdeasStatusAtom =
-  atom<DirectorStoryIdeasStatus>("idle")
-
 /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 09 Epic Director. */
 export const directorDurationAtom = atom<number>(
   DIRECTOR_DEFAULT_DURATION_SECONDS

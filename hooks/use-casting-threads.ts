@@ -23,7 +23,6 @@ import {
   directorDurationAtom,
   directorFrameUrlsAtom,
   directorRunAtom,
-  directorStoryIdeasAtom,
   directorTakesAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
@@ -62,8 +61,6 @@ export interface UseCastingThreadsOptions {
   cancelShotList: () => void
   /** Aborts any in-flight scene still camera analysis. */
   cancelCameraReport: () => void
-  /** Aborts any in-flight Step 9 story-ideas request. */
-  cancelStoryIdeas: () => void
   /** Aborts any in-flight Step 5 Burst Shooting Director stream. */
   resetBurstMutation: () => void
   /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
@@ -92,7 +89,6 @@ type ThreadContentSignature = Pick<
   | "directorDurationSeconds"
   | "directorFrameUrls"
   | "directorRun"
-  | "directorStoryIdeas"
   | "directorTakes"
   | "extraCharacters"
   | "id"
@@ -132,7 +128,6 @@ function isSameThreadContent(
     synced.directorDurationSeconds === current.directorDurationSeconds &&
     synced.directorFrameUrls === current.directorFrameUrls &&
     synced.directorRun === current.directorRun &&
-    synced.directorStoryIdeas === current.directorStoryIdeas &&
     synced.directorTakes === current.directorTakes &&
     synced.extraCharacters === current.extraCharacters &&
     synced.id === current.id &&
@@ -250,7 +245,6 @@ function collectOrphanedMediaUrls(
 export function useCastingThreads({
   cancelCameraReport,
   cancelShotList,
-  cancelStoryIdeas,
   resetBurstMutation,
   resetCastingMutation,
   resetDirectorChat,
@@ -286,9 +280,6 @@ export function useCastingThreads({
   const [directorTakes, setDirectorTakes] = useAtom(directorTakesAtom)
   const [cameraLookLine, setCameraLookLine] = useAtom(cameraLookLineAtom)
   const [cameraZoomLens, setCameraZoomLens] = useAtom(cameraZoomLensAtom)
-  const [directorStoryIdeas, setDirectorStoryIdeas] = useAtom(
-    directorStoryIdeasAtom
-  )
   const [directorDurationSeconds, setDirectorDurationSeconds] =
     useAtom(directorDurationAtom)
   const [directorFrameUrls, setDirectorFrameUrls] = useAtom(
@@ -332,7 +323,6 @@ export function useCastingThreads({
     resetBurstMutation()
     resetDirectorMutation()
     resetDirectorChat()
-    cancelStoryIdeas()
     cancelCameraReport()
     cancelShotList()
     setActiveThreadId(thread.id)
@@ -353,7 +343,6 @@ export function useCastingThreads({
     setDirectorBrief(thread.directorBrief)
     setCameraLookLine(thread.cameraLookLine)
     setCameraZoomLens(thread.cameraZoomLens)
-    setDirectorStoryIdeas(thread.directorStoryIdeas)
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
     setExtraCharacters(thread.extraCharacters)
@@ -421,7 +410,6 @@ export function useCastingThreads({
       directorDurationSeconds,
       directorFrameUrls,
       directorRun,
-      directorStoryIdeas,
       directorTakes,
       extraCharacters,
       id: activeThreadId,
@@ -447,7 +435,6 @@ export function useCastingThreads({
       directorDurationSeconds,
       directorFrameUrls,
       directorRun,
-      directorStoryIdeas,
       directorTakes,
       extraCharacters,
       propSheets,

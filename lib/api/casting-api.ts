@@ -89,21 +89,6 @@ export interface FetchDirectorChatInput {
   threadId?: string
 }
 
-/** Request payload for suggesting Step 09 loglines (`POST /api/director-story-ideas`). */
-export interface FetchDirectorStoryIdeasInput {
-  /** Burst clips that finished rendering. */
-  bursts: readonly Pick<
-    BurstVideoInputItem,
-    "burstId" | "grammar" | "prompt" | "title"
-  >[]
-  /** Character labels in the cast, such as `Character 01`. */
-  characterLabels: readonly string[]
-  /** Labels of the props switched on for the scene. */
-  propLabels?: readonly string[]
-  /** Optional Step 04 scene description. */
-  sceneBrief?: string
-}
-
 /** Request payload for reading the scene still's camera details (`POST /api/scene-camera-report`). */
 export interface FetchSceneCameraReportInput {
   /** Base64 data URI or local `/generated/...` path of the uploaded Scene Visual Still. */
@@ -370,24 +355,6 @@ export function streamDirectorChat(
     onEvent,
     signal
   )
-}
-
-/**
- * Calls `POST /api/director-story-ideas` to have the Epic Director suggest
- * one Simplified Technical English logline per genre for the Step 09 brief,
- * from the finished burst prompts and the optional scene description.
- *
- * @returns The suggested loglines, each `Genre: logline` and at most two sentences.
- */
-export async function fetchDirectorStoryIdeas(
-  payload: FetchDirectorStoryIdeasInput,
-  signal?: AbortSignal
-): Promise<string[]> {
-  const { ideas } = await postJson<
-    FetchDirectorStoryIdeasInput,
-    { ideas: string[] }
-  >("/api/director-story-ideas", payload, "Director story ideas failed", signal)
-  return ideas
 }
 
 /**

@@ -37,8 +37,6 @@ export interface CanvasActionsContextValue {
   playAllBursts: () => void
   /** Has the Scene Camera Analyst read the current scene still again, replacing the Camera field on success. */
   reanalyzeSceneStill: () => Promise<void>
-  /** Asks the Epic Director for a fresh set of story ideas from the finished bursts. */
-  refreshStoryIdeas: () => Promise<void>
   /** Removes an additional character, and its sheet, from the cast. */
   removeExtraCharacter: (id: string) => Promise<void>
   /** Removes a prop node from Step 05. */

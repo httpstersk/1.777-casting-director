@@ -54,7 +54,6 @@ export interface LegacyOrV2ThreadRecord {
   directorDurationSeconds?: number
   directorFrameUrls?: string[]
   directorRun?: DirectorRun | null
-  directorStoryIdeas?: string[]
   directorTakes?: DirectorTake[]
   extraCharacters?: ExtraCharacter[]
   id: string
@@ -425,7 +424,6 @@ export function migrateThreadRecord(
       : DIRECTOR_DEFAULT_DURATION_SECONDS,
     directorFrameUrls: raw.directorFrameUrls ?? [],
     directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
-    directorStoryIdeas: raw.directorStoryIdeas ?? [],
     directorTakes,
     extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
     id: raw.id,

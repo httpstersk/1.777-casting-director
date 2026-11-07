@@ -40,16 +40,10 @@ import {
 } from "@/lib/runs"
 import { createConcurrencyLimiter, getErrorMessage } from "@/lib/utils"
 
-import type { DraftStoryIdeasFromBurstsOptions } from "./use-director-story-ideas"
-
 /** Options passed to {@link useBurstVideosMutation}. */
 export interface UseBurstVideosMutationOptions {
   /** Awaits all background character sheets for the currently selected variants. */
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
-  /** Called when a burst run finishes with at least one ready clip. */
-  onBurstsDone?: (options: DraftStoryIdeasFromBurstsOptions) => void
-  /** Called when a new burst run starts, before any clip exists. */
-  onBurstsStart?: () => void
   /** Called once a newly uploaded scene still is in place, with the value the studio now holds for it. */
   onSceneStillUploaded?: (sceneStill: string, threadId: string) => void
   /** Prop sheets from Step 05; only those with `isIncluded` are sent. */
@@ -65,8 +59,6 @@ export interface UseBurstVideosMutationOptions {
  */
 export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
-  onBurstsDone,
-  onBurstsStart,
   onSceneStillUploaded,
   propSheets,
   selectedVariants,
@@ -201,7 +193,6 @@ export function useBurstVideosMutation({
 
     const threadId = activeThreadId
     const controller = burstShootingRun.start()
-    onBurstsStart?.()
 
     const startedAt = Date.now()
     setBurstRun({
@@ -223,7 +214,6 @@ export function useBurstVideosMutation({
         label: prop.label.trim() || "Prop",
       }))
     const trimmedBrief = sceneBrief.trim() || undefined
-    const renderedBursts: BurstVideoResultItem[] = []
 
     try {
       const resolvedSheets = await ensureAllSelectedSheetsReady()
@@ -313,7 +303,6 @@ export function useBurstVideosMutation({
               })
             })
             void pickBurstFrames(threadId, event.burst, characterSheets)
-            renderedBursts.push(event.burst)
             return
           }
 
@@ -323,19 +312,6 @@ export function useBurstVideosMutation({
                 prev ? { ...prev, message: undefined, status: "done" } : prev
               )
             })
-
-            const readyBursts = renderedBursts.filter(
-              (burst) => burst.status === "ready"
-            )
-            if (readyBursts.length > 0) {
-              onBurstsDone?.({
-                bursts: readyBursts,
-                characterLabels: characterSheets.map((sheet) => sheet.label),
-                propLabels: includedPropSheets.map((prop) => prop.label),
-                sceneBrief: trimmedBrief,
-                threadId,
-              })
-            }
           }
         },
         controller.signal

@@ -9,7 +9,6 @@ import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
 import { useDirectorChat } from "./use-director-chat"
-import { useDirectorStoryIdeas } from "./use-director-story-ideas"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { useExtraCharacters } from "./use-extra-characters"
 import { usePropSheets } from "./use-prop-sheets"
@@ -37,13 +36,10 @@ export function useCastingWorkflow() {
   const extraCharacters = useExtraCharacters()
   const characterSheets = useCharacterSheetsQueries()
   const propSheets = usePropSheets()
-  const storyIdeas = useDirectorStoryIdeas()
   const cameraReport = useSceneCameraReport()
   const shotList = useShotList()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
-    onBurstsDone: (options) => void storyIdeas.draftFromBursts(options),
-    onBurstsStart: storyIdeas.clearStoryIdeas,
     onSceneStillUploaded: (sceneStill, threadId) =>
       void cameraReport.analyzeSceneStill({
         replaceExisting: true,
@@ -58,7 +54,6 @@ export function useCastingWorkflow() {
   const threadHistory = useCastingThreads({
     cancelCameraReport: cameraReport.cancelCameraReport,
     cancelShotList: shotList.cancelShotList,
-    cancelStoryIdeas: storyIdeas.cancelStoryIdeas,
     resetBurstMutation: burstVideos.resetBurstMutation,
     resetCastingMutation: castingVariants.resetCastingMutation,
     resetDirectorChat: directorChat.resetDirectorChat,
@@ -92,7 +87,6 @@ export function useCastingWorkflow() {
     isThreadsHydrated: threadHistory.isThreadsHydrated,
     propSheets: propSheets.propSheets,
     reanalyzeSceneStill: cameraReport.reanalyzeSceneStill,
-    refreshStoryIdeas: storyIdeas.refreshStoryIdeas,
     removeDirectorChatAttachment: directorChat.removeAttachment,
     removeExtraCharacter: extraCharacters.removeExtraCharacter,
     removePropSheet: propSheets.removePropSheet,

@@ -330,7 +330,6 @@ export function createEmptyThread(id?: string): CastingThread {
     directorDurationSeconds: DIRECTOR_DEFAULT_DURATION_SECONDS,
     directorFrameUrls: [],
     directorRun: null,
-    directorStoryIdeas: [],
     directorTakes: [],
     extraCharacters: [],
     id: threadId,

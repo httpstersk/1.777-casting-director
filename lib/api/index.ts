@@ -5,8 +5,6 @@ export {
   type FetchCastingVariantsInput,
   fetchCharacterSheet,
   type FetchDirectorChatInput,
-  type FetchDirectorStoryIdeasInput,
-  fetchDirectorStoryIdeas,
   type FetchDirectorVideosInput,
   type FetchDirectorVideoUpscaleInput,
   fetchDirectorVideoUpscale,

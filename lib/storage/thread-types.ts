@@ -37,8 +37,6 @@ export interface CastingThread {
   directorFrameUrls: string[]
   /** Progressive or completed Epic Director run (two 480p Seedance 2.5 drafts). */
   directorRun: DirectorRun | null
-  /** Story progressions the Epic Director suggested for the Step 09 brief. */
-  directorStoryIdeas: string[]
   /** Takes rendered from the director chat; `directorRun` is Take 1. */
   directorTakes: DirectorTake[]
   /** Additional characters beside the main one; their sheets live in `characterSheets` under slots `11`–`15`. */

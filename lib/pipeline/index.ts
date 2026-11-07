@@ -54,10 +54,6 @@ export {
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
-  DIRECTOR_STORY_IDEA_COUNT,
-  DIRECTOR_STORY_IDEA_GENRES,
-  type DirectorStoryIdeaGenre,
-  DIRECTOR_STORY_IDEA_MAX_LENGTH,
   DIRECTOR_UPSCALE_POLL_TIMEOUT_MS,
   DIRECTOR_UPSCALE_RESOLUTION,
   DIRECTOR_VIDEO_ASPECT_RATIO,
@@ -148,11 +144,6 @@ export {
   type RunDirectorChatOptions,
 } from "./director-chat"
 export {
-  type DirectorStoryIdeasBurst,
-  type DraftDirectorStoryIdeasOptions,
-  draftDirectorStoryIdeas,
-} from "./director-story-ideas"
-export {
   deleteGeneratedMediaFiles,
   persistDataUriMedia,
   type PersistDataUriMediaOptions,
@@ -168,8 +159,6 @@ export {
   type BuildBurstShootingSystemPromptOptions,
   buildDirectorChatSystemPrompt,
   type BuildDirectorChatSystemPromptOptions,
-  buildDirectorStoryIdeasSystemPrompt,
-  type BuildDirectorStoryIdeasSystemPromptOptions,
   buildEpicDirectorSystemPrompt,
   type BuildEpicDirectorSystemPromptOptions,
   buildFaceVariationSystemPrompt,
@@ -193,8 +182,6 @@ export {
   directorCameraReportSchema,
   directorChatRequestSchema,
   directorFrameRefSchema,
-  directorStoryIdeasOutputSchema,
-  directorStoryIdeasRequestSchema,
   directorVideoItemSchema,
   directorVideosRequestSchema,
   faceVariantItemSchema,

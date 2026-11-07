@@ -171,27 +171,6 @@ export const DIRECTOR_CHAT_MAX_TAKES = 20
 /** Tool-loop steps the Epic Director may take in one chat reply: the skill read, a proposal, a retry after a rejected proposal, and the closing words. */
 export const DIRECTOR_CHAT_MAX_STEPS = 6
 
-/** Number of loglines the Epic Director suggests once the bursts finish. */
-export const DIRECTOR_STORY_IDEA_COUNT = 5
-
-/**
- * Genres for the Step 09 loglines, in card order. Each logline covers one,
- * and the set is the same length as {@link DIRECTOR_STORY_IDEA_COUNT}.
- */
-export const DIRECTOR_STORY_IDEA_GENRES = [
-  "comedy",
-  "drama",
-  "musical",
-  "crime",
-  "romance",
-] as const
-
-/** One genre from {@link DIRECTOR_STORY_IDEA_GENRES}. */
-export type DirectorStoryIdeaGenre = (typeof DIRECTOR_STORY_IDEA_GENRES)[number]
-
-/** Maximum character length of one suggested logline, before the genre label. */
-export const DIRECTOR_STORY_IDEA_MAX_LENGTH = 240
-
 /** Default setpiece duration in seconds preselected in the Director step. */
 export const DIRECTOR_DEFAULT_DURATION_SECONDS = 15
 

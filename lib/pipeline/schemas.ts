@@ -19,8 +19,6 @@ import {
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
-  DIRECTOR_STORY_IDEA_COUNT,
-  DIRECTOR_STORY_IDEA_GENRES,
   DIRECTOR_VIDEO_COUNT,
   type DirectorDraftModelId,
   EXTRA_CHARACTER_LABEL_MAX_LENGTH,
@@ -435,57 +433,6 @@ export const directorChatRequestSchema = z.object({
   threadId: threadIdFieldSchema,
 })
 
-/** Schema for `POST /api/director-story-ideas` request body. */
-export const directorStoryIdeasRequestSchema = z.object({
-  bursts: z
-    .array(
-      z.object({
-        burstId: z.enum(BURST_IDS),
-        grammar: z.string().min(1).max(120),
-        prompt: z.string().min(1).max(BURST_PROMPT_CONTEXT_MAX_LENGTH),
-        title: z.string().min(1).max(120),
-      })
-    )
-    .min(1)
-    .max(BURST_VIDEO_COUNT)
-    .describe("Burst clips that finished rendering."),
-  characterLabels: z
-    .array(z.string().min(1).max(PROP_LABEL_MAX_LENGTH))
-    .min(1)
-    .max(MAX_CAST_SIZE),
-  propLabels: z
-    .array(z.string().min(1).max(PROP_LABEL_MAX_LENGTH))
-    .max(MAX_PROP_SHEETS)
-    .optional(),
-  sceneBrief: z
-    .string()
-    .max(SCENE_BRIEF_MAX_LENGTH)
-    .optional()
-    .describe("Optional Step 04 scene description."),
-})
-
-/** Structured output the Epic Director returns when suggesting story loglines. */
-export const directorStoryIdeasOutputSchema = z.object({
-  ideas: z
-    .array(
-      z.object({
-        genre: z
-          .enum(DIRECTOR_STORY_IDEA_GENRES)
-          .describe("The genre this logline covers. One card per genre."),
-        logline: z
-          .string()
-          .min(1)
-          .describe(
-            "One Simplified Technical English logline of one or two short sentences. Do not include the genre name."
-          ),
-      })
-    )
-    .length(DIRECTOR_STORY_IDEA_COUNT)
-    .describe(
-      `Exactly ${DIRECTOR_STORY_IDEA_COUNT} loglines in Simplified Technical English, one for each genre.`
-    ),
-})
-
 /** Schema for a single face variant item passed to the `generateFaceVariants` agent tool. */
 export const faceVariantItemSchema = z.object({
   prompt: z
@@ -764,7 +711,7 @@ export const upscaleDirectorVideoRequestSchema = z.object({
   draftId: z
     .string()
     .min(1)
-    .max(256)
+    .max(4096)
     .describe("fal.ai draft_id returned when the draft was rendered."),
   draftModelId: z
     .enum(
