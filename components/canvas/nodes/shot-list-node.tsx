@@ -6,7 +6,7 @@ import { memo, useState } from "react"
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
-import { SelectedStillsStrip } from "@/components/canvas/nodes/selected-stills-strip"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
 import { Textarea } from "@/components/ui/textarea"
@@ -18,6 +18,7 @@ import {
   shotListErrorAtom,
   shotListStatusAtom,
 } from "@/lib/atoms"
+import { FRAME_TILE_WIDTH } from "@/lib/canvas/layout"
 import {
   AddIcon,
   DeleteIcon,
@@ -35,6 +36,12 @@ import {
   SHOT_LIST_MAX_SHOTS,
   SHOT_MIN_DURATION_SECONDS,
 } from "@/lib/pipeline/constants"
+import {
+  getMaxSlotCount,
+  getSlotSignature,
+  getSlotUrls,
+  shotNeedsDraft,
+} from "@/lib/pipeline/shot-slots"
 import type { DirectorFrameRef, ShotListItem } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
 
@@ -51,6 +58,8 @@ interface ShotRowProps {
   index: number
   isFirst: boolean
   isLast: boolean
+  /** The planner is writing this shot in the background. */
+  isPending: boolean
   onChange: (id: string, patch: Partial<Omit<ShotListItem, "id">>) => void
   onMove: (id: string, direction: -1 | 1) => void
   onRemove: (id: string) => void
@@ -70,6 +79,7 @@ const ShotRow = memo(function ShotRow({
   index,
   isFirst,
   isLast,
+  isPending,
   onChange,
   onMove,
   onRemove,
@@ -112,6 +122,11 @@ const ShotRow = memo(function ShotRow({
           <span className="text-xs text-muted-foreground tabular-nums">
             {formatTimecode(start)}–{formatTimecode(end)}
           </span>
+          {shot.autoFor && !shot.isEdited && !isPending && (
+            <span className="rounded-full bg-card px-1.5 text-xs text-muted-foreground">
+              Auto
+            </span>
+          )}
 
           <div
             aria-label={`${label} duration`}
@@ -181,16 +196,35 @@ const ShotRow = memo(function ShotRow({
         </div>
 
         <div className="flex gap-2.5">
-          <div className="w-28 shrink-0 space-y-1.5">
+          <div
+            className="shrink-0 space-y-1.5"
+            style={{ width: FRAME_TILE_WIDTH }}
+          >
             <div className="relative aspect-video overflow-hidden rounded-field bg-card">
               {still && (
                 <ProgressiveImage
                   alt={`${label} storyboard still: ${still.caption}`}
-                  height={90}
-                  sizes="112px"
+                  height={480}
+                  sizes="195px"
                   src={still.imageUrl}
-                  width={160}
+                  width={854}
                 />
+              )}
+              {still && (
+                <>
+                  <Badge
+                    className="pointer-events-none absolute top-1.5 left-1.5"
+                    variant="solid"
+                  >
+                    {stillIndex + 1}
+                  </Badge>
+                  <Badge
+                    className="pointer-events-none absolute top-1.5 right-1.5"
+                    variant="solid"
+                  >
+                    {`${still.timestampSeconds.toFixed(2)}s`}
+                  </Badge>
+                </>
               )}
               {!still && (
                 <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs leading-tight text-muted-foreground">
@@ -236,14 +270,22 @@ const ShotRow = memo(function ShotRow({
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <Textarea
+              aria-busy={isPending}
               aria-label={`${label} action`}
-              className="nowheel h-16"
-              disabled={disabled}
+              className={cn(
+                "nowheel h-24",
+                isPending && "motion-safe:animate-pulse"
+              )}
+              disabled={disabled || isPending}
               maxLength={SHOT_ACTION_MAX_LENGTH}
               onChange={(event) =>
                 onChange(shot.id, { action: event.target.value })
               }
-              placeholder="Action: who does what, and how the shot ends…"
+              placeholder={
+                isPending
+                  ? "Writing this shot…"
+                  : "Action: who does what, and how the shot ends…"
+              }
               value={shot.action}
             />
 
@@ -391,13 +433,21 @@ export const ShotListNode = memo(function ShotListNode() {
   const duration = useAtomValue(directorDurationAtom)
 
   const isDrafting = status === "drafting"
+  const slotUrls = getSlotUrls(
+    frames.map((frame) => frame.imageUrl),
+    duration
+  )
+  const signature = getSlotSignature(slotUrls)
+  const hiddenStillCount = frames.length - getMaxSlotCount(duration)
   const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0
   const canDraft = !isDrafting && frames.length > 0 && sheetCount > 0
   const total = shots.reduce((sum, shot) => sum + shot.durationSeconds, 0)
 
   function patchShot(id: string, patch: Partial<Omit<ShotListItem, "id">>) {
     setShots((prev) =>
-      prev.map((shot) => (shot.id === id ? { ...shot, ...patch } : shot))
+      prev.map((shot) =>
+        shot.id === id ? { ...shot, ...patch, isEdited: true } : shot
+      )
     )
   }
 
@@ -430,13 +480,18 @@ export const ShotListNode = memo(function ShotListNode() {
 
   return (
     <div className="nodrag nopan flex h-full w-full flex-col gap-2.5">
-      <SelectedStillsStrip disabled={isDrafting} />
+      {hiddenStillCount > 0 && (
+        <p className="shrink-0 text-xs text-muted-foreground" role="status">
+          {duration}s fits {getMaxSlotCount(duration)} shots. The last{" "}
+          {hiddenStillCount} still{hiddenStillCount === 1 ? "" : "s"} get no slot.
+        </p>
+      )}
 
       <div className="flex min-h-7 shrink-0 items-center justify-between gap-2">
         <h3 className="text-xs font-medium text-foreground">Storyboard</h3>
         <div className="flex items-center gap-1.5">
           <Button
-            disabled={isDrafting || shots.length >= SHOT_LIST_MAX_SHOTS}
+            disabled={shots.length >= Math.min(SHOT_LIST_MAX_SHOTS, getMaxSlotCount(duration))}
             onClick={addShot}
             size="sm"
             type="button"
@@ -489,7 +544,7 @@ export const ShotListNode = memo(function ShotListNode() {
       ) : shots.length === 0 ? (
         <p className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-secondary px-6 text-center text-xs leading-snug text-muted-foreground">
           {canDraft
-            ? "Draft a storyboard from your selected stills, or add shots by hand. The Director cuts its multi-shot version from this list."
+            ? "Each selected still gets a shot, drafted for you in the background. Edited shots are never overwritten."
             : "Pick stills in 07 · Selects to draft a storyboard, or add shots by hand."}
         </p>
       ) : (
@@ -501,12 +556,13 @@ export const ShotListNode = memo(function ShotListNode() {
             const start = startTimes[index]!
             return (
               <ShotRow
-                disabled={isDrafting}
+                disabled={false}
                 end={start + shot.durationSeconds}
                 frames={frames}
                 index={index}
                 isFirst={index === 0}
                 isLast={index === shots.length - 1}
+                isPending={isDrafting && shotNeedsDraft(shot, signature)}
                 key={shot.id}
                 onChange={patchShot}
                 onMove={moveShot}

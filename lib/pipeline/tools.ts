@@ -62,6 +62,7 @@ import {
   selectBurstFramesInputSchema,
   submitCameraReportInputSchema,
   submitShotListInputSchema,
+  submitSlotShotListInputSchema,
 } from "./schemas"
 import type {
   BurstFrameSelect,
@@ -660,8 +661,31 @@ export function createSubmitCameraReportTool() {
  */
 export function createSubmitShotListTool(options: {
   durationSeconds: number
+  /** Slot mode: the exact duration of each slot. The planner's own durations are ignored. */
+  slotDurations?: readonly number[]
 }) {
-  const { durationSeconds } = options
+  const { durationSeconds, slotDurations } = options
+
+  if (slotDurations) {
+    return tool({
+      description: `Submit the shot list: exactly ${slotDurations.length} shot${slotDurations.length === 1 ? "" : "s"}, one per slot in slot order, each with action, dialogue, camera/framing, and a durationSeconds. Call this tool exactly once.`,
+      execute: async ({ shots }): Promise<ShotListDraft> => {
+        if (shots.length !== slotDurations.length) {
+          throw new Error(
+            `Expected ${slotDurations.length} shots, one per slot, but received ${shots.length}.`
+          )
+        }
+        return {
+          shots: shots.map((shot, index) => ({
+            ...shot,
+            durationSeconds: slotDurations[index]!,
+            id: crypto.randomUUID(),
+          })),
+        }
+      },
+      inputSchema: submitSlotShotListInputSchema,
+    })
+  }
 
   return tool({
     description:

@@ -1,0 +1,114 @@
+import {
+  DIRECTOR_MAX_DURATION_SECONDS,
+  SHOT_LIST_MAX_SHOTS,
+  SHOT_MIN_DURATION_SECONDS,
+} from "@/lib/pipeline/constants"
+import type { ShotListItem } from "@/lib/pipeline/types"
+
+/** Most storyboard slots a cut of `durationSeconds` can hold, given the minimum shot length. */
+export function getMaxSlotCount(durationSeconds: number): number {
+  return Math.min(
+    SHOT_LIST_MAX_SHOTS,
+    Math.floor(durationSeconds / SHOT_MIN_DURATION_SECONDS)
+  )
+}
+
+/** The stills that get a storyboard slot: the first {@link getMaxSlotCount} of the selection. */
+export function getSlotUrls(
+  frameUrls: readonly string[],
+  durationSeconds: number
+): string[] {
+  return frameUrls.slice(0, getMaxSlotCount(durationSeconds))
+}
+
+/** Identity of the stills a draft was written for. Any change to the slot stills makes earlier drafts stale. */
+export function getSlotSignature(slotUrls: readonly string[]): string {
+  return slotUrls.join("\n")
+}
+
+/** True when the planner should write this shot: it is untouched, or it is empty, and its draft is out of date. */
+export function shotNeedsDraft(shot: ShotListItem, signature: string): boolean {
+  if (shot.autoFor === signature) return false
+  return !shot.isEdited || shot.action.trim() === ""
+}
+
+function createSlotShot(frameUrl: string): ShotListItem {
+  return {
+    action: "",
+    camera: "",
+    dialogue: "",
+    durationSeconds: SHOT_MIN_DURATION_SECONDS,
+    frameUrl,
+    id: crypto.randomUUID(),
+  }
+}
+
+/**
+ * Brings a shot list in line with the selected stills without an API call:
+ * every slot still gets a shot (a blank placeholder when new), shots whose
+ * still was deselected are dropped unless the user edited them, hand-made
+ * shots stay, and the unedited slot shots share whatever time the others
+ * leave, never below the minimum shot length.
+ *
+ * Existing shots keep their order. A new shot goes right after the shot of
+ * the nearest earlier selected still, or first.
+ */
+export function reconcileShotSlots(
+  shots: readonly ShotListItem[],
+  frameUrls: readonly string[],
+  durationSeconds: number
+): ShotListItem[] {
+  const slotUrls = getSlotUrls(frameUrls, durationSeconds)
+  const slotSet = new Set(slotUrls)
+
+  const result = shots.filter(
+    (shot) =>
+      !shot.frameUrl ||
+      slotSet.has(shot.frameUrl) ||
+      shot.isEdited
+  )
+
+  const present = new Set(result.map((shot) => shot.frameUrl))
+  slotUrls.forEach((url, slotIndex) => {
+    if (present.has(url)) return
+    const predecessor = slotUrls
+      .slice(0, slotIndex)
+      .reverse()
+      .map((earlier) => result.findLastIndex((shot) => shot.frameUrl === earlier))
+      .find((position) => position >= 0)
+    result.splice(predecessor === undefined ? 0 : predecessor + 1, 0, createSlotShot(url))
+    present.add(url)
+  })
+
+  const isFlexible = (shot: ShotListItem) =>
+    !shot.isEdited && shot.frameUrl !== undefined && slotSet.has(shot.frameUrl)
+  const flexible = result.filter(isFlexible)
+  if (flexible.length === 0) return result
+
+  const fixedTotal = result
+    .filter((shot) => !isFlexible(shot))
+    .reduce((sum, shot) => sum + shot.durationSeconds, 0)
+  const pool = Math.max(
+    flexible.length * SHOT_MIN_DURATION_SECONDS,
+    durationSeconds - fixedTotal
+  )
+  const base = Math.floor(pool / flexible.length)
+  const extra = pool - base * flexible.length
+
+  const shares = new Map(
+    flexible.map((shot, index) => [
+      shot.id,
+      Math.min(
+        DIRECTOR_MAX_DURATION_SECONDS,
+        base + (index >= flexible.length - extra ? 1 : 0)
+      ),
+    ])
+  )
+
+  return result.map((shot) => {
+    const share = shares.get(shot.id)
+    return share === undefined || share === shot.durationSeconds
+      ? shot
+      : { ...shot, durationSeconds: share }
+  })
+}

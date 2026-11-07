@@ -97,6 +97,11 @@ export interface FetchSceneCameraReportInput {
 
 /** Request payload for drafting the shot list (`POST /api/shot-list`). */
 export interface FetchShotListInput {
+  /** Slot mode: one entry per frame; the planner writes one shot per slot. */
+  slots?: readonly {
+    durationSeconds: number
+    locked?: { action: string; camera: string; dialogue: string }
+  }[]
   /** Optional concept brief. */
   brief?: string
   /** Ordered character sheets (`@Image 1..N`) for the selected cast. */

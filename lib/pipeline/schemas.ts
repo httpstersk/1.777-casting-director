@@ -607,8 +607,38 @@ export const submitShotListInputSchema = z.object({
 /** Inferred TypeScript type for `submitShotListInputSchema`. */
 export type SubmitShotListInput = z.infer<typeof submitShotListInputSchema>
 
+/** Schema for the `submitShotList` tool input in slot mode: one shot per slot. */
+export const submitSlotShotListInputSchema = z.object({
+  shots: z
+    .array(shotListShotSchema)
+    .min(1)
+    .max(SHOT_LIST_MAX_SHOTS)
+    .describe("Exactly one shot per slot, in slot order."),
+})
+
+/** One storyboard slot of a slot-mode planner request, aligned with `frames` by index. */
+const shotListSlotSchema = z.object({
+  durationSeconds: z
+    .number()
+    .int()
+    .min(SHOT_MIN_DURATION_SECONDS)
+    .max(DIRECTOR_MAX_DURATION_SECONDS),
+  locked: shotListShotSchema
+    .pick({ action: true, camera: true, dialogue: true })
+    .optional()
+    .describe("Hand-written shot content for this slot. Fixed context, never rewritten."),
+})
+
 /** Schema for `POST /api/shot-list` request body. */
 export const shotListRequestSchema = z.object({
+  slots: z
+    .array(shotListSlotSchema)
+    .min(1)
+    .max(SHOT_LIST_MAX_SHOTS)
+    .optional()
+    .describe(
+      "Slot mode: one entry per frame. The planner writes one shot per slot and keeps the given durations."
+    ),
   brief: z
     .string()
     .max(DIRECTOR_BRIEF_MAX_LENGTH)

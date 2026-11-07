@@ -75,7 +75,7 @@ export function useCastingWorkflow() {
     createNewThread: threadHistory.createNewThread,
     deleteThread: threadHistory.deleteThread,
     discussDirectorVideo: directorChat.discussDirectorVideo,
-    draftShotList: shotList.draftShotList,
+    draftShotList: () => shotList.syncShotList({ immediate: true }),
     dismissProposal: directorChat.dismissProposal,
     focusStep: (stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]) =>
       requestCanvasFocus({ reason: "user", stepId }),
@@ -123,7 +123,11 @@ export function useCastingWorkflow() {
     stopDirectorChatReply: directorChat.stopReply,
     threads: threadHistory.threads,
     togglePropSheetIncluded: propSheets.togglePropSheetIncluded,
-    toggleDirectorFrame: directorVideos.toggleDirectorFrame,
+    syncShotList: () => shotList.syncShotList(),
+    toggleDirectorFrame: (imageUrl: string) => {
+      directorVideos.toggleDirectorFrame(imageUrl)
+      shotList.syncShotList()
+    },
     toggleVariantSelection: characterSheets.toggleVariantSelection,
     upscaleDirectorVideo: directorVideos.upscaleDirectorVideo,
   }

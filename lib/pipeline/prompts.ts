@@ -55,6 +55,11 @@ export interface BuildShotListPlannerSystemPromptOptions {
     DirectorFrameRef,
     "burstId" | "caption" | "timestampSeconds"
   >[]
+  /** Slot mode: one entry per still, same order. Each slot's shot is written for its own still. */
+  slots?: readonly {
+    durationSeconds: number
+    locked?: { action: string; camera: string; dialogue: string }
+  }[]
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
 }
@@ -259,8 +264,27 @@ function buildDirectorShotListSection(
 export function buildShotListPlannerSystemPrompt(
   options: BuildShotListPlannerSystemPromptOptions
 ): string {
-  const { brief, characterLabels, durationSeconds, frames, skillInstructions } =
-    options
+  const {
+    brief,
+    characterLabels,
+    durationSeconds,
+    frames,
+    skillInstructions,
+    slots,
+  } = options
+
+  const slotProtocol = slots
+    ? `3. STORYBOARD SLOTS. Slot N belongs to still N of the stills listed above, and there are ${slots.length}. Write exactly one shot per slot, in slot order, based on that slot's still: its place, light, framing, and subject placement. Shots read as one continuous scene in this order.
+${slots
+  .map((slot, index) =>
+    slot.locked
+      ? `   Slot ${index + 1} (${slot.durationSeconds}s) is HAND-WRITTEN by the user. Do not rewrite it. Copy it back verbatim in your submission and write the neighbouring shots so they follow from it:\n     Action: ${slot.locked.action}\n     Dialogue: ${slot.locked.dialogue || "none"}\n     Camera: ${slot.locked.camera}`
+      : `   Slot ${index + 1} (${slot.durationSeconds}s): write this shot.`
+  )
+  .join("\n")}
+4. The total runtime is ${durationSeconds} seconds. Each slot's duration is fixed as given; set \`durationSeconds\` to it.`
+    : `3. THE SELECTED STILLS ARE THE COVERAGE. The user chose exactly these ${frames.length} still${frames.length === 1 ? "" : "s"} for this draft, in this order, and may have changed the selection since an earlier draft. Plan from these stills only. Each shot's place, light, framing, and subject placement come from a still it is based on, and every still is used by at least one shot where the shot count allows. Do not carry over assumptions from any earlier list.
+4. TARGET DURATION: ${durationSeconds} seconds. The shots' \`durationSeconds\` sum to exactly ${durationSeconds}, and no shot is shorter than 3 seconds.`
 
   return `You are the 1.777 Studio Shot List Planner agent.
 
@@ -269,10 +293,9 @@ MANDATORY EXECUTION PROTOCOL:
 2. Read the visual inputs provided in the user message:
 ${buildDirectorImageMapping({ characterLabels, frames })}
 ${brief?.trim() ? `\nUSER BRIEF:\n"${brief.trim()}"\nThe brief sets the story. The stills set what can be shown.` : "\nUSER BRIEF:\nNo explicit brief provided: infer the scene beat and its story change directly from the stills and the cast."}
-3. THE SELECTED STILLS ARE THE COVERAGE. The user chose exactly these ${frames.length} still${frames.length === 1 ? "" : "s"} for this draft, in this order, and may have changed the selection since an earlier draft. Plan from these stills only. Each shot's place, light, framing, and subject placement come from a still it is based on, and every still is used by at least one shot where the shot count allows. Do not carry over assumptions from any earlier list.
-4. TARGET DURATION: ${durationSeconds} seconds. The shots' \`durationSeconds\` sum to exactly ${durationSeconds}, and no shot is shorter than 3 seconds.
+${slotProtocol}
 5. Name cast members by their labels only: ${characterLabels.map((label) => `"${label}"`).join(", ")}. Never write an \`@Image\` tag in any field.
-6. Call the \`submitShotList\` tool EXACTLY ONCE with 3 to 5 ordered shots, each with \`action\`, \`dialogue\`, \`camera\`, and \`durationSeconds\`.
+6. Call the \`submitShotList\` tool EXACTLY ONCE with ${slots ? `${slots.length} ordered shot${slots.length === 1 ? "" : "s"}` : "3 to 5 ordered shots"}, each with \`action\`, \`dialogue\`, \`camera\`, and \`durationSeconds\`.
 
 ${skillInstructions}`
 }

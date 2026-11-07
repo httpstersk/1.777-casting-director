@@ -63,7 +63,7 @@ function DirectorSubmitContent({
  * report read from the scene still, the optional brief, and the action that launches two Seedance 2.5 480p drafts (continuous shot and multi-shot cut).
  */
 export const DirectorInputNode = memo(function DirectorInputNode() {
-  const { runDirector } = useCanvasActions()
+  const { runDirector, syncShotList } = useCanvasActions()
 
   const frames = useAtomValue(directorFramesAtom)
   const shots = useAtomValue(shotListAtom)
@@ -106,7 +106,10 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
                 checked={duration === option}
                 className="peer sr-only"
                 name="canvas-director-duration"
-                onChange={() => setDuration(option)}
+                onChange={() => {
+                  setDuration(option)
+                  syncShotList()
+                }}
                 type="radio"
                 value={option}
               />

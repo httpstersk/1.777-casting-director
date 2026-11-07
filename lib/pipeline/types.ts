@@ -259,10 +259,14 @@ export interface ShotListItem {
   dialogue: string
   /** Whole seconds the shot runs in the multi-shot cut. */
   durationSeconds: number
+  /** Signature of the stills, brief, and duration the planner drafted this shot for. Absent on blank and hand-made shots. */
+  autoFor?: string
   /** `imageUrl` of the selected still this shot is storyboarded from. Editor state only. */
   frameUrl?: string
   /** Stable identifier used as a React key and for reordering. */
   id: string
+  /** True once the user changed this shot, which locks it against background drafting. */
+  isEdited?: boolean
   /** 1-based `@Image` number of the still, resolved when the Director request is built. */
   referenceImage?: number
 }

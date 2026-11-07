@@ -115,6 +115,11 @@ export interface RunShotListPlannerAgentOptions {
   durationSeconds: number
   /** Selected Step 07 stills, referenced after the character sheets. */
   frames: readonly DirectorFrameRef[]
+  /** Slot mode: one entry per frame. The planner writes one shot per slot and keeps its duration. */
+  slots?: readonly {
+    durationSeconds: number
+    locked?: { action: string; camera: string; dialogue: string }
+  }[]
 }
 
 /** Options for running the Scene Camera Analyst agent. */
@@ -389,8 +394,17 @@ export async function runEpicDirectorAgent(
 export async function runShotListPlannerAgent(
   options: RunShotListPlannerAgentOptions
 ): Promise<ShotListDraft> {
-  const { abortSignal, brief, characterSheets, durationSeconds, frames } =
-    options
+  const {
+    abortSignal,
+    brief,
+    characterSheets,
+    durationSeconds,
+    frames,
+    slots,
+  } = options
+  if (slots && slots.length !== frames.length) {
+    throw new Error("Slot mode needs exactly one slot per frame.")
+  }
 
   const [
     { frameDataUris, sheetDataUris },
@@ -414,9 +428,13 @@ export async function runShotListPlannerAgent(
     durationSeconds,
     frames,
     skillInstructions: instructions,
+    slots,
   })
 
-  const submitShotList = createSubmitShotListTool({ durationSeconds })
+  const submitShotList = createSubmitShotListTool({
+    durationSeconds,
+    slotDurations: slots?.map((slot) => slot.durationSeconds),
+  })
 
   const firstFrameImageIndex = sheetDataUris.length + 1
   const userContent = [
@@ -433,7 +451,11 @@ export async function runShotListPlannerAgent(
           ),
         ].join(
           ", "
-        )}, and then call submitShotList once with 3 to 5 shots totalling ${durationSeconds} seconds.`,
+        )}, and then call submitShotList once with ${
+          slots
+            ? `${slots.length} shot${slots.length === 1 ? "" : "s"}, one per still in order`
+            : `3 to 5 shots totalling ${durationSeconds} seconds`
+        }.`,
         brief?.trim()
           ? `Director Brief: ${brief.trim()}`
           : "No written brief provided — derive the scene beat directly from the stills and character sheets.",

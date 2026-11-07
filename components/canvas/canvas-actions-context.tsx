@@ -18,8 +18,10 @@ export interface CanvasActionsContextValue {
   addPropSheets: (files: readonly File[]) => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
-  /** Has the Shot List Planner draft the Step 08 shots from the selected stills, replacing the list. */
-  draftShotList: () => Promise<void>
+  /** Drafts the unedited Step 08 shots from the selected stills right away. Hand-edited shots are kept. */
+  draftShotList: () => void
+  /** Reconciles the storyboard slots with the selection and duration, then drafts the stale ones after a short pause. */
+  syncShotList: () => void
   /** Opens the director chat with one draft attached so the user can say what to change. */
   discussDirectorVideo: (
     takeNumber: number,

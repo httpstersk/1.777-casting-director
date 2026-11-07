@@ -421,8 +421,8 @@ export const SHOT_DIALOGUE_MAX_LENGTH = 300
 /** Shortest a single shot may run in the Director's multi-shot cut. */
 export const SHOT_MIN_DURATION_SECONDS = 3
 
-/** Most shots a shot list may hold. */
-export const SHOT_LIST_MAX_SHOTS = 5
+/** Most shots a shot list may hold: one per selectable still. */
+export const SHOT_LIST_MAX_SHOTS = 8
 
 /** Fewest shots the planner drafts. */
 export const SHOT_LIST_MIN_SHOTS = 3

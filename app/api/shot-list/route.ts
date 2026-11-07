@@ -23,6 +23,12 @@ export async function POST(request: Request): Promise<Response> {
     "Invalid shot list request payload."
   )
   if (parsed.response) return parsed.response
+  if (parsed.data.slots && parsed.data.slots.length !== parsed.data.frames.length) {
+    return NextResponse.json(
+      { error: "Slot mode needs exactly one slot per frame." },
+      { status: 400 }
+    )
+  }
 
   try {
     const shotList = await runShotListPlannerAgent({
@@ -31,6 +37,7 @@ export async function POST(request: Request): Promise<Response> {
       characterSheets: parsed.data.characterSheets,
       durationSeconds: parsed.data.durationSeconds,
       frames: parsed.data.frames,
+      slots: parsed.data.slots,
     })
     return NextResponse.json({ shotList })
   } catch (error) {

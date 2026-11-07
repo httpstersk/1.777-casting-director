@@ -206,6 +206,7 @@ export {
   submitCameraReportInputSchema,
   type SubmitCameraReportInput,
   submitShotListInputSchema,
+  submitSlotShotListInputSchema,
   type SubmitShotListInput,
   upscaleDirectorVideoRequestSchema,
 } from "./schemas"
