@@ -21,8 +21,6 @@ export interface CastingThread {
   castingRun: CastingRun | null
   /** Editable "Shot on ..." look line the Scene Camera Analyst read from the scene still. */
   cameraLookLine: string
-  /** True when the scene still was shot on a zoom lens, which allows the Epic Director to zoom. */
-  cameraZoomLens: boolean
   /** Completed 16:9 Three-Panel Body Composite character sheets keyed by 1-based `variantNumber`. */
   characterSheets: Record<number, CharacterSheetResult>
   /** Epoch milliseconds when this thread was first created. */

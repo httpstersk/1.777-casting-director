@@ -127,10 +127,10 @@ export const DIRECTOR_TILE_WIDTH = MODULE_WIDTH
  */
 export const DIRECTOR_TILE_HEIGHT = TALL_MODULE_HEIGHT
 /**
- * Height of the Camera field in the input panel: a 24px header, a 72px look-line
- * textarea, and a 24px zoom-lens row, with the 8px gaps between them.
+ * Height of the Camera field in the input panel: a 24px header and a 72px
+ * look-line textarea, with the 8px gap between them.
  */
-const DIRECTOR_CAMERA_FIELD_HEIGHT = 24 + 72 + 24 + 2 * 8
+const DIRECTOR_CAMERA_FIELD_HEIGHT = 24 + 72 + 8
 /**
  * The input panel is taller than the draft tiles by exactly the Camera field and
  * the node's own gap, so the Story field keeps the room it had without the field.

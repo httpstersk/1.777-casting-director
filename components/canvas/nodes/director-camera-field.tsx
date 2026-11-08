@@ -6,18 +6,15 @@ import { memo } from "react"
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { Button } from "@/components/ui/button"
 import { LiveDot } from "@/components/ui/live-dot"
-import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import {
   cameraLookLineAtom,
-  cameraZoomLensAtom,
   sceneCameraReportStatusAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import { CAMERA_LOOK_LINE_MAX_LENGTH } from "@/lib/pipeline/constants"
 
 const CAMERA_LABEL_ID = "canvas-director-camera-label"
-const ZOOM_LABEL_ID = "canvas-director-camera-zoom-label"
 
 /** Props for {@link DirectorCameraField}. */
 interface DirectorCameraFieldProps {
@@ -27,16 +24,15 @@ interface DirectorCameraFieldProps {
 
 /**
  * Step 09 camera report: the "Shot on ..." look line the Scene Camera Analyst
- * read from the Step 04 scene still, plus whether it was a zoom lens. Both stay
- * editable and are what the Epic Director reads. Fixed rows (24 + 72 + 24px)
- * so the node height matches `DIRECTOR_INPUT_HEIGHT` in the canvas layout.
+ * read from the Step 04 scene still. It stays editable and is what the Epic
+ * Director reads, including whether the lens allows a zoom. Fixed rows
+ * (24 + 72px) so the node height matches `DIRECTOR_INPUT_HEIGHT` in the canvas layout.
  */
 export const DirectorCameraField = memo(function DirectorCameraField({
   disabled,
 }: DirectorCameraFieldProps) {
   const { reanalyzeSceneStill } = useCanvasActions()
   const [lookLine, setLookLine] = useAtom(cameraLookLineAtom)
-  const [zoomLens, setZoomLens] = useAtom(cameraZoomLensAtom)
   const status = useAtomValue(sceneCameraReportStatusAtom)
   const sceneStill = useAtomValue(sceneStillImageAtom)
 
@@ -86,6 +82,17 @@ export const DirectorCameraField = memo(function DirectorCameraField({
             </Button>
           </span>
         )}
+        {hasSceneStill && !isAnalyzing && !hasError && (
+          <Button
+            disabled={disabled}
+            onClick={requestAnalysis}
+            size="xs"
+            type="button"
+            variant="ghost"
+          >
+            Re-analyse
+          </Button>
+        )}
       </div>
 
       <label className="sr-only" htmlFor="canvas-director-camera">
@@ -104,35 +111,6 @@ export const DirectorCameraField = memo(function DirectorCameraField({
         }
         value={lookLine}
       />
-
-      <div className="flex h-6 items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Switch
-            aria-labelledby={ZOOM_LABEL_ID}
-            checked={zoomLens}
-            disabled={isLocked}
-            onCheckedChange={setZoomLens}
-          />
-          <span
-            className="text-xs text-muted-foreground"
-            id={ZOOM_LABEL_ID}
-            title="Lets the Epic Director use zoom moves"
-          >
-            Zoom lens
-          </span>
-        </div>
-        {hasSceneStill && !hasError && (
-          <Button
-            disabled={isLocked}
-            onClick={requestAnalysis}
-            size="xs"
-            type="button"
-            variant="ghost"
-          >
-            Re-analyse
-          </Button>
-        )}
-      </div>
     </section>
   )
 })

@@ -220,7 +220,7 @@ export interface ShotListDraft {
 
 /**
  * Technical Camera Report the Scene Camera Analyst reads from the uploaded
- * scene still. Every field except `confidence` and `lensType` is a short factual phrase.
+ * scene still. Every field except `confidence` is a short factual phrase.
  */
 export interface SceneCameraReport {
   /** Estimated aperture, e.g. `f/2.0` or `T2.8`. */
@@ -239,10 +239,8 @@ export interface SceneCameraReport {
   grainAndPrint: string
   /** Rated ISO, with any push or pull. */
   iso: string
-  /** Lens family and its optical character. */
+  /** Lens family, prime or zoom, and its optical character. */
   lenses: string
-  /** Whether the still was captured on a fixed-focal-length lens or a zoom. */
-  lensType: "prime" | "zoom"
   /** Studio or location, light source, direction, hardness, and colour temperature. */
   lightingConditions: string
   /** Paste-ready "Shot on ..." sentence the Epic Director writes into its prompts. */
@@ -279,8 +277,6 @@ export interface ShotListItem {
 export interface DirectorCameraReport {
   /** Paste-ready "Shot on ..." sentence, possibly edited by the user. */
   lookLine: string
-  /** True when zoom moves are allowed because the still was captured on a zoom lens. */
-  zoomLens: boolean
 }
 
 /** Exact inputs used for a Director run, retained so single drafts can be regenerated. */

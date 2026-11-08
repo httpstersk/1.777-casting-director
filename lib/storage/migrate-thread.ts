@@ -46,7 +46,6 @@ export interface LegacyOrV2ThreadRecord {
   } | null
   castingRun?: CastingRun | null
   cameraLookLine?: string
-  cameraZoomLens?: boolean
   characterSheets?: Record<number, CharacterSheetResult>
   createdAt?: number
   directorBrief?: string
@@ -411,7 +410,6 @@ export function migrateThreadRecord(
   return {
     burstRun,
     cameraLookLine: raw.cameraLookLine ?? "",
-    cameraZoomLens: raw.cameraZoomLens ?? false,
     castingRun,
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     createdAt: raw.createdAt ?? now,

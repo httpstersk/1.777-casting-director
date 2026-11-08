@@ -214,9 +214,6 @@ export const directorCameraReportSchema = z.object({
     .describe(
       "Paste-ready 'Shot on ...' sentence describing the camera, lens, stock, exposure, light, and print of the scene still."
     ),
-  zoomLens: z
-    .boolean()
-    .describe("True when the still was captured on a zoom lens."),
 })
 
 /** Schema for one shot of a shot list, as the planner submits it and the Director receives it. */
@@ -714,13 +711,8 @@ export const submitCameraReportInputSchema = z.object({
     "Rated ISO, with any push or pull."
   ),
   lenses: cameraReportFieldSchema.describe(
-    "Lens family and its optical character."
+    "Lens family, prime or zoom, and its optical character."
   ),
-  lensType: z
-    .enum(["prime", "zoom"])
-    .describe(
-      "'zoom' only when the picture shows a zoom lens signature, otherwise 'prime'."
-    ),
   lightingConditions: cameraReportFieldSchema.describe(
     "Studio or location, light source, direction, hardness, and colour temperature."
   ),
@@ -730,7 +722,7 @@ export const submitCameraReportInputSchema = z.object({
     .min(40)
     .max(CAMERA_LOOK_LINE_MAX_LENGTH)
     .describe(
-      "Paste-ready sentence opening with 'Shot on' that names the camera, lens, stock or sensor with ISO, focal length, aperture, shutter, light, and print."
+      "Paste-ready sentence opening with 'Shot on' that names the camera, the lens as a prime or a zoom, stock or sensor with ISO, focal length, aperture, shutter, light, and print."
     ),
   shutter: cameraReportFieldSchema.describe(
     "Estimated shutter speed, with the shutter angle when useful."

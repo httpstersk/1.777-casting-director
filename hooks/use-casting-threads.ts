@@ -13,7 +13,6 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   cameraLookLineAtom,
-  cameraZoomLensAtom,
   type CanvasStepId,
   castingRunAtom,
   characterSheetsRecordAtom,
@@ -81,7 +80,6 @@ type ThreadContentSignature = Pick<
   CastingThread,
   | "burstRun"
   | "cameraLookLine"
-  | "cameraZoomLens"
   | "castingRun"
   | "characterSheets"
   | "directorBrief"
@@ -120,7 +118,6 @@ function isSameThreadContent(
   return (
     synced.burstRun === current.burstRun &&
     synced.cameraLookLine === current.cameraLookLine &&
-    synced.cameraZoomLens === current.cameraZoomLens &&
     synced.castingRun === current.castingRun &&
     synced.characterSheets === current.characterSheets &&
     synced.directorBrief === current.directorBrief &&
@@ -279,7 +276,6 @@ export function useCastingThreads({
   const [directorChat, setDirectorChat] = useAtom(directorChatAtom)
   const [directorTakes, setDirectorTakes] = useAtom(directorTakesAtom)
   const [cameraLookLine, setCameraLookLine] = useAtom(cameraLookLineAtom)
-  const [cameraZoomLens, setCameraZoomLens] = useAtom(cameraZoomLensAtom)
   const [directorDurationSeconds, setDirectorDurationSeconds] =
     useAtom(directorDurationAtom)
   const [directorFrameUrls, setDirectorFrameUrls] = useAtom(
@@ -342,7 +338,6 @@ export function useCastingThreads({
     setDirectorChat(thread.directorChat)
     setDirectorBrief(thread.directorBrief)
     setCameraLookLine(thread.cameraLookLine)
-    setCameraZoomLens(thread.cameraZoomLens)
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
     setExtraCharacters(thread.extraCharacters)
@@ -402,7 +397,6 @@ export function useCastingThreads({
     (): ThreadContentSignature => ({
       burstRun,
       cameraLookLine,
-      cameraZoomLens,
       castingRun,
       characterSheets: characterSheetsRecord,
       directorBrief,
@@ -427,7 +421,6 @@ export function useCastingThreads({
       activeThreadId,
       burstRun,
       cameraLookLine,
-      cameraZoomLens,
       castingRun,
       characterSheetsRecord,
       directorBrief,

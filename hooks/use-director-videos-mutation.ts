@@ -11,7 +11,6 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   cameraLookLineAtom,
-  cameraZoomLensAtom,
   directorBriefAtom,
   directorChatAtom,
   directorChatOpenAtom,
@@ -101,7 +100,6 @@ export function useDirectorVideosMutation() {
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
   const promptsOnly = useAtomValue(directorPromptsOnlyAtom)
   const cameraLookLine = useAtomValue(cameraLookLineAtom)
-  const cameraZoomLens = useAtomValue(cameraZoomLensAtom)
   const shotList = useAtomValue(shotListAtom)
   const [directorDuration, setDirectorDuration] = useAtom(directorDurationAtom)
   const toggleDirectorFrame = useSetAtom(toggleDirectorFrameAtom)
@@ -167,9 +165,7 @@ export function useDirectorVideosMutation() {
     const lookLine = cameraLookLine.trim()
     const inputs: DirectorRunInputs = {
       brief,
-      cameraReport: lookLine
-        ? { lookLine, zoomLens: cameraZoomLens }
-        : undefined,
+      cameraReport: lookLine ? { lookLine } : undefined,
       characterSheets: [...characterSheets],
       durationSeconds: directorDuration,
       frames: [...directorFrames],

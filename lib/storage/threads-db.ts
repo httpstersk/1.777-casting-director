@@ -321,7 +321,6 @@ export function createEmptyThread(id?: string): CastingThread {
   return {
     burstRun: null,
     cameraLookLine: "",
-    cameraZoomLens: false,
     castingRun: null,
     characterSheets: {},
     createdAt: now,

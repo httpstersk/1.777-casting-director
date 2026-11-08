@@ -47,11 +47,11 @@ Read in this order. Each line is a question to answer from the picture.
 
 ## The Zoom Decision
 
-`lensType` decides whether the Epic Director may write zoom moves, so it carries weight. Set it deliberately.
+The Epic Director reads the lens type from the look line and never zooms on a prime, so name it deliberately.
 
-- Set `zoom` only when the picture shows a zoom signature: a documentary or broadcast look, the long-lens compression and flat planes of a telephoto zoom, the breathing and soft corners typical of a cine zoom, or a lens family you name that is a zoom (for example a Cooke Varotal or an Angénieux cine zoom).
-- Set `prime` for every other case, and whenever the evidence is split. A wrong `zoom` lets the Director add zooms the scene never had.
-- In a zoom report, `focalLength` is a range (`24–70mm`), and the look line names the zoom.
+- Call the lens a zoom only when the picture shows a zoom signature: a documentary or broadcast look, the long-lens compression and flat planes of a telephoto zoom, the breathing and soft corners typical of a cine zoom, or a lens family you name that is a zoom (for example a Cooke Varotal or an Angénieux cine zoom).
+- Call it a prime in every other case, and whenever the evidence is split. A wrong zoom lets the Director add zooms the scene never had.
+- Say which in words, in `lenses` and in the look line: `85mm prime`, `Cooke Varotal cine zoom`. In a zoom report, `focalLength` is a range (`24–70mm`).
 
 ---
 
@@ -70,7 +70,7 @@ Read in this order. Each line is a question to answer from the picture.
 `lookLine` is the deliverable. The Epic Director reads it word for word, so it has to work alone.
 
 - One paragraph of one or two sentences, 220 to 600 characters.
-- It opens with `Shot on` and names the camera or format, the lens, the film stock or sensor with ISO and any push or pull, the focal length and aperture, and the shutter.
+- It opens with `Shot on` and names the camera or format, the lens as a prime or a zoom, the film stock or sensor with ISO and any push or pull, the focal length and aperture, and the shutter.
 - It then states the light and the tone in the same breath: the conditions, the contrast, the shadows, the highlights, the grain, and the print or grade.
 - It uses concrete values. Millimetres, f-stops, shutter speeds, ISO, kelvin, and grades. No adjectives that carry no number, such as "cinematic" or "beautiful".
 - It describes how the picture is captured and printed. It does not describe the subject, the story, or the action.
@@ -78,7 +78,7 @@ Read in this order. Each line is a question to answer from the picture.
 
 **Worked example.**
 
-> Shot on a Leica M6 35mm camera with Kodak Tri‑X 400 black‑and‑white film pushed to ISO 1600, 85mm lens at f/2.0, 1/250s shutter, studio conditions, extremely high contrast, deep crushed shadows, bright specular highlights, minimal grain, printed with a hard Grade 4–5 contrast filter.
+> Shot on a Leica M6 35mm camera with Kodak Tri‑X 400 black‑and‑white film pushed to ISO 1600, 85mm prime lens at f/2.0, 1/250s shutter, studio conditions, extremely high contrast, deep crushed shadows, bright specular highlights, minimal grain, printed with a hard Grade 4–5 contrast filter.
 
 **A digital zoom example.**
 
@@ -96,8 +96,7 @@ When invoked:
 4. **Call `submitCameraReport` immediately, exactly once.** Do not ask for confirmation and do not return the report as text. Pass:
    - `captureFormat`: Film or digital, and the gate or sensor size.
    - `cameraBody`: The camera, or the class of camera.
-   - `lenses`: The lens family and its character.
-   - `lensType`: `prime` or `zoom`, decided by "The Zoom Decision".
+   - `lenses`: The lens family, prime or zoom as decided by "The Zoom Decision", and its character.
    - `focalLength`: Millimetres, or a range for a zoom.
    - `aperture`: The f-stop or T-stop.
    - `shutter`: The shutter speed, with the angle when it is useful.
@@ -117,7 +116,7 @@ Run these before the tool call. If one fails, rewrite the report.
 
 1. Every field is filled, and every field agrees with `lookLine`.
 2. `lookLine` opens with `Shot on` and contains a focal length, an aperture, a shutter speed, a film stock or sensor, and the light.
-3. `lensType` is `zoom` only on the evidence listed in "The Zoom Decision". When it is `zoom`, `focalLength` is a range.
+3. The lens is a zoom only on the evidence listed in "The Zoom Decision". When it is a zoom, `focalLength` is a range. Either way, `lenses` and `lookLine` say prime or zoom.
 4. The exposure values are physically consistent with the picture (depth of field, motion blur, and grain).
 5. No AI model name, person, or released film appears anywhere in the report.
 6. `confidence` is `low` whenever a gear name is a guess from thin evidence.

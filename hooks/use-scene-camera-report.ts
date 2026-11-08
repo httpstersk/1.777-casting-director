@@ -7,7 +7,6 @@ import { fetchSceneCameraReport } from "@/lib/api"
 import {
   activeThreadIdAtom,
   cameraLookLineAtom,
-  cameraZoomLensAtom,
   sceneCameraReportStatusAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
@@ -36,7 +35,6 @@ export interface AnalyzeSceneStillOptions {
 export function useSceneCameraReport() {
   const analysisRun = useAbortableRun()
   const setLookLine = useSetAtom(cameraLookLineAtom)
-  const setZoomLens = useSetAtom(cameraZoomLensAtom)
   const setStatus = useSetAtom(sceneCameraReportStatusAtom)
 
   async function analyzeSceneStill(
@@ -50,10 +48,7 @@ export function useSceneCameraReport() {
 
     const controller = analysisRun.start()
     setStatus("analyzing")
-    if (replaceExisting) {
-      setLookLine("")
-      setZoomLens(false)
-    }
+    if (replaceExisting) setLookLine("")
 
     let report: SceneCameraReport | null = null
     try {
@@ -70,10 +65,7 @@ export function useSceneCameraReport() {
 
     const result = report
     writeIfActiveThread(threadId, () => {
-      if (result) {
-        setLookLine(result.lookLine)
-        setZoomLens(result.lensType === "zoom")
-      }
+      if (result) setLookLine(result.lookLine)
       setStatus(result ? "idle" : "error")
     })
   }

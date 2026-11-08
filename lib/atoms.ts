@@ -97,9 +97,6 @@ export type SceneCameraReportStatus = "analyzing" | "error" | "idle"
 /** Whether the scene still is being analysed, the analysis failed, or it is at rest. */
 export const sceneCameraReportStatusAtom = atom<SceneCameraReportStatus>("idle")
 
-/** True when the scene still was shot on a zoom lens, which allows the Epic Director to zoom. */
-export const cameraZoomLensAtom = atom<boolean>(false)
-
 /** Ordered shots of the Step 08 shot list, drafted by the Shot List Planner and edited by the user. */
 export const shotListAtom = atom<ShotListItem[]>([])
 

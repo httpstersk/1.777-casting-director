@@ -211,17 +211,13 @@ function buildDirectorBriefSection(brief: string | undefined): string {
     : "\nUSER BRIEF:\nNo explicit brief provided: infer the scene beat and its story change directly from the stills and the cast."
 }
 
-/** Renders the Camera Report and its lens rule for an Epic Director prompt. */
+/** Renders the Camera Report for an Epic Director prompt. The Director decides any zoom itself, as its skill sets out. */
 function buildDirectorCameraReportSection(
   cameraReport: DirectorCameraReport | undefined
 ): string {
   return cameraReport?.lookLine.trim()
-    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Build OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS from it in both prompts: use its focal length and aperture as the baseline, its shutter and film stock or sensor for motion and grain, and its light, contrast, and print for the grade. Do not contradict it, and do not copy it as a sentence of its own.\n${
-        cameraReport.zoomLens
-          ? "LENS TYPE: zoom. A zoom lens was detected, so zoom moves are allowed. The continuous shot may make at most one slow, eased zoom stated with start and end focal length, speed, ease in, and ease out. In the multi-shot cut, a shot may zoom instead of making a camera move. Never zoom on a cut."
-          : "LENS TYPE: prime. Keep a fixed focal length inside every shot. Never zoom."
-      }`
-    : "\nCAMERA REPORT:\nNone provided: choose the capture body, glass, exposure, and stock yourself, and keep them the same in both prompts. Use a prime lens and never zoom."
+    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Build OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS from it in both prompts: use its focal length and aperture as the baseline, its shutter and film stock or sensor for motion and grain, and its light, contrast, and print for the grade. Do not contradict it, and do not copy it as a sentence of its own. Whether to zoom is your call, as OPTICS sets out: never zoom on a prime the report names.`
+    : "\nCAMERA REPORT:\nNone provided: choose the capture body, glass, exposure, and stock yourself, and keep them the same in both prompts. Whether the lens is a prime or a zoom, and whether to zoom, is your call, as OPTICS sets out."
 }
 
 /** Renders the user's shot list for an Epic Director prompt; it binds the multi-shot cut only. */
