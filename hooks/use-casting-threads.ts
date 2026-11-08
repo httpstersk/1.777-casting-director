@@ -1,7 +1,7 @@
 "use client"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useAtom, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useMemo, useRef } from "react"
 
 import {
@@ -13,6 +13,7 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   cameraLookLineAtom,
+  canvasFocusRequestAtom,
   type CanvasStepId,
   castingRunAtom,
   characterSheetsRecordAtom,
@@ -284,6 +285,7 @@ export function useCastingThreads({
   const [extraCharacters, setExtraCharacters] = useAtom(extraCharactersAtom)
   const [shotList, setShotList] = useAtom(shotListAtom)
   const setDirectCastMode = useSetAtom(directCastModeAtom)
+  const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const hasInitializedRef = useRef(false)
@@ -303,7 +305,10 @@ export function useCastingThreads({
     threadsListRef.current = threadsList
   }, [threadsList])
 
-  function applyThreadToStudio(thread: CastingThread) {
+  function applyThreadToStudio(
+    thread: CastingThread,
+    stepId: CanvasStepId = getFurthestThreadStep(thread)
+  ) {
     lastSyncedThreadRef.current = thread
 
     for (const sheet of Object.values(thread.characterSheets)) {
@@ -345,7 +350,7 @@ export function useCastingThreads({
     setDirectCastMode(thread.castingRun?.isDirectCast === true)
     requestCanvasFocus({
       reason: "user",
-      stepId: getFurthestThreadStep(thread),
+      stepId,
     })
   }
 
@@ -507,7 +512,7 @@ export function useCastingThreads({
     const target = threadsListRef.current.find((item) => item.id === threadId)
     if (!target) return
 
-    applyThreadToStudio(target)
+    applyThreadToStudio(target, focusRequest?.stepId)
     void setActiveThreadIdInDb(target.id).catch(() => undefined)
   }
 
@@ -568,7 +573,7 @@ export function useCastingThreads({
     setThreadsList(remaining)
     if (threadId === activeThreadId) {
       const nextActive = remaining[0]!
-      applyThreadToStudio(nextActive)
+      applyThreadToStudio(nextActive, focusRequest?.stepId)
       void setActiveThreadIdInDb(nextActive.id).catch(() => undefined)
     }
   }
