@@ -120,15 +120,59 @@ export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
 /** Pixel height for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
 export const CHARACTER_SHEET_HEIGHT = 1152
 
-/** fal.ai model identifier for GPT Image 2.6 Sunburst image editing. */
-export const CHARACTER_SHEET_MODEL_ID =
-  "openai/gpt-image-2.6/sunburst/edit" as const
-
 /** Quality tier passed to GPT Image 2.6 Sunburst. */
 export const CHARACTER_SHEET_QUALITY = "high" as const
 
 /** Pixel width for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
 export const CHARACTER_SHEET_WIDTH = 2048
+
+/** Default image model used for casting portraits and character sheets. */
+export const DEFAULT_IMAGE_MODEL = "seedream" as const
+
+/** Selectable image model identifiers (face variants + character sheets). */
+export const IMAGE_MODEL_IDS = [DEFAULT_IMAGE_MODEL, "sunburst"] as const
+
+/** Image model identifier selectable from the top-bar segmented control. */
+export type ImageModelId = (typeof IMAGE_MODEL_IDS)[number]
+
+/** Display option for one entry of the image-model segmented control. */
+export interface ImageModelOption {
+  /** fal.ai endpoint identifier for the model. */
+  endpointId: string
+  /** Stable identifier sent to the API routes. */
+  id: ImageModelId
+  /** Short label rendered inside the segmented control. */
+  label: string
+  /** Longer label used in step group badges and status messages. */
+  longLabel: string
+}
+
+/**
+ * Options for the global image-model switch. Applied to the 10 casting
+ * portraits, single-portrait regeneration, and the 16:9 character sheets.
+ */
+export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
+  {
+    endpointId: "bytedance/seedream/v5/pro/edit",
+    id: "seedream",
+    label: "Seedream 5.0",
+    longLabel: "Seedream 5.0 Pro",
+  },
+  {
+    endpointId: "openai/gpt-image-2.6/sunburst/edit",
+    id: "sunburst",
+    label: "GPT-2 Image",
+    longLabel: "GPT Image 2.6 Sunburst",
+  },
+] as const
+
+/** Looks up the option for an image model id, defaulting to Seedream. */
+export function resolveImageModelOption(id: ImageModelId): ImageModelOption {
+  return (
+    IMAGE_MODEL_OPTIONS.find((option) => option.id === id) ??
+    IMAGE_MODEL_OPTIONS[0]
+  )
+}
 
 /** Default category folder used when no explicit category is supplied for a persisted upload. */
 export const DEFAULT_MEDIA_CATEGORY = MEDIA_CATEGORY_VALUES.Uploads
@@ -258,9 +302,6 @@ export const FACE_VARIANT_IMAGE_HEIGHT = 2048
  * Paired with {@link FACE_VARIANT_IMAGE_HEIGHT}.
  */
 export const FACE_VARIANT_IMAGE_WIDTH = 1536
-
-/** fal.ai model identifier for Seedream 5.0 Pro reference-guided portrait editing. */
-export const FACE_VARIANT_MODEL_ID = "bytedance/seedream/v5/pro/edit" as const
 
 /** Minimum character length required for a single face variant prompt. */
 export const FACE_VARIANT_PROMPT_MIN_LENGTH = 40

@@ -41,6 +41,7 @@ export async function POST(request: Request): Promise<Response> {
       await runFaceVariationCastingAgent({
         abortSignal: request.signal,
         emit,
+        imageModel: parsed.data.imageModel,
         selfieDataUri: parsed.data.selfieDataUri,
         steeringNotes: parsed.data.steeringNotes,
         threadId: parsed.data.threadId,
@@ -70,6 +71,7 @@ export async function PUT(request: Request): Promise<Response> {
     )
     const result = await generateFaceVariantImage({
       abortSignal: request.signal,
+      imageModel: parsed.data.imageModel,
       selfieDataUri: resolvedSelfieDataUri,
       threadId: parsed.data.threadId,
       variant: {

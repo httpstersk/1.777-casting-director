@@ -1,7 +1,7 @@
 "use client"
 
 import { type QueryClient, useQueryClient } from "@tanstack/react-query"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
 
 import {
   castingQueryKeys,
@@ -13,6 +13,7 @@ import {
   burstRunAtom,
   castingRunAtom,
   characterSheetsRecordAtom,
+  imageModelAtom,
   isThreadsHydratedAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
@@ -23,6 +24,7 @@ import {
 import {
   DIRECT_CAST_VARIANT,
   FACE_VARIANT_COUNT,
+  resolveImageModelOption,
 } from "@/lib/pipeline/constants"
 import type { CharacterSheetResult } from "@/lib/pipeline/types"
 import {
@@ -162,7 +164,7 @@ export function useCastingVariantsMutation() {
               setCastingRun((prev) => ({
                 coherenceNote: event.coherenceNote,
                 identityAnchor: event.identityAnchor,
-                message: "Rendering 10 portraits with Seedream 5.0 Pro (2K)…",
+                message: `Rendering 10 portraits with ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} (2K)…`,
                 referenceRead: event.referenceRead,
                 startedAt: prev?.startedAt ?? startedAt,
                 status: "generating",

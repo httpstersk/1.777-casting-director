@@ -3,11 +3,11 @@ import { NextResponse } from "next/server"
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
 import {
   characterSheetRequestSchema,
-  generateCharacterSheetWithSunburst,
+  generateCharacterSheet,
   resolveCharacterLabel,
 } from "@/lib/pipeline"
 
-/** Allow up to 5 minutes for GPT Image 2.6 Sunburst high-res 16:9 composite generation. */
+/** Allow up to 5 minutes for high-res 16:9 composite generation. */
 export const maxDuration = 300
 
 /** Run in the full Node.js runtime for media resolution and persistence. */
@@ -18,7 +18,8 @@ export const runtime = "nodejs"
  *
  * Generates a 16:9 Three-Panel Body Composite character reference sheet
  * (`Body Front` headless, `Rear` full-body, `Portrait` chest-up) from a selected
- * Seedream 5.0 Pro variant using GPT Image 2.6 Sunburst (`openai/gpt-image-2.5/sunburst/edit`).
+ * 3:4 variant portrait on the requested image model (Seedream 5.0 Pro or
+ * GPT Image 2.6 Sunburst).
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(
@@ -29,8 +30,9 @@ export async function POST(request: Request): Promise<Response> {
   if (parsed.response) return parsed.response
 
   try {
-    const result = await generateCharacterSheetWithSunburst({
+    const result = await generateCharacterSheet({
       abortSignal: request.signal,
+      imageModel: parsed.data.imageModel,
       label: resolveCharacterLabel(
         parsed.data.variantNumber,
         parsed.data.label

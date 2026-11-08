@@ -11,6 +11,7 @@ import {
   AGENT_MAX_STEPS,
   AGENT_MODEL_ID,
   FORCED_TOOL_RETRY_STEP_COUNT,
+  type ImageModelId,
   resolveCharacterLabel,
   SkillName,
   ToolName,
@@ -138,6 +139,8 @@ export interface RunFaceVariationCastingAgentOptions {
   abortSignal?: AbortSignal
   /** Optional stream event emitter for progressive NDJSON updates. */
   emit?: EmitEvent<CastingStreamEvent>
+  /** Image model for the 10 portraits. Defaults to Seedream 5.0 Pro. */
+  imageModel?: ImageModelId
   /** Data URI or public URL of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional 1-line creative direction or world/era steering note. */
@@ -688,6 +691,7 @@ export async function runFaceVariationCastingAgent(
 
   const generateFaceVariants = createGenerateFaceVariantsTool({
     emit,
+    imageModel: options.imageModel,
     selfieDataUri: resolvedSelfieDataUri,
     threadId: options.threadId,
   })

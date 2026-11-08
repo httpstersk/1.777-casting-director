@@ -19,7 +19,7 @@ A shot list is an ordered list of **3 to 5 shots** that cover one scene beat. Th
 | Field | Required | Rule |
 | --- | --- | --- |
 | `action` | yes | One primary physical event, in present tense, using the character labels from the system prompt as names (`Character 01 steps in`). Say who moves, what moves, and how the shot ends. Under 300 characters. |
-| `dialogue` | no | The words spoken in this shot, as `Name: line`. One speaker per line, separated by a line break. Empty string when no one speaks. Under 300 characters. Never write `@Image` tags, quotes around the whole field, or stage directions. |
+| `dialogue` | no | The words spoken in this shot, as `Name: line`, written the way people actually talk (see Natural Speech). One speaker per line, separated by a line break. A short delivery cue in parentheses after the name is allowed: `Character 01 (cutting in): ...`. Empty string when no one speaks. Under 300 characters. Never write `@Image` tags, quotes around the whole field, or stage directions beyond a delivery cue. |
 | `camera` | yes | Shot size, camera height or angle, subject placement in frame, and the move (or `locked`). Example: `Medium two-shot, eye level, Character 01 in the left third, slow push-in`. Under 200 characters. |
 | `durationSeconds` | yes | Whole seconds, **3 or more**. |
 
@@ -32,9 +32,32 @@ A shot list is an ordered list of **3 to 5 shots** that cover one scene beat. Th
 3. **One event per shot.** A step, a line, and a glance share a shot only when they are one moment. Do not pack two story changes into one shot.
 4. **Continuity.** Each shot starts from where the one before it ended. A shot's `action` never resets positions, props, or wardrobe.
 5. **Names.** Use only the character labels from the system prompt. Never invent a second person, and never use pronouns in place of a name in `action`.
-6. **Dialogue fits the time.** Allow about 2.5 spoken words per second. A line that cannot be said inside its shot is cut down or moved to the next shot.
+6. **Dialogue fits the time.** Allow about 2.5 spoken words per second. Fillers and false starts count toward that budget, so natural speech stays short. A line that cannot be said inside its shot is cut down or moved to the next shot.
 7. **Camera is concrete.** Name a size, a height or angle, a placement, and a move. Avoid `cinematic`, `epic`, and `dynamic`. Do not use more than one centered, eye-level hero frame in a list.
 8. **No model language.** No AI model names, parameter flags, seeds, `@Image` or `@Video` tags, or em dashes.
+
+---
+
+## Natural Speech
+
+Write talk, not writing. Real speakers hedge, repeat themselves, and leave sentences unfinished. A robotic line states the beat; a natural line fumbles toward it.
+
+1. **Hedges and fillers.** "I mean", "you know", "like", "so...". They carry hesitation and buy time.
+2. **Circling and repetition.** People say a thing twice in different words before they land on it: "if I can't then I just can't, and it's not about what I want".
+3. **Trailing off.** A sentence the speaker abandons ends in `...`.
+4. **Own agendas.** Each speaker wants something and pursues it. People do not answer each other neatly; they talk past each other.
+5. **Overlap.** In a busy shot, people talk over each other. The interrupted line stops mid-thought with `...`, and the interrupting line carries a delivery cue: `Character 02 (cutting in): ...` or `Character 01 (talking over): ...`. One overlap per shot at most.
+6. **Tone shifts.** Name them in the cue when a speaker changes register: `(gentle)`, `(clipped)`, `(under her breath)`.
+7. **Functional fragments.** Speech doing a job stays fragmentary: "Testing one, testing two", "Okay, so... yeah".
+
+Example, in field format:
+
+```
+Character 01: I mean, if I can't, I can't, you know what I mean, it's not that I don't want to...
+Character 02 (cutting in): Can I mic her up while you do this?
+Character 01 (talking over): Character 02, can I not have two minutes to finish? I mean...
+Character 02 (gentle, to the model): Just a normal volume, that is good.
+```
 
 ---
 

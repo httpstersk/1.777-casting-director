@@ -1,9 +1,12 @@
 import { queryOptions } from "@tanstack/react-query"
+import { getDefaultStore } from "jotai"
 
+import { imageModelAtom } from "@/lib/atoms"
 import type {
   CATEGORY_SUBDIRECTORY_MAP,
   DirectorDraftModelId,
   GeneratedMediaCategory,
+  ImageModelId,
 } from "@/lib/pipeline/constants"
 import type {
   BurstStreamEvent,
@@ -140,8 +143,15 @@ export interface FetchDirectorVideoUpscaleInput {
   variationNumber: DirectorVariationNumber
 }
 
+/** Reads the globally selected image model at request time (top-right switch). */
+function currentImageModel(): ImageModelId {
+  return getDefaultStore().get(imageModelAtom)
+}
+
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
 export interface FetchCastingVariantsInput {
+  /** Image model override. Defaults to the global top-bar selection. */
+  imageModel?: ImageModelId
   /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional creative steering notes (world, era, or tonal direction). */
@@ -152,6 +162,8 @@ export interface FetchCastingVariantsInput {
 
 /** Request payload for regenerating a single face variant (`PUT /api/casting-variants`). */
 export interface RegenerateCastingVariantInput {
+  /** Image model override. Defaults to the global top-bar selection. */
+  imageModel?: ImageModelId
   /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -445,7 +457,7 @@ export function streamCastingVariants(
 ): Promise<void> {
   return postNdjsonStream<FetchCastingVariantsInput, CastingStreamEvent>(
     "/api/casting-variants",
-    payload,
+    { imageModel: currentImageModel(), ...payload },
     "Face Variation Casting Director failed",
     onEvent,
     signal
@@ -461,7 +473,7 @@ export function regenerateCastingVariant(
 ): Promise<FaceVariantResultItem> {
   return putJson<RegenerateCastingVariantInput, FaceVariantResultItem>(
     "/api/casting-variants",
-    payload,
+    { imageModel: currentImageModel(), ...payload },
     "Variant portrait regeneration failed",
     signal
   )
@@ -511,7 +523,7 @@ export function fetchCharacterSheet(
 ): Promise<CharacterSheetResult> {
   return postJson<CharacterSheetInput, CharacterSheetResult>(
     "/api/character-sheets",
-    payload,
+    { imageModel: currentImageModel(), ...payload },
     "Character sheet generation failed",
     signal
   )

@@ -85,12 +85,12 @@ Use the character label from the system prompt as each person's name. Give the p
 
 When a sentence points at an attached file, write the name, a colon, and the token together:
 
-- `Mara: @Image 1` for a character sheet
+- `Character 01: @Image 1` for a character sheet
 - `Pier Wide: @Image 3` for a still
 
 Name each still by what it gives (`Pier Wide`, `Panel Close`), never `Still 1`. Do not wrap names in angle brackets, because `< >` is the sound-effect wrapper.
 
-A sentence about what someone does uses the bare name: Mara steps in. A sentence that points at the file uses the pair: the opening matches `Mara: @Image 1`, and the light matches `Pier Wide: @Image 3`. Repeat the same pair every time that file is referenced. Never give a token to a file that was not attached.
+A sentence about what someone does uses the bare name: Character 01 steps in. A sentence that points at the file uses the pair: the opening matches `Character 01: @Image 1`, and the light matches `Pier Wide: @Image 3`. Repeat the same pair every time that file is referenced. Never give a token to a file that was not attached.
 
 ---
 
@@ -124,7 +124,7 @@ One paragraph. Time of day and interior or exterior. The place, named. Who is pr
 
 One line per attached image, in `@Image` order. This is the inventory and the role map. Include every character sheet and every still. Each line is `Name: @Image N`, then what the file controls and, where leak risk is real, what it must not contribute.
 
-`Mara: @Image 1 — controls face, hair, build, and wardrobe only. Do not use the sheet backdrop, panel layout, or camera.`
+`Character 01: @Image 1 — controls face, hair, build, and wardrobe only. Do not use the sheet backdrop, panel layout, or camera.`
 
 `Pier Wide: @Image 3 — controls pier geography, grey river, and late-afternoon light only. Do not use any people in the image.`
 
@@ -140,7 +140,7 @@ Three sentences, in this order. Name the place in the first sentence, and cite t
 
 ### FIRST FRAME / BLOCKING
 
-The opening as a still. Shot size. Camera height. Each person: screen position, profile direction, and what they look at. The hero object: where it is mounted and its height relative to the body. Which flank the camera sits on, relative to their eyeline. What is already alive at frame one: breath, a weight shift, a practical already lit. If a sheet or still anchors this frame, say the frame matches that pair, such as `Mara: @Image 1` or `Pier Wide: @Image 3`. In the multi-shot version this section is shot 1 only. Later shots open in Camera.
+The opening as a still. Shot size. Camera height. Each person: screen position, profile direction, and what they look at. The hero object: where it is mounted and its height relative to the body. Which flank the camera sits on, relative to their eyeline. What is already alive at frame one: breath, a weight shift, a practical already lit. If a sheet or still anchors this frame, say the frame matches that pair, such as `Character 01: @Image 1` or `Pier Wide: @Image 3`. In the multi-shot version this section is shot 1 only. Later shots open in Camera.
 
 ### FORMAT MODE
 
@@ -160,7 +160,7 @@ Continuous: the rig and where it sits. The lock, as a height in meters and a hol
 
 Multi-shot: one short paragraph per shot, with a blank line between paragraphs. Each paragraph names the shot number, the size, the height, the angle, and either a locked hold or one simple move with a speed. The last sentence of each paragraph is where focus sits. Shot 1 matches First Frame. Each following shot begins from the previous shot's end state. A shot may land on a still's composition only by citing that pair.
 
-Name subject placement in every shot or path (`Ellis in the right third, panel filling the left two-thirds`). Never default every shot to an eye-level, center-framed hero. Use a centered frame only when the beat is a confrontation or a portrait, and limit it to one shot.
+Name subject placement in every shot or path (`Character 02 in the right third, panel filling the left two-thirds`). Never default every shot to an eye-level, center-framed hero. Use a centered frame only when the beat is a confrontation or a portrait, and limit it to one shot.
 
 ### ACTION
 
@@ -188,7 +188,7 @@ The key: source, kelvin, size, and direction. When the Camera Report names the l
 
 ### WARDROBE
 
-One sentence per person. Garment, fiber, wear, hem, color. Cite the sheet pair, such as `Mara: @Image 1`. The same clothes in every shot. A change during the scene is allowed only when the scene says clothes are removed or damaged, and then it is an Action beat with a Physics consequence.
+One sentence per person. Garment, fiber, wear, hem, color. Cite the sheet pair, such as `Character 01: @Image 1`. The same clothes in every shot. A change during the scene is allowed only when the scene says clothes are removed or damaged, and then it is an Action beat with a Physics consequence.
 
 ### AUDIO
 
@@ -200,7 +200,9 @@ Wrap each layer so Seedance can tell them apart.
 | Sound effects and ambience | `< >` | `<boots scrape stone, wind howls across the pier>` |
 | Music | `( )` | `(a low string note holds under the wind)` |
 
-A bed that matches the place and, in the multi-shot version, runs under every shot without restarting on the cut. One-shot sounds with a timestamp: a footstep, a chirp, a hum. When any dialogue exists, open with `Dialogue language: <language and accent>.` and keep every line in that one language. Write each line as `Mara, line at 0.6s: {The words.}`, with the timestamp inside that speaker's beat. After the last line, name what remains until the end.
+A bed that matches the place and, in the multi-shot version, runs under every shot without restarting on the cut. One-shot sounds with a timestamp: a footstep, a chirp, a hum. When any dialogue exists, open with `Dialogue language: <language and accent>.` and keep every line in that one language. Write each line as `Character 01, line at 0.6s: {The words.}`, with the timestamp inside that speaker's beat. A delivery cue can take the place of `line`: `Character 01, under her breath at 4.2s: {The words.}`. After the last line, name what remains until the end.
+
+Dialogue sounds spoken, not written. People hedge ("I mean", "you know what I mean"), repeat themselves in different words, abandon sentences with `...`, and pursue their own aims instead of answering each other neatly. An interrupted speaker's line ends with `...`, and the interrupting line carries an overlapping timestamp and a cue: `Character 02, talking over Character 01 at 4.2s: {The words.}`. Name a tone shift in the cue when a speaker changes register: `Character 02, gentle at 5.8s: {Please, just a normal volume like that is good.}`. Functional speech stays fragmentary: `{Testing one, testing two.}`. Two voices may share a stretch of clock only when one is talking over the other; otherwise lines meet without overlapping. When the multi-shot cut takes dialogue from a shot list, the list's delivery cues become these timestamps and cues, so nothing is lost.
 
 Diegetic sound only, unless the brief asks for score. When there is no score, write `No background music.` When there is no dialogue, write `No dialogue.`
 

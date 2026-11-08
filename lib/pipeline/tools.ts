@@ -22,9 +22,9 @@ import {
   BURST_VIDEO_POLL_TIMEOUT_MS,
   BURST_VIDEO_RESOLUTION,
   CHARACTER_SHEET_HEIGHT,
-  CHARACTER_SHEET_MODEL_ID,
   CHARACTER_SHEET_QUALITY,
   CHARACTER_SHEET_WIDTH,
+  DEFAULT_IMAGE_MODEL,
   DIRECTOR_VIDEO_ASPECT_RATIO,
   DIRECTOR_VIDEO_CONCURRENCY,
   DIRECTOR_VIDEO_MODEL_IDS,
@@ -33,12 +33,13 @@ import {
   FACE_VARIANT_CONCURRENCY,
   FACE_VARIANT_IMAGE_HEIGHT,
   FACE_VARIANT_IMAGE_WIDTH,
-  FACE_VARIANT_MODEL_ID,
   formatCharacterLabel,
   type GeneratedMediaCategory,
+  type ImageModelId,
   MAX_VIDEO_DOWNLOAD_BYTES,
   MediaCategory,
   resolveCharacterLabel,
+  resolveImageModelOption,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
   SHOT_MIN_DURATION_SECONDS,
@@ -121,6 +122,8 @@ export interface CreateGenerateDirectorVideosToolOptions {
 export interface CreateGenerateFaceVariantsToolOptions {
   /** Optional callback invoked with the plan and with each portrait as it settles. */
   emit?: EmitEvent<CastingStreamEvent>
+  /** Image model for the 10 portraits. Defaults to Seedream 5.0 Pro. */
+  imageModel?: ImageModelId
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -157,6 +160,8 @@ export interface GenerateDirectorClipOptions {
 export interface GenerateFaceVariantImageOptions {
   /** Optional abort signal to cancel the generation request. */
   abortSignal?: AbortSignal
+  /** Image model for the portrait. Defaults to Seedream 5.0 Pro. */
+  imageModel?: ImageModelId
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -457,13 +462,50 @@ async function saveDirectorPromptRecord(options: {
 }
 
 /**
- * Generates a single 3:4 Seedream 5.0 Pro (`bytedance/seedream/v5/pro/edit`)
- * portrait variant from the selfie reference and persists it locally.
+ * Resolves the fal endpoint and provider options for a reference-guided image
+ * generation. Seedream 5.0 Pro takes `image_urls` with `useMultipleImages`;
+ * GPT Image 2.6 Sunburst additionally takes `image_url` and a `quality` tier.
+ */
+function buildReferenceImageRequest(options: {
+  imageHeight: number
+  imageModel: ImageModelId | undefined
+  imageWidth: number
+  referenceDataUri: string
+}) {
+  const imageModel = options.imageModel ?? DEFAULT_IMAGE_MODEL
+  const falOptions =
+    imageModel === "sunburst"
+      ? {
+          image_size: {
+            height: options.imageHeight,
+            width: options.imageWidth,
+          },
+          image_url: options.referenceDataUri,
+          image_urls: [options.referenceDataUri],
+          quality: CHARACTER_SHEET_QUALITY,
+        }
+      : {
+          image_size: {
+            height: options.imageHeight,
+            width: options.imageWidth,
+          },
+          image_urls: [options.referenceDataUri],
+          useMultipleImages: true,
+        }
+  return {
+    modelId: resolveImageModelOption(imageModel).endpointId,
+    providerOptions: { fal: falOptions },
+  }
+}
+
+/**
+ * Generates a single 3:4 portrait variant from the selfie reference on the
+ * selected image model (Seedream 5.0 Pro by default) and persists it locally.
  *
  * Never throws for generation failures (returns `status: "error"`), but
  * re-throws when `abortSignal` is aborted.
  *
- * @param options - Selfie data URI, variant spec, and optional abort signal.
+ * @param options - Selfie data URI, variant spec, image model, and optional abort signal.
  * @returns The settled face variant result.
  */
 export async function generateFaceVariantImage(
@@ -476,23 +518,20 @@ export async function generateFaceVariantImage(
   }
   try {
     const fal = createRecordingFalClient()
+    const request = buildReferenceImageRequest({
+      imageHeight: FACE_VARIANT_IMAGE_HEIGHT,
+      imageModel: options.imageModel,
+      imageWidth: FACE_VARIANT_IMAGE_WIDTH,
+      referenceDataUri: selfieDataUri,
+    })
     const { image } = await generateImage({
       abortSignal,
-      model: fal.client.image(FACE_VARIANT_MODEL_ID),
+      model: fal.client.image(request.modelId),
       prompt: {
         images: [selfieDataUri],
         text: variant.prompt,
       },
-      providerOptions: {
-        fal: {
-          image_size: {
-            height: FACE_VARIANT_IMAGE_HEIGHT,
-            width: FACE_VARIANT_IMAGE_WIDTH,
-          },
-          image_urls: [selfieDataUri],
-          useMultipleImages: true,
-        },
-      },
+      providerOptions: request.providerOptions,
     })
 
     const imageUrl = await persistGeneratedMedia({
@@ -851,10 +890,12 @@ export function createGenerateFaceVariantsTool(
   options: CreateGenerateFaceVariantsToolOptions
 ) {
   const { emit, selfieDataUri } = options
+  const modelOption = resolveImageModelOption(
+    options.imageModel ?? DEFAULT_IMAGE_MODEL
+  )
 
   return tool({
-    description:
-      "Generate all 10 character portrait variants using Seedream 5.0 Pro (bytedance/seedream/v5/pro/edit) from the uploaded selfie reference. Call this tool exactly once with all 10 variants.",
+    description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference. Call this tool exactly once with all 10 variants.`,
     execute: async (
       { coherenceNote, identityAnchor, referenceRead, variants },
       { abortSignal }
@@ -883,6 +924,7 @@ export function createGenerateFaceVariantsTool(
         async (variant) => {
           const result = await generateFaceVariantImage({
             abortSignal,
+            imageModel: options.imageModel,
             selfieDataUri,
             threadId: options.threadId,
             variant,
@@ -906,13 +948,13 @@ export function createGenerateFaceVariantsTool(
 /**
  * Generates a 16:9 Three-Panel Body Composite character reference sheet
  * (`Body Front` headless, `Rear` full-body, `Portrait` chest-up) from a
- * selected 3:4 portrait variant using GPT Image 2.6 Sunburst on fal.ai
- * (`openai/gpt-image-2.6/sunburst/edit`).
+ * selected 3:4 portrait variant on the chosen image model (Seedream 5.0 Pro
+ * or GPT Image 2.6 Sunburst) via fal.ai.
  *
- * @param options - Selected variant details and optional abort signal.
+ * @param options - Selected variant details, image model, and optional abort signal.
  * @returns Generated character sheet URL, prompt, and variant metadata.
  */
-export async function generateCharacterSheetWithSunburst(
+export async function generateCharacterSheet(
   options: GenerateCharacterSheetOptions
 ): Promise<CharacterSheetResult> {
   const {
@@ -932,24 +974,20 @@ export async function generateCharacterSheetWithSunburst(
   })
 
   const fal = createRecordingFalClient()
+  const request = buildReferenceImageRequest({
+    imageHeight: CHARACTER_SHEET_HEIGHT,
+    imageModel: options.imageModel,
+    imageWidth: CHARACTER_SHEET_WIDTH,
+    referenceDataUri: variantDataUri,
+  })
   const { image } = await generateImage({
     abortSignal,
-    model: fal.client.image(CHARACTER_SHEET_MODEL_ID),
+    model: fal.client.image(request.modelId),
     prompt: {
       images: [variantDataUri],
       text: prompt,
     },
-    providerOptions: {
-      fal: {
-        image_size: {
-          height: CHARACTER_SHEET_HEIGHT,
-          width: CHARACTER_SHEET_WIDTH,
-        },
-        image_url: variantDataUri,
-        image_urls: [variantDataUri],
-        quality: CHARACTER_SHEET_QUALITY,
-      },
-    },
+    providerOptions: request.providerOptions,
   })
 
   const sheetImageUrl = await persistGeneratedMedia({

@@ -1,3 +1,5 @@
+import type { ImageModelId } from "./constants"
+
 /** Identifier for one of the three 5-second Seedance 2.5 bursts. */
 export type BurstId = "A" | "B" | "C"
 
@@ -378,6 +380,8 @@ export interface DirectorChatMessage {
 
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
 export interface CharacterSheetInput {
+  /** Image model for the sheet render. Defaults to Seedream 5.0 Pro. */
+  imageModel?: ImageModelId
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
   /** Optional thread identifier for folder scoping. */

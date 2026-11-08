@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
 import {
@@ -9,12 +9,14 @@ import {
 } from "@/components/canvas/use-pipeline-counts"
 import { resolveStepGroupStatus } from "@/components/canvas/nodes/step-group-node"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
   type CanvasStepId,
   canvasFocusRequestAtom,
   directorChatOpenAtom,
   directorChatUnreadAtom,
+  imageModelAtom,
   toggleDirectorChatAtom,
 } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
@@ -22,6 +24,7 @@ import { AddIcon, DiscussIcon, ResetIcon } from "@/lib/icons"
 import {
   BURST_VIDEO_COUNT,
   DIRECTOR_VIDEO_COUNT,
+  IMAGE_MODEL_OPTIONS,
 } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -172,6 +175,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const isChatOpen = useAtomValue(directorChatOpenAtom)
   const hasUnreadReply = useAtomValue(directorChatUnreadAtom)
   const toggleChat = useSetAtom(toggleDirectorChatAtom)
+  const [imageModel, setImageModel] = useAtom(imageModelAtom)
 
   return (
     <header className="pointer-events-none absolute inset-0 z-20">
@@ -181,6 +185,20 @@ export const CanvasTopBar = memo(function CanvasTopBar({
           Casting Director
         </span>
         <span className="truncate text-frame-muted">{activeThreadTitle}</span>
+      </div>
+
+      {/* Top-right: global image model switch (portraits + character sheets) */}
+      <div className="pointer-events-auto absolute top-4 right-4">
+        <SegmentedControl
+          aria-label="AI image model"
+          onValueChange={setImageModel}
+          options={IMAGE_MODEL_OPTIONS.map((option) => ({
+            label: option.label,
+            title: `${option.longLabel} (fal: ${option.endpointId})`,
+            value: option.id,
+          }))}
+          value={imageModel}
+        />
       </div>
 
       {/* Bottom center: the dock */}

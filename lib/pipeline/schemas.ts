@@ -22,6 +22,7 @@ import {
   DIRECTOR_VIDEO_COUNT,
   type DirectorDraftModelId,
   EXTRA_CHARACTER_LABEL_MAX_LENGTH,
+  IMAGE_MODEL_IDS,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
   FRAME_CANDIDATE_MAX,
@@ -62,6 +63,12 @@ const threadIdFieldSchema = z
   .describe(
     "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
   )
+
+/** Optional image model selector shared by the face-variant and character-sheet routes. */
+const imageModelFieldSchema = z
+  .enum(IMAGE_MODEL_IDS)
+  .optional()
+  .describe("Image model for generation. Defaults to Seedream 5.0 Pro.")
 
 /** Schema for a single character sheet reference passed to `POST /api/burst-videos`. */
 export const burstCharacterSheetRefSchema = z.object({
@@ -154,6 +161,7 @@ export const burstVideosRequestSchema = z.object({
 
 /** Schema for `POST /api/casting-variants` request body. */
 export const castingVariantsRequestSchema = z.object({
+  imageModel: imageModelFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded user selfie."
   ),
@@ -167,6 +175,7 @@ export const castingVariantsRequestSchema = z.object({
 
 /** Schema for `POST /api/character-sheets` request body. */
 export const characterSheetRequestSchema = z.object({
+  imageModel: imageModelFieldSchema,
   label: z
     .string()
     .max(EXTRA_CHARACTER_LABEL_MAX_LENGTH)
@@ -239,7 +248,7 @@ export const shotListShotSchema = z.object({
     .trim()
     .max(SHOT_DIALOGUE_MAX_LENGTH)
     .describe(
-      "Spoken lines as 'Name: line', one per line. Empty string when no one speaks."
+      "Spoken lines as 'Name: line', one per line, written the way people actually talk: hedges, fragments, repetition, trailing off with '...'. A short delivery cue in parentheses after the name is allowed, e.g. 'Character 01 (cutting in): ...'. Empty string when no one speaks."
     ),
   durationSeconds: z
     .number()
@@ -568,6 +577,7 @@ export const regenerateDirectorVideoRequestSchema = z.object({
 
 /** Schema for regenerating a single face variant portrait from its stored specification. */
 export const regenerateVariantRequestSchema = z.object({
+  imageModel: imageModelFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded user selfie."
   ),

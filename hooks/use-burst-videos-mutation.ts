@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useRef } from "react"
 
 import {
@@ -11,13 +11,17 @@ import {
 import {
   activeThreadIdAtom,
   burstRunAtom,
+  imageModelAtom,
   isThreadsHydratedAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
-import { FRAME_SELECTS_CONCURRENCY } from "@/lib/pipeline/constants"
+import {
+  FRAME_SELECTS_CONCURRENCY,
+  resolveImageModelOption,
+} from "@/lib/pipeline/constants"
 import type {
   BurstCharacterSheetRef,
   BurstFrameSet,
@@ -197,8 +201,7 @@ export function useBurstVideosMutation({
     const startedAt = Date.now()
     setBurstRun({
       bursts: [],
-      message:
-        "Synchronizing background GPT Image 2.6 Sunburst character sheets…",
+      message: `Synchronizing background ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} character sheets…`,
       startedAt,
       status: "waiting",
     })

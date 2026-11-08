@@ -1,5 +1,5 @@
 import { type Atom, atom } from "jotai"
-import { selectAtom } from "jotai/utils"
+import { atomWithStorage, selectAtom } from "jotai/utils"
 
 import {
   isSameDirectorFrames,
@@ -7,8 +7,11 @@ import {
 } from "@/lib/director-frames"
 import {
   BURST_DEFINITIONS,
+  DEFAULT_IMAGE_MODEL,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   FACE_VARIANT_COUNT,
+  IMAGE_MODEL_IDS,
+  type ImageModelId,
   MAX_CAST_SIZE,
   MAX_DIRECTOR_FRAMES,
 } from "@/lib/pipeline/constants"
@@ -216,6 +219,41 @@ export type DirectorChatStatus = "idle" | "streaming"
 
 /** Lifecycle of the director chat's current reply. */
 export const directorChatStatusAtom = atom<DirectorChatStatus>("idle")
+
+/**
+ * Global image model for casting portraits and character sheets, persisted in
+ * `localStorage`. Reads validate against `IMAGE_MODEL_IDS` so a stale or
+ * tampered value falls back to the default instead of breaking requests.
+ */
+export const imageModelAtom = atomWithStorage<ImageModelId>(
+  "casting-director:image-model",
+  DEFAULT_IMAGE_MODEL,
+  {
+    getItem: (key, initialValue) => {
+      try {
+        const stored = globalThis.localStorage?.getItem(key)
+        if (typeof stored === "string") {
+          const parsed: unknown = JSON.parse(stored)
+          if (
+            typeof parsed === "string" &&
+            (IMAGE_MODEL_IDS as readonly string[]).includes(parsed)
+          ) {
+            return parsed as ImageModelId
+          }
+        }
+      } catch {
+        // Unavailable storage or malformed JSON: use the default.
+      }
+      return initialValue
+    },
+    setItem: (key, value) => {
+      globalThis.localStorage?.setItem(key, JSON.stringify(value))
+    },
+    removeItem: (key) => {
+      globalThis.localStorage?.removeItem(key)
+    },
+  }
+)
 
 /** Whether the right-hand director chat sidebar is open. */
 export const directorChatOpenAtom = atom<boolean>(false)
