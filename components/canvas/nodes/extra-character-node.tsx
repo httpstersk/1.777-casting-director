@@ -19,7 +19,7 @@ import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import {
   extraCharacterSlotsAtom,
   getExtraCharacterAtom,
@@ -50,7 +50,10 @@ function SheetStatusLine({ entry, onRetry }: SheetStatusLineProps) {
   if (entry?.status === "ready" && entry.sheetImageUrl) {
     return (
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span aria-hidden="true" className="size-2 rounded-full bg-foreground" />
+        <span
+          aria-hidden="true"
+          className="size-2 rounded-full bg-foreground"
+        />
         <span>Sheet ready</span>
       </p>
     )
@@ -79,9 +82,9 @@ function SheetStatusLine({ entry, onRetry }: SheetStatusLineProps) {
   }
 
   return (
-    <p className="flex items-center gap-2 text-xs text-muted-foreground">
-      <LiveDot />
-      <span>Compositing sheet…</span>
+    <p className="flex items-center gap-2 text-xs text-foreground">
+      <Spinner size="xs" />
+      <span className="text-shimmer">Compositing sheet…</span>
     </p>
   )
 }
@@ -117,6 +120,8 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
   if (!character) return null
 
   const displayName = character.label.trim() || "character"
+  const isSheetGenerating =
+    sheetEntry?.status !== "ready" && sheetEntry?.status !== "error"
 
   async function handleReplace(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -128,6 +133,7 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
     <TileNode.Root
       className="canvas-node-enter flex-row"
       isDetailVisible={isDetailVisible}
+      isGenerating={isSheetGenerating}
     >
       <TileNode.Handle
         position={Position.Right}
@@ -248,7 +254,7 @@ export const ExtraCharacterAddNode = memo(function ExtraCharacterAddNode() {
       />
       <button
         className={cn(
-          "nodrag nopan studio-tile flex h-full w-full flex-row items-center justify-center gap-3 p-4 text-left transition-colors hover:bg-accent focus-ring disabled:cursor-not-allowed disabled:opacity-40",
+          "nodrag nopan studio-tile flex h-full w-full flex-row items-center justify-center gap-3 p-4 text-left focus-ring transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40",
           isDragActive && "bg-accent"
         )}
         disabled={isLocked}

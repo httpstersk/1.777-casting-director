@@ -14,8 +14,9 @@
  * - Controls are solid pills and circles with hairline (Phosphor light)
  *   icons: ink on the light scheme, near-white on the dark one. The dock and
  *   zoom pill are dark in both schemes. Only play/pause keep a solid fill.
- * - Red exists only as a dot: --signal marks live, busy or running work;
- *   --destructive marks errors and deletion. Nothing else is red.
+ * - Red is reserved for errors/deletion (--destructive) and unread badges
+ *   (--signal). Live or generating work uses animated specular border beams,
+ *   compositor shimmers, and indeterminate ring spinners.
  * - One type size: 12px Geist (text-xs) for every title, label, control and
  *   caption. Hierarchy is weight (500 for titles and controls, 400 for the
  *   rest) and tone (foreground, then muted-foreground). Nothing is uppercase,
@@ -77,6 +78,8 @@
 
 :root {
   color-scheme: light dark;
+  --in-oklab: ;
+  --in-oklch: ;
 
   /* Frame: the field everything floats on, and the text drawn directly on it. */
   --background: light-dark(oklch(0.97 0.003 95), oklch(0.155 0 0));
@@ -142,6 +145,13 @@
 
 .dark {
   color-scheme: dark;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
 }
 
 @layer base {
@@ -272,28 +282,96 @@
   display: none;
 }
 
+/*
+ * Animated specular border beam for generating tiles, cards, and active pills.
+ * Uses a non-inheriting @property angle on an inset masked ::after overlay so:
+ * 1. Zero layout shift (fits exact grid-snapped React Flow node dimensions).
+ * 2. Never covered by full-bleed child media or placeholders.
+ * 3. Inherits exact border-radius and squircle corner-shape.
+ */
+@property --border-beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --border-beam-angle: 360deg;
+  }
+}
+
+:where(.generating-border, .studio-tile:has([data-generating])) {
+  position: relative;
+}
+
+:is(.generating-border, .studio-tile:has([data-generating]))::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  border-radius: inherit;
+  @supports (corner-shape: squircle) {
+    corner-shape: inherit;
+  }
+  padding: var(--border-beam-width, 1.5px);
+  --_beam-track: light-dark(oklch(0.21 0 0 / 10%), oklch(1 0 0 / 11%));
+  --_beam-tail: light-dark(oklch(0.21 0 0 / 32%), oklch(1 0 0 / 34%));
+  --_beam-peak: light-dark(oklch(0.18 0 0 / 88%), oklch(0.99 0 0 / 92%));
+  background: conic-gradient(
+    from var(--border-beam-angle) var(--in-oklch),
+    var(--_beam-track) 0deg 26deg,
+    var(--_beam-tail) 128deg,
+    var(--_beam-peak) 168deg,
+    var(--_beam-track) 180deg 206deg,
+    var(--_beam-tail) 308deg,
+    var(--_beam-peak) 348deg,
+    var(--_beam-track) 360deg
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: border-beam-spin var(--border-beam-duration, 3s) linear infinite;
+  animation-delay: var(--shimmer-delay, 0ms);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background: light-dark(oklch(0.21 0 0 / 26%), oklch(1 0 0 / 30%));
+  }
+}
+
 @keyframes canvas-shimmer-sweep {
   from {
-    translate: -110% 0;
+    translate: -65% 0;
   }
   to {
-    translate: 110% 0;
+    translate: 65% 0;
   }
 }
 
 .canvas-shimmer-sweep {
+  --_shimmer-edge: light-dark(oklch(1 0 0 / 22%), oklch(1 0 0 / 5%));
+  --_shimmer-peak: light-dark(oklch(1 0 0 / 64%), oklch(1 0 0 / 14%));
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -50%;
+  pointer-events: none;
   background: linear-gradient(
-    105deg,
-    transparent 20%,
-    color-mix(in oklch, var(--foreground) 6%, transparent) 44%,
-    color-mix(in oklch, white 30%, transparent) 52%,
-    color-mix(in oklch, var(--foreground) 6%, transparent) 60%,
-    transparent 80%
+    105deg var(--in-oklch),
+    transparent 26%,
+    var(--_shimmer-edge) 43%,
+    var(--_shimmer-peak) 50%,
+    var(--_shimmer-edge) 57%,
+    transparent 74%
   );
-  animation: canvas-shimmer-sweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: canvas-shimmer-sweep var(--shimmer-duration, 2.2s)
+    cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation-delay: var(--shimmer-delay, 0ms);
   @media (prefers-reduced-motion: reduce) {
     animation: none;
-    opacity: 0.35;
+    opacity: 0;
   }
 }
 
@@ -307,17 +385,19 @@
 }
 
 .text-shimmer {
+  --_text-base: color-mix(in oklch, currentColor 48%, transparent);
   background-image: linear-gradient(
-    100deg,
-    color-mix(in oklch, currentColor 45%, transparent) 35%,
+    100deg var(--in-oklch),
+    var(--_text-base) 32%,
     currentColor 50%,
-    color-mix(in oklch, currentColor 45%, transparent) 65%
+    var(--_text-base) 68%
   );
   background-size: 250% 100%;
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  animation: text-shimmer 2s linear infinite;
+  animation: text-shimmer 2.1s linear infinite;
+  animation-delay: var(--shimmer-delay, 0ms);
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     background-image: none;
@@ -386,7 +466,7 @@
   }
 }
 
-/* Native <progress> indeterminate ring spinner */
+/* Indeterminate conic ring spinner (semantic <progress> or decorative <span>) */
 @property --arc-start {
   syntax: "<angle>";
   inherits: false;
@@ -413,18 +493,19 @@ progress.loading-spinner:indeterminate::-moz-progress-bar {
   background: none;
 }
 
-progress.loading-spinner:indeterminate {
+:is(progress.loading-spinner:indeterminate, span.loading-spinner) {
   --_from: calc(90deg + var(--arc-start, 0deg));
   --_to: calc(90deg + var(--arc-end, 158deg));
   --size: 14px;
-  --thickness: 2px;
-  --spinner-color: var(--foreground);
-  --track-color: color-mix(in oklch, var(--foreground) 14%, transparent);
-  --spinner-duration: 1.4s;
+  --thickness: 1.75px;
+  --spinner-color: currentColor;
+  --track-color: color-mix(in oklch, currentColor 20%, transparent);
+  --spinner-duration: 1.3s;
   --_used-spinner-duration: var(--spinner-duration);
 
   position: relative;
   display: inline-block;
+  flex-shrink: 0;
   width: var(--size);
   height: var(--size);
   border-radius: 50%;

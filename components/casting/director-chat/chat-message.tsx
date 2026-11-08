@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { ErrorIcon, RegenerateIcon } from "@/lib/icons"
 import type { DirectorChatMessage } from "@/lib/pipeline/types"
 
@@ -29,7 +29,9 @@ export function ChatMessage({
     return (
       <li className="flex items-center gap-2.5 text-muted-foreground">
         <span aria-hidden="true" className="h-px flex-1 bg-foreground/10" />
-        <span className="max-w-[80%] text-center text-pretty">{message.text}</span>
+        <span className="max-w-[80%] text-center text-pretty">
+          {message.text}
+        </span>
         <span aria-hidden="true" className="h-px flex-1 bg-foreground/10" />
       </li>
     )
@@ -62,14 +64,22 @@ export function ChatMessage({
     <li className="flex flex-col gap-1.5">
       <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
         Director
-        {isLive && <LiveDot label="The director is replying" size="sm" />}
+        {isLive && (
+          <Spinner
+            className="text-foreground"
+            label="The director is replying"
+            size="xs"
+          />
+        )}
       </span>
       {message.text && (
         <p className="leading-relaxed break-words whitespace-pre-wrap text-foreground">
           {message.text}
         </p>
       )}
-      {isThinking && <p className="text-muted-foreground">Thinking it over…</p>}
+      {isThinking && (
+        <p className="text-shimmer text-foreground">Thinking it over…</p>
+      )}
       {children}
       {message.error && (
         <div className="flex flex-wrap items-center gap-2 text-destructive">

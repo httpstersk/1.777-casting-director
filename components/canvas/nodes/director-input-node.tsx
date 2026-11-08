@@ -7,7 +7,7 @@ import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
 import { DirectorCameraField } from "@/components/canvas/nodes/director-camera-field"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import {
   burstRunAtom,
   directorDurationAtom,
@@ -56,11 +56,11 @@ function DirectorSubmitContent({
   if (isLoading) {
     return (
       <>
-        <span>
+        <span className="text-shimmer">
           {directorRun?.status === "generating" ? "Rendering…" : "Directing…"}
         </span>
-        <InputNode.SubmitIconBubble>
-          <LiveDot label="Epic Director in progress" />
+        <InputNode.SubmitIconBubble isLoading>
+          <Spinner label="Epic Director in progress" size="sm" />
         </InputNode.SubmitIconBubble>
       </>
     )
@@ -170,7 +170,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
                 />
                 <span
                   className={cn(
-                    "flex h-7 w-11 cursor-pointer items-center justify-center rounded-full text-xs font-medium tabular-nums transition-[background-color,color,scale] duration-150 select-none active:scale-97 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40",
+                    "flex h-7 w-11 cursor-pointer items-center justify-center rounded-full text-xs font-medium tabular-nums transition-[background-color,color,scale] duration-150 select-none peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40 active:scale-97",
                     duration === option
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
@@ -185,7 +185,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
           <button
             aria-pressed={promptsOnly}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 select-none active:scale-97 focus-ring disabled:pointer-events-none disabled:opacity-40",
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium focus-ring transition-[background-color,color,scale] duration-150 select-none active:scale-97 disabled:pointer-events-none disabled:opacity-40",
               promptsOnly
                 ? "bg-primary text-primary-foreground"
                 : "bg-secondary text-muted-foreground hover:text-foreground"
@@ -206,7 +206,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
       <div className="space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
-        <InputNode.SubmitButton disabled={!canRun}>
+        <InputNode.SubmitButton disabled={!canRun} isLoading={isLoading}>
           <DirectorSubmitContent
             directorRun={directorRun}
             isLoading={isLoading}

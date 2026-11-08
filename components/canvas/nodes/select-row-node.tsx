@@ -11,7 +11,7 @@ import {
 import { FrameTile } from "@/components/canvas/nodes/frame-tile"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Button } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { getBurstItemAtom, getBurstSelectsAtom } from "@/lib/atoms"
 import type { SelectRowNodeData } from "@/lib/canvas/build-graph"
 import {
@@ -20,7 +20,7 @@ import {
   SELECT_ROW_VISIBLE_FRAMES,
 } from "@/lib/canvas/layout"
 import { ErrorIcon, RegenerateIcon } from "@/lib/icons"
-import { cn } from "@/lib/utils"
+import { cn, getCodeShimmerDelayMs } from "@/lib/utils"
 
 /** Visual state of a select row's frame area while it has zero selected frames. */
 type SelectRowFrameAreaStatus =
@@ -65,7 +65,9 @@ function SelectRowFrameArea({
   switch (status) {
     case "analysing":
       return (
-        <p className="text-xs text-muted-foreground">Detecting cuts…</p>
+        <p className="text-shimmer relative z-10 text-xs text-foreground">
+          Detecting cuts…
+        </p>
       )
     case "needs-attention":
       return (
@@ -78,11 +80,7 @@ function SelectRowFrameArea({
             {message}
           </p>
           {canRepick && (
-            <Button
-              className="nodrag nopan"
-              onClick={onRetry}
-              size="sm"
-            >
+            <Button className="nodrag nopan" onClick={onRetry} size="sm">
               <RegenerateIcon aria-hidden="true" />
               <span>Retry</span>
             </Button>
@@ -96,9 +94,7 @@ function SelectRowFrameArea({
         </Button>
       )
     case "waiting":
-      return (
-        <p className="text-xs text-muted-foreground">Waiting for clip</p>
-      )
+      return <p className="text-xs text-muted-foreground">Waiting for clip</p>
   }
 }
 
@@ -125,7 +121,17 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
   const canRepick = isBurstReady && !isAnalysing
 
   return (
-    <div className="flex h-full w-full rounded-tile bg-secondary">
+    <div
+      className={cn(
+        "flex h-full w-full rounded-tile bg-secondary",
+        isAnalysing && "generating-border"
+      )}
+      style={
+        isAnalysing
+          ? { "--shimmer-delay": `${getCodeShimmerDelayMs(burstId)}ms` }
+          : undefined
+      }
+    >
       <div
         className="flex shrink-0 flex-col justify-between p-2.5"
         style={{ width: SELECT_ROW_LABEL_WIDTH }}
@@ -133,7 +139,9 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <TileNode.Badge variant="solid">{burstId}</TileNode.Badge>
-            {isAnalysing && <LiveDot size="sm" />}
+            {isAnalysing && (
+              <Spinner label={`Analysing Burst ${burstId}`} size="sm" />
+            )}
           </div>
           <p className="mt-3 truncate text-xs font-medium text-foreground">
             {burst?.title ?? defaultTitle}
@@ -170,7 +178,7 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
         <div
           aria-label={`Burst ${burstId} selects`}
           className={cn(
-            "flex min-w-0 flex-1 snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain py-2.5 pr-2.5 [scrollbar-width:thin]",
+            "flex min-w-0 flex-1 snap-x snap-mandatory [scrollbar-width:thin] gap-2.5 overflow-x-auto overscroll-x-contain py-2.5 pr-2.5",
             // Only claim wheel/trackpad scrolling when there is something to scroll, so rows that fit still pan the canvas.
             frameCount > SELECT_ROW_VISIBLE_FRAMES && "nowheel"
           )}
@@ -195,10 +203,13 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
       {frameCount === 0 && (
         <div
           className={cn(
-            "my-2.5 mr-2.5 flex flex-1 items-center justify-center rounded-tile bg-card text-center",
+            "relative my-2.5 mr-2.5 flex flex-1 items-center justify-center overflow-hidden rounded-tile bg-card text-center",
             isAnalysing && "dot-matrix-grid"
           )}
         >
+          {isAnalysing && (
+            <div aria-hidden="true" className="canvas-shimmer-sweep" />
+          )}
           <SelectRowFrameArea
             canRepick={canRepick}
             message={

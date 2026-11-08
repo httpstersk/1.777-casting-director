@@ -7,6 +7,7 @@ export {
   createConcurrencyLimiter,
   fetchWithRetry,
   type FetchWithRetryOptions,
+  getCodeShimmerDelayMs,
   getErrorMessage,
   isGlobalShortcutEvent,
   isNetworkError,

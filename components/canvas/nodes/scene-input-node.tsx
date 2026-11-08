@@ -6,7 +6,7 @@ import { type FormEvent, memo, useRef } from "react"
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
@@ -29,11 +29,11 @@ function SceneSubmitContent({ burstRun, isLoading }: SceneSubmitContentProps) {
   if (isLoading) {
     return (
       <>
-        <span>
+        <span className="text-shimmer">
           {burstRun?.status === "waiting" ? "Preparing sheets…" : "Shooting…"}
         </span>
-        <InputNode.SubmitIconBubble>
-          <LiveDot label="Burst shooting in progress" />
+        <InputNode.SubmitIconBubble isLoading>
+          <Spinner label="Burst shooting in progress" size="sm" />
         </InputNode.SubmitIconBubble>
       </>
     )
@@ -134,6 +134,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
         <InputNode.SubmitButton
           disabled={!sceneStillImage || castCount === 0 || isLoading}
+          isLoading={isLoading}
         >
           <SceneSubmitContent burstRun={burstRun} isLoading={isLoading} />
         </InputNode.SubmitButton>

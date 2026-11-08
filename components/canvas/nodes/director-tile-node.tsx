@@ -12,7 +12,7 @@ import {
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { TileNode } from "@/components/canvas/tile/tile-node"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import {
   directorRunAtom,
   getDirectorItemAtom,
@@ -266,8 +266,8 @@ function DirectorTileReadyBody({
             <span className="opacity-45">·</span>
             {isUpscaling ? (
               <>
-                <LiveDot size="sm" />
-                <span>Upscaling</span>
+                <Spinner label="Upscaling to 1080p" size="xs" />
+                <span className="text-shimmer">Upscaling</span>
               </>
             ) : (
               <span>{resolution}</span>
@@ -325,6 +325,7 @@ function DirectorTileReadyBody({
 /** Props for {@link DirectorNotesCard}. */
 interface DirectorNotesCardProps {
   isDetailVisible: boolean
+  isDirecting: boolean
   video: DirectorVideoResultItem | null
 }
 
@@ -333,7 +334,11 @@ interface DirectorNotesCardProps {
  * any upscale error. Keeping the notes in their own module lets the draft
  * itself stay a standard 16:9 tile that lines up with Bursts.
  */
-function DirectorNotesCard({ isDetailVisible, video }: DirectorNotesCardProps) {
+function DirectorNotesCard({
+  isDetailVisible,
+  isDirecting,
+  video,
+}: DirectorNotesCardProps) {
   const upscaleError =
     video?.upscaleStatus === "error" ? video.upscaleError : undefined
   const stageArchitecture = video?.stageArchitecture
@@ -360,10 +365,21 @@ function DirectorNotesCard({ isDetailVisible, video }: DirectorNotesCardProps) {
           </p>
         )
       ) : (
-        <div className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-card px-4 text-center">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-field bg-card px-4 text-center">
+          {isDirecting && (
+            <div aria-hidden="true" className="canvas-shimmer-sweep" />
+          )}
           {isDetailVisible && (
-            <p className="text-xs leading-snug text-muted-foreground">
-              Blocking and camera notes appear once this variation is planned.
+            <p
+              className={
+                isDirecting
+                  ? "text-shimmer relative z-10 text-xs leading-snug text-foreground"
+                  : "text-xs leading-snug text-muted-foreground"
+              }
+            >
+              {isDirecting
+                ? "Planning blocking and camera notes…"
+                : "Blocking and camera notes appear once this variation is planned."}
             </p>
           )}
         </div>
@@ -421,12 +437,21 @@ export const DirectorTileNode = memo(function DirectorTileNode({
     discussDirectorVideo(takeNumber ?? 1, variationNumber)
   }
 
+  const isGenerating =
+    status === "directing" ||
+    status === "generating" ||
+    (status === "ready" && video?.upscaleStatus === "generating")
+
   return (
     // Two stacked modules split by the shared 10px gap: the 16:9 draft tile on
     // top, its stage notes below. Both are `flex-1`, so each is exactly one module.
     <div className="flex h-full w-full flex-col gap-2.5">
       <div className="min-h-0 flex-1">
-        <TileNode.Root isDetailVisible={isDetailVisible}>
+        <TileNode.Root
+          isDetailVisible={isDetailVisible}
+          isGenerating={isGenerating}
+          shimmerDelayMs={(variationNumber - 1) * -450}
+        >
           {status === "ready" && video?.videoUrl ? (
             <DirectorTileReadyBody
               code={code}
@@ -455,7 +480,11 @@ export const DirectorTileNode = memo(function DirectorTileNode({
       </div>
 
       <div className="min-h-0 flex-1">
-        <DirectorNotesCard isDetailVisible={isDetailVisible} video={video} />
+        <DirectorNotesCard
+          isDetailVisible={isDetailVisible}
+          isDirecting={status === "directing"}
+          video={video}
+        />
       </div>
     </div>
   )

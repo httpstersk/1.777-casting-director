@@ -1,4 +1,28 @@
 /**
+ * Deterministic negative animation-delay (ms) derived from a tile code
+ * (`"01"`, `"A"`, `"V2"`, `"@Image 3"`), so neighbouring tiles ripple across a
+ * grid instead of sweeping in mechanical lockstep while starting on frame 0.
+ */
+export function getCodeShimmerDelayMs(code: string): number {
+  const trailingDigits = /(\d+)\s*$/.exec(code)
+  if (trailingDigits?.[1]) {
+    const index = Math.max(0, Number.parseInt(trailingDigits[1], 10) - 1)
+    return (index % 10) * -280
+  }
+  if (code.length === 1) {
+    const alphaIndex = code.toUpperCase().charCodeAt(0) - 65
+    if (alphaIndex >= 0 && alphaIndex < 26) {
+      return alphaIndex * -360
+    }
+  }
+  let hash = 0
+  for (let i = 0; i < code.length; i++) {
+    hash = (hash * 31 + code.charCodeAt(i)) | 0
+  }
+  return (Math.abs(hash) % 8) * -280
+}
+
+/**
  * Left-pads a positive integer to two digits (`7` -> `"07"`).
  *
  * @param value - Integer to format.

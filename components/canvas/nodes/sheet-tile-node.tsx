@@ -73,7 +73,9 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   const isDetailVisible = useCanvasDetailVisible()
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
-  const extraCharacter = useAtomValue(getExtraCharacterBySlotAtom(variantNumber))
+  const extraCharacter = useAtomValue(
+    getExtraCharacterBySlotAtom(variantNumber)
+  )
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
   // Lazily seeded once; there is no server-tracked start time for this query,
   // only how long this tile has been mounted and showing a busy state.
@@ -83,7 +85,9 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   const isExtra = variantNumber >= FIRST_EXTRA_CHARACTER_SLOT
   const label = extraCharacter
     ? resolveCharacterLabel(variantNumber, extraCharacter.label)
-    : (sheetEntry?.label ?? variant?.label ?? formatCharacterLabel(variantNumber))
+    : (sheetEntry?.label ??
+      variant?.label ??
+      formatCharacterLabel(variantNumber))
 
   function handleRetry() {
     setStartedAt(Date.now())
@@ -94,6 +98,8 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
     <TileNode.Root
       className={isExtra ? "canvas-node-enter" : undefined}
       isDetailVisible={isDetailVisible}
+      isGenerating={status === "generating"}
+      shimmerDelayMs={castIndex * -360}
     >
       <TileNode.Handle
         position={Position.Left}
@@ -113,9 +119,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
             />
 
             <div className="pointer-events-none absolute top-2.5 left-2.5">
-              <TileNode.Badge variant="solid">
-                {imageRefTag}
-              </TileNode.Badge>
+              <TileNode.Badge variant="solid">{imageRefTag}</TileNode.Badge>
             </div>
 
             <TileNode.Actions>

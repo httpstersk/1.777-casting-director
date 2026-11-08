@@ -7,7 +7,7 @@ import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { Input } from "@/components/ui/input"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
   castingRunAtom,
@@ -39,9 +39,9 @@ function SelfieSubmitContent({
   if (isLoading) {
     return (
       <>
-        <span>Casting…</span>
-        <InputNode.SubmitIconBubble>
-          <LiveDot label="Casting in progress" />
+        <span className="text-shimmer">Casting…</span>
+        <InputNode.SubmitIconBubble isLoading>
+          <Spinner label="Casting in progress" size="sm" />
         </InputNode.SubmitIconBubble>
       </>
     )
@@ -176,7 +176,10 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
 
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
-        <InputNode.SubmitButton disabled={!selfieImage || isLoading}>
+        <InputNode.SubmitButton
+          disabled={!selfieImage || isLoading}
+          isLoading={isLoading}
+        >
           <SelfieSubmitContent
             castingRun={castingRun}
             hasDirectCastRun={hasDirectCastRun}

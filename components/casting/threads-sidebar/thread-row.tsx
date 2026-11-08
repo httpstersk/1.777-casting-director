@@ -68,7 +68,7 @@ export function ThreadRow({
         <>
           <button
             aria-current={isActive ? "true" : undefined}
-            className="focus-ring flex w-full items-center gap-2.5 rounded-field p-2.5 text-left"
+            className="flex w-full items-center gap-2.5 rounded-field p-2.5 text-left focus-ring"
             onClick={() => onSelect(thread.id)}
             type="button"
           >
@@ -114,7 +114,10 @@ export function ThreadRow({
 /** Placeholder row shown while IndexedDB is still loading. Fixed widths keep SSR and client output identical. */
 export function ThreadRowSkeleton({ titleWidth }: { titleWidth: string }) {
   return (
-    <li aria-hidden="true" className="flex items-center gap-2.5 p-2.5">
+    <li
+      aria-hidden="true"
+      className="relative flex items-center gap-2.5 overflow-hidden rounded-field p-2.5"
+    >
       <span className="h-9 w-7 shrink-0 rounded-md bg-secondary" />
       <span className="flex-1 space-y-2">
         <span
@@ -123,6 +126,7 @@ export function ThreadRowSkeleton({ titleWidth }: { titleWidth: string }) {
         />
         <span className="block h-3 w-1/3 rounded-full bg-secondary" />
       </span>
+      <span className="canvas-shimmer-sweep" />
     </li>
   )
 }

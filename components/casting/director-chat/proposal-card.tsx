@@ -5,7 +5,7 @@ import { useState } from "react"
 
 import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { Button } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { directorTakesAtom, requestCanvasFocusAtom } from "@/lib/atoms"
 import { ExpandIcon } from "@/lib/icons"
@@ -31,12 +31,16 @@ export interface ProposalCardProps {
 }
 
 /** Live status of one rendered draft inside the card header row. */
-function DraftStatus({ video }: { video: DirectorVideoResultItem | undefined }) {
+function DraftStatus({
+  video,
+}: {
+  video: DirectorVideoResultItem | undefined
+}) {
   if (!video) return null
   if (video.status === "generating") {
     return (
-      <span className="inline-flex items-center gap-1.5">
-        <LiveDot label="Rendering" size="sm" />
+      <span className="inline-flex items-center gap-1.5 text-foreground">
+        <Spinner label="Rendering" size="xs" />
         <ElapsedTimer startedAt={video.startedAt} />
       </span>
     )
@@ -73,8 +77,7 @@ export function ProposalCard({
     : -1
   const take = takeRow >= 0 ? takes[takeRow] : undefined
   const takeNumber =
-    take?.takeNumber ??
-    Math.max(1, ...takes.map((item) => item.takeNumber)) + 1
+    take?.takeNumber ?? Math.max(1, ...takes.map((item) => item.takeNumber)) + 1
   const isPending = proposal.state === "pending"
   const isGone =
     (proposal.state === "rendering" || proposal.state === "rendered") && !take
@@ -95,7 +98,9 @@ export function ProposalCard({
         ? { ...video, prompt: edited }
         : video
     })
-    const hasEdits = videos.some((video, index) => video !== proposal.videos[index])
+    const hasEdits = videos.some(
+      (video, index) => video !== proposal.videos[index]
+    )
     onRender(messageId, hasEdits ? videos : undefined)
   }
 
@@ -120,11 +125,19 @@ export function ProposalCard({
         <h3 className="font-medium text-foreground tabular-nums">
           {isGone ? "Earlier take" : `Take ${takeNumber}`}
         </h3>
-        <span className="text-muted-foreground">{stateLabel}</span>
+        <span
+          className={cn(
+            proposal.state === "rendering"
+              ? "text-shimmer text-foreground"
+              : "text-muted-foreground"
+          )}
+        >
+          {stateLabel}
+        </span>
       </header>
 
       {proposal.summary && (
-        <p className="leading-relaxed text-muted-foreground text-pretty">
+        <p className="leading-relaxed text-pretty text-muted-foreground">
           {proposal.summary}
         </p>
       )}
@@ -139,10 +152,22 @@ export function ProposalCard({
             const isPromptOpen = openPrompt === video.variationNumber
             const promptId = `proposal-${messageId}-prompt-${video.variationNumber}`
 
+            const isGeneratingDraft = rendered?.status === "generating"
+
             return (
               <li
-                className="flex flex-col gap-1.5 rounded-field bg-secondary p-2.5"
+                className={cn(
+                  "flex flex-col gap-1.5 rounded-field bg-secondary p-2.5",
+                  isGeneratingDraft && "generating-border"
+                )}
                 key={video.variationNumber}
+                style={
+                  isGeneratingDraft
+                    ? {
+                        "--shimmer-delay": `${(video.variationNumber - 1) * -360}ms`,
+                      }
+                    : undefined
+                }
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="min-w-0 truncate font-medium text-foreground">
@@ -158,9 +183,18 @@ export function ProposalCard({
                 </div>
 
                 {video.changeNote && (
-                  <p className="leading-relaxed text-foreground text-pretty">
+                  <p className="leading-relaxed text-pretty text-foreground">
                     {video.changeNote}
                   </p>
+                )}
+
+                {isGeneratingDraft && (
+                  <div
+                    aria-hidden="true"
+                    className="dot-matrix-grid relative aspect-video w-full overflow-hidden rounded-field bg-card"
+                  >
+                    <div className="canvas-shimmer-sweep" />
+                  </div>
                 )}
 
                 {rendered?.status === "ready" && videoUrl && (
@@ -193,7 +227,9 @@ export function ProposalCard({
                       aria-expanded={isPromptOpen}
                       className="self-start"
                       onClick={() =>
-                        setOpenPrompt(isPromptOpen ? null : video.variationNumber)
+                        setOpenPrompt(
+                          isPromptOpen ? null : video.variationNumber
+                        )
                       }
                       size="xs"
                       variant="ghost"

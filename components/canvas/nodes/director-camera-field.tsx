@@ -5,7 +5,7 @@ import { memo, useId, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { Button } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import {
   cameraLookLineAtom,
@@ -47,7 +47,9 @@ export const DirectorCameraField = memo(function DirectorCameraField({
   }
 
   return (
-    <section className="studio-tile shrink-0">
+    <section
+      className={cn("studio-tile shrink-0", isAnalyzing && "generating-border")}
+    >
       <div className="flex h-10 items-center gap-2 pr-1.5 pl-3.5">
         <button
           aria-controls={cameraFieldId}
@@ -71,11 +73,11 @@ export const DirectorCameraField = memo(function DirectorCameraField({
 
         {isAnalyzing && (
           <span
-            className="flex items-center gap-1.5 pr-2 text-xs text-muted-foreground"
+            className="flex items-center gap-1.5 pr-2 text-xs text-foreground"
             role="status"
           >
-            <LiveDot size="sm" />
-            Reading the camera…
+            <Spinner size="xs" />
+            <span className="text-shimmer">Reading the camera…</span>
           </span>
         )}
         {hasError && (

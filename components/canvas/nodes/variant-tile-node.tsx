@@ -116,12 +116,7 @@ function VariantTilePlaceholder({
         />
       )
     case "idle":
-      return (
-        <TileNode.Placeholder
-          code={paddedNumber}
-          mode="idle"
-        />
-      )
+      return <TileNode.Placeholder code={paddedNumber} mode="idle" />
   }
 }
 
@@ -222,6 +217,7 @@ export const VariantTileNode = memo(function VariantTileNode({
     variant,
   })
   const isReady = status === "ready"
+  const isGenerating = status === "directing" || status === "generating"
 
   function handleCardClick() {
     if (variant && isReady) {
@@ -243,6 +239,7 @@ export const VariantTileNode = memo(function VariantTileNode({
         !isDirectCast && isSelected && "halo-selected"
       )}
       isDetailVisible={isDetailVisible}
+      isGenerating={isGenerating}
       onClick={handleCardClick}
       onKeyDown={(event) => {
         if (!isReady) return
@@ -252,6 +249,7 @@ export const VariantTileNode = memo(function VariantTileNode({
         }
       }}
       role={isReady ? "button" : undefined}
+      shimmerDelayMs={(variantNumber - 1) * -280}
       tabIndex={isReady ? 0 : -1}
     >
       <TileNode.Handle

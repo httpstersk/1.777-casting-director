@@ -16,7 +16,7 @@ import {
 } from "@/components/canvas/media/generating-placeholder"
 import { Badge, type BadgeProps } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { RegenerateIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 
@@ -198,6 +198,9 @@ function TileNodePlaceholder({
   ...placeholderProps
 }: TileNodePlaceholderProps) {
   const { isDetailVisible } = useTileNodeContext()
+  const isBusy =
+    placeholderProps.mode === "directing" ||
+    placeholderProps.mode === "generating"
 
   return (
     <>
@@ -211,8 +214,18 @@ function TileNodePlaceholder({
       </TileNodeMedia>
 
       <TileNodeFooter layout="column">
-        {title && <TileNodeTitle>{title}</TileNodeTitle>}
-        {subtitle && <TileNodeSubtitle>{subtitle}</TileNodeSubtitle>}
+        {title && (
+          <TileNodeTitle className={cn(isBusy && !subtitle && "text-shimmer")}>
+            {title}
+          </TileNodeTitle>
+        )}
+        {subtitle && (
+          <TileNodeSubtitle
+            className={cn(isBusy && "text-shimmer text-foreground")}
+          >
+            {subtitle}
+          </TileNodeSubtitle>
+        )}
       </TileNodeFooter>
     </>
   )
@@ -328,6 +341,10 @@ function TileNodeSlot({
 export interface TileNodeRootProps extends ComponentPropsWithoutRef<"div"> {
   /** Whether fine metadata and hover actions should render at the current zoom level. */
   isDetailVisible: boolean
+  /** Renders the animated specular border beam around the tile (e.g. while generating or upscaling). */
+  isGenerating?: boolean
+  /** Optional negative phase offset (ms) so adjacent tiles sweep organically instead of in lockstep. */
+  shimmerDelayMs?: number
 }
 
 /**
@@ -340,15 +357,25 @@ function TileNodeRoot({
   children,
   className,
   isDetailVisible,
+  isGenerating = false,
+  shimmerDelayMs,
+  style,
   ...props
 }: TileNodeRootProps) {
+  const mergedStyle =
+    shimmerDelayMs !== undefined
+      ? { "--shimmer-delay": `${shimmerDelayMs}ms`, ...style }
+      : style
+
   return (
     <TileNodeContext value={{ isDetailVisible }}>
       <div
         className={cn(
           "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left",
+          isGenerating && "generating-border",
           className
         )}
+        style={mergedStyle}
         {...props}
       >
         {children}
@@ -364,12 +391,17 @@ export interface TileNodeStatusDotProps {
   tone: "error" | "pending" | "ready"
 }
 
-/** Small colored status dot (e.g. character-sheet progress) with a visually hidden label. */
+/** Small status chip (e.g. character-sheet progress) with a visually hidden label. */
 function TileNodeStatusDot({ label, tone }: TileNodeStatusDotProps) {
   return (
-    <span className="inline-flex size-6 items-center justify-center rounded-full bg-card">
+    <span
+      className={cn(
+        "inline-flex size-6 items-center justify-center rounded-full bg-raised text-foreground",
+        tone === "pending" && "generating-border [--border-beam-width:1px]"
+      )}
+    >
       {tone === "pending" ? (
-        <LiveDot />
+        <Spinner size="xs" />
       ) : (
         <span
           className={cn(
@@ -386,26 +418,32 @@ function TileNodeStatusDot({ label, tone }: TileNodeStatusDotProps) {
 /** Props for {@link TileNodeSubtitle}. */
 export interface TileNodeSubtitleProps {
   children: ReactNode
+  className?: string
 }
 
 /** Secondary footer line; hidden when `isDetailVisible` is false. */
-function TileNodeSubtitle({ children }: TileNodeSubtitleProps) {
+function TileNodeSubtitle({ children, className }: TileNodeSubtitleProps) {
   const { isDetailVisible } = useTileNodeContext()
   if (!isDetailVisible) return null
   return (
-    <p className="truncate text-xs text-muted-foreground">{children}</p>
+    <p className={cn("truncate text-xs text-muted-foreground", className)}>
+      {children}
+    </p>
   )
 }
 
 /** Props for {@link TileNodeTitle}. */
 export interface TileNodeTitleProps {
   children: ReactNode
+  className?: string
 }
 
 /** Primary footer line (the tile's label). */
-function TileNodeTitle({ children }: TileNodeTitleProps) {
+function TileNodeTitle({ children, className }: TileNodeTitleProps) {
   return (
-    <p className="truncate text-xs font-medium text-foreground">
+    <p
+      className={cn("truncate text-xs font-medium text-foreground", className)}
+    >
       {children}
     </p>
   )

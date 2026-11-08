@@ -10,7 +10,7 @@ import {
 } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
 import { Button, ButtonBubble } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import type { CanvasStepId } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import { GROUP_HEADER_OFFSET_Y } from "@/lib/canvas/layout"
@@ -149,9 +149,9 @@ export function resolveStepGroupStatus(
 /**
  * Container node framing one of the 9 pipeline steps on the React Flow canvas.
  * A medium-weight ink title, prefixed by its muted step number and an em dash,
- * with a muted status beside it, sits on a tonal surface (never a border).
- * A busy step shows the red live dot; locked steps dim their title instead of
- * fading the group.
+ * with a status beside it, sits on a tonal surface (never a border).
+ * A busy step illuminates its status pill with a specular border beam and
+ * shimmering text; locked steps dim their title instead of fading the group.
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { code, stepId, title } = data as StepGroupNodeData
@@ -167,9 +167,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const isActiveSurface = isUnlocked && !isDimmed
 
   const canStageSceneFromCasting =
-    stepId === "casting" &&
-    counts.mainSelectedCount > 0 &&
-    !counts.isDirectCast
+    stepId === "casting" && counts.mainSelectedCount > 0 && !counts.isDirectCast
   const canStageSceneFromSheets =
     stepId === "sheets" &&
     counts.selectedCount > 0 &&
@@ -212,9 +210,17 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           </h2>
 
           {statusPill && (
-            <Badge className="gap-2 font-normal" variant="plain">
-              {isBusy && <LiveDot />}
-              <span>{statusPill}</span>
+            <Badge
+              className={cn(
+                "gap-1.5",
+                isBusy
+                  ? "generating-border text-foreground [--border-beam-width:1px]"
+                  : "font-normal"
+              )}
+              variant={isBusy ? "quiet" : "plain"}
+            >
+              {isBusy && <Spinner size="xs" />}
+              <span className={cn(isBusy && "text-shimmer")}>{statusPill}</span>
             </Badge>
           )}
         </div>

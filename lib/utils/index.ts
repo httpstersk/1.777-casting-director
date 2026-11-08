@@ -16,6 +16,11 @@ export {
   isRetryableStatus,
 } from "./fetch-with-retry"
 export { readFileAsDataUri } from "./file-reader"
-export { padTwoDigits, slugify, truncateText } from "./format"
+export {
+  getCodeShimmerDelayMs,
+  padTwoDigits,
+  slugify,
+  truncateText,
+} from "./format"
 export { readErrorMessageFromResponse } from "./http-error"
 export { normalizeSeedanceImageReferences } from "./prompt-references"

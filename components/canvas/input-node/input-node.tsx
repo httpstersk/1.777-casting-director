@@ -105,7 +105,7 @@ function InputNodeDropzoneEmpty({
 }: InputNodeDropzoneEmptyProps) {
   return (
     <button
-      className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-secondary p-4 text-center transition-colors hover:bg-accent focus-ring"
+      className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-secondary p-4 text-center focus-ring transition-colors hover:bg-accent"
       disabled={disabled}
       onClick={onClick}
       type="button"
@@ -177,7 +177,13 @@ function InputNodeRoot({ className, ...props }: InputNodeRootProps) {
 }
 
 /** Props for {@link InputNodeSubmitButton}. */
-export type InputNodeSubmitButtonProps = Omit<ButtonProps, "size" | "type" | "variant">
+export interface InputNodeSubmitButtonProps extends Omit<
+  ButtonProps,
+  "size" | "type" | "variant"
+> {
+  /** Keeps full tonal contrast and orbits an animated border beam while a run is active. */
+  isLoading?: boolean
+}
 
 /**
  * Full-width run/submit button shell. Callers supply the label + icon-bubble
@@ -186,11 +192,18 @@ export type InputNodeSubmitButtonProps = Omit<ButtonProps, "size" | "type" | "va
  */
 function InputNodeSubmitButton({
   className,
+  isLoading = false,
   ...props
 }: InputNodeSubmitButtonProps) {
   return (
     <Button
-      className={cn("w-full", className)}
+      aria-busy={isLoading || undefined}
+      className={cn(
+        "w-full",
+        isLoading &&
+          "generating-border bg-secondary text-foreground disabled:opacity-100",
+        className
+      )}
       size="lg"
       type="submit"
       {...props}
@@ -201,13 +214,20 @@ function InputNodeSubmitButton({
 /** Props for {@link InputNodeSubmitIconBubble}. */
 export interface InputNodeSubmitIconBubbleProps {
   children: ReactNode
+  /** Switches from solid-button contrast to raised tonal chip when its parent button is busy. */
+  isLoading?: boolean
 }
 
 /** Circular trailing bubble inside {@link InputNodeSubmitButton} (arrow icon or loading indicator). */
 function InputNodeSubmitIconBubble({
   children,
+  isLoading = false,
 }: InputNodeSubmitIconBubbleProps) {
-  return <ButtonBubble>{children}</ButtonBubble>
+  return (
+    <ButtonBubble className={cn(isLoading && "bg-raised text-foreground")}>
+      {children}
+    </ButtonBubble>
+  )
 }
 
 /**

@@ -8,7 +8,7 @@ import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { LiveDot } from "@/components/ui/live-dot"
+import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
@@ -88,7 +88,9 @@ const ShotRow = memo(function ShotRow({
 }: ShotRowProps) {
   const [isExpanded, setIsExpanded] = useState(false)
   const label = `Shot ${index + 1}`
-  const stillIndex = frames.findIndex((frame) => frame.imageUrl === shot.frameUrl)
+  const stillIndex = frames.findIndex(
+    (frame) => frame.imageUrl === shot.frameUrl
+  )
   const still = stillIndex >= 0 ? frames[stillIndex] : undefined
   const dialogue = shot.dialogue.trim()
   const camera = shot.camera.trim()
@@ -107,7 +109,7 @@ const ShotRow = memo(function ShotRow({
       {!isLast && (
         <span
           aria-hidden="true"
-          className="absolute top-8 -bottom-2 left-[11px] w-px bg-border"
+          className="bg-border absolute top-8 -bottom-2 left-[11px] w-px"
         />
       )}
       <span
@@ -117,11 +119,25 @@ const ShotRow = memo(function ShotRow({
         {index + 1}
       </span>
 
-      <div className="space-y-2 rounded-field bg-secondary p-2.5">
+      <div
+        className={cn(
+          "space-y-2 rounded-field bg-secondary p-2.5",
+          isPending && "generating-border"
+        )}
+        style={
+          isPending ? { "--shimmer-delay": `${index * -280}ms` } : undefined
+        }
+      >
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground tabular-nums">
             {formatTimecode(start)}–{formatTimecode(end)}
           </span>
+          {isPending && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-xs text-foreground">
+              <Spinner size="xs" />
+              <span className="text-shimmer">Writing…</span>
+            </span>
+          )}
           {shot.autoFor && !shot.isEdited && !isPending && (
             <span className="rounded-full bg-card px-1.5 text-xs text-muted-foreground">
               Auto
@@ -135,7 +151,9 @@ const ShotRow = memo(function ShotRow({
           >
             <Button
               aria-label={`Shorten ${label}`}
-              disabled={disabled || shot.durationSeconds <= SHOT_MIN_DURATION_SECONDS}
+              disabled={
+                disabled || shot.durationSeconds <= SHOT_MIN_DURATION_SECONDS
+              }
               onClick={() => stepDuration(-1)}
               size="icon-xs"
               type="button"
@@ -151,7 +169,10 @@ const ShotRow = memo(function ShotRow({
             </span>
             <Button
               aria-label={`Lengthen ${label}`}
-              disabled={disabled || shot.durationSeconds >= DIRECTOR_MAX_DURATION_SECONDS}
+              disabled={
+                disabled ||
+                shot.durationSeconds >= DIRECTOR_MAX_DURATION_SECONDS
+              }
               onClick={() => stepDuration(1)}
               size="icon-xs"
               type="button"
@@ -272,10 +293,7 @@ const ShotRow = memo(function ShotRow({
             <Textarea
               aria-busy={isPending}
               aria-label={`${label} action`}
-              className={cn(
-                "nowheel h-24",
-                isPending && "motion-safe:animate-pulse"
-              )}
+              className="nowheel h-24"
               disabled={disabled || isPending}
               maxLength={SHOT_ACTION_MAX_LENGTH}
               onChange={(event) =>
@@ -304,10 +322,7 @@ const ShotRow = memo(function ShotRow({
               />
               <span className="min-w-0 truncate">
                 {dialogue || camera
-                  ? [
-                      dialogue && `“${dialogue.split("\n")[0]}”`,
-                      camera,
-                    ]
+                  ? [dialogue && `“${dialogue.split("\n")[0]}”`, camera]
                       .filter(Boolean)
                       .join(" · ")
                   : "Dialogue and camera"}
@@ -483,7 +498,8 @@ export const ShotListNode = memo(function ShotListNode() {
       {hiddenStillCount > 0 && (
         <p className="shrink-0 text-xs text-muted-foreground" role="status">
           {duration}s fits {getMaxSlotCount(duration)} shots. The last{" "}
-          {hiddenStillCount} still{hiddenStillCount === 1 ? "" : "s"} get no slot.
+          {hiddenStillCount} still{hiddenStillCount === 1 ? "" : "s"} get no
+          slot.
         </p>
       )}
 
@@ -491,7 +507,10 @@ export const ShotListNode = memo(function ShotListNode() {
         <h3 className="text-xs font-medium text-foreground">Storyboard</h3>
         <div className="flex items-center gap-1.5">
           <Button
-            disabled={shots.length >= Math.min(SHOT_LIST_MAX_SHOTS, getMaxSlotCount(duration))}
+            disabled={
+              shots.length >=
+              Math.min(SHOT_LIST_MAX_SHOTS, getMaxSlotCount(duration))
+            }
             onClick={addShot}
             size="sm"
             type="button"
@@ -501,6 +520,11 @@ export const ShotListNode = memo(function ShotListNode() {
             <span>Add shot</span>
           </Button>
           <Button
+            aria-busy={isDrafting || undefined}
+            className={cn(
+              isDrafting &&
+                "generating-border bg-secondary text-foreground disabled:opacity-100"
+            )}
             disabled={!canDraft}
             onClick={() => void draftShotList()}
             size="sm"
@@ -509,13 +533,15 @@ export const ShotListNode = memo(function ShotListNode() {
           >
             {isDrafting ? (
               <>
-                <span>Drafting…</span>
-                <LiveDot label="Shot List Planner in progress" size="sm" />
+                <Spinner label="Shot List Planner in progress" size="xs" />
+                <span className="text-shimmer">Drafting…</span>
               </>
             ) : (
               <>
                 <RegenerateIcon aria-hidden="true" />
-                <span>{shots.length > 0 ? "Redraft" : "Draft from stills"}</span>
+                <span>
+                  {shots.length > 0 ? "Redraft" : "Draft from stills"}
+                </span>
               </>
             )}
           </Button>
@@ -535,10 +561,12 @@ export const ShotListNode = memo(function ShotListNode() {
         >
           {Array.from({ length: 3 }, (_, index) => (
             <div
-              className="h-28 shrink-0 rounded-field bg-secondary motion-safe:animate-pulse"
+              className="generating-border relative h-28 shrink-0 overflow-hidden rounded-field bg-secondary"
               key={index}
-              style={{ animationDelay: `${index * 120}ms` }}
-            />
+              style={{ "--shimmer-delay": `${index * -320}ms` }}
+            >
+              <div className="canvas-shimmer-sweep" />
+            </div>
           ))}
         </div>
       ) : shots.length === 0 ? (

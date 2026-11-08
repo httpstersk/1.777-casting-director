@@ -53,12 +53,7 @@ export const ProgressiveImage = memo(function ProgressiveImage({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-secondary">
-      {!isLoaded && (
-        <div
-          aria-hidden="true"
-          className="canvas-shimmer-sweep pointer-events-none absolute inset-0"
-        />
-      )}
+      {!isLoaded && <div aria-hidden="true" className="canvas-shimmer-sweep" />}
       <Image
         alt={alt}
         className={cn(

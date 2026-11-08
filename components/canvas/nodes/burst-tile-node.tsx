@@ -18,6 +18,7 @@ import {
 } from "@/lib/atoms"
 import type { BurstTileNodeData } from "@/lib/canvas/build-graph"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
+import { getCodeShimmerDelayMs } from "@/lib/utils"
 
 /** Which visual state a {@link BurstTileNode} is currently in. */
 type BurstTileStatus = "directing" | "error" | "generating" | "idle" | "ready"
@@ -209,7 +210,11 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   const title = burst?.title ?? defaultTitle
 
   return (
-    <TileNode.Root isDetailVisible={isDetailVisible}>
+    <TileNode.Root
+      isDetailVisible={isDetailVisible}
+      isGenerating={status === "directing" || status === "generating"}
+      shimmerDelayMs={getCodeShimmerDelayMs(burstId)}
+    >
       {status === "ready" && burst?.videoUrl ? (
         <BurstTileReadyBody
           burst={burst}

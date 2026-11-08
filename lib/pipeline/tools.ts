@@ -464,7 +464,7 @@ async function saveDirectorPromptRecord(options: {
 /**
  * Resolves the fal endpoint and provider options for a reference-guided image
  * generation. Seedream 5.0 Pro takes `image_urls` with `useMultipleImages`;
- * GPT Image 2.6 Sunburst additionally takes `image_url` and a `quality` tier.
+ * GPT Image 2.6 Sunburst additionally takes `imageUrl` and a `quality` tier.
  */
 function buildReferenceImageRequest(options: {
   imageHeight: number
@@ -480,7 +480,7 @@ function buildReferenceImageRequest(options: {
             height: options.imageHeight,
             width: options.imageWidth,
           },
-          image_url: options.referenceDataUri,
+          imageUrl: options.referenceDataUri,
           image_urls: [options.referenceDataUri],
           quality: CHARACTER_SHEET_QUALITY,
         }
