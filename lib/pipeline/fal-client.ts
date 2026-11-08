@@ -1,5 +1,7 @@
 import { createFal } from "@ai-sdk/fal"
 
+import { fetchWithRetry } from "@/lib/utils"
+
 const FAL_QUEUE_BYTEDANCE_WRONG_PREFIX =
   "https://queue.fal.run/fal-ai/bytedance/"
 const FAL_QUEUE_BYTEDANCE_ROOT_PREFIX = "https://queue.fal.run/bytedance/"
@@ -167,6 +169,12 @@ function getRequestUrl(input: Parameters<typeof fetch>[0]): string {
  * Custom fetch wrapper for `@ai-sdk/fal` that rewrites misrouted queue URLs
  * ({@link rewriteFalQueueUrl}) and normalizes FastAPI error payloads
  * ({@link normalizeFalQueueErrorResponse}) on `queue.fal.run`.
+ *
+ * Retries transient network failures through `fetchWithRetry`. Queue submit
+ * POSTs are not idempotent (fal has no idempotency keys), so they get at most
+ * one extra attempt and only on a definite network error — never on a 5xx the
+ * worker may already have accepted. Read-only status polls and result fetches
+ * use the full retry policy.
  */
 export const falQueueAwareFetch: typeof fetch = async (input, init) => {
   const rawUrl = getRequestUrl(input)
@@ -175,7 +183,13 @@ export const falQueueAwareFetch: typeof fetch = async (input, init) => {
   const resolvedInput =
     resolvedUrl === rawUrl ? input : withResolvedUrl(input, resolvedUrl)
 
-  const response = await fetch(resolvedInput, init)
+  const isQueueSubmit =
+    init?.method === "POST" && resolvedUrl.startsWith(FAL_QUEUE_ORIGIN_PREFIX)
+  const response = await fetchWithRetry(
+    resolvedInput,
+    init,
+    isQueueSubmit ? { maxAttempts: 2, retryStatuses: false } : undefined
+  )
 
   if (response.ok || !resolvedUrl.startsWith(FAL_QUEUE_ORIGIN_PREFIX)) {
     return response

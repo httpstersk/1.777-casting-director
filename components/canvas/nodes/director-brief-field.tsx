@@ -1,9 +1,8 @@
 "use client"
 
 import { useAtom } from "jotai"
-import { memo } from "react"
+import { memo, useId } from "react"
 
-import { Textarea } from "@/components/ui/textarea"
 import { directorBriefAtom } from "@/lib/atoms"
 import { DIRECTOR_BRIEF_MAX_LENGTH } from "@/lib/pipeline/constants"
 
@@ -13,29 +12,27 @@ interface DirectorBriefFieldProps {
   disabled: boolean
 }
 
-/** Step 09 brief: the optional concept the Epic Director reads when it runs. */
+/** Step 09 brief: the hero textarea inside the Director composer. */
 export const DirectorBriefField = memo(function DirectorBriefField({
   disabled,
 }: DirectorBriefFieldProps) {
   const [brief, setBrief] = useAtom(directorBriefAtom)
+  const briefId = useId()
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <label
-        className="text-xs font-medium text-foreground"
-        htmlFor="canvas-director-brief"
-      >
-        Brief
+    <>
+      <label className="sr-only" htmlFor={briefId}>
+        Brief (optional)
       </label>
-      <Textarea
-        className="nowheel min-h-22 flex-1"
+      <textarea
+        className="nowheel min-h-0 w-full flex-1 resize-none bg-transparent px-4 pt-3.5 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground disabled:pointer-events-none disabled:opacity-40"
         disabled={disabled}
-        id="canvas-director-brief"
+        id={briefId}
         maxLength={DIRECTOR_BRIEF_MAX_LENGTH}
         onChange={(event) => setBrief(event.target.value)}
         placeholder="Brief the director: the story, the escalation, the mood, the ending (optional)…"
         value={brief}
       />
-    </div>
+    </>
   )
 })

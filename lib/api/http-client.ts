@@ -1,8 +1,13 @@
-import { readErrorMessageFromResponse } from "@/lib/utils"
+import { fetchWithRetry, readErrorMessageFromResponse } from "@/lib/utils"
 
 /**
  * Sends `body` as JSON and throws a descriptive `Error` if the response
  * status is not OK (`2xx`).
+ *
+ * Goes through `fetchWithRetry` so transient connectivity failures and
+ * retryable statuses are re-attempted with backoff before surfacing. For
+ * NDJSON streams this covers only the connect/status-check phase; once the
+ * response body starts flowing, errors propagate to the caller as before.
  */
 async function fetchJson<TRequest>(
   method: "POST" | "PUT",
@@ -11,7 +16,7 @@ async function fetchJson<TRequest>(
   fallbackErrorLabel: string,
   signal?: AbortSignal
 ): Promise<Response> {
-  const response = await fetch(url, {
+  const response = await fetchWithRetry(url, {
     body: JSON.stringify(body),
     headers: { "Content-Type": "application/json" },
     method,

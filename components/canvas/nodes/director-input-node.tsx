@@ -7,7 +7,6 @@ import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
 import { DirectorCameraField } from "@/components/canvas/nodes/director-camera-field"
-import { Switch } from "@/components/ui/switch"
 import { LiveDot } from "@/components/ui/live-dot"
 import {
   burstRunAtom,
@@ -17,13 +16,29 @@ import {
   directorRunAtom,
   shotListAtom,
 } from "@/lib/atoms"
-import { ProceedIcon } from "@/lib/icons"
-import {
-  DIRECTOR_DURATION_OPTIONS,
-} from "@/lib/pipeline/constants"
+import { CheckIcon, ProceedIcon } from "@/lib/icons"
+import { DIRECTOR_DURATION_OPTIONS } from "@/lib/pipeline/constants"
 import type { DirectorRun } from "@/lib/pipeline/types"
-import { cn } from "@/lib/utils"
 import { isRunInFlight } from "@/lib/runs"
+import { cn } from "@/lib/utils"
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`
+}
+
+/** Small round tick: filled when ready, an empty tonal disc when not. */
+function ReadyTick({ ready }: { ready: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex size-4 shrink-0 items-center justify-center rounded-full",
+        ready ? "bg-primary text-primary-foreground" : "bg-accent"
+      )}
+    >
+      {ready && <CheckIcon aria-hidden="true" className="size-2.5" />}
+    </span>
+  )
+}
 
 /** Props for {@link DirectorSubmitContent}. */
 interface DirectorSubmitContentProps {
@@ -71,8 +86,9 @@ function DirectorSubmitContent({
 
 /**
  * Step 09 · Epic Director input node inside `group-director`.
- * Summarises the stills (shown in `08 · Shot List`), the clip duration, the camera
- * report read from the scene still, the optional brief, and the action that launches two Seedance 2.5 480p drafts (continuous shot and multi-shot cut).
+ * Built as a composer: readiness chips at the top, a collapsible single-line
+ * camera summary, and a tall hero brief editor with the clip duration and
+ * prompts-only toggle docked inside its bottom toolbar.
  */
 export const DirectorInputNode = memo(function DirectorInputNode() {
   const { runDirector, syncShotList } = useCanvasActions()
@@ -90,6 +106,19 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
     directorRun?.status === "error" ? (directorRun.error ?? null) : null
   const canRun = !isLoading && frames.length > 0 && sheetCount > 0
 
+  const chips = [
+    { label: plural(sheetCount, "sheet"), ready: sheetCount > 0 },
+    { label: plural(frames.length, "still"), ready: frames.length > 0 },
+    { label: plural(shots.length, "shot"), ready: shots.length > 0 },
+  ]
+
+  const hint =
+    sheetCount === 0
+      ? "Run 06 · Bursts to unlock character sheets."
+      : frames.length === 0
+        ? "Pick stills in 07 · Selects. They show in 08 · Shot List."
+        : `References map to @Image 1–${sheetCount + frames.length}.`
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     await runDirector()
@@ -97,69 +126,81 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
 
   return (
     <InputNode.Root onSubmit={handleSubmit}>
-      <p
-        className="rounded-field bg-secondary px-3 py-2 text-xs leading-snug text-muted-foreground tabular-nums"
-        role="status"
-      >
-        {sheetCount === 0
-          ? "Run Step 06 to unlock character sheets."
-          : frames.length === 0
-            ? "Pick stills in 07 · Selects. They show in 08 · Shot List."
-            : `${sheetCount} sheet${sheetCount === 1 ? "" : "s"} + ${frames.length} still${frames.length === 1 ? "" : "s"} → @Image 1–${sheetCount + frames.length} · ${shots.length} shot${shots.length === 1 ? "" : "s"} planned`}
-      </p>
-
-      <fieldset className="space-y-2" disabled={isLoading}>
-        <legend className="text-xs font-medium text-foreground">
-          Duration
-        </legend>
-        <div className="grid grid-cols-3 gap-1 rounded-full bg-secondary p-1">
-          {DIRECTOR_DURATION_OPTIONS.map((option) => (
-            <label className="relative block" key={option}>
-              <input
-                checked={duration === option}
-                className="peer sr-only"
-                name="canvas-director-duration"
-                onChange={() => {
-                  setDuration(option)
-                  syncShotList()
-                }}
-                type="radio"
-                value={option}
-              />
-              <span
-                className={cn(
-                  "flex h-8 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums transition-[background-color,color] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40",
-                  duration === option
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {option}s
-              </span>
-            </label>
+      <div className="space-y-2" role="status">
+        <div className="flex gap-1.5">
+          {chips.map((chip) => (
+            <span
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 rounded-full bg-secondary pr-3 pl-1.5 text-xs font-medium tabular-nums",
+                chip.ready ? "text-foreground" : "text-muted-foreground"
+              )}
+              key={chip.label}
+            >
+              <ReadyTick ready={chip.ready} />
+              {chip.label}
+            </span>
           ))}
         </div>
-      </fieldset>
+        <p className="px-1 text-xs text-muted-foreground">{hint}</p>
+      </div>
 
       <DirectorCameraField disabled={isLoading} />
 
-      <DirectorBriefField disabled={isLoading} />
+      <div className="flex min-h-0 flex-1 flex-col rounded-tile bg-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+        <DirectorBriefField disabled={isLoading} />
 
-      <div className="flex items-center justify-between gap-3">
-        <label className="space-y-0.5" htmlFor="canvas-director-prompts-only">
-          <span className="block text-xs font-medium text-foreground">
+        <div className="flex items-center justify-between gap-2 p-1.5">
+          <fieldset
+            className="flex gap-0.5 rounded-full bg-secondary p-0.5"
+            disabled={isLoading}
+          >
+            <legend className="sr-only">Duration</legend>
+            {DIRECTOR_DURATION_OPTIONS.map((option) => (
+              <label className="relative block" key={option}>
+                <input
+                  checked={duration === option}
+                  className="peer sr-only"
+                  name="canvas-director-duration"
+                  onChange={() => {
+                    setDuration(option)
+                    syncShotList()
+                  }}
+                  type="radio"
+                  value={option}
+                />
+                <span
+                  className={cn(
+                    "flex h-7 w-11 cursor-pointer items-center justify-center rounded-full text-xs font-medium tabular-nums transition-[background-color,color,scale] duration-150 select-none active:scale-97 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40",
+                    duration === option
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {option}s
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
+          <button
+            aria-pressed={promptsOnly}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 select-none active:scale-97 focus-ring disabled:pointer-events-none disabled:opacity-40",
+              promptsOnly
+                ? "bg-primary text-primary-foreground"
+                : "bg-secondary text-muted-foreground hover:text-foreground"
+            )}
+            disabled={isLoading}
+            onClick={() => setPromptsOnly(!promptsOnly)}
+            title="Save JSON + TXT prompts, skip video generation"
+            type="button"
+          >
+            {promptsOnly && (
+              <CheckIcon aria-hidden="true" className="size-3.5" />
+            )}
             Prompts only
-          </span>
-          <span className="block text-xs leading-snug text-muted-foreground">
-            Save JSON + TXT prompts, skip video generation.
-          </span>
-        </label>
-        <Switch
-          checked={promptsOnly}
-          disabled={isLoading}
-          id="canvas-director-prompts-only"
-          onCheckedChange={setPromptsOnly}
-        />
+          </button>
+        </div>
       </div>
 
       <div className="space-y-2.5">

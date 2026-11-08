@@ -35,7 +35,7 @@ import type {
   ShotListDraft,
   ShotListItem,
 } from "@/lib/pipeline/types"
-import { readErrorMessageFromResponse } from "@/lib/utils"
+import { fetchWithRetry, readErrorMessageFromResponse } from "@/lib/utils"
 
 import { postJson, postNdjsonStream, putJson } from "./http-client"
 import { castingQueryKeys } from "./query-keys"
@@ -266,7 +266,7 @@ export async function deleteUploadedAndGeneratedMedia(
     return { deletedCount: 0 }
   }
 
-  const response = await fetch("/api/media", {
+  const response = await fetchWithRetry("/api/media", {
     body: JSON.stringify({ urls }),
     headers: { "Content-Type": "application/json" },
     method: "DELETE",
@@ -292,7 +292,7 @@ export async function renameThreadMediaFolder(payload: {
   fromThreadId: string
   toThreadId: string
 }): Promise<{ renamed: boolean }> {
-  const response = await fetch("/api/media", {
+  const response = await fetchWithRetry("/api/media", {
     body: JSON.stringify(payload),
     headers: { "Content-Type": "application/json" },
     method: "PATCH",

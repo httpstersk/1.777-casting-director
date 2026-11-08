@@ -1,5 +1,7 @@
 import { createDownload } from "ai"
 
+import { fetchWithRetry } from "@/lib/utils"
+
 import {
   BURST_VIDEO_POLL_INTERVAL_MS,
   DIRECTOR_DRAFT_COMPLETE_MODEL_IDS,
@@ -94,7 +96,10 @@ async function waitForQueueCompletion(options: {
   const deadline = Date.now() + DIRECTOR_UPSCALE_POLL_TIMEOUT_MS
 
   for (;;) {
-    const response = await fetch(statusUrl, { headers, signal: abortSignal })
+    const response = await fetchWithRetry(statusUrl, {
+      headers,
+      signal: abortSignal,
+    })
     if (!response.ok) {
       throw new Error(await readFalQueueErrorMessage(response))
     }
@@ -137,12 +142,18 @@ export async function completeDirectorDraft(
     draft_id: draftId,
     resolution: DIRECTOR_UPSCALE_RESOLUTION,
   }
-  const submitResponse = await fetch(`${FAL_QUEUE_ORIGIN}/${completeModelId}`, {
-    body: JSON.stringify(payload),
-    headers: { ...authorization, "Content-Type": "application/json" },
-    method: "POST",
-    signal: abortSignal,
-  })
+  // Non-idempotent draft completion: retry at most once, and only on a
+  // definite network error — a 5xx may still have enqueued the paid render.
+  const submitResponse = await fetchWithRetry(
+    `${FAL_QUEUE_ORIGIN}/${completeModelId}`,
+    {
+      body: JSON.stringify(payload),
+      headers: { ...authorization, "Content-Type": "application/json" },
+      method: "POST",
+      signal: abortSignal,
+    },
+    { maxAttempts: 2, retryStatuses: false }
+  )
   if (!submitResponse.ok) {
     throw new Error(await readFalQueueErrorMessage(submitResponse))
   }
@@ -157,7 +168,7 @@ export async function completeDirectorDraft(
     statusUrl,
   })
 
-  const resultResponse = await fetch(responseUrl, {
+  const resultResponse = await fetchWithRetry(responseUrl, {
     headers: authorization,
     signal: abortSignal,
   })
