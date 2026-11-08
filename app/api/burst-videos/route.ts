@@ -36,9 +36,9 @@ export async function POST(request: Request): Promise<Response> {
 
   return createNdjsonResponse<BurstStreamEvent>(
     request.signal,
-    async (emit) => {
+    async (emit, signal) => {
       await runBurstShootingDirectorAgent({
-        abortSignal: request.signal,
+        abortSignal: signal,
         characterSheets: parsed.data.characterSheets,
         emit,
         propSheets: parsed.data.propSheets ?? [],

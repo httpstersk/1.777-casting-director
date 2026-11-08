@@ -1,16 +1,12 @@
-import { openai } from "@ai-sdk/openai"
-import { stepCountIs, ToolLoopAgent } from "ai"
-
 import { padTwoDigits } from "@/lib/utils"
-import { createSkillBashToolkit } from "@/lib/skill-bash"
-import { getSkillTool } from "@/lib/skill-cache"
 
-import { generateWithForcedToolRetry, toImageParts } from "./agent-runner"
+import {
+  loadAgentSkillToolkit,
+  runToolAgent,
+  toImageParts,
+} from "./agent-runner"
 import { resolveBurstReferenceImages } from "./burst-references"
 import {
-  AGENT_MAX_STEPS,
-  AGENT_MODEL_ID,
-  FORCED_TOOL_RETRY_STEP_COUNT,
   type ImageModelId,
   resolveCharacterLabel,
   SkillName,
@@ -183,19 +179,15 @@ export async function runBurstShootingDirectorAgent(
       sceneStillDataUri: resolvedSceneStillDataUri,
       sheetDataUris: resolvedSheetDataUris,
     },
-    { files, instructions, skill },
+    { instructions, tools: skillTools },
   ] = await Promise.all([
     resolveBurstReferenceImages({
       characterSheets,
       propSheets,
       sceneStillDataUri,
     }),
-    getSkillTool(),
+    loadAgentSkillToolkit(),
   ])
-  const { tools: bashTools } = await createSkillBashToolkit({
-    extraInstructions: instructions,
-    files,
-  })
 
   const characterLabels = characterSheets.map((sheet) =>
     resolveCharacterLabel(sheet.variantNumber, sheet.label)
@@ -251,27 +243,13 @@ export async function runBurstShootingDirectorAgent(
       type: "text" as const,
     },
   ]
-  const messages = [{ content: userContent, role: "user" as const }]
-
-  return generateWithForcedToolRetry<BurstVideosBatchOutput>({
+  return runToolAgent<BurstVideosBatchOutput>({
     abortSignal,
-    agent: new ToolLoopAgent({
-      instructions: systemPrompt,
-      model: openai(AGENT_MODEL_ID),
-      stopWhen: stepCountIs(AGENT_MAX_STEPS),
-      tools: { ...bashTools, generateBurstVideos, skill },
-    }),
     agentLabel: "Burst Shooting Director",
-    buildForcedAgent: () =>
-      new ToolLoopAgent({
-        instructions: systemPrompt,
-        model: openai(AGENT_MODEL_ID),
-        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
-        toolChoice: { toolName: ToolName.GenerateBurstVideos, type: "tool" },
-        tools: { generateBurstVideos },
-      }),
-    messages,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateBurstVideos,
+    tools: { ...skillTools, generateBurstVideos },
   })
 }
 
@@ -306,15 +284,11 @@ export async function runEpicDirectorAgent(
 
   const [
     { frameDataUris, orderedReferenceImages, sheetDataUris },
-    { files, instructions, skill },
+    { instructions, tools: skillTools },
   ] = await Promise.all([
     resolveDirectorReferenceImages({ characterSheets, frames }),
-    getSkillTool(),
+    loadAgentSkillToolkit(),
   ])
-  const { tools: bashTools } = await createSkillBashToolkit({
-    extraInstructions: instructions,
-    files,
-  })
 
   const characterLabels = characterSheets.map((sheet) =>
     resolveCharacterLabel(sheet.variantNumber, sheet.label)
@@ -366,27 +340,13 @@ export async function runEpicDirectorAgent(
       type: "text" as const,
     },
   ]
-  const messages = [{ content: userContent, role: "user" as const }]
-
-  return generateWithForcedToolRetry<DirectorVideosBatchOutput>({
+  return runToolAgent<DirectorVideosBatchOutput>({
     abortSignal,
-    agent: new ToolLoopAgent({
-      instructions: systemPrompt,
-      model: openai(AGENT_MODEL_ID),
-      stopWhen: stepCountIs(AGENT_MAX_STEPS),
-      tools: { ...bashTools, generateDirectorVideos, skill },
-    }),
     agentLabel: "Epic Director",
-    buildForcedAgent: () =>
-      new ToolLoopAgent({
-        instructions: systemPrompt,
-        model: openai(AGENT_MODEL_ID),
-        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
-        toolChoice: { toolName: ToolName.GenerateDirectorVideos, type: "tool" },
-        tools: { generateDirectorVideos },
-      }),
-    messages,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateDirectorVideos,
+    tools: { ...skillTools, generateDirectorVideos },
   })
 }
 
@@ -415,15 +375,11 @@ export async function runShotListPlannerAgent(
 
   const [
     { frameDataUris, sheetDataUris },
-    { files, instructions, skill },
+    { instructions, tools: skillTools },
   ] = await Promise.all([
     resolveDirectorReferenceImages({ characterSheets, frames }),
-    getSkillTool(),
+    loadAgentSkillToolkit(),
   ])
-  const { tools: bashTools } = await createSkillBashToolkit({
-    extraInstructions: instructions,
-    files,
-  })
 
   const characterLabels = characterSheets.map((sheet) =>
     resolveCharacterLabel(sheet.variantNumber, sheet.label)
@@ -456,9 +412,7 @@ export async function runShotListPlannerAgent(
             (frame, i) =>
               `@Image ${firstFrameImageIndex + i} (Burst ${frame.burstId} still)`
           ),
-        ].join(
-          ", "
-        )}, and then call submitShotList once with ${
+        ].join(", ")}, and then call submitShotList once with ${
           slots
             ? `${slots.length} shot${slots.length === 1 ? "" : "s"}, one per still in order`
             : `3 to 5 shots totalling ${durationSeconds} seconds`
@@ -470,27 +424,13 @@ export async function runShotListPlannerAgent(
       type: "text" as const,
     },
   ]
-  const messages = [{ content: userContent, role: "user" as const }]
-
-  return generateWithForcedToolRetry<ShotListDraft>({
+  return runToolAgent<ShotListDraft>({
     abortSignal,
-    agent: new ToolLoopAgent({
-      instructions: systemPrompt,
-      model: openai(AGENT_MODEL_ID),
-      stopWhen: stepCountIs(AGENT_MAX_STEPS),
-      tools: { ...bashTools, skill, submitShotList },
-    }),
     agentLabel: "Shot List Planner",
-    buildForcedAgent: () =>
-      new ToolLoopAgent({
-        instructions: systemPrompt,
-        model: openai(AGENT_MODEL_ID),
-        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
-        toolChoice: { toolName: ToolName.SubmitShotList, type: "tool" },
-        tools: { submitShotList },
-      }),
-    messages,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitShotList,
+    tools: { ...skillTools, submitShotList },
   })
 }
 
@@ -507,15 +447,11 @@ export async function runSceneCameraAnalystAgent(
 ): Promise<SceneCameraReport> {
   const { abortSignal, sceneStillDataUri } = options
 
-  const [resolvedSceneStillDataUri, { files, instructions, skill }] =
+  const [resolvedSceneStillDataUri, { instructions, tools: skillTools }] =
     await Promise.all([
       resolveMediaToDataUri(sceneStillDataUri),
-      getSkillTool(),
+      loadAgentSkillToolkit(),
     ])
-  const { tools: bashTools } = await createSkillBashToolkit({
-    extraInstructions: instructions,
-    files,
-  })
 
   const systemPrompt = buildSceneCameraAnalystSystemPrompt({
     skillInstructions: instructions,
@@ -530,27 +466,13 @@ export async function runSceneCameraAnalystAgent(
       type: "text" as const,
     },
   ]
-  const messages = [{ content: userContent, role: "user" as const }]
-
-  return generateWithForcedToolRetry<SceneCameraReport>({
+  return runToolAgent<SceneCameraReport>({
     abortSignal,
-    agent: new ToolLoopAgent({
-      instructions: systemPrompt,
-      model: openai(AGENT_MODEL_ID),
-      stopWhen: stepCountIs(AGENT_MAX_STEPS),
-      tools: { ...bashTools, skill, submitCameraReport },
-    }),
     agentLabel: "Scene Camera Analyst",
-    buildForcedAgent: () =>
-      new ToolLoopAgent({
-        instructions: systemPrompt,
-        model: openai(AGENT_MODEL_ID),
-        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
-        toolChoice: { toolName: ToolName.SubmitCameraReport, type: "tool" },
-        tools: { submitCameraReport },
-      }),
-    messages,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitCameraReport,
+    tools: { ...skillTools, submitCameraReport },
   })
 }
 
@@ -581,7 +503,7 @@ export async function runFrameSelectsAgent(
 ): Promise<BurstFrameSelect[]> {
   const { abortSignal, burst, characterSheets, threadId, videoUrl } = options
 
-  const [candidates, sheetDataUris, { files, instructions, skill }] =
+  const [candidates, sheetDataUris, { instructions, tools: skillTools }] =
     await Promise.all([
       extractCandidateFrames({ abortSignal, videoUrl }),
       Promise.all(
@@ -589,17 +511,12 @@ export async function runFrameSelectsAgent(
           resolveMediaToDataUri(sheet.sheetImageUrl)
         )
       ),
-      getSkillTool(),
+      loadAgentSkillToolkit(),
     ])
 
   if (candidates.length === 0) {
     throw new Error(`No frames could be extracted from Burst ${burst.burstId}.`)
   }
-
-  const { tools: bashTools } = await createSkillBashToolkit({
-    extraInstructions: instructions,
-    files,
-  })
 
   const systemPrompt = buildFrameSelectsSystemPrompt({
     candidateCount: candidates.length,
@@ -635,27 +552,13 @@ export async function runFrameSelectsAgent(
     },
   ]
 
-  const messages = [{ content: userContent, role: "user" as const }]
-
-  return generateWithForcedToolRetry<BurstFrameSelect[]>({
+  return runToolAgent<BurstFrameSelect[]>({
     abortSignal,
-    agent: new ToolLoopAgent({
-      instructions: systemPrompt,
-      model: openai(AGENT_MODEL_ID),
-      stopWhen: stepCountIs(AGENT_MAX_STEPS),
-      tools: { ...bashTools, selectBurstFrames, skill },
-    }),
     agentLabel: "Frame Selects Editor",
-    buildForcedAgent: () =>
-      new ToolLoopAgent({
-        instructions: systemPrompt,
-        model: openai(AGENT_MODEL_ID),
-        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
-        toolChoice: { toolName: ToolName.SelectBurstFrames, type: "tool" },
-        tools: { selectBurstFrames },
-      }),
-    messages,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SelectBurstFrames,
+    tools: { ...skillTools, selectBurstFrames },
   })
 }
 
@@ -677,12 +580,11 @@ export async function runFaceVariationCastingAgent(
     type: "status",
   })
 
-  const [resolvedSelfieDataUri, { files, instructions, skill }] =
-    await Promise.all([resolveMediaToDataUri(selfieDataUri), getSkillTool()])
-  const { tools: bashTools } = await createSkillBashToolkit({
-    extraInstructions: instructions,
-    files,
-  })
+  const [resolvedSelfieDataUri, { instructions, tools: skillTools }] =
+    await Promise.all([
+      resolveMediaToDataUri(selfieDataUri),
+      loadAgentSkillToolkit(),
+    ])
 
   const systemPrompt = buildFaceVariationSystemPrompt({
     skillInstructions: instructions,
@@ -713,26 +615,12 @@ export async function runFaceVariationCastingAgent(
       type: "text" as const,
     },
   ]
-  const messages = [{ content: userContent, role: "user" as const }]
-
-  return generateWithForcedToolRetry<FaceVariantsBatchOutput>({
+  return runToolAgent<FaceVariantsBatchOutput>({
     abortSignal,
-    agent: new ToolLoopAgent({
-      instructions: systemPrompt,
-      model: openai(AGENT_MODEL_ID),
-      stopWhen: stepCountIs(AGENT_MAX_STEPS),
-      tools: { ...bashTools, generateFaceVariants, skill },
-    }),
     agentLabel: "Face Variation Casting Director",
-    buildForcedAgent: () =>
-      new ToolLoopAgent({
-        instructions: systemPrompt,
-        model: openai(AGENT_MODEL_ID),
-        stopWhen: stepCountIs(FORCED_TOOL_RETRY_STEP_COUNT),
-        toolChoice: { toolName: ToolName.GenerateFaceVariants, type: "tool" },
-        tools: { generateFaceVariants },
-      }),
-    messages,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateFaceVariants,
+    tools: { ...skillTools, generateFaceVariants },
   })
 }

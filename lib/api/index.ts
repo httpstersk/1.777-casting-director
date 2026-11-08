@@ -28,5 +28,11 @@ export {
   streamDirectorChat,
   streamDirectorVideos,
 } from "./casting-api"
-export { postJson, postNdjsonStream, putJson } from "./http-client"
+export {
+  deleteJson,
+  patchJson,
+  postJson,
+  postNdjsonStream,
+  putJson,
+} from "./http-client"
 export { castingMutationKeys, castingQueryKeys } from "./query-keys"

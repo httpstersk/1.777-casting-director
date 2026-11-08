@@ -1,4 +1,16 @@
-import type { FilePart, ModelMessage, ToolLoopAgent } from "ai"
+import { openai } from "@ai-sdk/openai"
+import {
+  type FilePart,
+  type ModelMessage,
+  stepCountIs,
+  ToolLoopAgent,
+  type ToolSet,
+} from "ai"
+
+import { createSkillBashToolkit, type SkillBashTools } from "@/lib/skill-bash"
+import { getSkillTool, type SkillTool } from "@/lib/skill-cache"
+
+import { AGENT_MAX_STEPS, AGENT_MODEL_ID } from "./constants"
 
 /**
  * Extracts a typed tool output from completed `ToolLoopAgent` steps, scanning
@@ -21,7 +33,11 @@ export function extractToolResultFromSteps<TOutput>(
     const step = steps[i]
     if (!step.toolResults) continue
     for (const toolResult of step.toolResults) {
-      if (toolResult.toolName === targetToolName && toolResult.output) {
+      if (
+        toolResult.toolName === targetToolName &&
+        toolResult.output !== undefined &&
+        toolResult.output !== null
+      ) {
         return toolResult.output as TOutput
       }
     }
@@ -30,72 +46,93 @@ export function extractToolResultFromSteps<TOutput>(
 }
 
 /**
- * Minimal shape consumed by {@link generateWithForcedToolRetry}: any
- * `ToolLoopAgent` instance, regardless of its concrete tool set. `any` is
- * used deliberately here, since this helper only ever calls `.generate()`
- * and never touches the agent's tool-specific generics.
+ * Stop condition for `ToolLoopAgent` that terminates the loop as soon as a
+ * step produces a result for `targetToolName`, avoiding a trailing model call
+ * whose text output would be discarded.
+ *
+ * @param targetToolName - Name of the tool whose output ends the agent run.
+ * @returns A `stopWhen` predicate compatible with `ToolLoopAgent`.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyToolLoopAgent = ToolLoopAgent<never, any>
+export function hasToolResult(targetToolName: string) {
+  return ({
+    steps,
+  }: {
+    steps: ReadonlyArray<{
+      toolResults?: ReadonlyArray<{
+        output?: unknown
+        toolName: string
+      }>
+    }>
+  }): boolean => extractToolResultFromSteps(steps, targetToolName) !== null
+}
 
-/** Options for {@link generateWithForcedToolRetry}. */
-export interface GenerateWithForcedToolRetryOptions {
-  /** Optional abort signal passed to both generation attempts. */
-  abortSignal?: AbortSignal
-  /** Primary agent, given the full toolset (bash tools, skill, and the generation tool). */
-  agent: AnyToolLoopAgent
-  /** Human-readable agent name used in the final error message. */
-  agentLabel: string
-  /**
-   * Builds a corrective agent scoped to only the generation tool, with
-   * `toolChoice` forced, used when the primary agent completes without
-   * calling it.
-   */
-  buildForcedAgent: () => AnyToolLoopAgent
-  /** User messages sent to both generation attempts. */
-  messages: ModelMessage[]
-  /** Name of the tool the agent is required to call exactly once. */
-  toolName: string
+/** Skill instructions and sandboxed tools returned by {@link loadAgentSkillToolkit}. */
+export interface AgentSkillToolkit {
+  /** Skill-index instructions appended to the agent's system prompt. */
+  instructions: string
+  /** Combined `bash`, `readFile`, `writeFile`, and `skill` tools for the sandbox. */
+  tools: SkillBashTools & { skill: SkillTool }
 }
 
 /**
- * Runs an agent and extracts its required tool's output, retrying once with
- * a corrective agent that forces the tool call if the first attempt
- * completed without invoking it.
- *
- * Centralizes the generate-then-extract-then-forced-retry sequence shared by
- * every pipeline agent (`runBurstShootingDirectorAgent`,
- * `runFrameSelectsAgent`, `runFaceVariationCastingAgent`).
- *
- * @param options - Primary agent, forced-retry agent factory, messages, and tool name.
- * @returns The required tool's output.
- * @throws When neither attempt invokes the required tool.
+ * Loads the cached `.skills/` index and mounts a fresh in-memory `just-bash`
+ * sandbox toolkit (`bash`, `readFile`, `writeFile`, and `skill`).
  */
-export async function generateWithForcedToolRetry<TOutput>(
-  options: GenerateWithForcedToolRetryOptions
+export async function loadAgentSkillToolkit(): Promise<AgentSkillToolkit> {
+  const { files, instructions, skill } = await getSkillTool()
+  const { tools: bashTools } = await createSkillBashToolkit({
+    extraInstructions: instructions,
+    files,
+  })
+  return {
+    instructions,
+    tools: { ...bashTools, skill },
+  }
+}
+
+/** Options for {@link runToolAgent}. */
+export interface RunToolAgentOptions {
+  /** Optional abort signal forwarded to `ToolLoopAgent.generate`. */
+  abortSignal?: AbortSignal
+  /** Human-readable agent name used when the agent finishes without calling `toolName`. */
+  agentLabel: string
+  /** Complete system prompt passed to `ToolLoopAgent`. */
+  instructions: string
+  /** User messages sent to `ToolLoopAgent.generate`. */
+  messages: ModelMessage[]
+  /** Name of the required output tool whose result ends the agent run. */
+  toolName: string
+  /** Concrete toolset exposed to the agent. */
+  tools: ToolSet
+}
+
+/**
+ * Runs a single-pass `ToolLoopAgent` (`maxRetries: 0`) that stops as soon as
+ * `toolName` produces a result (or `AGENT_MAX_STEPS` is reached), returning the
+ * extracted tool output or throwing immediately if the tool was never completed.
+ */
+export async function runToolAgent<TOutput>(
+  options: RunToolAgentOptions
 ): Promise<TOutput> {
-  const { abortSignal, agent, agentLabel, buildForcedAgent, messages, toolName } =
+  const { abortSignal, agentLabel, instructions, messages, toolName, tools } =
     options
 
-  const initialResult = await agent.generate({ abortSignal, messages })
-  const extracted = extractToolResultFromSteps<TOutput>(
-    initialResult.steps,
-    toolName
-  )
-  if (extracted) return extracted
+  const agent = new ToolLoopAgent({
+    instructions,
+    maxRetries: 0,
+    model: openai(AGENT_MODEL_ID),
+    stopWhen: [stepCountIs(AGENT_MAX_STEPS), hasToolResult(toolName)],
+    tools,
+  })
 
-  const forcedAgent = buildForcedAgent()
-  const retryResult = await forcedAgent.generate({ abortSignal, messages })
-  const retryExtracted = extractToolResultFromSteps<TOutput>(
-    retryResult.steps,
-    toolName
-  )
-  if (!retryExtracted) {
+  const result = await agent.generate({ abortSignal, messages })
+  const extracted = extractToolResultFromSteps<TOutput>(result.steps, toolName)
+  if (extracted === null) {
     throw new Error(
       `${agentLabel} agent completed without invoking ${toolName}.`
     )
   }
-  return retryExtracted
+  return extracted
 }
 
 /**

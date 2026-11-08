@@ -30,9 +30,9 @@ export async function POST(request: Request): Promise<Response> {
 
   return createNdjsonResponse<DirectorChatStreamEvent>(
     request.signal,
-    async (emit) => {
+    async (emit, signal) => {
       await runDirectorChat({
-        abortSignal: request.signal,
+        abortSignal: signal,
         brief: parsed.data.brief,
         cameraReport: parsed.data.cameraReport,
         characterSheets: parsed.data.characterSheets,

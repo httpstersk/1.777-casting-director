@@ -285,8 +285,8 @@ export const DIRECTOR_VIDEO_RESOLUTION = "480p" as const
 /** Portrait aspect ratio used for the 10 Seedream 5.0 Pro casting variants. */
 export const FACE_VARIANT_ASPECT_RATIO = "3:4" as const
 
-/** Maximum concurrent Seedream 5.0 Pro image generation calls per batch. */
-export const FACE_VARIANT_CONCURRENCY = 5
+/** Maximum concurrent Seedream 5.0 Pro / Sunburst image generation calls per batch. */
+export const FACE_VARIANT_CONCURRENCY = 10
 
 /** Exact number of character variants produced by the Face Variation Casting Director. */
 export const FACE_VARIANT_COUNT = 10
@@ -312,9 +312,6 @@ export const FACE_VARIANT_PROMPT_MIN_LENGTH = 40
  * so extra characters never collide with them in sheet records or query keys.
  */
 export const FIRST_EXTRA_CHARACTER_SLOT = FACE_VARIANT_COUNT + 1
-
-/** Step count forcing a single corrective tool call when an agent stops without invoking its required tool. */
-export const FORCED_TOOL_RETRY_STEP_COUNT = 2
 
 /**
  * Canonical display name for a cast member. Variant 1 is `Character 01`.

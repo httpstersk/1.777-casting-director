@@ -36,9 +36,9 @@ export async function POST(request: Request): Promise<Response> {
 
   return createNdjsonResponse<DirectorStreamEvent>(
     request.signal,
-    async (emit) => {
+    async (emit, signal) => {
       await runEpicDirectorAgent({
-        abortSignal: request.signal,
+        abortSignal: signal,
         brief: parsed.data.brief,
         cameraReport: parsed.data.cameraReport,
         characterSheets: parsed.data.characterSheets,

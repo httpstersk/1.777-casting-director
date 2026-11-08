@@ -72,7 +72,6 @@ export {
   FACE_VARIANT_IMAGE_WIDTH,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
   FIRST_EXTRA_CHARACTER_SLOT,
-  FORCED_TOOL_RETRY_STEP_COUNT,
   formatCharacterLabel,
   FRAME_CANDIDATE_COUNT,
   FRAME_CANDIDATE_MAX,
@@ -131,7 +130,6 @@ export {
   type CompleteDirectorDraftResult,
   completeDirectorDraft,
 } from "./draft-completion"
-export { falClient, falQueueAwareFetch } from "./fal-client"
 export {
   type ExtractCandidateFramesOptions,
   extractCandidateFrames,

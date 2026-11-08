@@ -35,9 +35,13 @@ import type {
   ShotListDraft,
   ShotListItem,
 } from "@/lib/pipeline/types"
-import { fetchWithRetry, readErrorMessageFromResponse } from "@/lib/utils"
-
-import { postJson, postNdjsonStream, putJson } from "./http-client"
+import {
+  deleteJson,
+  patchJson,
+  postJson,
+  postNdjsonStream,
+  putJson,
+} from "./http-client"
 import { castingQueryKeys } from "./query-keys"
 
 /** Request payload for Step 5 (`POST /api/burst-videos`). */
@@ -250,7 +254,7 @@ export function characterSheetQueryOptions(
       return result
     },
     queryKey: castingQueryKeys.characterSheet(threadId, variant.variantNumber),
-    retry: 1,
+    retry: false,
     staleTime: Infinity,
   })
 }
@@ -266,48 +270,25 @@ export async function deleteUploadedAndGeneratedMedia(
     return { deletedCount: 0 }
   }
 
-  const response = await fetchWithRetry("/api/media", {
-    body: JSON.stringify({ urls }),
-    headers: { "Content-Type": "application/json" },
-    method: "DELETE",
-  })
-
-  if (!response.ok) {
-    throw new Error(
-      await readErrorMessageFromResponse(
-        response,
-        "Failed to delete media files"
-      )
-    )
-  }
-
-  return (await response.json()) as { deletedCount: number }
+  return deleteJson<{ urls: readonly string[] }, { deletedCount: number }>(
+    "/api/media",
+    { urls },
+    "Failed to delete media files"
+  )
 }
 
 /**
  * Calls `PATCH /api/media` to rename a thread's `public/generated/<threadId>/`
  * folder when a legacy thread is migrated to a readable identifier.
  */
-export async function renameThreadMediaFolder(payload: {
+export function renameThreadMediaFolder(payload: {
   fromThreadId: string
   toThreadId: string
 }): Promise<{ renamed: boolean }> {
-  const response = await fetchWithRetry("/api/media", {
-    body: JSON.stringify(payload),
-    headers: { "Content-Type": "application/json" },
-    method: "PATCH",
-  })
-
-  if (!response.ok) {
-    throw new Error(
-      await readErrorMessageFromResponse(
-        response,
-        "Failed to rename thread media folder"
-      )
-    )
-  }
-
-  return (await response.json()) as { renamed: boolean }
+  return patchJson<
+    { fromThreadId: string; toThreadId: string },
+    { renamed: boolean }
+  >("/api/media", payload, "Failed to rename thread media folder")
 }
 
 /**

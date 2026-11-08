@@ -1,5 +1,4 @@
 import {
-  createDownload,
   generateImage,
   experimental_generateVideo as generateVideo,
   tool,
@@ -36,7 +35,6 @@ import {
   formatCharacterLabel,
   type GeneratedMediaCategory,
   type ImageModelId,
-  MAX_VIDEO_DOWNLOAD_BYTES,
   MediaCategory,
   resolveCharacterLabel,
   resolveImageModelOption,
@@ -44,7 +42,7 @@ import {
   SEEDANCE_2_0_MODEL_ID_PREFIX,
   SHOT_MIN_DURATION_SECONDS,
 } from "./constants"
-import { createRecordingFalClient } from "./fal-client"
+import { createRecordingFalClient, downloadFalVideo } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
 import {
   persistFalRequestRecord,
@@ -87,8 +85,6 @@ import type {
   SceneCameraReport,
   ShotListDraft,
 } from "./types"
-
-const downloadVideo = createDownload({ maxBytes: MAX_VIDEO_DOWNLOAD_BYTES })
 
 /** Options for creating the `generateBurstVideos` agent tool. */
 export interface CreateGenerateBurstVideosToolOptions {
@@ -239,7 +235,8 @@ async function renderSeedanceReferenceVideo(
       const { video } = await generateVideo({
         abortSignal,
         aspectRatio,
-        download: downloadVideo,
+        download: downloadFalVideo,
+        maxRetries: 0,
         model: fal.client.video(modelId),
         poll: {
           intervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
@@ -463,38 +460,30 @@ async function saveDirectorPromptRecord(options: {
 
 /**
  * Resolves the fal endpoint and provider options for a reference-guided image
- * generation. Seedream 5.0 Pro takes `image_urls` with `useMultipleImages`;
- * GPT Image 2.6 Sunburst additionally takes `imageUrl` and a `quality` tier.
+ * generation. Both Seedream 5.0 Pro and GPT Image 2.6 Sunburst take
+ * `image_urls` (populated by `@ai-sdk/fal` from `prompt.images` when
+ * `useMultipleImages` is enabled); Sunburst additionally takes a `quality` tier.
  */
 function buildReferenceImageRequest(options: {
   imageHeight: number
   imageModel: ImageModelId | undefined
   imageWidth: number
-  referenceDataUri: string
 }) {
   const imageModel = options.imageModel ?? DEFAULT_IMAGE_MODEL
-  const falOptions =
-    imageModel === "sunburst"
-      ? {
-          image_size: {
-            height: options.imageHeight,
-            width: options.imageWidth,
-          },
-          imageUrl: options.referenceDataUri,
-          image_urls: [options.referenceDataUri],
-          quality: CHARACTER_SHEET_QUALITY,
-        }
-      : {
-          image_size: {
-            height: options.imageHeight,
-            width: options.imageWidth,
-          },
-          image_urls: [options.referenceDataUri],
-          useMultipleImages: true,
-        }
   return {
     modelId: resolveImageModelOption(imageModel).endpointId,
-    providerOptions: { fal: falOptions },
+    providerOptions: {
+      fal: {
+        image_size: {
+          height: options.imageHeight,
+          width: options.imageWidth,
+        },
+        useMultipleImages: true,
+        ...(imageModel === "sunburst"
+          ? { quality: CHARACTER_SHEET_QUALITY }
+          : {}),
+      },
+    },
   }
 }
 
@@ -522,10 +511,10 @@ export async function generateFaceVariantImage(
       imageHeight: FACE_VARIANT_IMAGE_HEIGHT,
       imageModel: options.imageModel,
       imageWidth: FACE_VARIANT_IMAGE_WIDTH,
-      referenceDataUri: selfieDataUri,
     })
     const { image } = await generateImage({
       abortSignal,
+      maxRetries: 0,
       model: fal.client.image(request.modelId),
       prompt: {
         images: [selfieDataUri],
@@ -978,10 +967,10 @@ export async function generateCharacterSheet(
     imageHeight: CHARACTER_SHEET_HEIGHT,
     imageModel: options.imageModel,
     imageWidth: CHARACTER_SHEET_WIDTH,
-    referenceDataUri: variantDataUri,
   })
   const { image } = await generateImage({
     abortSignal,
+    maxRetries: 0,
     model: fal.client.image(request.modelId),
     prompt: {
       images: [variantDataUri],

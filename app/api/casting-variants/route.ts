@@ -37,9 +37,9 @@ export async function POST(request: Request): Promise<Response> {
 
   return createNdjsonResponse<CastingStreamEvent>(
     request.signal,
-    async (emit) => {
+    async (emit, signal) => {
       await runFaceVariationCastingAgent({
-        abortSignal: request.signal,
+        abortSignal: signal,
         emit,
         imageModel: parsed.data.imageModel,
         selfieDataUri: parsed.data.selfieDataUri,

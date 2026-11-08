@@ -16,13 +16,20 @@ let activeRuns = 0
  * serialized as a single JSON line. Thrown errors are converted into a terminal
  * `{ type: "error" }` event so the client always receives a clean ending.
  *
- * @param signal - Request abort signal (fires when the client disconnects).
- * @param run - Async producer that emits events and resolves when finished.
+ * Links `ReadableStream.cancel()` to an internal `AbortController` combined
+ * with `requestSignal` so client disconnects immediately cancel upstream AI /
+ * `fal` requests and release the concurrency slot.
+ *
+ * @param requestSignal - Request abort signal from Next.js `Request.signal`.
+ * @param run - Async producer receiving `(emit, signal)` and resolving when finished.
  * @returns A streaming `Response`.
  */
 export function createNdjsonResponse<TEvent extends { type: string }>(
-  signal: AbortSignal,
-  run: (emit: EmitEvent<TEvent | PipelineCommonEvent>) => Promise<void>
+  requestSignal: AbortSignal,
+  run: (
+    emit: EmitEvent<TEvent | PipelineCommonEvent>,
+    signal: AbortSignal
+  ) => Promise<void>
 ): Response {
   if (activeRuns >= MAX_CONCURRENT_RUNS) {
     return jsonError(
@@ -31,8 +38,16 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
     )
   }
   activeRuns += 1
+  let slotReleased = false
+  const releaseSlot = () => {
+    if (slotReleased) return
+    slotReleased = true
+    activeRuns -= 1
+  }
 
   const encoder = new TextEncoder()
+  const streamController = new AbortController()
+  const signal = AbortSignal.any([requestSignal, streamController.signal])
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -53,7 +68,7 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
       )
 
       try {
-        await run(emit)
+        await run(emit, signal)
       } catch (error) {
         if (!signal.aborted) {
           emit({
@@ -63,14 +78,20 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
         }
       } finally {
         clearInterval(heartbeat)
-        activeRuns -= 1
+        releaseSlot()
         closed = true
-        try {
-          controller.close()
-        } catch {
-          // Stream already closed by a client disconnect.
+        if (!streamController.signal.aborted) {
+          try {
+            controller.close()
+          } catch {
+            // Stream already closed by a client disconnect.
+          }
         }
       }
+    },
+    cancel(reason) {
+      releaseSlot()
+      streamController.abort(reason)
     },
   })
 

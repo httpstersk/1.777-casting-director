@@ -159,6 +159,7 @@ export async function runDirectorChat(
       skillInstructions: instructions,
       takes,
     }),
+    maxRetries: 0,
     model: openai(AGENT_MODEL_ID),
     stopWhen: stepCountIs(DIRECTOR_CHAT_MAX_STEPS),
     tools: { [ToolName.ProposeRevision]: proposeRevision, skill },

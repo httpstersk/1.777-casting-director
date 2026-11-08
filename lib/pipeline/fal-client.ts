@@ -1,11 +1,20 @@
-import { createFal } from "@ai-sdk/fal"
+import { createFal, type FalProvider } from "@ai-sdk/fal"
+import { createDownload } from "ai"
 
-import { fetchWithRetry } from "@/lib/utils"
+import { MAX_VIDEO_DOWNLOAD_BYTES } from "./constants"
 
 const FAL_QUEUE_BYTEDANCE_WRONG_PREFIX =
   "https://queue.fal.run/fal-ai/bytedance/"
 const FAL_QUEUE_BYTEDANCE_ROOT_PREFIX = "https://queue.fal.run/bytedance/"
 const FAL_QUEUE_ORIGIN_PREFIX = "https://queue.fal.run/"
+
+/**
+ * Shared size-capped downloader (`MAX_VIDEO_DOWNLOAD_BYTES`) for retrieving
+ * rendered MP4 clips from fal.ai result URLs.
+ */
+export const downloadFalVideo = createDownload({
+  maxBytes: MAX_VIDEO_DOWNLOAD_BYTES,
+})
 
 interface FalValidationDetailItem {
   loc?: readonly (number | string)[]
@@ -99,6 +108,23 @@ function withResolvedUrl(
 }
 
 /**
+ * Parses a raw `queue.fal.run` error body as JSON, returning `null` when the
+ * upstream payload is non-JSON or not an object.
+ */
+function parseFalQueueErrorPayload(
+  rawText: string
+): FalQueueErrorPayload | null {
+  try {
+    const parsed: unknown = JSON.parse(rawText)
+    return parsed && typeof parsed === "object"
+      ? (parsed as FalQueueErrorPayload)
+      : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Normalizes a non-OK `queue.fal.run` response into the
  * `{ error: { message, code } }` shape `@ai-sdk/fal`'s `FalVideoModel` expects.
  *
@@ -114,12 +140,7 @@ async function normalizeFalQueueErrorResponse(
   response: Response
 ): Promise<Response> {
   const rawText = await response.clone().text()
-  let parsed: FalQueueErrorPayload | null = null
-  try {
-    parsed = JSON.parse(rawText) as FalQueueErrorPayload
-  } catch {
-    // Non-JSON upstream error body; normalize below so `response.clone().json()` in FalVideoModel does not throw.
-  }
+  const parsed = parseFalQueueErrorPayload(rawText)
 
   if (parsed?.detail === "Request is still in progress") {
     return response
@@ -144,7 +165,7 @@ async function normalizeFalQueueErrorResponse(
 
   return new Response(
     JSON.stringify({
-      ...(parsed && typeof parsed === "object" ? parsed : {}),
+      ...parsed,
       error: {
         code: response.status,
         message,
@@ -169,27 +190,14 @@ function getRequestUrl(input: Parameters<typeof fetch>[0]): string {
  * Custom fetch wrapper for `@ai-sdk/fal` that rewrites misrouted queue URLs
  * ({@link rewriteFalQueueUrl}) and normalizes FastAPI error payloads
  * ({@link normalizeFalQueueErrorResponse}) on `queue.fal.run`.
- *
- * Retries transient network failures through `fetchWithRetry`. Queue submit
- * POSTs are not idempotent (fal has no idempotency keys), so they get at most
- * one extra attempt and only on a definite network error — never on a 5xx the
- * worker may already have accepted. Read-only status polls and result fetches
- * use the full retry policy.
  */
-export const falQueueAwareFetch: typeof fetch = async (input, init) => {
+const falQueueAwareFetch: typeof fetch = async (input, init) => {
   const rawUrl = getRequestUrl(input)
-
   const resolvedUrl = rewriteFalQueueUrl(rawUrl)
   const resolvedInput =
     resolvedUrl === rawUrl ? input : withResolvedUrl(input, resolvedUrl)
 
-  const isQueueSubmit =
-    init?.method === "POST" && resolvedUrl.startsWith(FAL_QUEUE_ORIGIN_PREFIX)
-  const response = await fetchWithRetry(
-    resolvedInput,
-    init,
-    isQueueSubmit ? { maxAttempts: 2, retryStatuses: false } : undefined
-  )
+  const response = await fetch(resolvedInput, init)
 
   if (response.ok || !resolvedUrl.startsWith(FAL_QUEUE_ORIGIN_PREFIX)) {
     return response
@@ -198,15 +206,10 @@ export const falQueueAwareFetch: typeof fetch = async (input, init) => {
   return normalizeFalQueueErrorResponse(response)
 }
 
-/** Configured `@ai-sdk/fal` provider instance used across all image and video tools. */
-export const falClient = createFal({
-  fetch: falQueueAwareFetch,
-})
-
 /** Provider instance plus what it observed, from {@link createRecordingFalClient}. */
 export interface RecordingFalClient {
   /** `@ai-sdk/fal` provider whose requests and responses are recorded. */
-  client: typeof falClient
+  client: FalProvider
   /** The `draft_id` seen in a completed queue result, or `undefined` when none arrived. */
   getDraftId: () => string | undefined
   /** The parsed JSON body of the generation request sent to fal, or `undefined` before it is sent. */
@@ -233,10 +236,12 @@ export function createRecordingFalClient(): RecordingFalClient {
   let requestPayload: unknown
 
   const capturingFetch: typeof fetch = async (input, init) => {
+    const method =
+      init?.method ?? (input instanceof Request ? input.method : "GET")
     if (
       requestPayload === undefined &&
-      init?.method === "POST" &&
-      typeof init.body === "string"
+      method.toUpperCase() === "POST" &&
+      typeof init?.body === "string"
     ) {
       try {
         requestPayload = JSON.parse(init.body)
@@ -250,7 +255,9 @@ export function createRecordingFalClient(): RecordingFalClient {
     if (
       draftId === undefined &&
       response.ok &&
-      getRequestUrl(input).startsWith(FAL_QUEUE_ORIGIN_PREFIX)
+      rewriteFalQueueUrl(getRequestUrl(input)).startsWith(
+        FAL_QUEUE_ORIGIN_PREFIX
+      )
     ) {
       try {
         const body = (await response.clone().json()) as { draft_id?: unknown }
@@ -296,12 +303,7 @@ export async function readFalQueueErrorMessage(
   response: Response
 ): Promise<string> {
   const rawText = await response.text()
-  let parsed: FalQueueErrorPayload | null = null
-  try {
-    parsed = JSON.parse(rawText) as FalQueueErrorPayload
-  } catch {
-    // Non-JSON error body; the raw text is used as the message below.
-  }
+  const parsed = parseFalQueueErrorPayload(rawText)
   return formatFalQueueErrorMessage(
     parsed,
     rawText,

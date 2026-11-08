@@ -1,24 +1,21 @@
-import { createDownload } from "ai"
-
-import { fetchWithRetry } from "@/lib/utils"
-
 import {
   BURST_VIDEO_POLL_INTERVAL_MS,
   DIRECTOR_DRAFT_COMPLETE_MODEL_IDS,
   DIRECTOR_UPSCALE_POLL_TIMEOUT_MS,
   DIRECTOR_UPSCALE_RESOLUTION,
   type DirectorDraftModelId,
-  MAX_VIDEO_DOWNLOAD_BYTES,
   MediaCategory,
 } from "./constants"
-import { getFalApiKey, readFalQueueErrorMessage } from "./fal-client"
+import {
+  downloadFalVideo,
+  getFalApiKey,
+  readFalQueueErrorMessage,
+} from "./fal-client"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { persistGeneratedMedia } from "./media-storage"
 import type { DirectorVariationNumber } from "./types"
 
 const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
-
-const downloadVideo = createDownload({ maxBytes: MAX_VIDEO_DOWNLOAD_BYTES })
 
 /** Options for {@link completeDirectorDraft}. */
 export interface CompleteDirectorDraftOptions {
@@ -96,7 +93,7 @@ async function waitForQueueCompletion(options: {
   const deadline = Date.now() + DIRECTOR_UPSCALE_POLL_TIMEOUT_MS
 
   for (;;) {
-    const response = await fetchWithRetry(statusUrl, {
+    const response = await fetch(statusUrl, {
       headers,
       signal: abortSignal,
     })
@@ -142,18 +139,12 @@ export async function completeDirectorDraft(
     draft_id: draftId,
     resolution: DIRECTOR_UPSCALE_RESOLUTION,
   }
-  // Non-idempotent draft completion: retry at most once, and only on a
-  // definite network error — a 5xx may still have enqueued the paid render.
-  const submitResponse = await fetchWithRetry(
-    `${FAL_QUEUE_ORIGIN}/${completeModelId}`,
-    {
-      body: JSON.stringify(payload),
-      headers: { ...authorization, "Content-Type": "application/json" },
-      method: "POST",
-      signal: abortSignal,
-    },
-    { maxAttempts: 2, retryStatuses: false }
-  )
+  const submitResponse = await fetch(`${FAL_QUEUE_ORIGIN}/${completeModelId}`, {
+    body: JSON.stringify(payload),
+    headers: { ...authorization, "Content-Type": "application/json" },
+    method: "POST",
+    signal: abortSignal,
+  })
   if (!submitResponse.ok) {
     throw new Error(await readFalQueueErrorMessage(submitResponse))
   }
@@ -168,7 +159,7 @@ export async function completeDirectorDraft(
     statusUrl,
   })
 
-  const resultResponse = await fetchWithRetry(responseUrl, {
+  const resultResponse = await fetch(responseUrl, {
     headers: authorization,
     signal: abortSignal,
   })
@@ -183,7 +174,7 @@ export async function completeDirectorDraft(
   }
   assertAllowedRemoteMediaUrl(remoteVideoUrl)
 
-  const { data, mediaType } = await downloadVideo({
+  const { data, mediaType } = await downloadFalVideo({
     abortSignal,
     url: new URL(remoteVideoUrl),
   })
