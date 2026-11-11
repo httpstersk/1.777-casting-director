@@ -63,6 +63,9 @@ function resolveEdgeStatus(
         isUnlocked: counts.readyBurstsCount > 0,
       }
     case "shotList":
+      if (counts.isStoryboardDisabled) {
+        return { isAnimated: false, isUnlocked: false }
+      }
       return {
         isAnimated: counts.shotListIsBusy,
         isUnlocked: counts.selectedFramesCount > 0 || counts.shotCount > 0,

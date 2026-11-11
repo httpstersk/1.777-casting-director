@@ -33,6 +33,8 @@ export interface CanvasActionsContextValue {
     takeNumber: number,
     variationNumber: DirectorVariationNumber
   ) => void
+  /** Writes the Director brief. A written brief turns the Shot List storyboard off. */
+  setDirectorBrief: (value: string) => void
   /** Smoothly pans & zooms the canvas viewport to a step group. */
   focusStep: (stepId: CanvasStepId) => void
   /** Uploads and persists the 16:9 Scene Visual Still (`@Image 1`). */

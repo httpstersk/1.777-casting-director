@@ -7,9 +7,9 @@ import { fetchShotList } from "@/lib/api"
 import {
   activeThreadIdAtom,
   burstRunAtom,
-  directorBriefAtom,
   directorDurationAtom,
   directorFramesAtom,
+  isStoryboardDisabledAtom,
   shotListAtom,
   shotListErrorAtom,
   shotListStatusAtom,
@@ -56,6 +56,10 @@ export function useShotList() {
   /** Drafts every slot that needs content, from the current store state. */
   async function draftSlots(): Promise<void> {
     const store = getDefaultStore()
+    if (store.get(isStoryboardDisabledAtom)) {
+      setStatus("idle")
+      return
+    }
     const characterSheets =
       store.get(burstRunAtom)?.inputs?.characterSheets ?? []
     const frames = store.get(directorFramesAtom)
@@ -69,7 +73,9 @@ export function useShotList() {
       frames.map((frame) => frame.imageUrl),
       duration
     ).map((url) => frames.find((frame) => frame.imageUrl === url)!)
-    const signature = getSlotSignature(slotFrames.map((frame) => frame.imageUrl))
+    const signature = getSlotSignature(
+      slotFrames.map((frame) => frame.imageUrl)
+    )
 
     const shots = store.get(shotListAtom)
     const slotShots = slotFrames.map((frame) =>
@@ -98,7 +104,6 @@ export function useShotList() {
     try {
       const draft = await fetchShotList(
         {
-          brief: store.get(directorBriefAtom).trim() || undefined,
           characterSheets: [...characterSheets],
           durationSeconds: duration,
           frames: slotFrames,
@@ -119,6 +124,10 @@ export function useShotList() {
       if (controller.signal.aborted) return
 
       writeIfActiveThread(threadId, () => {
+        if (store.get(isStoryboardDisabledAtom)) {
+          setStatus("idle")
+          return
+        }
         const drafted = new Map(
           slotShots.flatMap((shot, index) =>
             shot && snapshot.has(shot.id) && draft.shots[index]
@@ -163,6 +172,11 @@ export function useShotList() {
   function syncShotList(options: { immediate?: boolean } = {}): void {
     const store = getDefaultStore()
     clearTimer()
+    if (store.get(isStoryboardDisabledAtom)) {
+      draftRun.reset()
+      setStatus("idle")
+      return
+    }
 
     const frameUrls = store.get(directorFramesAtom).map((f) => f.imageUrl)
     const duration = store.get(directorDurationAtom)

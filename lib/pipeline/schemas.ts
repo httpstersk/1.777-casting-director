@@ -114,9 +114,7 @@ export const burstVideoItemSchema = z.object({
   grammar: z
     .string()
     .min(1)
-    .describe(
-      "Camera grammar axis (Framing, Occlusion, or Angle)."
-    ),
+    .describe("Camera grammar axis (Framing, Occlusion, or Angle)."),
   prompt: z
     .string()
     .min(BURST_PROMPT_MIN_LENGTH)
@@ -649,7 +647,9 @@ const previzPlacementSchema = z.object({
     .min(-360)
     .max(360)
     .describe("Degrees about the vertical axis. 0 faces the viewer (+z)."),
-  z: previzMetresSchema.describe("Metres toward the viewer from the floor centre."),
+  z: previzMetresSchema.describe(
+    "Metres toward the viewer from the floor centre."
+  ),
 })
 
 /** Schema for one person who is not in the cast, drawn as a mannequin. */
@@ -685,11 +685,15 @@ const previzSetPieceSchema = z.object({
     .min(0)
     .max(10)
     .optional()
-    .describe("Metres between the floor and the piece's base, e.g. 1 for a window or a notice board."),
+    .describe(
+      "Metres between the floor and the piece's base, e.g. 1 for a window or a notice board."
+    ),
   height: z.number().min(0.05).max(20),
   kind: z
     .enum(PREVIZ_SET_KINDS)
-    .describe("What the piece is. Use box or cylinder only when nothing else fits."),
+    .describe(
+      "What the piece is. Use box or cylinder only when nothing else fits."
+    ),
   label: z.string().trim().min(1).max(40),
   width: z.number().min(0.05).max(60),
   x: previzMetresSchema,
@@ -701,15 +705,23 @@ const previzSetPieceSchema = z.object({
 export const submitPrevizLayoutInputSchema = z.object({
   camera: z
     .object({
-      fov: z.number().min(10).max(100).describe("Vertical field of view in degrees."),
+      fov: z
+        .number()
+        .min(10)
+        .max(100)
+        .describe("Vertical field of view in degrees."),
       position: previzVec3Schema,
       target: previzVec3Schema,
     })
-    .describe("The shot camera that reproduces the framing of the scene still."),
+    .describe(
+      "The shot camera that reproduces the framing of the scene still."
+    ),
   extras: z
     .array(previzExtraSchema)
     .max(PREVIZ_MAX_EXTRAS)
-    .describe("Every person the scene calls for who is not a listed character."),
+    .describe(
+      "Every person the scene calls for who is not a listed character."
+    ),
   floorDepth: z.number().min(2).max(80).describe("Floor depth in metres."),
   floorWidth: z.number().min(2).max(80).describe("Floor width in metres."),
   peopleCount: z
@@ -717,7 +729,9 @@ export const submitPrevizLayoutInputSchema = z.object({
     .int()
     .min(0)
     .max(40)
-    .describe("How many people the brief and the scene still call for in total, counted before placing anyone."),
+    .describe(
+      "How many people the brief and the scene still call for in total, counted before placing anyone."
+    ),
   placements: z
     .array(previzPlacementSchema)
     .max(40)
@@ -725,7 +739,9 @@ export const submitPrevizLayoutInputSchema = z.object({
   setPieces: z
     .array(previzSetPieceSchema)
     .max(PREVIZ_MAX_SET_PIECES)
-    .describe("Labelled blocks standing in for walls, furniture, and vehicles."),
+    .describe(
+      "Labelled blocks standing in for walls, furniture, and vehicles."
+    ),
 })
 
 /** Inferred TypeScript type for `submitPrevizLayoutInputSchema`. */
@@ -791,7 +807,9 @@ const shotListSlotSchema = z.object({
   locked: shotListShotSchema
     .pick({ action: true, camera: true, dialogue: true })
     .optional()
-    .describe("Hand-written shot content for this slot. Fixed context, never rewritten."),
+    .describe(
+      "Hand-written shot content for this slot. Fixed context, never rewritten."
+    ),
 })
 
 /** Schema for `POST /api/shot-list` request body. */
@@ -804,11 +822,6 @@ export const shotListRequestSchema = z.object({
     .describe(
       "Slot mode: one entry per frame. The planner writes one shot per slot and keeps the given durations."
     ),
-  brief: z
-    .string()
-    .max(DIRECTOR_BRIEF_MAX_LENGTH)
-    .optional()
-    .describe("Optional concept brief for the shot list."),
   characterSheets: characterSheetsFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
@@ -871,9 +884,7 @@ export const submitCameraReportInputSchema = z.object({
   grainAndPrint: cameraReportFieldSchema.describe(
     "Grain, halation, and the print or grade."
   ),
-  iso: cameraReportFieldSchema.describe(
-    "Rated ISO, with any push or pull."
-  ),
+  iso: cameraReportFieldSchema.describe("Rated ISO, with any push or pull."),
   lenses: cameraReportFieldSchema.describe(
     "Lens family, prime or zoom, and its optical character."
   ),

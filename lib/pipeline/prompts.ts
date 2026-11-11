@@ -46,8 +46,6 @@ export interface BuildEpicDirectorSystemPromptOptions {
 
 /** Options for building the Shot List Planner system prompt. */
 export interface BuildShotListPlannerSystemPromptOptions {
-  /** Optional creative brief from the user. */
-  brief?: string
   /** Ordered character labels corresponding to `@Image 1..N`. */
   characterLabels: readonly string[]
   /** Target total duration of the shots, in seconds. */
@@ -89,8 +87,7 @@ export interface DirectorChatTakeContext {
 }
 
 /** Options for building the Epic Director chat system prompt. */
-export interface BuildDirectorChatSystemPromptOptions
-  extends BuildEpicDirectorSystemPromptOptions {
+export interface BuildDirectorChatSystemPromptOptions extends BuildEpicDirectorSystemPromptOptions {
   /** Every take so far, original run first. */
   takes: readonly DirectorChatTakeContext[]
 }
@@ -267,20 +264,14 @@ function buildDirectorShotListSection(
 /**
  * Builds the system instructions for the Shot List Planner agent.
  *
- * @param options - Character labels, selected stills, duration, optional brief, and skill instructions.
+ * @param options - Character labels, selected stills, duration, and skill instructions.
  * @returns Complete system prompt string for `ToolLoopAgent`.
  */
 export function buildShotListPlannerSystemPrompt(
   options: BuildShotListPlannerSystemPromptOptions
 ): string {
-  const {
-    brief,
-    characterLabels,
-    durationSeconds,
-    frames,
-    skillInstructions,
-    slots,
-  } = options
+  const { characterLabels, durationSeconds, frames, skillInstructions, slots } =
+    options
 
   const slotProtocol = slots
     ? `3. STORYBOARD SLOTS. Slot N belongs to still N of the stills listed above, and there are ${slots.length}. Write exactly one shot per slot, in slot order, based on that slot's still: its place, light, framing, and subject placement. Shots read as one continuous scene in this order.
@@ -301,7 +292,8 @@ MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.ShotListPlanner}"\` to load your full Shot List Planner instructions, and again with \`skillName: "${SkillName.ShotListFormat}"\` for the shot format.
 2. Read the visual inputs provided in the user message:
 ${buildDirectorImageMapping({ characterLabels, frames })}
-${brief?.trim() ? `\nUSER BRIEF:\n"${brief.trim()}"\nThe brief sets the story. The stills set what can be shown.` : "\nUSER BRIEF:\nNo explicit brief provided: infer the scene beat and its story change directly from the stills and the cast."}
+
+There is no written brief: infer the scene beat and its story change directly from the stills and the cast.
 ${slotProtocol}
 5. Name cast members by their labels only: ${characterLabels.map((label) => `"${label}"`).join(", ")}. Never write an \`@Image\` tag in any field.
 6. Call the \`submitShotList\` tool EXACTLY ONCE with ${slots ? `${slots.length} ordered shot${slots.length === 1 ? "" : "s"}` : "3 to 5 ordered shots"}, each with \`action\`, \`dialogue\`, \`camera\`, and \`durationSeconds\`.
@@ -565,7 +557,6 @@ export function buildThreePanelCharacterSheetPrompt(
     "Clean technical production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter.",
   ].join(" ")
 }
-
 
 /** Options for building the Previz Layout Artist system prompt. */
 export interface BuildPrevizLayoutSystemPromptOptions {

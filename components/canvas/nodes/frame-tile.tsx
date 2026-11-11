@@ -11,7 +11,11 @@ import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { directorIsAtCapAtom, getDirectorFrameOrderAtom } from "@/lib/atoms"
+import {
+  directorIsAtCapAtom,
+  getDirectorFrameOrderAtom,
+  isStoryboardDisabledAtom,
+} from "@/lib/atoms"
 import { AddIcon } from "@/lib/icons"
 import { MAX_DIRECTOR_FRAMES } from "@/lib/pipeline/constants"
 import type { BurstFrameSelect, BurstId } from "@/lib/pipeline/types"
@@ -44,6 +48,9 @@ export const FrameTile = memo(function FrameTile({
 
   const directorOrder = useAtomValue(getDirectorFrameOrderAtom(frame.imageUrl))
   const isDirectorAtCap = useAtomValue(directorIsAtCapAtom)
+  const target = useAtomValue(isStoryboardDisabledAtom)
+    ? "Director stills (10)"
+    : "Shot List (09)"
 
   const timestampLabel = `${frame.timestampSeconds.toFixed(2)}s`
   const title = `Burst ${burstId} · Select ${frameIndex + 1}`
@@ -90,8 +97,8 @@ export const FrameTile = memo(function FrameTile({
         <Button
           aria-label={
             isDirectorSelected
-              ? `Remove ${title} from the Shot List stills`
-              : `Add ${title} to the Shot List stills`
+              ? `Remove ${title} from the ${target}`
+              : `Add ${title} to the ${target}`
           }
           aria-pressed={isDirectorSelected}
           className={cn(
@@ -105,10 +112,10 @@ export const FrameTile = memo(function FrameTile({
           variant={isDirectorSelected ? "default" : "raised"}
           title={
             isToggleDisabled
-              ? `Shot List stills are full (${MAX_DIRECTOR_FRAMES} max)`
+              ? `Stills are full (${MAX_DIRECTOR_FRAMES} max)`
               : isDirectorSelected
-                ? "Remove from Shot List (09)"
-                : "Add to Shot List (09)"
+                ? `Remove from ${target}`
+                : `Add to ${target}`
           }
         >
           {isDirectorSelected ? (

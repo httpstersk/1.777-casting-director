@@ -22,6 +22,7 @@ import type {
 } from "./events"
 import { extractCandidateFrames } from "./frame-extraction"
 import { resolveMediaToDataUri } from "./media-storage"
+import { briefDisablesStoryboard } from "./shot-slots"
 import {
   buildBurstShootingSystemPrompt,
   buildEpicDirectorSystemPrompt,
@@ -114,8 +115,6 @@ export interface RunEpicDirectorAgentOptions {
 export interface RunShotListPlannerAgentOptions {
   /** Optional abort signal to cancel the agent. */
   abortSignal?: AbortSignal
-  /** Optional creative brief from the user. */
-  brief?: string
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Target total duration of the shots in seconds. */
@@ -305,8 +304,8 @@ export async function runEpicDirectorAgent(
     emit,
     frames,
     promptsOnly,
-    shotList,
   } = options
+  const shotList = briefDisablesStoryboard(brief) ? undefined : options.shotList
 
   emit?.({
     message: "Epic Director is reading character sheets & selected stills…",
@@ -384,22 +383,17 @@ export async function runEpicDirectorAgent(
 /**
  * Runs the Shot List Planner agent (`ToolLoopAgent` vision), loading
  * `.skills/shot-list-planner/SKILL.md` and drafting 3 to 5 shots from the
- * character sheets, the selected stills, and the optional brief.
+ * character sheets and the selected stills. The planner never takes a brief:
+ * a written Director brief turns the storyboard off.
  *
- * @param options - Sheets, stills, duration, optional brief, and an optional abort signal.
+ * @param options - Sheets, stills, duration, and an optional abort signal.
  * @returns The drafted shots, which the user then edits.
  */
 export async function runShotListPlannerAgent(
   options: RunShotListPlannerAgentOptions
 ): Promise<ShotListDraft> {
-  const {
-    abortSignal,
-    brief,
-    characterSheets,
-    durationSeconds,
-    frames,
-    slots,
-  } = options
+  const { abortSignal, characterSheets, durationSeconds, frames, slots } =
+    options
   if (slots && slots.length !== frames.length) {
     throw new Error("Slot mode needs exactly one slot per frame.")
   }
@@ -417,7 +411,6 @@ export async function runShotListPlannerAgent(
   )
 
   const systemPrompt = buildShotListPlannerSystemPrompt({
-    brief,
     characterLabels,
     durationSeconds,
     frames,
@@ -448,9 +441,7 @@ export async function runShotListPlannerAgent(
             ? `${slots.length} shot${slots.length === 1 ? "" : "s"}, one per still in order`
             : `3 to 5 shots totalling ${durationSeconds} seconds`
         }.`,
-        brief?.trim()
-          ? `Director Brief: ${brief.trim()}`
-          : "No written brief provided — derive the scene beat directly from the stills and character sheets.",
+        "Derive the scene beat directly from the stills and character sheets.",
       ].join("\n"),
       type: "text" as const,
     },
@@ -520,14 +511,17 @@ export async function runPrevizLayoutAgent(
 ): Promise<PrevizLayout> {
   const { abortSignal, sceneBrief, sceneStillDataUri, subjects } = options
 
-  const [resolvedSceneStillDataUri, subjectDataUris, { instructions, tools: skillTools }] =
-    await Promise.all([
-      resolveMediaToDataUri(sceneStillDataUri),
-      Promise.all(
-        subjects.map((subject) => resolveMediaToDataUri(subject.imageUrl))
-      ),
-      loadAgentSkillToolkit(),
-    ])
+  const [
+    resolvedSceneStillDataUri,
+    subjectDataUris,
+    { instructions, tools: skillTools },
+  ] = await Promise.all([
+    resolveMediaToDataUri(sceneStillDataUri),
+    Promise.all(
+      subjects.map((subject) => resolveMediaToDataUri(subject.imageUrl))
+    ),
+    loadAgentSkillToolkit(),
+  ])
 
   const systemPrompt = buildPrevizLayoutSystemPrompt({
     skillInstructions: instructions,

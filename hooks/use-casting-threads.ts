@@ -40,6 +40,7 @@ import {
   threadsListAtom,
 } from "@/lib/atoms"
 import { interruptPreviz } from "@/lib/previz/state"
+import { briefDisablesStoryboard } from "@/lib/pipeline/shot-slots"
 import {
   type CastingThread,
   collectThreadMediaUrls,
@@ -149,7 +150,12 @@ function isSameThreadContent(
 
 function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   if (thread.directorRun) return "director"
-  if (thread.shotList.length > 0) return "shotList"
+  if (
+    thread.shotList.length > 0 &&
+    !briefDisablesStoryboard(thread.directorBrief)
+  ) {
+    return "shotList"
+  }
   if (thread.burstRun) return "bursts"
   if (thread.previz) return "previz"
   if (thread.propSheets.length > 0) return "props"

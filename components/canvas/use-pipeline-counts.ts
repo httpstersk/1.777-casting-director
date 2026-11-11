@@ -10,6 +10,7 @@ import {
   characterSheetsStateMapAtom,
   directCastModeAtom,
   directorFramesAtom,
+  isStoryboardDisabledAtom,
   directorRunAtom,
   previzAtom,
   propSheetsAtom,
@@ -61,6 +62,8 @@ export interface PipelineCounts {
   /** Meshes built so far, and how many the last build called for. */
   previzMeshes: { ready: number; total: number }
   previzState: PrevizState | null
+  /** True while a written Director brief turns the Shot List step off. */
+  isStoryboardDisabled: boolean
   /** Shots currently in the Step 09 shot list. */
   shotCount: number
   /** True while the Shot List Planner is drafting. */
@@ -108,6 +111,7 @@ export function usePipelineCounts(): PipelineCounts {
   const directorFrames = useAtomValue(directorFramesAtom)
   const shotCount = useAtomValue(shotListAtom).length
   const shotListStatus = useAtomValue(shotListStatusAtom)
+  const isStoryboardDisabled = useAtomValue(isStoryboardDisabledAtom)
 
   const selectedCount = castVariantNumbers.length
   const readyVariantsCount =
@@ -149,13 +153,14 @@ export function usePipelineCounts(): PipelineCounts {
     previzIsBusy: previzState?.status === "generating",
     previzMeshes: {
       ready:
-        previzState?.assets.filter((asset) => asset.status === "ready").length ??
-        0,
+        previzState?.assets.filter((asset) => asset.status === "ready")
+          .length ?? 0,
       total: previzState?.assets.length ?? 0,
     },
     previzState,
+    isStoryboardDisabled,
     shotCount,
-    shotListIsBusy: shotListStatus === "drafting",
+    shotListIsBusy: shotListStatus === "drafting" && !isStoryboardDisabled,
     directorIsBusy: isRunInFlight(directorRun),
     directorRun,
     isDirectCast,

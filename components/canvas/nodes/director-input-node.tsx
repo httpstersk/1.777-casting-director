@@ -14,6 +14,7 @@ import {
   directorFramesAtom,
   directorPromptsOnlyAtom,
   directorRunAtom,
+  isStoryboardDisabledAtom,
   shotListAtom,
 } from "@/lib/atoms"
 import { CheckIcon, ProceedIcon } from "@/lib/icons"
@@ -95,6 +96,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
 
   const frames = useAtomValue(directorFramesAtom)
   const shots = useAtomValue(shotListAtom)
+  const isStoryboardDisabled = useAtomValue(isStoryboardDisabledAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const [duration, setDuration] = useAtom(directorDurationAtom)
@@ -109,11 +111,14 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const chips = [
     { label: plural(sheetCount, "sheet"), ready: sheetCount > 0 },
     { label: plural(frames.length, "still"), ready: frames.length > 0 },
-    { label: plural(shots.length, "shot"), ready: shots.length > 0 },
+    ...(isStoryboardDisabled
+      ? []
+      : [{ label: plural(shots.length, "shot"), ready: shots.length > 0 }]),
   ]
 
-  const hint =
-    sheetCount === 0
+  const hint = isStoryboardDisabled
+    ? "A brief is written, so 09 · Shot List is skipped."
+    : sheetCount === 0
       ? "Run 07 · Bursts to unlock character sheets."
       : frames.length === 0
         ? "Pick stills in 08 · Selects. They show in 09 · Shot List."

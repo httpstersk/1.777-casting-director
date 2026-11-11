@@ -5,6 +5,11 @@ import {
 } from "@/lib/pipeline/constants"
 import type { ShotListItem } from "@/lib/pipeline/types"
 
+/** True when a written Director brief replaces the storyboard: the Director follows the brief and no shot list is drafted or sent. */
+export function briefDisablesStoryboard(brief: string | undefined): boolean {
+  return Boolean(brief?.trim())
+}
+
 /** Most storyboard slots a cut of `durationSeconds` can hold, given the minimum shot length. */
 export function getMaxSlotCount(durationSeconds: number): number {
   return Math.min(
@@ -62,10 +67,7 @@ export function reconcileShotSlots(
   const slotSet = new Set(slotUrls)
 
   const result = shots.filter(
-    (shot) =>
-      !shot.frameUrl ||
-      slotSet.has(shot.frameUrl) ||
-      shot.isEdited
+    (shot) => !shot.frameUrl || slotSet.has(shot.frameUrl) || shot.isEdited
   )
 
   const present = new Set(result.map((shot) => shot.frameUrl))
@@ -74,9 +76,15 @@ export function reconcileShotSlots(
     const predecessor = slotUrls
       .slice(0, slotIndex)
       .reverse()
-      .map((earlier) => result.findLastIndex((shot) => shot.frameUrl === earlier))
+      .map((earlier) =>
+        result.findLastIndex((shot) => shot.frameUrl === earlier)
+      )
       .find((position) => position >= 0)
-    result.splice(predecessor === undefined ? 0 : predecessor + 1, 0, createSlotShot(url))
+    result.splice(
+      predecessor === undefined ? 0 : predecessor + 1,
+      0,
+      createSlotShot(url)
+    )
     present.add(url)
   })
 

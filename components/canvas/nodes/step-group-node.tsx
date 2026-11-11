@@ -132,6 +132,14 @@ export function resolveStepGroupStatus(
             : null,
       }
     case "shotList":
+      if (counts.isStoryboardDisabled) {
+        return {
+          isBusy: false,
+          isDimmed: true,
+          isUnlocked: true,
+          statusPill: "Skipped",
+        }
+      }
       return {
         isBusy: counts.shotListIsBusy,
         isDimmed: false,

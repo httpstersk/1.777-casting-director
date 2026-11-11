@@ -112,6 +112,8 @@ function resolveTopBarStepStatus(
         isCompleted: counts.readyBurstsCount > 0 && !counts.burstsIsBusy,
       }
     case "shotList":
+      if (counts.isStoryboardDisabled)
+        return { isBusy: false, isCompleted: false }
       return {
         badge: counts.shotCount > 0 ? `${counts.shotCount}` : undefined,
         isBusy: counts.shotListIsBusy,
@@ -140,7 +142,7 @@ function resolveActiveStepId(
 ): CanvasStepId {
   if (focusedStepId) return focusedStepId
   if (counts.directorRun) return "director"
-  if (counts.shotCount > 0) return "shotList"
+  if (counts.shotCount > 0 && !counts.isStoryboardDisabled) return "shotList"
   if (counts.burstRun) return "bursts"
   if (counts.previzState) return "previz"
   if (counts.sceneStillImage) return "scene"
@@ -212,7 +214,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
 
       {/* Bottom center: the dock */}
       <div className="absolute inset-x-0 bottom-4 flex justify-center px-4">
-        <div className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-hud p-1">
+        <div className="pointer-events-auto no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-hud p-1">
           <SidebarTrigger
             className="shrink-0"
             size="icon"
@@ -220,7 +222,10 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             variant="hud-active"
           />
 
-          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/12" />
+          <span
+            aria-hidden="true"
+            className="mx-0.5 h-4 w-px shrink-0 bg-white/12"
+          />
 
           <nav
             aria-label="Canvas pipeline step groups"
@@ -271,7 +276,10 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             })}
           </nav>
 
-          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/12" />
+          <span
+            aria-hidden="true"
+            className="mx-0.5 h-4 w-px shrink-0 bg-white/12"
+          />
 
           <Button
             aria-label="Reset current thread"
@@ -294,7 +302,10 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             <AddIcon aria-hidden="true" />
           </Button>
 
-          <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-white/12" />
+          <span
+            aria-hidden="true"
+            className="mx-0.5 h-4 w-px shrink-0 bg-white/12"
+          />
 
           <Button
             aria-label="Director chat"

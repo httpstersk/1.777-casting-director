@@ -14,7 +14,7 @@ export const runtime = "nodejs"
  *
  * Has the Shot List Planner agent draft 3 to 5 shots (action, dialogue,
  * camera/framing, duration) from the character sheets, the selected stills,
- * and the optional brief. Responds with `{ shotList }`.
+ * . Responds with `{ shotList }`.
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(
@@ -23,7 +23,10 @@ export async function POST(request: Request): Promise<Response> {
     "Invalid shot list request payload."
   )
   if (parsed.response) return parsed.response
-  if (parsed.data.slots && parsed.data.slots.length !== parsed.data.frames.length) {
+  if (
+    parsed.data.slots &&
+    parsed.data.slots.length !== parsed.data.frames.length
+  ) {
     return NextResponse.json(
       { error: "Slot mode needs exactly one slot per frame." },
       { status: 400 }
@@ -33,7 +36,6 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const shotList = await runShotListPlannerAgent({
       abortSignal: request.signal,
-      brief: parsed.data.brief,
       characterSheets: parsed.data.characterSheets,
       durationSeconds: parsed.data.durationSeconds,
       frames: parsed.data.frames,

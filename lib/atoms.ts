@@ -21,6 +21,7 @@ import {
   type PrevizSubject,
   propAssetId,
 } from "@/lib/previz/layout"
+import { briefDisablesStoryboard } from "@/lib/pipeline/shot-slots"
 import type {
   BurstFrameSet,
   BurstId,
@@ -122,6 +123,12 @@ export const shotListErrorAtom = atom<string | null>(null)
 
 /** Optional concept brief for the Step 10 Epic Director. */
 export const directorBriefAtom = atom<string>("")
+
+/** True while a written Director brief replaces the Shot List storyboard step. */
+export const isStoryboardDisabledAtom = selectAtom(
+  directorBriefAtom,
+  briefDisablesStoryboard
+)
 
 /** When on, Step 10 saves the JSON + TXT prompts and skips rendering videos. */
 export const directorPromptsOnlyAtom = atom<boolean>(false)

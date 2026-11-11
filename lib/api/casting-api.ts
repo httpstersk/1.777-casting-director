@@ -132,8 +132,6 @@ export interface FetchShotListInput {
     durationSeconds: number
     locked?: { action: string; camera: string; dialogue: string }
   }[]
-  /** Optional concept brief. */
-  brief?: string
   /** Ordered character sheets (`@Image 1..N`) for the selected cast. */
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Target total duration of the shots in seconds. */

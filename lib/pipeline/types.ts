@@ -389,7 +389,7 @@ export interface ShotListItem {
   dialogue: string
   /** Whole seconds the shot runs in the multi-shot cut. */
   durationSeconds: number
-  /** Signature of the stills, brief, and duration the planner drafted this shot for. Absent on blank and hand-made shots. */
+  /** Signature of the stills and duration the planner drafted this shot for. Absent on blank and hand-made shots. */
   autoFor?: string
   /** `imageUrl` of the selected still this shot is storyboarded from. Editor state only. */
   frameUrl?: string

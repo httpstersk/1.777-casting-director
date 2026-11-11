@@ -1,8 +1,9 @@
 "use client"
 
-import { useAtom } from "jotai"
+import { useAtomValue } from "jotai"
 import { memo, useId } from "react"
 
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { directorBriefAtom } from "@/lib/atoms"
 import { DIRECTOR_BRIEF_MAX_LENGTH } from "@/lib/pipeline/constants"
 
@@ -16,7 +17,8 @@ interface DirectorBriefFieldProps {
 export const DirectorBriefField = memo(function DirectorBriefField({
   disabled,
 }: DirectorBriefFieldProps) {
-  const [brief, setBrief] = useAtom(directorBriefAtom)
+  const { setDirectorBrief } = useCanvasActions()
+  const brief = useAtomValue(directorBriefAtom)
   const briefId = useId()
 
   return (
@@ -29,8 +31,8 @@ export const DirectorBriefField = memo(function DirectorBriefField({
         disabled={disabled}
         id={briefId}
         maxLength={DIRECTOR_BRIEF_MAX_LENGTH}
-        onChange={(event) => setBrief(event.target.value)}
-        placeholder="Brief the director: the story, the escalation, the mood, the ending (optional)…"
+        onChange={(event) => setDirectorBrief(event.target.value)}
+        placeholder="Brief the director: the story, the escalation, the mood, the ending (optional). A brief skips Shot List…"
         value={brief}
       />
     </>

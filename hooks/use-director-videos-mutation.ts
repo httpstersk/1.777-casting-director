@@ -19,6 +19,7 @@ import {
   directorPromptsOnlyAtom,
   directorRunAtom,
   directorTakesAtom,
+  isStoryboardDisabledAtom,
   patchDirectorTakeVideoAtom,
   requestCanvasFocusAtom,
   shotListAtom,
@@ -64,7 +65,8 @@ function toDirectorShotList(
     .map((shot) => {
       const stillIndex = shot.frameUrl ? frameUrls.indexOf(shot.frameUrl) : -1
       return {
-        referenceImage: stillIndex >= 0 ? sheetCount + stillIndex + 1 : undefined,
+        referenceImage:
+          stillIndex >= 0 ? sheetCount + stillIndex + 1 : undefined,
         shot,
       }
     })
@@ -101,6 +103,7 @@ export function useDirectorVideosMutation() {
   const promptsOnly = useAtomValue(directorPromptsOnlyAtom)
   const cameraLookLine = useAtomValue(cameraLookLineAtom)
   const shotList = useAtomValue(shotListAtom)
+  const isStoryboardDisabled = useAtomValue(isStoryboardDisabledAtom)
   const [directorDuration, setDirectorDuration] = useAtom(directorDurationAtom)
   const toggleDirectorFrame = useSetAtom(toggleDirectorFrameAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
@@ -188,11 +191,13 @@ export function useDirectorVideosMutation() {
         {
           ...inputs,
           promptsOnly,
-          shotList: toDirectorShotList(
-            shotList,
-            directorFrames.map((frame) => frame.imageUrl),
-            characterSheets.length
-          ),
+          shotList: isStoryboardDisabled
+            ? undefined
+            : toDirectorShotList(
+                shotList,
+                directorFrames.map((frame) => frame.imageUrl),
+                characterSheets.length
+              ),
           threadId,
         },
         (event) => {

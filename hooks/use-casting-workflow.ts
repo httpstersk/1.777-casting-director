@@ -1,8 +1,12 @@
 "use client"
 
-import { useSetAtom } from "jotai"
+import { getDefaultStore, useSetAtom } from "jotai"
 
-import { requestCanvasFocusAtom } from "@/lib/atoms"
+import {
+  directorBriefAtom,
+  isStoryboardDisabledAtom,
+  requestCanvasFocusAtom,
+} from "@/lib/atoms"
 
 import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
@@ -63,6 +67,17 @@ export function useCastingWorkflow() {
     resetDirectorChat: directorChat.resetDirectorChat,
     resetDirectorMutation: directorVideos.resetDirectorMutation,
   })
+
+  /** Writes the Director brief; a written brief turns the storyboard off and clearing it turns it back on. */
+  function setDirectorBrief(value: string) {
+    const store = getDefaultStore()
+    const wasDisabled = store.get(isStoryboardDisabledAtom)
+    store.set(directorBriefAtom, value)
+    const isDisabled = store.get(isStoryboardDisabledAtom)
+    if (isDisabled === wasDisabled) return
+    if (isDisabled) shotList.cancelShotList()
+    else shotList.syncShotList()
+  }
 
   return {
     activeThreadId: threadHistory.activeThreadId,
@@ -129,6 +144,7 @@ export function useCastingWorkflow() {
     sendDirectorChatMessage: directorChat.sendMessage,
     setPrevizBlockingCamera: previz.setPrevizBlockingCamera,
     setPrevizUseInBursts: previz.setPrevizUseInBursts,
+    setDirectorBrief,
     setSceneBrief: burstVideos.setSceneBrief,
     setSteeringNotes: castingVariants.setSteeringNotes,
     steeringNotes: castingVariants.steeringNotes,
