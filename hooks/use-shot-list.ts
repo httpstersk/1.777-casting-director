@@ -27,8 +27,8 @@ import { getErrorMessage } from "@/lib/utils"
 const SYNC_DEBOUNCE_MS = 1500
 
 /**
- * Custom hook that keeps the Step 08 storyboard in step with the stills
- * selected in Step 07.
+ * Custom hook that keeps the Step 09 storyboard in step with the stills
+ * selected in Step 08.
  *
  * `syncShotList` fills one slot per selected still right away (blank
  * placeholders, no API call), then, after a quiet period, has the Shot List

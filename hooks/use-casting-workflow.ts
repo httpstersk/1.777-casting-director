@@ -11,23 +11,25 @@ import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
 import { useDirectorChat } from "./use-director-chat"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { useExtraCharacters } from "./use-extra-characters"
+import { usePreviz } from "./use-previz"
 import { usePropSheets } from "./use-prop-sheets"
 import { useSceneCameraReport } from "./use-scene-camera-report"
 import { useShotList } from "./use-shot-list"
 
 /**
  * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
- * thread hooks for the 9-step canvas pipeline:
+ * thread hooks for the 10-step canvas pipeline:
  * - {@link useCastingThreads} (IndexedDB multi-thread history & local media lifecycle)
  * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 02 Casting)
  * - {@link useExtraCharacters} (Step 01 additional characters)
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
  * - {@link usePropSheets} (Step 05 Props)
- * - {@link useBurstVideosMutation} (Step 04 Scene & Step 06 Bursts)
- * - {@link useSceneCameraReport} (Step 04 scene still camera read, shown in Step 09)
- * - {@link useShotList} (Step 08 Shot List Planner)
- * - {@link useDirectorVideosMutation} (Step 09 Epic Director)
- * - {@link useDirectorChat} (Step 09 chat with the Epic Director and its revision takes)
+ * - {@link usePreviz} (Step 06 Previz)
+ * - {@link useBurstVideosMutation} (Step 04 Scene & Step 07 Bursts)
+ * - {@link useSceneCameraReport} (Step 04 scene still camera read, shown in Step 10)
+ * - {@link useShotList} (Step 09 Shot List Planner)
+ * - {@link useDirectorVideosMutation} (Step 10 Epic Director)
+ * - {@link useDirectorChat} (Step 10 chat with the Epic Director and its revision takes)
  */
 export function useCastingWorkflow() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
@@ -37,6 +39,7 @@ export function useCastingWorkflow() {
   const characterSheets = useCharacterSheetsQueries()
   const propSheets = usePropSheets()
   const cameraReport = useSceneCameraReport()
+  const previz = usePreviz()
   const shotList = useShotList()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
@@ -53,6 +56,7 @@ export function useCastingWorkflow() {
   const directorChat = useDirectorChat()
   const threadHistory = useCastingThreads({
     cancelCameraReport: cameraReport.cancelCameraReport,
+    cancelPreviz: previz.cancelPreviz,
     cancelShotList: shotList.cancelShotList,
     resetBurstMutation: burstVideos.resetBurstMutation,
     resetCastingMutation: castingVariants.resetCastingMutation,
@@ -67,6 +71,7 @@ export function useCastingWorkflow() {
     burstError: burstVideos.burstError,
     burstRun: burstVideos.burstRun,
     burstStatusMessage: burstVideos.burstStatusMessage,
+    buildPreviz: previz.buildPreviz,
     castingError: castingVariants.castingError,
     castingRun: castingVariants.castingRun,
     characterSheetsMap: characterSheets.characterSheetsMap,
@@ -75,6 +80,7 @@ export function useCastingWorkflow() {
     createNewThread: threadHistory.createNewThread,
     deleteThread: threadHistory.deleteThread,
     discussDirectorVideo: directorChat.discussDirectorVideo,
+    editPrevizItem: previz.editPrevizItem,
     draftShotList: () => shotList.syncShotList({ immediate: true }),
     dismissProposal: directorChat.dismissProposal,
     focusStep: (stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]) =>
@@ -87,6 +93,7 @@ export function useCastingWorkflow() {
     isThreadsHydrated: threadHistory.isThreadsHydrated,
     propSheets: propSheets.propSheets,
     reanalyzeSceneStill: cameraReport.reanalyzeSceneStill,
+    reblockPreviz: previz.reblockPreviz,
     removeDirectorChatAttachment: directorChat.removeAttachment,
     removeExtraCharacter: extraCharacters.removeExtraCharacter,
     removePropSheet: propSheets.removePropSheet,
@@ -96,8 +103,10 @@ export function useCastingWorkflow() {
     replaceExtraCharacter: extraCharacters.replaceExtraCharacter,
     replacePropSheet: propSheets.replacePropSheet,
     renderProposal: directorChat.renderProposal,
+    resetPrevizEdits: previz.resetPrevizEdits,
     resetWorkflow: threadHistory.resetActiveThread,
     retryDirectorChatReply: directorChat.retryReply,
+    retryPrevizAsset: previz.retryPrevizAsset,
     retryBurstFrames: burstVideos.retryBurstFrames,
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,
@@ -116,7 +125,10 @@ export function useCastingWorkflow() {
     selectThread: threadHistory.selectThread,
     selfieFileName: castingVariants.selfieFileName,
     selfieImage: castingVariants.selfieImage,
+    savePrevizSnapshot: previz.savePrevizSnapshot,
     sendDirectorChatMessage: directorChat.sendMessage,
+    setPrevizBlockingCamera: previz.setPrevizBlockingCamera,
+    setPrevizUseInBursts: previz.setPrevizUseInBursts,
     setSceneBrief: burstVideos.setSceneBrief,
     setSteeringNotes: castingVariants.setSteeringNotes,
     steeringNotes: castingVariants.steeringNotes,

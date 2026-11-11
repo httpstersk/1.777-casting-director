@@ -34,6 +34,10 @@ import {
   MAX_DIRECTOR_FRAMES,
   MAX_PROP_SHEETS,
   MEDIA_PREFIX_DEFAULT,
+  PREVIZ_MAX_EXTRAS,
+  PREVIZ_MAX_SET_PIECES,
+  PREVIZ_POSES,
+  PREVIZ_SET_KINDS,
   MEDIA_PREFIX_MAX_LENGTH,
   PROP_LABEL_MAX_LENGTH,
   SCENE_BRIEF_MAX_LENGTH,
@@ -99,6 +103,11 @@ const propSheetsFieldSchema = z
     "Optional user-uploaded prop sheets, appended after the character sheets."
   )
 
+/** Optional previz blocking frame sent to the Burst Shooting Director as the last reference. */
+const previzImageFieldSchema = mediaRefFieldSchema
+  .optional()
+  .describe("Optional previz blocking frame, appended after the prop sheets.")
+
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
 export const burstVideoItemSchema = z.object({
   burstId: z.enum(BURST_IDS).describe("Burst identifier from A through C."),
@@ -147,6 +156,7 @@ export const burstFramesRequestSchema = z.object({
 /** Schema for `POST /api/burst-videos` request body. */
 export const burstVideosRequestSchema = z.object({
   characterSheets: characterSheetsFieldSchema,
+  previzImage: previzImageFieldSchema,
   propSheets: propSheetsFieldSchema,
   sceneBrief: z
     .string()
@@ -263,7 +273,7 @@ const directorShotSchema = shotListShotSchema.extend({
   referenceImage: z.number().int().min(1).max(99).optional(),
 })
 
-/** Schema for a Step 07 still passed to the Epic Director as a reference. */
+/** Schema for a Step 08 still passed to the Epic Director as a reference. */
 export const directorFrameRefSchema = z.object({
   burstId: z.enum(BURST_IDS),
   caption: z.string().max(FRAME_CAPTION_MAX_LENGTH),
@@ -276,7 +286,7 @@ const directorFramesFieldSchema = z
   .array(directorFrameRefSchema)
   .min(1)
   .max(MAX_DIRECTOR_FRAMES)
-  .describe("Selected Step 07 stills, appended after the character sheets.")
+  .describe("Selected Step 08 stills, appended after the character sheets.")
 
 /** Reusable schema for the setpiece duration (15, 20, or 30 seconds). */
 const directorDurationFieldSchema = z
@@ -555,6 +565,7 @@ export const persistMediaRequestSchema = z.object({
 export const regenerateBurstVideoRequestSchema = z.object({
   burst: burstVideoItemSchema,
   characterSheets: characterSheetsFieldSchema,
+  previzImage: previzImageFieldSchema,
   propSheets: propSheetsFieldSchema,
   sceneStillDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
@@ -604,6 +615,149 @@ export const sceneCameraReportRequestSchema = z.object({
   sceneStillDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
   ),
+})
+
+const previzMetresSchema = z.number().min(-100).max(100)
+
+const previzVec3Schema = z.object({
+  x: previzMetresSchema,
+  y: previzMetresSchema,
+  z: previzMetresSchema,
+})
+
+const previzSubjectIdSchema = z.string().min(1).max(80)
+
+/** Schema for one character or prop the layout agent places. */
+const previzPlacementSchema = z.object({
+  assetId: previzSubjectIdSchema.describe(
+    "The asset id given for this character or prop, copied exactly."
+  ),
+  height: z
+    .number()
+    .min(0.05)
+    .max(8)
+    .describe(
+      "Real-world height in metres of the figure, or the largest dimension of the prop."
+    ),
+  pose: z
+    .enum(PREVIZ_POSES)
+    .describe("How the person is blocked: sitting on a seat or standing.")
+    .optional(),
+  x: previzMetresSchema.describe("Metres to the right of the floor centre."),
+  yaw: z
+    .number()
+    .min(-360)
+    .max(360)
+    .describe("Degrees about the vertical axis. 0 faces the viewer (+z)."),
+  z: previzMetresSchema.describe("Metres toward the viewer from the floor centre."),
+})
+
+/** Schema for one person who is not in the cast, drawn as a mannequin. */
+const previzExtraSchema = z.object({
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional()
+    .describe("Hex colour of the clothes, e.g. #3a4f7a."),
+  height: z.number().min(0.5).max(2.3).describe("Standing height in metres."),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .describe('Short name from the brief, e.g. "Woman 1".'),
+  pose: z.enum(PREVIZ_POSES),
+  x: previzMetresSchema,
+  yaw: z.number().min(-360).max(360),
+  z: previzMetresSchema,
+})
+
+/** Schema for one piece of set the layout agent places. */
+const previzSetPieceSchema = z.object({
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional()
+    .describe("Hex colour sampled from the scene still, e.g. #8a7f72."),
+  depth: z.number().min(0.05).max(60),
+  elevation: z
+    .number()
+    .min(0)
+    .max(10)
+    .optional()
+    .describe("Metres between the floor and the piece's base, e.g. 1 for a window or a notice board."),
+  height: z.number().min(0.05).max(20),
+  kind: z
+    .enum(PREVIZ_SET_KINDS)
+    .describe("What the piece is. Use box or cylinder only when nothing else fits."),
+  label: z.string().trim().min(1).max(40),
+  width: z.number().min(0.05).max(60),
+  x: previzMetresSchema,
+  yaw: z.number().min(-360).max(360),
+  z: previzMetresSchema,
+})
+
+/** Schema for the `submitPrevizLayout` tool input called by the Previz Layout Artist agent. */
+export const submitPrevizLayoutInputSchema = z.object({
+  camera: z
+    .object({
+      fov: z.number().min(10).max(100).describe("Vertical field of view in degrees."),
+      position: previzVec3Schema,
+      target: previzVec3Schema,
+    })
+    .describe("The shot camera that reproduces the framing of the scene still."),
+  extras: z
+    .array(previzExtraSchema)
+    .max(PREVIZ_MAX_EXTRAS)
+    .describe("Every person the scene calls for who is not a listed character."),
+  floorDepth: z.number().min(2).max(80).describe("Floor depth in metres."),
+  floorWidth: z.number().min(2).max(80).describe("Floor width in metres."),
+  peopleCount: z
+    .number()
+    .int()
+    .min(0)
+    .max(40)
+    .describe("How many people the brief and the scene still call for in total, counted before placing anyone."),
+  placements: z
+    .array(previzPlacementSchema)
+    .max(40)
+    .describe("One placement for every character and prop listed."),
+  setPieces: z
+    .array(previzSetPieceSchema)
+    .max(PREVIZ_MAX_SET_PIECES)
+    .describe("Labelled blocks standing in for walls, furniture, and vehicles."),
+})
+
+/** Inferred TypeScript type for `submitPrevizLayoutInputSchema`. */
+export type SubmitPrevizLayoutInput = z.infer<
+  typeof submitPrevizLayoutInputSchema
+>
+
+/** Schema for `POST /api/previz-layout` request body. */
+export const previzLayoutRequestSchema = z.object({
+  sceneBrief: z.string().max(SCENE_BRIEF_MAX_LENGTH).optional(),
+  sceneStillDataUri: mediaRefFieldSchema.describe(
+    "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
+  ),
+  subjects: z
+    .array(
+      z.object({
+        assetId: previzSubjectIdSchema,
+        imageUrl: z.string().min(1).max(MAX_DATA_URI_LENGTH),
+        label: z.string().min(1).max(EXTRA_CHARACTER_LABEL_MAX_LENGTH),
+      })
+    )
+    .min(1)
+    .max(MAX_CAST_SIZE + MAX_PROP_SHEETS),
+})
+
+/** Schema for `POST /api/previz-models` request body: one character or prop mesh. */
+export const previzModelRequestSchema = z.object({
+  kind: z.enum(["character", "prop"]),
+  imageModel: imageModelFieldSchema,
+  label: z.string().min(1).max(EXTRA_CHARACTER_LABEL_MAX_LENGTH),
+  sourceImageUrl: z.string().min(1).max(MAX_DATA_URI_LENGTH),
+  threadId: threadIdFieldSchema,
 })
 
 /** Schema for the `submitShotList` tool input called by the Shot List Planner agent. */

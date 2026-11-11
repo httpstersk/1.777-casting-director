@@ -91,6 +91,14 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
       urls.push(prop.imageUrl)
     }
   }
+  if (thread.previz?.snapshotUrl?.startsWith("/generated/")) {
+    urls.push(thread.previz.snapshotUrl)
+  }
+  for (const asset of thread.previz?.assets ?? []) {
+    if (asset.modelUrl?.startsWith("/generated/")) {
+      urls.push(asset.modelUrl)
+    }
+  }
   for (const character of thread.extraCharacters) {
     if (character.imageUrl.startsWith("/generated/")) {
       urls.push(character.imageUrl)
@@ -302,6 +310,15 @@ export function rebaseThreadMediaUrls(
       imageUrl: rebase(character.imageUrl),
     })),
     id: newId,
+    previz: thread.previz && {
+      ...thread.previz,
+      assets: thread.previz.assets.map((asset) => ({
+        ...asset,
+        modelUrl: rebase(asset.modelUrl),
+        sourceImageUrl: rebase(asset.sourceImageUrl),
+      })),
+      snapshotUrl: rebase(thread.previz.snapshotUrl),
+    },
     propSheets: thread.propSheets.map((prop) => ({
       ...prop,
       imageUrl: rebase(prop.imageUrl),
@@ -332,6 +349,7 @@ export function createEmptyThread(id?: string): CastingThread {
     directorTakes: [],
     extraCharacters: [],
     id: threadId,
+    previz: null,
     propSheets: [],
     sceneBrief: "",
     sceneStillFileName: null,
@@ -415,6 +433,7 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.sceneBrief.trim() &&
     !thread.cameraLookLine.trim() &&
     thread.propSheets.length === 0 &&
+    !thread.previz &&
     thread.extraCharacters.length === 0 &&
     !thread.burstRun &&
     !thread.directorRun &&

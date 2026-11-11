@@ -90,6 +90,20 @@ export function resolveStepGroupStatus(
             ? `${counts.propCounts.included}/${counts.propCounts.total} included`
             : null,
       }
+    case "previz":
+      return {
+        isBusy: counts.previzIsBusy,
+        isDimmed: false,
+        isUnlocked: Boolean(
+          (counts.selectedCount > 0 && counts.sceneStillImage) ||
+          counts.previzState
+        ),
+        statusPill: counts.previzIsBusy
+          ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total} meshes`
+          : counts.previzState?.status === "done"
+            ? `${counts.previzMeshes.ready} meshes`
+            : null,
+      }
     case "bursts":
       return {
         isBusy: counts.burstsIsBusy,
@@ -147,7 +161,7 @@ export function resolveStepGroupStatus(
 }
 
 /**
- * Container node framing one of the 9 pipeline steps on the React Flow canvas.
+ * Container node framing one of the 10 pipeline steps on the React Flow canvas.
  * A medium-weight ink title, prefixed by its muted step number and an em dash,
  * with a status beside it, sits on a tonal surface (never a border).
  * A busy step illuminates its status pill with a specular border beam and

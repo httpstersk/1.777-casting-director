@@ -12,7 +12,7 @@ interface DirectorBriefFieldProps {
   disabled: boolean
 }
 
-/** Step 09 brief: the hero textarea inside the Director composer. */
+/** Step 10 brief: the hero textarea inside the Director composer. */
 export const DirectorBriefField = memo(function DirectorBriefField({
   disabled,
 }: DirectorBriefFieldProps) {

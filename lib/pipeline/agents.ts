@@ -1,3 +1,4 @@
+import { sanitizePrevizLayout } from "@/lib/previz/layout"
 import { padTwoDigits } from "@/lib/utils"
 
 import {
@@ -26,6 +27,7 @@ import {
   buildEpicDirectorSystemPrompt,
   buildFaceVariationSystemPrompt,
   buildFrameSelectsSystemPrompt,
+  buildPrevizLayoutSystemPrompt,
   buildSceneCameraAnalystSystemPrompt,
   buildShotListPlannerSystemPrompt,
 } from "./prompts"
@@ -35,8 +37,10 @@ import {
   createGenerateFaceVariantsTool,
   createSelectBurstFramesTool,
   createSubmitCameraReportTool,
+  createSubmitPrevizLayoutTool,
   createSubmitShotListTool,
 } from "./tools"
+import type { SubmitPrevizLayoutInput } from "./schemas"
 import type {
   BurstCharacterSheetRef,
   BurstFrameSelect,
@@ -47,6 +51,8 @@ import type {
   DirectorFrameRef,
   DirectorVideosBatchOutput,
   FaceVariantsBatchOutput,
+  PrevizLayout,
+  PrevizLayoutSubject,
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
@@ -64,6 +70,8 @@ export interface RunBurstShootingDirectorAgentOptions {
   }[]
   /** Optional stream event emitter for progressive NDJSON updates. */
   emit?: EmitEvent<BurstStreamEvent>
+  /** Previz blocking frame, referenced after the prop sheets. */
+  previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
   /** Optional scene description or dramatic action brief. */
@@ -92,11 +100,11 @@ export interface RunEpicDirectorAgentOptions {
   durationSeconds: number
   /** Optional stream event emitter for progressive NDJSON updates. */
   emit?: EmitEvent<DirectorStreamEvent>
-  /** Selected Step 07 stills, referenced after the character sheets. */
+  /** Selected Step 08 stills, referenced after the character sheets. */
   frames: readonly DirectorFrameRef[]
   /** Save the JSON + TXT prompts without rendering videos. */
   promptsOnly?: boolean
-  /** Optional Step 08 shot list. It drives the multi-shot cut only. */
+  /** Optional Step 09 shot list. It drives the multi-shot cut only. */
   shotList?: readonly ShotListItem[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
@@ -112,7 +120,7 @@ export interface RunShotListPlannerAgentOptions {
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Target total duration of the shots in seconds. */
   durationSeconds: number
-  /** Selected Step 07 stills, referenced after the character sheets. */
+  /** Selected Step 08 stills, referenced after the character sheets. */
   frames: readonly DirectorFrameRef[]
   /** Slot mode: one entry per frame. The planner writes one shot per slot and keeps its duration. */
   slots?: readonly {
@@ -127,6 +135,18 @@ export interface RunSceneCameraAnalystAgentOptions {
   abortSignal?: AbortSignal
   /** Data URI or public URL of the uploaded Scene Visual Still (`Image 1`). */
   sceneStillDataUri: string
+}
+
+/** Options for running the Previz Layout Artist agent. */
+export interface RunPrevizLayoutAgentOptions {
+  /** Optional abort signal to cancel the agent. */
+  abortSignal?: AbortSignal
+  /** Optional scene description or dramatic action brief. */
+  sceneBrief?: string
+  /** Data URI or public URL of the uploaded Scene Visual Still (`Image 1`). */
+  sceneStillDataUri: string
+  /** Every character and prop to place, each with its reference image. */
+  subjects: readonly PrevizLayoutSubject[]
 }
 
 /** Options for running the Face Variation Casting Director agent. */
@@ -160,6 +180,7 @@ export async function runBurstShootingDirectorAgent(
     abortSignal,
     characterSheets,
     emit,
+    previzImage,
     propSheets = [],
     sceneBrief,
     sceneStillDataUri,
@@ -175,6 +196,7 @@ export async function runBurstShootingDirectorAgent(
 
   const [
     {
+      previzDataUri: resolvedPrevizDataUri,
       propDataUris: resolvedPropDataUris,
       sceneStillDataUri: resolvedSceneStillDataUri,
       sheetDataUris: resolvedSheetDataUris,
@@ -183,6 +205,7 @@ export async function runBurstShootingDirectorAgent(
   ] = await Promise.all([
     resolveBurstReferenceImages({
       characterSheets,
+      previzImage,
       propSheets,
       sceneStillDataUri,
     }),
@@ -196,8 +219,11 @@ export async function runBurstShootingDirectorAgent(
   const propLabels = propSheets.map((prop) => prop.label)
   const firstPropImageIndex = resolvedSheetDataUris.length + 2
 
+  const previzImageIndex = firstPropImageIndex + propLabels.length
+
   const systemPrompt = buildBurstShootingSystemPrompt({
     characterLabels,
+    hasPreviz: Boolean(resolvedPrevizDataUri),
     propLabels,
     sceneBrief,
     skillInstructions: instructions,
@@ -206,6 +232,7 @@ export async function runBurstShootingDirectorAgent(
   const generateBurstVideos = createGenerateBurstVideosTool({
     characterSheetDataUris: resolvedSheetDataUris,
     emit,
+    previzImageDataUri: resolvedPrevizDataUri,
     propSheetDataUris: resolvedPropDataUris,
     sceneStillDataUri: resolvedSceneStillDataUri,
     threadId: options.threadId,
@@ -222,6 +249,7 @@ export async function runBurstShootingDirectorAgent(
       resolvedSceneStillDataUri,
       ...resolvedSheetDataUris,
       ...resolvedPropDataUris,
+      ...(resolvedPrevizDataUri ? [resolvedPrevizDataUri] : []),
     ]),
     {
       text: [
@@ -232,6 +260,9 @@ export async function runBurstShootingDirectorAgent(
           ...propLabels.map(
             (label, i) => `@Image ${firstPropImageIndex + i} (Prop: ${label})`
           ),
+          ...(resolvedPrevizDataUri
+            ? [`@Image ${previzImageIndex} (Previz Blocking Frame)`]
+            : []),
         ].join(
           ", "
         )}, and then call generateBurstVideos with all 3 5-second Seedance 2.5 Draft bursts (A through C).`,
@@ -474,6 +505,67 @@ export async function runSceneCameraAnalystAgent(
     toolName: ToolName.SubmitCameraReport,
     tools: { ...skillTools, submitCameraReport },
   })
+}
+
+/**
+ * Runs the Previz Layout Artist agent (`ToolLoopAgent`), loading
+ * `.skills/previz-layout-artist/SKILL.md` and laying out a floor, set pieces,
+ * placements, and a shot camera from the scene still and the cast and props.
+ *
+ * @param options - Scene still, optional brief, and the subjects to place.
+ * @returns The sanitized layout: every subject placed exactly once.
+ */
+export async function runPrevizLayoutAgent(
+  options: RunPrevizLayoutAgentOptions
+): Promise<PrevizLayout> {
+  const { abortSignal, sceneBrief, sceneStillDataUri, subjects } = options
+
+  const [resolvedSceneStillDataUri, subjectDataUris, { instructions, tools: skillTools }] =
+    await Promise.all([
+      resolveMediaToDataUri(sceneStillDataUri),
+      Promise.all(
+        subjects.map((subject) => resolveMediaToDataUri(subject.imageUrl))
+      ),
+      loadAgentSkillToolkit(),
+    ])
+
+  const systemPrompt = buildPrevizLayoutSystemPrompt({
+    skillInstructions: instructions,
+  })
+
+  const submitPrevizLayout = createSubmitPrevizLayoutTool()
+
+  const subjectLines = subjects.map(
+    (subject, index) =>
+      `- Image ${index + 2}: assetId "${subject.assetId}" (${subject.assetId.startsWith("prop-") ? "prop" : "character"}: ${subject.label})`
+  )
+
+  const userContent = [
+    ...toImageParts([resolvedSceneStillDataUri, ...subjectDataUris]),
+    {
+      text: [
+        `Load the "${SkillName.PrevizLayoutArtist}" skill first, study Image 1 (the scene still), and count every person the brief and still call for, then call submitPrevizLayout once with a placement for every asset below (copying each assetId exactly), an extra for every other person, and set pieces for everything the brief implies (seats, doors, tables), not only what the still shows.`,
+        subjectLines.join("\n"),
+        sceneBrief?.trim()
+          ? `Scene Brief: ${sceneBrief.trim()}`
+          : "No written brief provided: derive the staging directly from the scene still.",
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+  const raw = await runToolAgent<SubmitPrevizLayoutInput>({
+    abortSignal,
+    agentLabel: "Previz Layout Artist",
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
+    toolName: ToolName.SubmitPrevizLayout,
+    tools: { ...skillTools, submitPrevizLayout },
+  })
+
+  return sanitizePrevizLayout(
+    raw,
+    subjects.map((subject) => subject.assetId)
+  )
 }
 
 /** Options for running the Frame Selects Editor agent. */

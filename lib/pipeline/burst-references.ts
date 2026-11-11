@@ -5,6 +5,8 @@ import type { BurstCharacterSheetRef, BurstPropSheetRef } from "./types"
 export interface ResolveBurstReferenceImagesOptions {
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
   characterSheets: readonly Pick<BurstCharacterSheetRef, "sheetImageUrl">[]
+  /** Previz blocking frame, referenced last. */
+  previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly Pick<BurstPropSheetRef, "imageUrl">[]
   /** Public path, data URI, or allowlisted remote URL of the 16:9 scene visual still. */
@@ -13,8 +15,10 @@ export interface ResolveBurstReferenceImagesOptions {
 
 /** Resolved reference images for a burst generation request, in `@Image` order. */
 export interface ResolvedBurstReferenceImages {
-  /** `@Image 1..N` in order: scene still, then character sheets, then prop sheets. */
+  /** `@Image 1..N` in order: scene still, character sheets, prop sheets, then the previz frame. */
   orderedReferenceImages: string[]
+  /** Resolved data URI for the previz blocking frame, when one was given. */
+  previzDataUri?: string
   /** Resolved data URIs for the included prop sheets, in order. */
   propDataUris: string[]
   /** Resolved data URI for the scene visual still (`@Image 1`). */
@@ -38,9 +42,14 @@ export interface ResolvedBurstReferenceImages {
 export async function resolveBurstReferenceImages(
   options: ResolveBurstReferenceImagesOptions
 ): Promise<ResolvedBurstReferenceImages> {
-  const { characterSheets, propSheets = [], sceneStillDataUri } = options
+  const {
+    characterSheets,
+    previzImage,
+    propSheets = [],
+    sceneStillDataUri,
+  } = options
 
-  const [resolvedSceneStillDataUri, sheetDataUris, propDataUris] =
+  const [resolvedSceneStillDataUri, sheetDataUris, propDataUris, previzDataUri] =
     await Promise.all([
       resolveMediaToDataUri(sceneStillDataUri),
       Promise.all(
@@ -49,6 +58,7 @@ export async function resolveBurstReferenceImages(
         )
       ),
       Promise.all(propSheets.map((prop) => resolveMediaToDataUri(prop.imageUrl))),
+      previzImage ? resolveMediaToDataUri(previzImage) : undefined,
     ])
 
   return {
@@ -56,7 +66,9 @@ export async function resolveBurstReferenceImages(
       resolvedSceneStillDataUri,
       ...sheetDataUris,
       ...propDataUris,
+      ...(previzDataUri ? [previzDataUri] : []),
     ],
+    previzDataUri,
     propDataUris,
     sceneStillDataUri: resolvedSceneStillDataUri,
     sheetDataUris,

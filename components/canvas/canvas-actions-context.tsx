@@ -8,6 +8,8 @@ import type {
   BurstId,
   DirectorVariationNumber,
   FaceVariantResultItem,
+  PrevizCamera,
+  PrevizEdit,
 } from "@/lib/pipeline/types"
 
 /** Stable callbacks exposed to custom React Flow nodes via context. */
@@ -16,9 +18,13 @@ export interface CanvasActionsContextValue {
   addExtraCharacters: (files: readonly File[]) => Promise<void>
   /** Adds one Step 05 prop node per uploaded image file (up to the prop cap). */
   addPropSheets: (files: readonly File[]) => Promise<void>
+  /** Lays out the scene and builds a mesh for each character and prop that has none yet. */
+  buildPreviz: () => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
-  /** Drafts the unedited Step 08 shots from the selected stills right away. Hand-edited shots are kept. */
+  /** Sets, or with `null` clears, the user's move of one previz item. */
+  editPrevizItem: (assetId: string, edit: PrevizEdit | null) => void
+  /** Drafts the unedited Step 09 shots from the selected stills right away. Hand-edited shots are kept. */
   draftShotList: () => void
   /** Reconciles the storyboard slots with the selection and duration, then drafts the stale ones after a short pause. */
   syncShotList: () => void
@@ -39,6 +45,8 @@ export interface CanvasActionsContextValue {
   playAllBursts: () => void
   /** Has the Scene Camera Analyst read the current scene still again, replacing the Camera field on success. */
   reanalyzeSceneStill: () => Promise<void>
+  /** Has the layout agent place the previz scene again, keeping built meshes. */
+  reblockPreviz: () => Promise<void>
   /** Removes an additional character, and its sheet, from the cast. */
   removeExtraCharacter: (id: string) => Promise<void>
   /** Removes a prop node from Step 05. */
@@ -51,7 +59,17 @@ export interface CanvasActionsContextValue {
   replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
-  /** Regenerates a single Step 09 Epic Director draft in place; `takeId` is `null` for the original run. */
+  /** Puts every previz item back where the layout agent placed it. */
+  resetPrevizEdits: () => void
+  /** Builds the mesh of one failed previz character or prop again. */
+  retryPrevizAsset: (assetId: string) => Promise<void>
+  /** Uploads a rendered previz blocking frame, replacing the previous one. */
+  savePrevizSnapshot: (dataUri: string) => Promise<void>
+  /** Sets the camera the blocking frame is rendered from; `null` follows the layout's camera. */
+  setPrevizBlockingCamera: (camera: PrevizCamera | null) => void
+  /** Turns on or off sending the blocking frame to Bursts. */
+  setPrevizUseInBursts: (useInBursts: boolean) => void
+  /** Regenerates a single Step 10 Epic Director draft in place; `takeId` is `null` for the original run. */
   retryDirectorVideo: (
     takeId: string | null,
     variationNumber: DirectorVariationNumber
@@ -64,21 +82,21 @@ export interface CanvasActionsContextValue {
   retryCastingVariant: (variantNumber: number) => Promise<void>
   /** Retries a failed GPT Image 2.6 Sunburst character sheet query. */
   retryCharacterSheet: (variantNumber: number) => void
-  /** Launches Step 06 Burst Shooting Director streaming run. */
+  /** Launches Step 07 Burst Shooting Director streaming run. */
   runBurstShooting: () => Promise<void>
   /** Launches Step 02 Face Variation Casting Director streaming run. */
   runCastingDirector: () => Promise<void>
   /** Skips Step 02 entirely and generates the character sheet directly from the selfie. */
   runDirectCast: () => void
-  /** Launches the Step 09 Epic Director run (two 480p Seedance 2.5 drafts). */
+  /** Launches the Step 10 Epic Director run (two 480p Seedance 2.5 drafts). */
   runDirector: () => Promise<void>
-  /** Adds or removes a Step 07 still (by `imageUrl`) from the Director's selection. */
+  /** Adds or removes a Step 08 still (by `imageUrl`) from the Director's selection. */
   toggleDirectorFrame: (imageUrl: string) => void
   /** Toggles whether a prop is included in the burst run. */
   togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
-  /** Completes a ready Step 09 draft at 1080p and swaps the finished clip into its tile; `takeId` is `null` for the original run. */
+  /** Completes a ready Step 10 draft at 1080p and swaps the finished clip into its tile; `takeId` is `null` for the original run. */
   upscaleDirectorVideo: (
     takeId: string | null,
     variationNumber: DirectorVariationNumber

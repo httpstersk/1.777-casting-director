@@ -84,7 +84,7 @@ function toDirectorShotList(
 const NO_CHARACTER_SHEETS: readonly BurstCharacterSheetRef[] = []
 
 /**
- * Custom hook managing Step 09 (Epic Director): the selected Step 07 stills,
+ * Custom hook managing Step 10 (Epic Director): the selected Step 08 stills,
  * the brief and duration, the streaming Epic Director run
  * (`POST /api/director-videos`), per-draft regeneration, and one-click 1080p
  * completion of a finished draft (`POST /api/director-videos/upscale`).
@@ -149,7 +149,7 @@ export function useDirectorVideosMutation() {
   }
 
   /**
-   * Step 09: Streams the Epic Director agent (`POST /api/director-videos`) to
+   * Step 10: Streams the Epic Director agent (`POST /api/director-videos`) to
    * write a continuous shot and a multi-shot cut and render each as a Seedance 2.5 480p draft from
    * the character sheets, selected stills, and brief.
    */

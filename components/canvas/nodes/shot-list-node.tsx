@@ -431,8 +431,8 @@ function DurationBar({ duration, shots, total }: DurationBarProps) {
 }
 
 /**
- * Step 08 · Storyboard editor inside `group-shotlist`.
- * Shows the stills picked in `07 · Selects`, then a timeline of 3 to 5 shots
+ * Step 10 · Storyboard editor inside `group-shotlist`.
+ * Shows the stills picked in `08 · Selects`, then a timeline of 3 to 5 shots
  * the Shot List Planner drafts from them. Each shot can take one still as its
  * storyboard frame, and its action, dialogue, camera, and duration stay
  * editable. The Director builds its multi-shot cut from this list.
@@ -573,7 +573,7 @@ export const ShotListNode = memo(function ShotListNode() {
         <p className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-secondary px-6 text-center text-xs leading-snug text-muted-foreground">
           {canDraft
             ? "Each selected still gets a shot, drafted for you in the background. Edited shots are never overwritten."
-            : "Pick stills in 07 · Selects to draft a storyboard, or add shots by hand."}
+            : "Pick stills in 08 · Selects to draft a storyboard, or add shots by hand."}
         </p>
       ) : (
         <ol

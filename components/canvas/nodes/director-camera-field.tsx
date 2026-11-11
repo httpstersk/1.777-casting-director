@@ -23,7 +23,7 @@ interface DirectorCameraFieldProps {
 }
 
 /**
- * Step 09 camera report: the "Shot on ..." look line the Scene Camera Analyst
+ * Step 10 camera report: the "Shot on ..." look line the Scene Camera Analyst
  * read from the Step 04 scene still. Collapses to a single-line summary bar
  * until expanded, while keeping the status/re-analyse control accessible on the right.
  */

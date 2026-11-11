@@ -101,7 +101,7 @@ function StudioCanvasInner() {
   }, [fitBounds, focusRequest])
 
   // Keyboard shortcuts: Shift + P cycles the background field,
-  // top-row 1–8 focus steps 01–08, F fits the entire pipeline.
+  // top-row 1–9 and 0 focus steps 01–10, F fits the entire pipeline.
   useWindowKeydown((event) => {
     if (!isGlobalShortcutEvent(event)) return
 
@@ -117,7 +117,7 @@ function StudioCanvasInner() {
       return
     }
 
-    const stepNumber = Number(event.key)
+    const stepNumber = event.key === "0" ? 10 : Number(event.key)
     if (stepNumber >= 1 && stepNumber <= STEP_GROUP_SPECS.length) {
       const spec = STEP_GROUP_SPECS[stepNumber - 1]
       if (spec) {
@@ -167,8 +167,8 @@ function StudioCanvasInner() {
 }
 
 /**
- * Full-bleed React Flow pipeline canvas hosting all 9 step groups (`01 · Reference`
- * through `09 · Director`) with trackpad-native pan/zoom and smooth step focus.
+ * Full-bleed React Flow pipeline canvas hosting all 10 step groups (`01 · Reference`
+ * through `10 · Director`) with trackpad-native pan/zoom and smooth step focus.
  */
 export const StudioCanvas = memo(function StudioCanvas() {
   return (

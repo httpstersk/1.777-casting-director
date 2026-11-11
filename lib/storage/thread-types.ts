@@ -6,6 +6,7 @@ import type {
   DirectorRun,
   DirectorTake,
   ExtraCharacter,
+  PrevizState,
   PropSheet,
   ShotListItem,
 } from "@/lib/pipeline/types"
@@ -25,13 +26,13 @@ export interface CastingThread {
   characterSheets: Record<number, CharacterSheetResult>
   /** Epoch milliseconds when this thread was first created. */
   createdAt: number
-  /** Optional concept brief for the Step 09 Epic Director. */
+  /** Optional concept brief for the Step 10 Epic Director. */
   directorBrief: string
   /** Conversation with the Epic Director about the drafts, oldest first. */
   directorChat: DirectorChatMessage[]
   /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Epic Director. */
   directorDurationSeconds: number
-  /** Ordered `imageUrl`s of the Step 07 stills selected as Epic Director references. */
+  /** Ordered `imageUrl`s of the Step 08 stills selected as Epic Director references. */
   directorFrameUrls: string[]
   /** Progressive or completed Epic Director run (two 480p Seedance 2.5 drafts). */
   directorRun: DirectorRun | null
@@ -41,6 +42,8 @@ export interface CastingThread {
   extraCharacters: ExtraCharacter[]
   /** Unique thread UUID. */
   id: string
+  /** The `06 · Previz` world: meshes, layout, user edits, and the blocking frame. */
+  previz: PrevizState | null
   /** Prop sheets uploaded into the `05 · Props` group. */
   propSheets: PropSheet[]
   /** Schema version (`2` for canvas-based normalized run records). */
@@ -59,7 +62,7 @@ export interface CastingThread {
   selfieImage: string | null
   /** Optional 1-line creative direction or world/era steering note for Step 1. */
   steeringNotes: string
-  /** Ordered Step 08 shots that drive the Epic Director's multi-shot cut. */
+  /** Ordered Step 09 shots that drive the Epic Director's multi-shot cut. */
   shotList: ShotListItem[]
   /** Display title shown in the shadcn sidebar thread list. */
   title: string

@@ -2,7 +2,7 @@
  * Centralized TanStack Query mutation keys for the 1.777 Casting Studio.
  */
 export const castingMutationKeys = {
-  /** Mutation key for Step 6 Burst Shooting Director (`POST /api/burst-videos`). */
+  /** Mutation key for Step 7 Burst Shooting Director (`POST /api/burst-videos`). */
   burstVideos: ["casting", "burst-videos"] as const,
   /** Mutation key for Step 2 Face Variation Casting Director (`POST /api/casting-variants`). */
   castingVariants: ["casting", "variants"] as const,

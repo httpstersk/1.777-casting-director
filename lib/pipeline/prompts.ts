@@ -13,6 +13,8 @@ import type {
 export interface BuildBurstShootingSystemPromptOptions {
   /** Ordered list of selected character labels corresponding to `@Image 2..N`. */
   characterLabels: readonly string[]
+  /** True when the previz blocking frame is the last reference image, after any prop sheets. */
+  hasPreviz?: boolean
   /** Ordered list of included prop labels, referenced after the character sheets. */
   propLabels?: readonly string[]
   /** Optional scene description or dramatic action brief from the user. */
@@ -138,11 +140,13 @@ export function buildBurstShootingSystemPrompt(
 ): string {
   const {
     characterLabels,
+    hasPreviz = false,
     propLabels = [],
     sceneBrief,
     skillInstructions,
   } = options
   const firstPropImageIndex = characterLabels.length + 2
+  const previzImageIndex = firstPropImageIndex + propLabels.length
 
   const imageMappingLines = [
     "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere).",
@@ -154,12 +158,21 @@ export function buildBurstShootingSystemPrompt(
       (label, index) =>
         `- \`@Image ${firstPropImageIndex + index}\` -> Prop Sheet for "${label}".`
     ),
+    ...(hasPreviz
+      ? [
+          `- \`@Image ${previzImageIndex}\` -> Previz Blocking Frame (untextured 3D mock-up of where the cast and props stand).`,
+        ]
+      : []),
   ].join("\n")
 
   const propsRule =
     propLabels.length > 0
       ? `\n   - Prop sheets (\`@Image ${firstPropImageIndex}\`${propLabels.length > 1 ? `..@Image ${firstPropImageIndex + propLabels.length - 1}` : ""}) are optional set dressing and hand props: feature each prop only in bursts where it fits the action naturally, reference it by its \`@Image\` tag when it appears, and keep its exact design, materials, color, and real-world scale from the sheet. Never treat a prop sheet as a character or as the environment.`
       : ""
+
+  const previzRule = hasPreviz
+    ? `\n   - \`@Image ${previzImageIndex}\` is a rough 3D blocking mock-up. Use it ONLY for where each character and prop stands, how far apart they are, which way they face, and their relative scale. Grey mannequins are people who have no character sheet: render them as ordinary background people fitting the brief and environment, in the same position, posture and facing. Cast figures in the mock-up may stand where the brief says they sit: take posture from the brief and \`@Image 1\`. Never copy its look, materials, colors, lighting, mannequin faces, or labels, and never describe it as an image in a prompt. Identity and wardrobe still come from the character sheets, and environment and lighting from \`@Image 1\`.`
+    : ""
 
   const briefSection = sceneBrief?.trim()
     ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into all 3 bursts.`
@@ -174,7 +187,7 @@ ${imageMappingLines}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
-   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.${propsRule}
+   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.${propsRule}${previzRule}
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
    - \`bursts\`: All 3 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
@@ -550,5 +563,47 @@ export function buildThreePanelCharacterSheetPrompt(
     'Center panel — labeled "Rear" in small clean sans-serif type at the bottom-left corner: full-body rear view from directly behind at the exact same camera distance and head-to-toe scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, trousers/skirt, and heels of the footwear.',
     'Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight chest-up front identity portrait with a neutral resting expression, direct eye contact, razor-sharp facial features, hair, and collar matching the input reference.',
     "Clean technical production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter.",
+  ].join(" ")
+}
+
+
+/** Options for building the Previz Layout Artist system prompt. */
+export interface BuildPrevizLayoutSystemPromptOptions {
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+}
+
+/**
+ * Builds the system instructions for the Previz Layout Artist agent.
+ *
+ * @param options - Skill discovery instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildPrevizLayoutSystemPrompt(
+  options: BuildPrevizLayoutSystemPromptOptions
+): string {
+  return `You are the 1.777 Studio Previz Layout Artist agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.PrevizLayoutArtist}"\` to load your full Previz Layout Artist instructions.
+2. Read the visual inputs provided in the user message: \`Image 1\` is the scene still, then one image per listed character or prop.
+3. Call the \`submitPrevizLayout\` tool EXACTLY ONCE with the people count, floor size, typed set pieces, one placement for every listed asset id, an extra for every other person the scene calls for, and the shot camera. Do not stop before calling \`submitPrevizLayout\`.
+
+${options.skillInstructions}`
+}
+
+/**
+ * Builds the prompt that turns a character sheet into the single full-body
+ * front view the image-to-3D model meshes. The sheet's headless front panel,
+ * its rear panel, and its printed labels are all kept out of the result.
+ *
+ * @param label - Character name, used only for identity.
+ * @returns Copy-ready image-edit prompt.
+ */
+export function buildPrevizFrontImagePrompt(label: string): string {
+  return [
+    `Single full-body front view of the character "${label}", standing straight toward camera in a relaxed neutral A-pose with arms slightly away from the body, head to shoes fully in frame and centered, on a flat plain light-grey seamless backdrop under even soft lighting with no cast shadow.`,
+    "Take identity from the Portrait panel (face, hair, skin) and the outfit, footwear, and proportions from the Body Front panel of the input character sheet. The head is present and matches the portrait exactly.",
+    "Output one single figure only: no triptych, no panel lines, no rear view, no text, no labels, no props, no ground plane details, no other people.",
   ].join(" ")
 }

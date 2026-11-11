@@ -85,6 +85,14 @@ function resolveTopBarStepStatus(
         isBusy: false,
         isCompleted: counts.propCounts.included > 0,
       }
+    case "previz":
+      return {
+        badge: counts.previzIsBusy
+          ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total}`
+          : undefined,
+        isBusy: counts.previzIsBusy,
+        isCompleted: counts.previzState?.status === "done",
+      }
     case "selects":
       return {
         badge:
@@ -134,6 +142,7 @@ function resolveActiveStepId(
   if (counts.directorRun) return "director"
   if (counts.shotCount > 0) return "shotList"
   if (counts.burstRun) return "bursts"
+  if (counts.previzState) return "previz"
   if (counts.sceneStillImage) return "scene"
   if (counts.selectedCount > 0) return "sheets"
   if (counts.castingRun) return "casting"
@@ -156,8 +165,8 @@ export interface CanvasTopBarProps {
  * Floating studio chrome over the React Flow canvas, in two pieces:
  *
  * - A quiet wordmark + thread title drawn directly on the frame, top-left.
- * - One dark pill dock at the bottom center: sidebar toggle, the 9 step
- *   navigation pills (1–8 hotkeys), and the reset / new-thread actions.
+ * - One dark pill dock at the bottom center: sidebar toggle, the 10 step
+ *   navigation pills (1–9 and 0 hotkeys), and the reset / new-thread actions.
  *
  * The active step is a filled pill; locked steps stay dimmed. A busy step
  * shimmers its label text. Step

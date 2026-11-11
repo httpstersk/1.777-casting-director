@@ -5,7 +5,7 @@ import type { BurstCharacterSheetRef, DirectorFrameRef } from "./types"
 export interface ResolveDirectorReferenceImagesOptions {
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
   characterSheets: readonly Pick<BurstCharacterSheetRef, "sheetImageUrl">[]
-  /** Selected Step 07 stills, referenced after the character sheets. */
+  /** Selected Step 08 stills, referenced after the character sheets. */
   frames: readonly Pick<DirectorFrameRef, "imageUrl">[]
 }
 

@@ -389,7 +389,7 @@ function DirectorNotesCard({
 }
 
 /**
- * Step 09 · One of two 16:9 Seedance 2.5 480p draft tiles (`V1`–`V2`) inside
+ * Step 10 · One of two 16:9 Seedance 2.5 480p draft tiles (`V1`–`V2`) inside
  * `group-director`: `V1` is the continuous shot and `V2` is the multi-shot cut.
  * Tiles in later rows are chat takes (`Take 2` and on): drafts the director
  * rendered after the user approved a revision, beside the originals.

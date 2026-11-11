@@ -2,7 +2,7 @@ import { BURST_IDS } from "@/lib/pipeline/constants"
 import type { BurstRun, DirectorFrameRef } from "@/lib/pipeline/types"
 
 /**
- * Resolves the user's ordered Step 07 still selection (`imageUrl`s) to
+ * Resolves the user's ordered Step 08 still selection (`imageUrl`s) to
  * {@link DirectorFrameRef}s using the current Frame Selects results.
  *
  * URLs whose still no longer exists (for example after a burst was

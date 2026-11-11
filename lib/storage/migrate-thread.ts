@@ -17,9 +17,12 @@ import type {
   DirectorVideoResultItem,
   ExtraCharacter,
   FaceVariantResultItem,
+  PrevizState,
   PropSheet,
   ShotListItem,
 } from "@/lib/pipeline/types"
+
+import { interruptPreviz } from "@/lib/previz/state"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
 
@@ -56,6 +59,7 @@ export interface LegacyOrV2ThreadRecord {
   directorTakes?: DirectorTake[]
   extraCharacters?: ExtraCharacter[]
   id: string
+  previz?: PrevizState | null
   propSheets?: PropSheet[]
   sceneBrief?: string
   sceneStillFileName?: string | null
@@ -425,6 +429,7 @@ export function migrateThreadRecord(
     directorTakes,
     extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
     id: raw.id,
+    previz: interruptPreviz(raw.previz),
     propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
     sceneStillFileName: raw.sceneStillFileName ?? null,

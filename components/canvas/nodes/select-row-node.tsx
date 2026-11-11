@@ -99,7 +99,7 @@ function SelectRowFrameArea({
 }
 
 /**
- * Step 07 · Row strip for one burst inside `group-selects`. Shows the burst
+ * Step 09 · Row strip for one burst inside `group-selects`. Shows the burst
  * label and, until frames arrive, the Frame Selects Editor status in the
  * frame area. Once frames arrive they sit in a CSS scroll-snap strip that
  * scrolls sideways when the burst has more stills than fit.

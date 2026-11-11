@@ -11,6 +11,7 @@ import {
   directCastModeAtom,
   directorFramesAtom,
   directorRunAtom,
+  previzAtom,
   propSheetsAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
@@ -23,6 +24,7 @@ import type {
   BurstRun,
   CastingRun,
   DirectorRun,
+  PrevizState,
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs"
 
@@ -49,18 +51,23 @@ export interface PipelineCounts {
   /** Burst clips still being analysed by the Frame Selects Editor. */
   analysingSelectsCount: number
   burstRun: BurstRun | null
-  /** True while Step 06 is staging, directing, or generating. */
+  /** True while Step 07 is staging, directing, or generating. */
   burstsIsBusy: boolean
   /** True while Step 02 is directing or generating. */
   castingIsBusy: boolean
   castingRun: CastingRun | null
-  /** Shots currently in the Step 08 shot list. */
+  /** True while the previz layout or any mesh is building. */
+  previzIsBusy: boolean
+  /** Meshes built so far, and how many the last build called for. */
+  previzMeshes: { ready: number; total: number }
+  previzState: PrevizState | null
+  /** Shots currently in the Step 09 shot list. */
   shotCount: number
   /** True while the Shot List Planner is drafting. */
   shotListIsBusy: boolean
-  /** Step 07 stills currently selected as Epic Director references. */
+  /** Step 08 stills currently selected as Epic Director references. */
   directorFramesCount: number
-  /** True while Step 09 is directing or generating. */
+  /** True while Step 10 is directing or generating. */
   directorIsBusy: boolean
   directorRun: DirectorRun | null
   isDirectCast: boolean
@@ -95,6 +102,7 @@ export function usePipelineCounts(): PipelineCounts {
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const propCounts = useAtomValue(propCountsAtom)
+  const previzState = useAtomValue(previzAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
@@ -138,6 +146,14 @@ export function usePipelineCounts(): PipelineCounts {
     castingIsBusy: isRunInFlight(castingRun),
     castingRun,
     directorFramesCount: directorFrames.length,
+    previzIsBusy: previzState?.status === "generating",
+    previzMeshes: {
+      ready:
+        previzState?.assets.filter((asset) => asset.status === "ready").length ??
+        0,
+      total: previzState?.assets.length ?? 0,
+    },
+    previzState,
     shotCount,
     shotListIsBusy: shotListStatus === "drafting",
     directorIsBusy: isRunInFlight(directorRun),

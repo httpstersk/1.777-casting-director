@@ -10,9 +10,9 @@ import {
   MAX_PROP_SHEETS,
 } from "@/lib/pipeline/constants"
 
-/** Metadata and geometry for each of the 9 pipeline step groups on the canvas. */
+/** Metadata and geometry for each of the 10 pipeline step groups on the canvas. */
 export interface StepGroupLayoutSpec {
-  /** Two-digit step badge (`"01"`–`"09"`). */
+  /** Two-digit step badge (`"01"`–`"10"`). */
   code: string
   /** Height in canvas pixels with no cast or props yet; Sheets and Props grow past it. */
   defaultHeight: number
@@ -98,6 +98,14 @@ export const SCENE_INPUT_HEIGHT = TALL_MODULE_HEIGHT
 /** Prop sheets and the trailing "Add props" tile all fill one module. */
 export const PROP_TILE_WIDTH = MODULE_WIDTH
 export const PROP_TILE_HEIGHT = MODULE_HEIGHT
+
+/**
+ * The previz world is one panel two modules wide: a 16:9 viewport over a
+ * toolbar of controls.
+ */
+export const PREVIZ_NODE_WIDTH = 2 * MODULE_WIDTH + TILE_GAP
+export const PREVIZ_VIEWPORT_HEIGHT = (PREVIZ_NODE_WIDTH * 9) / 16
+export const PREVIZ_NODE_HEIGHT = 572
 
 export const BURST_TILE_WIDTH = MODULE_WIDTH
 export const BURST_TILE_HEIGHT = MODULE_HEIGHT
@@ -196,7 +204,7 @@ export function computePropsGroupHeight(propCount: number): number {
 }
 
 /**
- * Computes the height of the `09 · Director` group: the original drafts and
+ * Computes the height of the `10 · Director` group: the original drafts and
  * the input panel, then one more row of draft tiles for each chat take.
  */
 export function computeDirectorGroupHeight(takeCount: number): number {
@@ -233,6 +241,8 @@ export function computeStepGroupHeight(
       return groupHeight(SCENE_INPUT_HEIGHT)
     case "props":
       return computePropsGroupHeight(propCount)
+    case "previz":
+      return groupHeight(PREVIZ_NODE_HEIGHT)
     case "bursts":
       return groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT))
     case "selects":
@@ -290,6 +300,14 @@ const STEP_GROUP_SEEDS: readonly Omit<
   },
   {
     code: "06",
+    groupId: "group-previz",
+    modelLabel: "Hunyuan3D · Orbit & drag",
+    stepId: "previz",
+    title: "Previz",
+    width: groupWidth(PREVIZ_NODE_WIDTH),
+  },
+  {
+    code: "07",
     groupId: "group-bursts",
     modelLabel: `Seedance 2.5 · ${BURST_VIDEO_COUNT} × 5s`,
     stepId: "bursts",
@@ -297,7 +315,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
     width: groupWidth(span(BURST_GRID_COLS, BURST_TILE_WIDTH)),
   },
   {
-    code: "07",
+    code: "08",
     groupId: "group-selects",
     modelLabel: "Every distinct cut",
     stepId: "selects",
@@ -305,7 +323,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
     width: groupWidth(SELECT_ROW_WIDTH),
   },
   {
-    code: "08",
+    code: "09",
     groupId: "group-shotlist",
     modelLabel: "Action · Dialogue · Camera",
     stepId: "shotList",
@@ -313,7 +331,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
     width: groupWidth(SHOT_LIST_WIDTH),
   },
   {
-    code: "09",
+    code: "10",
     groupId: "group-director",
     modelLabel: `Seedance 2.5 · Draft 480p · Up to ${MAX_DIRECTOR_FRAMES} stills`,
     stepId: "director",
@@ -325,7 +343,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
   },
 ]
 
-/** Canonical ordered layout specifications for the 9 step groups, laid out left to right. */
+/** Canonical ordered layout specifications for the 10 step groups, laid out left to right. */
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
   STEP_GROUP_SEEDS.reduce<StepGroupLayoutSpec[]>((specs, seed) => {
     const previous = specs[specs.length - 1]

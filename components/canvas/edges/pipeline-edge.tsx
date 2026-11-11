@@ -41,6 +41,14 @@ function resolveEdgeStatus(
         isAnimated: false,
         isUnlocked: counts.selectedCount > 0 || Boolean(counts.sceneStillImage),
       }
+    case "previz":
+      return {
+        isAnimated: counts.previzIsBusy,
+        isUnlocked: Boolean(
+          (counts.selectedCount > 0 && counts.sceneStillImage) ||
+          counts.previzState
+        ),
+      }
     case "bursts":
       return {
         isAnimated: counts.burstsIsBusy,

@@ -95,7 +95,7 @@ function toHistory(
 }
 
 /**
- * Custom hook managing the Step 09 director chat: the user talks the drafts
+ * Custom hook managing the Step 10 director chat: the user talks the drafts
  * over with the Epic Director (`POST /api/director-chat`), the director may
  * propose a revision, and the user renders it as a new take
  * (`PUT /api/director-videos`, one call per draft).

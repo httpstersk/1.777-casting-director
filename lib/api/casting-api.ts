@@ -31,6 +31,8 @@ import type {
   DirectorVideoResultItem,
   FaceVariantInputItem,
   FaceVariantResultItem,
+  PrevizLayout,
+  PrevizLayoutSubject,
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
@@ -48,6 +50,8 @@ import { castingQueryKeys } from "./query-keys"
 export interface FetchBurstVideosInput {
   /** Ordered character sheets (`@Image 2`, `@Image 3`, ...) for the selected cast. */
   characterSheets: readonly BurstCharacterSheetRef[]
+  /** Previz blocking frame, referenced after the prop sheets. */
+  previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
   /** Optional dramatic brief or dialogue direction for the scene. */
@@ -58,7 +62,7 @@ export interface FetchBurstVideosInput {
   threadId?: string
 }
 
-/** Request payload for Step 9 (`POST /api/director-videos`). */
+/** Request payload for Step 10 (`POST /api/director-videos`). */
 export interface FetchDirectorVideosInput {
   /** Optional concept brief for the Epic Director. */
   brief?: string
@@ -102,6 +106,23 @@ export interface FetchDirectorChatInput {
 export interface FetchSceneCameraReportInput {
   /** Base64 data URI or local `/generated/...` path of the uploaded Scene Visual Still. */
   sceneStillDataUri: string
+}
+
+/** Request payload for laying out the previz world (`POST /api/previz-layout`). */
+export interface FetchPrevizLayoutInput {
+  sceneBrief?: string
+  /** Base64 data URI or local `/generated/...` path of the Scene Visual Still. */
+  sceneStillDataUri: string
+  subjects: readonly PrevizLayoutSubject[]
+}
+
+/** Request payload for building one previz mesh (`POST /api/previz-models`). */
+export interface FetchPrevizModelInput {
+  imageModel?: ImageModelId
+  kind: "character" | "prop"
+  label: string
+  sourceImageUrl: string
+  threadId?: string
 }
 
 /** Request payload for drafting the shot list (`POST /api/shot-list`). */
@@ -182,6 +203,8 @@ export interface RegenerateBurstVideoInput {
   burst: BurstVideoInputItem
   /** Ordered character sheets (`@Image 2..N`). */
   characterSheets: readonly BurstCharacterSheetRef[]
+  /** Previz blocking frame used by the original run. */
+  previzImage?: string
   /** Prop sheets used by the original run, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
@@ -372,6 +395,35 @@ export async function fetchSceneCameraReport(
     { report: SceneCameraReport }
   >("/api/scene-camera-report", payload, "Scene camera analysis failed", signal)
   return report
+}
+
+/** Calls `POST /api/previz-layout` to have the Previz Layout Artist block the scene. */
+export async function fetchPrevizLayout(
+  payload: FetchPrevizLayoutInput,
+  signal?: AbortSignal
+): Promise<PrevizLayout> {
+  const { layout } = await postJson<
+    FetchPrevizLayoutInput,
+    { layout: PrevizLayout }
+  >("/api/previz-layout", payload, "Previz layout failed", signal)
+  return layout
+}
+
+/** Calls `POST /api/previz-models` to build one character or prop mesh; resolves to its GLB URL. */
+export async function fetchPrevizModel(
+  payload: FetchPrevizModelInput,
+  signal?: AbortSignal
+): Promise<string> {
+  const { modelUrl } = await postJson<
+    FetchPrevizModelInput,
+    { modelUrl: string }
+  >(
+    "/api/previz-models",
+    { imageModel: currentImageModel(), ...payload },
+    "Previz model build failed",
+    signal
+  )
+  return modelUrl
 }
 
 /**

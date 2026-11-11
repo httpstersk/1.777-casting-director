@@ -35,6 +35,8 @@ import {
   getVariantTilePosition,
   GROUP_HEADER_OFFSET_Y,
   GROUP_PADDING_X,
+  PREVIZ_NODE_HEIGHT,
+  PREVIZ_NODE_WIDTH,
   PROP_TILE_HEIGHT,
   PROP_TILE_WIDTH,
   SCENE_INPUT_HEIGHT,
@@ -91,7 +93,7 @@ export interface BurstTileNodeData extends Record<string, unknown> {
   defaultTitle: string
 }
 
-/** Data payload for a `selectRow` node (one per burst in `07 · Selects`). */
+/** Data payload for a `selectRow` node (one per burst in `08 · Selects`). */
 export interface SelectRowNodeData extends Record<string, unknown> {
   burstId: BurstId
   defaultGrammar: string
@@ -366,7 +368,25 @@ export function buildCanvasGraph({
     })
   }
 
-  // 7. Step 06 · 3 Burst video monitor tile nodes (3×1) inside group-bursts
+  // 6b. Step 06 · Previz world inside group-previz
+  nodes.push({
+    data: {},
+    draggable: false,
+    extent: "parent",
+    id: "node-previz",
+    parentId: "group-previz",
+    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
+    selectable: false,
+    style: {
+      height: PREVIZ_NODE_HEIGHT,
+      pointerEvents: "all",
+      width: PREVIZ_NODE_WIDTH,
+    },
+    type: "previzNode",
+    zIndex: 1,
+  })
+
+  // 7. Step 07 · 3 Burst video monitor tile nodes (3×1) inside group-bursts
   BURST_DEFINITIONS.forEach((def, index) => {
     nodes.push({
       data: {
@@ -391,7 +411,7 @@ export function buildCanvasGraph({
     })
   })
 
-  // 8. Step 07 · One selects row per burst. Its frames scroll inside the row node.
+  // 8. Step 08 · One selects row per burst. Its frames scroll inside the row node.
   BURST_DEFINITIONS.forEach((def, burstIndex) => {
     nodes.push({
       data: {
@@ -415,7 +435,7 @@ export function buildCanvasGraph({
     })
   })
 
-  // 9a. Step 08 · Shot list editor inside group-shotlist
+  // 9a. Step 09 · Shot list editor inside group-shotlist
   nodes.push({
     data: {},
     draggable: false,
@@ -433,7 +453,7 @@ export function buildCanvasGraph({
     zIndex: 1,
   })
 
-  // 9b. Step 09 · Epic Director input node, 2 draft tiles, and one row per chat take inside group-director
+  // 9b. Step 10 · Epic Director input node, 2 draft tiles, and one row per chat take inside group-director
   nodes.push({
     data: {},
     draggable: false,
@@ -553,9 +573,17 @@ export function buildCanvasGraph({
   })
 
   edges.push({
-    data: { fromStep: "props", toStep: "bursts" },
-    id: "edge-props-to-bursts",
+    data: { fromStep: "props", toStep: "previz" },
+    id: "edge-props-to-previz",
     source: "group-props",
+    target: "group-previz",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "previz", toStep: "bursts" },
+    id: "edge-previz-to-bursts",
+    source: "group-previz",
     target: "group-bursts",
     type: "pipelineEdge",
   })

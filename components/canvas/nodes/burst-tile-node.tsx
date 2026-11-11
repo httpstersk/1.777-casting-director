@@ -184,7 +184,7 @@ function BurstTileReadyBody({
 }
 
 /**
- * Step 06 · Single 16:9 5-second burst monitor tile node (`A` through `F`)
+ * Step 08 · Single 16:9 5-second burst monitor tile node (`A` through `F`)
  * inside `group-bursts`.
  *
  * Subscribes only to its own `burstId` atom slice so streaming video completions

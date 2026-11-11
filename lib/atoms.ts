@@ -14,7 +14,13 @@ import {
   type ImageModelId,
   MAX_CAST_SIZE,
   MAX_DIRECTOR_FRAMES,
+  resolveCharacterLabel,
 } from "@/lib/pipeline/constants"
+import {
+  characterAssetId,
+  type PrevizSubject,
+  propAssetId,
+} from "@/lib/previz/layout"
 import type {
   BurstFrameSet,
   BurstId,
@@ -32,17 +38,19 @@ import type {
   DirectorVideoResultItem,
   ExtraCharacter,
   FaceVariantResultItem,
+  PrevizState,
   PropSheet,
   ShotListItem,
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs/run-status"
 import type { CastingThread } from "@/lib/storage"
 
-/** Identifier for the nine pipeline step groups on the React Flow canvas. */
+/** Identifier for the ten pipeline step groups on the React Flow canvas. */
 export type CanvasStepId =
   | "bursts"
   | "casting"
   | "director"
+  | "previz"
   | "props"
   | "reference"
   | "scene"
@@ -89,7 +97,7 @@ export const isBurstRunActiveAtom = selectAtom(burstRunAtom, (run) =>
 
 /**
  * Editable "Shot on ..." look line the Scene Camera Analyst read from the scene
- * still. The Step 09 Epic Director builds its optics, light, and grade from it.
+ * still. The Step 10 Epic Director builds its optics, light, and grade from it.
  * Empty until analysed, and the user may rewrite it.
  */
 export const cameraLookLineAtom = atom<string>("")
@@ -100,7 +108,7 @@ export type SceneCameraReportStatus = "analyzing" | "error" | "idle"
 /** Whether the scene still is being analysed, the analysis failed, or it is at rest. */
 export const sceneCameraReportStatusAtom = atom<SceneCameraReportStatus>("idle")
 
-/** Ordered shots of the Step 08 shot list, drafted by the Shot List Planner and edited by the user. */
+/** Ordered shots of the Step 09 shot list, drafted by the Shot List Planner and edited by the user. */
 export const shotListAtom = atom<ShotListItem[]>([])
 
 /** Lifecycle of the Shot List Planner's draft for the active thread. */
@@ -112,18 +120,18 @@ export const shotListStatusAtom = atom<ShotListStatus>("idle")
 /** Message of the last failed shot list draft, or `null`. */
 export const shotListErrorAtom = atom<string | null>(null)
 
-/** Optional concept brief for the Step 09 Epic Director. */
+/** Optional concept brief for the Step 10 Epic Director. */
 export const directorBriefAtom = atom<string>("")
 
-/** When on, Step 09 saves the JSON + TXT prompts and skips rendering videos. */
+/** When on, Step 10 saves the JSON + TXT prompts and skips rendering videos. */
 export const directorPromptsOnlyAtom = atom<boolean>(false)
 
-/** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 09 Epic Director. */
+/** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 10 Epic Director. */
 export const directorDurationAtom = atom<number>(
   DIRECTOR_DEFAULT_DURATION_SECONDS
 )
 
-/** Ordered `imageUrl`s of the Step 07 stills the user selected as Director references. */
+/** Ordered `imageUrl`s of the Step 08 stills the user selected as Director references. */
 export const directorFrameUrlsAtom = atom<string[]>([])
 
 /**
@@ -148,7 +156,7 @@ export const directorIsAtCapAtom = selectAtom(
 )
 
 /**
- * Write-only helper atom that adds or removes a Step 07 still (by `imageUrl`)
+ * Write-only helper atom that adds or removes a Step 08 still (by `imageUrl`)
  * from the Director's selection. Additions beyond {@link MAX_DIRECTOR_FRAMES}
  * are ignored, and stale selections are dropped on every write.
  */
@@ -340,6 +348,48 @@ export const propSheetIdsAtom = selectAtom(
   (sheets) => sheets.map((sheet) => sheet.id),
   (a, b) => a.length === b.length && a.every((id, index) => id === b[index])
 )
+
+/** Previz world of the active thread: built meshes, layout, user edits, and the blocking frame. */
+export const previzAtom = atom<PrevizState | null>(null)
+
+/** What the previz step has to build from right now: cast with a ready sheet, and included props. */
+export interface PrevizSubjectsSnapshot {
+  /** Cast members whose character sheet is not ready yet. */
+  missingSheets: number
+  subjects: PrevizSubject[]
+}
+
+export const previzSubjectsAtom = atom((get): PrevizSubjectsSnapshot => {
+  const sheets = get(characterSheetsStateMapAtom)
+  const subjects: PrevizSubject[] = []
+  let missingSheets = 0
+
+  for (const variantNumber of get(castVariantNumbersAtom)) {
+    const entry = sheets[variantNumber]
+    if (entry?.status === "ready" && entry.sheetImageUrl) {
+      subjects.push({
+        id: characterAssetId(variantNumber),
+        kind: "character",
+        label: resolveCharacterLabel(variantNumber, entry.label),
+        sourceImageUrl: entry.sheetImageUrl,
+      })
+    } else {
+      missingSheets += 1
+    }
+  }
+
+  for (const prop of get(propSheetsAtom)) {
+    if (!prop.isIncluded) continue
+    subjects.push({
+      id: propAssetId(prop.id),
+      kind: "prop",
+      label: prop.label.trim() || "Prop",
+      sourceImageUrl: prop.imageUrl,
+    })
+  }
+
+  return { missingSheets, subjects }
+})
 
 /** Optional user-provided scene description / dramatic brief for Step 4. */
 export const sceneBriefAtom = atom<string>("")
@@ -620,7 +670,7 @@ export function getDirectorTakeItemAtom(
 }
 
 /**
- * Returns a stable atom selecting the 0-based selection order of the Step 07
+ * Returns a stable atom selecting the 0-based selection order of the Step 08
  * still at `imageUrl` among the Director's selected stills, or `-1` when unselected.
  */
 export function getDirectorFrameOrderAtom(imageUrl: string): Atom<number> {

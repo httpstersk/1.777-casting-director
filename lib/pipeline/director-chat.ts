@@ -52,7 +52,7 @@ export interface RunDirectorChatOptions {
   durationSeconds: number
   /** Stream event emitter for the reply text and the proposal. */
   emit: EmitEvent<DirectorChatStreamEvent>
-  /** Selected Step 07 stills, referenced after the character sheets. */
+  /** Selected Step 08 stills, referenced after the character sheets. */
   frames: readonly DirectorFrameRef[]
   /** Conversation so far, ending with the user's newest message. */
   messages: readonly DirectorChatHistoryMessage[]

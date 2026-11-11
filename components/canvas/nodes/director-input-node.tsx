@@ -85,7 +85,7 @@ function DirectorSubmitContent({
 }
 
 /**
- * Step 09 · Epic Director input node inside `group-director`.
+ * Step 10 · Epic Director input node inside `group-director`.
  * Built as a composer: readiness chips at the top, a collapsible single-line
  * camera summary, and a tall hero brief editor with the clip duration and
  * prompts-only toggle docked inside its bottom toolbar.
@@ -114,9 +114,9 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
 
   const hint =
     sheetCount === 0
-      ? "Run 06 · Bursts to unlock character sheets."
+      ? "Run 07 · Bursts to unlock character sheets."
       : frames.length === 0
-        ? "Pick stills in 07 · Selects. They show in 08 · Shot List."
+        ? "Pick stills in 08 · Selects. They show in 09 · Shot List."
         : `References map to @Image 1–${sheetCount + frames.length}.`
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

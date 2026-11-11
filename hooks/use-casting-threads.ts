@@ -26,6 +26,7 @@ import {
   directorTakesAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
+  previzAtom,
   propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
@@ -38,6 +39,7 @@ import {
   steeringNotesAtom,
   threadsListAtom,
 } from "@/lib/atoms"
+import { interruptPreviz } from "@/lib/previz/state"
 import {
   type CastingThread,
   collectThreadMediaUrls,
@@ -57,7 +59,9 @@ import {
 
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
-  /** Aborts any in-flight Step 8 shot list draft. */
+  /** Aborts any in-flight previz build. */
+  cancelPreviz: () => void
+  /** Aborts any in-flight Step 9 shot list draft. */
   cancelShotList: () => void
   /** Aborts any in-flight scene still camera analysis. */
   cancelCameraReport: () => void
@@ -67,7 +71,7 @@ export interface UseCastingThreadsOptions {
   resetCastingMutation: () => void
   /** Stops the Epic Director's reply and clears the unsent chat state of the previous thread. */
   resetDirectorChat: () => void
-  /** Aborts any in-flight Step 9 Epic Director stream. */
+  /** Aborts any in-flight Step 10 Epic Director stream. */
   resetDirectorMutation: () => void
 }
 
@@ -91,6 +95,7 @@ type ThreadContentSignature = Pick<
   | "directorTakes"
   | "extraCharacters"
   | "id"
+  | "previz"
   | "propSheets"
   | "sceneBrief"
   | "sceneStillFileName"
@@ -129,6 +134,7 @@ function isSameThreadContent(
     synced.directorTakes === current.directorTakes &&
     synced.extraCharacters === current.extraCharacters &&
     synced.id === current.id &&
+    synced.previz === current.previz &&
     synced.propSheets === current.propSheets &&
     synced.sceneBrief === current.sceneBrief &&
     synced.sceneStillFileName === current.sceneStillFileName &&
@@ -145,6 +151,7 @@ function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   if (thread.directorRun) return "director"
   if (thread.shotList.length > 0) return "shotList"
   if (thread.burstRun) return "bursts"
+  if (thread.previz) return "previz"
   if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
   if (
@@ -242,6 +249,7 @@ function collectOrphanedMediaUrls(
  */
 export function useCastingThreads({
   cancelCameraReport,
+  cancelPreviz,
   cancelShotList,
   resetBurstMutation,
   resetCastingMutation,
@@ -271,6 +279,7 @@ export function useCastingThreads({
   )
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
+  const [previz, setPrevizState] = useAtom(previzAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
@@ -325,6 +334,7 @@ export function useCastingThreads({
     resetDirectorMutation()
     resetDirectorChat()
     cancelCameraReport()
+    cancelPreviz()
     cancelShotList()
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)
@@ -337,6 +347,7 @@ export function useCastingThreads({
     setSceneStillFileName(thread.sceneStillFileName)
     setSceneBrief(thread.sceneBrief)
     setPropSheets(thread.propSheets)
+    setPrevizState(interruptPreviz(thread.previz))
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)
     setDirectorTakes(thread.directorTakes)
@@ -412,6 +423,7 @@ export function useCastingThreads({
       directorTakes,
       extraCharacters,
       id: activeThreadId,
+      previz,
       propSheets,
       sceneBrief,
       sceneStillFileName,
@@ -435,6 +447,7 @@ export function useCastingThreads({
       directorRun,
       directorTakes,
       extraCharacters,
+      previz,
       propSheets,
       sceneBrief,
       sceneStillFileName,

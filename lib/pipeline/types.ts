@@ -1,4 +1,4 @@
-import type { ImageModelId } from "./constants"
+import type { ImageModelId, PREVIZ_SET_KINDS } from "./constants"
 
 /** Identifier for one of the three 5-second Seedance 2.5 bursts. */
 export type BurstId = "A" | "B" | "C"
@@ -113,6 +113,130 @@ export interface ExtraCharacter {
   slot: number
 }
 
+/** A point or vector in the previz world, in metres. `x` is right, `y` is up, `z` is toward the viewer. */
+export interface PrevizVec3 {
+  x: number
+  y: number
+  z: number
+}
+
+/** A previz camera: where it stands, what it looks at, and its vertical field of view in degrees. */
+export interface PrevizCamera {
+  fov: number
+  position: PrevizVec3
+  target: PrevizVec3
+}
+
+/** Where one character or prop stands. `yaw` is degrees about the vertical axis; `0` faces the viewer (+z). */
+export interface PrevizPlacement {
+  /** `char-<castSlot>` or `prop-<propId>`. */
+  assetId: string
+  /** Real-world height in metres of the figure, or the largest dimension of the prop. */
+  height: number
+  /** How the person is blocked. The mesh itself always stands. Defaults to standing. */
+  pose?: PrevizPose
+  x: number
+  yaw: number
+  z: number
+}
+
+/** A posture a person is blocked in. */
+export type PrevizPose = "sitting" | "standing"
+
+/** A person the scene calls for who is not in the cast, shown as a mannequin. */
+export interface PrevizExtra {
+  /** CSS hex colour of the clothes. */
+  color?: string
+  /** Real-world standing height in metres. */
+  height: number
+  /** `extra-<n>`. */
+  id: string
+  label: string
+  pose: PrevizPose
+  x: number
+  yaw: number
+  z: number
+}
+
+/** What a set piece looks like in the viewer. */
+export type PrevizSetKind = (typeof PREVIZ_SET_KINDS)[number]
+
+/** A labelled piece of set (wall, door, chair, table) standing in for part of the room. */
+export interface PrevizSetPiece {
+  /** CSS hex colour, e.g. `#8a7f72`. */
+  color?: string
+  depth: number
+  /** Metres between the floor and the piece's base, for things mounted on a wall. */
+  elevation?: number
+  height: number
+  id: string
+  kind: PrevizSetKind
+  label: string
+  width: number
+  x: number
+  yaw: number
+  z: number
+}
+
+/** The layout the Previz Layout Artist hands back. */
+export interface PrevizLayout {
+  camera: PrevizCamera
+  /** People who are not in the cast. Absent in layouts saved before extras existed. */
+  extras?: PrevizExtra[]
+  floorDepth: number
+  floorWidth: number
+  placements: PrevizPlacement[]
+  setPieces: PrevizSetPiece[]
+}
+
+/** A user move of one placed item, kept apart from the agent's layout so it can be reset. */
+export interface PrevizEdit {
+  /** Multiplies the placed height. `1` is as laid out. */
+  scale: number
+  x: number
+  yaw: number
+  z: number
+}
+
+/** One character or prop that needs a 3D mesh. */
+export interface PrevizAsset {
+  /** `char-<castSlot>` or `prop-<propId>`. */
+  id: string
+  error?: string
+  kind: "character" | "prop"
+  label: string
+  /** Local `/generated/...` GLB, once built. */
+  modelUrl?: string
+  /** Character sheet or prop image the mesh was built from. A change invalidates the mesh. */
+  sourceImageUrl: string
+  startedAt?: number
+  status: AssetStatus
+}
+
+/** Persisted state of the `06 · Previz` step. */
+export interface PrevizState {
+  assets: PrevizAsset[]
+  /** The view the Burst Shooting Director's blocking frame is rendered from. */
+  blockingCamera: PrevizCamera | null
+  edits: Record<string, PrevizEdit>
+  error?: string
+  layout: PrevizLayout | null
+  /** `generating` covers the layout pass and the mesh builds. */
+  status: "done" | "error" | "generating" | "idle"
+  /** Local `/generated/...` JPEG of the blocking frame. */
+  snapshotUrl?: string
+  /** True when the blocking frame is sent to Bursts as an extra reference. */
+  useInBursts: boolean
+}
+
+/** A character or prop the previz layout agent places. */
+export interface PrevizLayoutSubject {
+  assetId: string
+  label: string
+  /** Character sheet or prop image URL. */
+  imageUrl: string
+}
+
 /** Reference to an included prop sheet passed to the Burst Shooting Director. */
 export interface BurstPropSheetRef {
   /** Public URL or data URI of the prop sheet image. */
@@ -127,6 +251,8 @@ export interface BurstRunInputs {
   characterSheets: BurstCharacterSheetRef[]
   /** Ordered included prop sheets (`@Image N+1..`), appended after the character sheets. */
   propSheets?: BurstPropSheetRef[]
+  /** Previz blocking frame, appended after the prop sheets when the user turned it on. */
+  previzImage?: string
   /** Optional scene brief. */
   sceneBrief?: string
   /** Scene Visual Still (`@Image 1`). */
@@ -154,7 +280,7 @@ export interface BurstRun {
 /** 1-based slot of an Epic Director video: `1` is the continuous shot, `2` is the multi-shot cut. */
 export type DirectorVariationNumber = 1 | 2
 
-/** A Step 07 still the user selected as a Director reference. */
+/** A Step 08 still the user selected as a Director reference. */
 export interface DirectorFrameRef {
   /** Burst the still was pulled from. */
   burstId: BurstId
@@ -253,7 +379,7 @@ export interface SceneCameraReport {
   tonalCharacter: string
 }
 
-/** One shot of the Step 08 shot list. The user can edit every field. */
+/** One shot of the Step 09 shot list. The user can edit every field. */
 export interface ShotListItem {
   /** One primary physical event, naming the cast by their labels. */
   action: string

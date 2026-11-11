@@ -13,6 +13,7 @@ import {
   burstRunAtom,
   imageModelAtom,
   isThreadsHydratedAtom,
+  previzAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
@@ -58,7 +59,7 @@ export interface UseBurstVideosMutationOptions {
 
 /**
  * Custom hook managing Step 4 (Scene Visual Still upload + optional brief) and
- * Step 5 (Streaming Burst Shooting Director run + per-clip regeneration).
+ * Step 07 (Streaming Burst Shooting Director run + per-clip regeneration).
  * Persists uploaded 16:9 scene stills to `public/generated/uploads/` on disk.
  */
 export function useBurstVideosMutation({
@@ -186,9 +187,9 @@ export function useBurstVideosMutation({
   const isBurstLoading = isRunInFlight(burstRun)
 
   /**
-   * Step 6: Synchronizes background character sheets and streams the Burst Shooting
+   * Step 07: Synchronizes background character sheets and streams the Burst Shooting
    * Director agent (`POST /api/burst-videos`) to generate three 5-second Seedance 2.5 bursts,
-   * passing along any Step 05 props that are switched on.
+   * passing along any Step 05 props that are switched on and the Step 06 blocking frame when it is turned on.
    */
   async function runBurstShooting(): Promise<void> {
     if (!sceneStillImage || selectedVariants.length === 0 || isBurstLoading) {
@@ -217,6 +218,9 @@ export function useBurstVideosMutation({
         label: prop.label.trim() || "Prop",
       }))
     const trimmedBrief = sceneBrief.trim() || undefined
+    const previz = getDefaultStore().get(previzAtom)
+    const previzImage =
+      previz?.useInBursts && previz.snapshotUrl ? previz.snapshotUrl : undefined
 
     try {
       const resolvedSheets = await ensureAllSelectedSheetsReady()
@@ -232,6 +236,7 @@ export function useBurstVideosMutation({
 
       const inputs = {
         characterSheets,
+        previzImage,
         propSheets: includedPropSheets,
         sceneBrief: trimmedBrief,
         sceneStillImage,
@@ -253,6 +258,7 @@ export function useBurstVideosMutation({
       await streamBurstVideos(
         {
           characterSheets,
+          previzImage,
           propSheets: includedPropSheets,
           sceneBrief: trimmedBrief,
           sceneStillDataUri: sceneStillImage,
@@ -373,6 +379,7 @@ export function useBurstVideosMutation({
           title: target.title,
         },
         characterSheets: resolvedSheets,
+        previzImage: burstRun.inputs?.previzImage,
         propSheets: resolvedPropSheets,
         sceneStillDataUri: resolvedSceneStill,
         threadId,

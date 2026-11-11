@@ -179,6 +179,47 @@ async function normalizeFalQueueErrorResponse(
   )
 }
 
+/**
+ * Drops a JSON `seed: null` before `@ai-sdk/fal` parses an image result.
+ *
+ * MiniMax H3 Image (and the image schema in `@ai-sdk/fal`) disagree on seed:
+ * the model sends `null` when it has no seed, and the schema types `seed` as
+ * `z.number().optional()`, which rejects `null`. The render has already
+ * succeeded; the thrown message is the generic "Invalid JSON response".
+ * Removing the key lets the rest of the payload through. Video results allow
+ * a null seed, so dropping it there is a no-op for the video parser.
+ */
+async function omitNullFalImageSeed(response: Response): Promise<Response> {
+  if (!response.ok) return response
+  const contentType = response.headers.get("content-type") ?? ""
+  if (!contentType.includes("json")) return response
+
+  let parsed: unknown
+  try {
+    parsed = await response.clone().json()
+  } catch {
+    return response
+  }
+
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return response
+  }
+
+  const record = parsed as Record<string, unknown>
+  if (!Object.hasOwn(record, "seed") || record.seed !== null) {
+    return response
+  }
+
+  delete record.seed
+  const headers = new Headers(response.headers)
+  headers.delete("content-length")
+  return new Response(JSON.stringify(record), {
+    headers,
+    status: response.status,
+    statusText: response.statusText,
+  })
+}
+
 /** Returns the URL string of any `fetch` input (string, `URL`, or `Request`). */
 function getRequestUrl(input: Parameters<typeof fetch>[0]): string {
   if (typeof input === "string") return input
@@ -250,7 +291,9 @@ export function createRecordingFalClient(): RecordingFalClient {
       }
     }
 
-    const response = await falQueueAwareFetch(input, init)
+    const response = await omitNullFalImageSeed(
+      await falQueueAwareFetch(input, init)
+    )
 
     if (
       draftId === undefined &&

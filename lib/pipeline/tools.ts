@@ -64,6 +64,7 @@ import {
   proposeRevisionInputSchema,
   selectBurstFramesInputSchema,
   submitCameraReportInputSchema,
+  submitPrevizLayoutInputSchema,
   submitShotListInputSchema,
   submitSlotShotListInputSchema,
 } from "./schemas"
@@ -85,6 +86,7 @@ import type {
   SceneCameraReport,
   ShotListDraft,
 } from "./types"
+import type { SubmitPrevizLayoutInput } from "./schemas"
 
 /** Options for creating the `generateBurstVideos` agent tool. */
 export interface CreateGenerateBurstVideosToolOptions {
@@ -94,6 +96,8 @@ export interface CreateGenerateBurstVideosToolOptions {
   emit?: EmitEvent<BurstStreamEvent>
   /** Ordered data URIs for the included prop sheets, appended after the character sheets. */
   propSheetDataUris?: readonly string[]
+  /** Previz blocking frame data URI, appended last, after the prop sheets. */
+  previzImageDataUri?: string
   /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -460,14 +464,18 @@ async function saveDirectorPromptRecord(options: {
 
 /**
  * Resolves the fal endpoint and provider options for a reference-guided image
- * generation. Both Seedream 5.0 Pro and GPT Image 2.6 Sunburst take
- * `image_urls` (populated by `@ai-sdk/fal` from `prompt.images` when
- * `useMultipleImages` is enabled); Sunburst additionally takes a `quality` tier.
+ * generation. Seedream 5.0 Pro, GPT Image 2.6 Sunburst, and MiniMax H3 Image
+ * take `image_urls` (populated by `@ai-sdk/fal` from `prompt.images` when
+ * `useMultipleImages` is enabled). Sunburst additionally takes a `quality`
+ * tier. MiniMax defaults to PNG, so portrait calls pass `outputFormat` so the
+ * saved `.jpg` matches the bytes.
  */
-function buildReferenceImageRequest(options: {
+export function buildReferenceImageRequest(options: {
   imageHeight: number
   imageModel: ImageModelId | undefined
   imageWidth: number
+  /** File format requested from MiniMax. Other models ignore it. */
+  outputFormat?: "jpeg" | "png"
 }) {
   const imageModel = options.imageModel ?? DEFAULT_IMAGE_MODEL
   return {
@@ -481,6 +489,9 @@ function buildReferenceImageRequest(options: {
         useMultipleImages: true,
         ...(imageModel === "sunburst"
           ? { quality: CHARACTER_SHEET_QUALITY }
+          : {}),
+        ...(imageModel === "minimax" && options.outputFormat
+          ? { outputFormat: options.outputFormat }
           : {}),
       },
     },
@@ -511,6 +522,7 @@ export async function generateFaceVariantImage(
       imageHeight: FACE_VARIANT_IMAGE_HEIGHT,
       imageModel: options.imageModel,
       imageWidth: FACE_VARIANT_IMAGE_WIDTH,
+      outputFormat: "jpeg",
     })
     const { image } = await generateImage({
       abortSignal,
@@ -565,6 +577,7 @@ export function createGenerateBurstVideosTool(
   const {
     characterSheetDataUris,
     emit,
+    previzImageDataUri,
     propSheetDataUris = [],
     sceneStillDataUri,
   } = options
@@ -572,6 +585,7 @@ export function createGenerateBurstVideosTool(
     sceneStillDataUri,
     ...characterSheetDataUris,
     ...propSheetDataUris,
+    ...(previzImageDataUri ? [previzImageDataUri] : []),
   ]
 
   return tool({
@@ -742,6 +756,21 @@ export function createSubmitCameraReportTool() {
       "Submit the technical Camera Report for the scene still: capture format, camera, lenses, exposure, stock or sensor, light, tone, and the paste-ready look line. Call this tool exactly once.",
     execute: async (report): Promise<SceneCameraReport> => report,
     inputSchema: submitCameraReportInputSchema,
+  })
+}
+
+/**
+ * Creates the `submitPrevizLayout` tool the Previz Layout Artist calls once to
+ * hand back the floor, set pieces, placements, and shot camera.
+ *
+ * @returns An AI SDK tool whose output is the validated raw layout.
+ */
+export function createSubmitPrevizLayoutTool() {
+  return tool({
+    description:
+      "Submit the previz layout: people count, floor size, set pieces, one placement for every listed character and prop, an extra for every other person, and the shot camera that matches the scene still. Call this tool exactly once.",
+    execute: async (layout): Promise<SubmitPrevizLayoutInput> => layout,
+    inputSchema: submitPrevizLayoutInputSchema,
   })
 }
 

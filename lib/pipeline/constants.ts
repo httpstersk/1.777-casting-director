@@ -16,6 +16,7 @@ const UPLOAD_BYTE_LIMIT = 25 * 1024 * 1024
 const MEDIA_CATEGORY_VALUES = {
   Bursts: "04-bursts",
   Director: "06-director",
+  Previz: "07-previz",
   Selects: "05-selects",
   Sheets: "03-sheets",
   Uploads: "01-uploads",
@@ -111,6 +112,7 @@ export const CAMERA_LOOK_LINE_MAX_LENGTH = 800
 export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   bursts: MEDIA_CATEGORY_VALUES.Bursts,
   director: MEDIA_CATEGORY_VALUES.Director,
+  previz: MEDIA_CATEGORY_VALUES.Previz,
   selects: MEDIA_CATEGORY_VALUES.Selects,
   sheets: MEDIA_CATEGORY_VALUES.Sheets,
   uploads: MEDIA_CATEGORY_VALUES.Uploads,
@@ -130,7 +132,11 @@ export const CHARACTER_SHEET_WIDTH = 2048
 export const DEFAULT_IMAGE_MODEL = "seedream" as const
 
 /** Selectable image model identifiers (face variants + character sheets). */
-export const IMAGE_MODEL_IDS = [DEFAULT_IMAGE_MODEL, "sunburst"] as const
+export const IMAGE_MODEL_IDS = [
+  DEFAULT_IMAGE_MODEL,
+  "sunburst",
+  "minimax",
+] as const
 
 /** Image model identifier selectable from the top-bar segmented control. */
 export type ImageModelId = (typeof IMAGE_MODEL_IDS)[number]
@@ -163,6 +169,12 @@ export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
     id: "sunburst",
     label: "GPT-2 Image",
     longLabel: "GPT Image 2.6 Sunburst",
+  },
+  {
+    endpointId: "minimax/h3-image/edit",
+    id: "minimax",
+    label: "MiniMax H3",
+    longLabel: "MiniMax H3 Image",
   },
 ] as const
 
@@ -373,6 +385,7 @@ export const GENERATED_MEDIA_CATEGORIES = [
   MEDIA_CATEGORY_VALUES.Bursts,
   MEDIA_CATEGORY_VALUES.Director,
   MEDIA_CATEGORY_VALUES.Selects,
+  MEDIA_CATEGORY_VALUES.Previz,
   ...(Object.keys(
     CATEGORY_SUBDIRECTORY_MAP
   ) as (keyof typeof CATEGORY_SUBDIRECTORY_MAP)[]),
@@ -382,7 +395,7 @@ export const GENERATED_MEDIA_CATEGORIES = [
 export type GeneratedMediaCategory = (typeof GENERATED_MEDIA_CATEGORIES)[number]
 
 /** Supported binary file extensions for local media persistence. */
-export type GeneratedMediaExtension = "jpg" | "mp4" | "png" | "webp"
+export type GeneratedMediaExtension = "glb" | "jpg" | "mp4" | "png" | "webp"
 
 /** Minimum character length required for the agent-authored Identity Anchor. */
 export const IDENTITY_ANCHOR_MIN_LENGTH = 20
@@ -393,7 +406,7 @@ export const IDENTITY_ANCHOR_MIN_LENGTH = 20
  */
 export const MAX_DATA_URI_LENGTH = Math.ceil((UPLOAD_BYTE_LIMIT * 4) / 3) + 64
 
-/** Maximum number of Step 07 stills the user may select as Director references. */
+/** Maximum number of Step 08 stills the user may select as Director references. */
 export const MAX_DIRECTOR_FRAMES = 8
 
 /** Maximum number of additional characters a thread can hold beside the main character. */
@@ -422,6 +435,7 @@ export const MAX_VIDEO_DOWNLOAD_BYTES = MAX_PERSISTED_MEDIA_BYTES
 export const MEDIA_MIME_BY_EXTENSION: Readonly<
   Record<GeneratedMediaExtension, string>
 > = {
+  glb: "model/gltf-binary",
   jpg: "image/jpeg",
   mp4: "video/mp4",
   png: "image/png",
@@ -440,6 +454,57 @@ export const MediaCategory = MEDIA_CATEGORY_VALUES
 /** Union of valid {@link MediaCategory} values. */
 export type MediaCategoryValue =
   (typeof MediaCategory)[keyof typeof MediaCategory]
+
+/** fal.ai image-to-3D endpoint that turns one image into a GLB mesh for the previz world. */
+export const PREVIZ_MODEL_ENDPOINT = "fal-ai/hunyuan3d-v3/image-to-3d" as const
+
+/** Target triangle count per previz mesh; low so a whole cast stays light to orbit. */
+export const PREVIZ_MODEL_FACE_COUNT = 40_000
+
+/** Maximum concurrent mesh builds a single previz run dispatches. */
+export const PREVIZ_MODEL_CONCURRENCY = 3
+
+/** Maximum polling timeout in milliseconds for one image-to-3D job. */
+export const PREVIZ_MODEL_POLL_TIMEOUT_MS = 540_000
+
+/** Most set pieces (walls, furniture, vehicles) the layout agent may place. */
+export const PREVIZ_MAX_SET_PIECES = 24
+
+/** Most extra people (not in the cast) the layout agent can place as mannequins. */
+export const PREVIZ_MAX_EXTRAS = 12
+
+/** Shapes the viewer draws for a set piece. */
+export const PREVIZ_SET_KINDS = [
+  "wall",
+  "door",
+  "window",
+  "chair",
+  "bench",
+  "sofa",
+  "table",
+  "desk",
+  "counter",
+  "shelf",
+  "bed",
+  "plant",
+  "lamp",
+  "sign",
+  "rug",
+  "screen",
+  "box",
+  "cylinder",
+] as const
+
+/** Postures a person can be blocked in. */
+export const PREVIZ_POSES = ["standing", "sitting"] as const
+
+/** Pixel size of the blocking frame rendered for the Burst Shooting Director. */
+export const PREVIZ_SNAPSHOT_WIDTH = 1280
+export const PREVIZ_SNAPSHOT_HEIGHT = 720
+
+/** Pixel size of the full-body front render a character sheet is turned into before meshing. */
+export const PREVIZ_FRONT_IMAGE_WIDTH = 1024
+export const PREVIZ_FRONT_IMAGE_HEIGHT = 1024
 
 /** Maximum character length permitted for a prop sheet label. */
 export const PROP_LABEL_MAX_LENGTH = 80
@@ -476,6 +541,7 @@ export const SkillName = {
   BurstShootingDirector: "burst-shooting-director",
   FaceVariationCastingDirector: "face-variation-casting-director",
   FrameSelectsEditor: "frame-selects-editor",
+  PrevizLayoutArtist: "previz-layout-artist",
   SceneCameraAnalyst: "scene-camera-analyst",
   SeedanceEpicDirector: "seedance-epic-director",
   ShotListFormat: "shot-list-format",
@@ -499,6 +565,7 @@ export const ToolName = {
   ProposeRevision: "proposeRevision",
   SelectBurstFrames: "selectBurstFrames",
   SubmitCameraReport: "submitCameraReport",
+  SubmitPrevizLayout: "submitPrevizLayout",
   SubmitShotList: "submitShotList",
 } as const
 

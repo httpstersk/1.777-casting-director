@@ -9,7 +9,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.fal.media https://*.fal.ai",
   "media-src 'self' data: blob: https://*.fal.media https://*.fal.ai",
-  `connect-src 'self'${isDev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
+  `connect-src 'self' blob:${isDev ? " ws://localhost:* ws://127.0.0.1:*" : ""}`,
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",

@@ -12,6 +12,7 @@ import {
   PropAddNode,
   PropTileNode,
 } from "@/components/canvas/nodes/prop-tile-node"
+import { PrevizNode } from "@/components/canvas/nodes/previz-node"
 import { SceneInputNode } from "@/components/canvas/nodes/scene-input-node"
 import { SelectRowNode } from "@/components/canvas/nodes/select-row-node"
 import { SelfieInputNode } from "@/components/canvas/nodes/selfie-input-node"
@@ -33,6 +34,7 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   directorTile: DirectorTileNode,
   extraCharacter: ExtraCharacterNode,
   extraCharacterAdd: ExtraCharacterAddNode,
+  previzNode: PrevizNode,
   propAdd: PropAddNode,
   propTile: PropTileNode,
   sceneInput: SceneInputNode,

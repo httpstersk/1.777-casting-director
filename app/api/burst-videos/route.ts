@@ -41,6 +41,7 @@ export async function POST(request: Request): Promise<Response> {
         abortSignal: signal,
         characterSheets: parsed.data.characterSheets,
         emit,
+        previzImage: parsed.data.previzImage,
         propSheets: parsed.data.propSheets ?? [],
         sceneBrief: parsed.data.sceneBrief,
         sceneStillDataUri: parsed.data.sceneStillDataUri,
@@ -68,6 +69,7 @@ export async function PUT(request: Request): Promise<Response> {
   try {
     const { orderedReferenceImages } = await resolveBurstReferenceImages({
       characterSheets: parsed.data.characterSheets,
+      previzImage: parsed.data.previzImage,
       propSheets: parsed.data.propSheets,
       sceneStillDataUri: parsed.data.sceneStillDataUri,
     })

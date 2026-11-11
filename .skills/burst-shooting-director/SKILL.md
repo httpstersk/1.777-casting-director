@@ -22,6 +22,7 @@ The tool runtime binds uploaded images in strict order:
 
 - **`@Image 1`**: The **Scene Visual Still** (location / environment / architectural and lighting reference). Use only the environment geography, architecture, surface materials, and lighting direction. Never copy `@Image 1`'s camera angle, lens, or framing into any smash cut.
 - **`@Image 2` .. `@Image N`**: The selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite sheet per character). Bind each character one-to-one (`A corresponds to @Image 2`, `B corresponds to @Image 3`, etc.): `Use only the appearance, hairstyle, and clothing.` Never inherit the character sheet's studio backdrop, triptych layout, or camera.
+- **Previz Blocking Frame (optional, the last `@Image`, after any prop sheets)**: an untextured 3D mock-up. Use it only for who stands where, spacing, facing direction, and relative scale. Grey mannequins are people with no character sheet: render them as ordinary background people matching the brief. Cast figures may stand where the brief says they sit, so take posture from the brief and the scene still. Never copy its look, colors, lighting, or mannequin faces, and never mention it as an image in a prompt.
 - **`SCENE` (Optional Brief)**: Who, where, and **one** action beat, frozen at its peak. If `SCENE` is empty or brief, invent a distinctive peak collision or dramatic frozen instant inside the `@Image 1` environment featuring the attached `@Image 2+` character(s). Compress any multi-beat description to a single peak instant.
 
 ---

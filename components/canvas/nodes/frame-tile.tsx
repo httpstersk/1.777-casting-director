@@ -30,8 +30,8 @@ interface FrameTileProps {
 }
 
 /**
- * Step 07 · A single still picked by the Frame Selects Editor, shown with the
- * editor's slate caption; the corner toggle adds the still to the Step 09 Epic
+ * Step 09 · A single still picked by the Frame Selects Editor, shown with the
+ * editor's slate caption; the corner toggle adds the still to the Step 10 Epic
  * Director's references. Sits inside the row's horizontal slider.
  */
 export const FrameTile = memo(function FrameTile({
@@ -107,8 +107,8 @@ export const FrameTile = memo(function FrameTile({
             isToggleDisabled
               ? `Shot List stills are full (${MAX_DIRECTOR_FRAMES} max)`
               : isDirectorSelected
-                ? "Remove from Shot List (08)"
-                : "Add to Shot List (08)"
+                ? "Remove from Shot List (09)"
+                : "Add to Shot List (09)"
           }
         >
           {isDirectorSelected ? (
