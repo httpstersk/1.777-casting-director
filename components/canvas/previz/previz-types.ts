@@ -1,12 +1,34 @@
-import type {
-  PrevizAsset,
-  PrevizCamera,
-  PrevizEdit,
-  PrevizLayout,
-} from "@/lib/pipeline/types"
+import type { RefObject } from "react"
+
+import type { PrevizCamera, PrevizTransform, PrevizVec3 } from "@/lib/pipeline/types"
+import type { PrevizObject } from "@/lib/previz/objects"
+
+/** Which gizmo the selected object shows. */
+export type PrevizTool = "move" | "rotate" | "scale"
+
+/** Whether gizmo axes follow the world or the object. */
+export type PrevizSpace = "local" | "world"
+
+/** The part of a transform gizmo the scene needs to know about. */
+export interface PrevizGizmoControls {
+  /** Name of the handle under the pointer, or `null`. */
+  axis: string | null
+  dragging: boolean
+  /** Puts the object back where the current drag started. */
+  reset: () => void
+}
+
+/** Shared by the viewport, the objects, and the gizmo so a click on a handle never counts as a click on the scene. */
+export interface PrevizGizmoStatus {
+  /** True from the start of a gizmo drag until just after it ends. */
+  busy: boolean
+  controls: PrevizGizmoControls | null
+}
 
 /** Imperative controls the node uses on the viewport's camera and renderer. */
 export interface PrevizViewportHandle {
+  /** Moves the orbit view so a sphere of `radius` metres around `center` fills it. */
+  frame: (center: PrevizVec3, radius: number) => void
   /** The orbit camera as it is now. */
   getView: () => PrevizCamera
   /** True while a model or texture is still loading. */
@@ -18,18 +40,28 @@ export interface PrevizViewportHandle {
 
 /** Props for the 3D viewport. */
 export interface PrevizViewportProps {
-  assets: readonly PrevizAsset[]
-  edits: Record<string, PrevizEdit>
+  floorDepth: number
+  floorWidth: number
+  handleRef: React.Ref<PrevizViewportHandle>
   /** True draws built GLB meshes; false draws basic shapes. */
   highFidelity: boolean
-  /** Called after a drag ends with where the item now stands. */
-  onMoveItem: (assetId: string, x: number, z: number) => void
-  onSelect: (assetId: string | null) => void
-  /** True while an item is being dragged. */
+  /** The layout's own camera, which the view snaps to when it changes. */
+  layoutCamera: PrevizCamera
+  objects: readonly PrevizObject[]
+  /** True while an object is being dragged. */
   onDragChange: (isDragging: boolean) => void
-  layout: PrevizLayout
+  /** Reports the dragged object's transform on every frame of a drag, and `null` when it ends. */
+  onLiveTransform: (id: string, transform: PrevizTransform | null) => void
+  onSelect: (id: string | null) => void
+  /** Called after a drag ends with where the object now stands. */
+  onTransform: (id: string, transform: PrevizTransform) => void
   selectedId: string | null
+  /** True rounds moves, turns, and scales to steps. */
+  snap: boolean
+  space: PrevizSpace
+  tool: PrevizTool
   /** Scroll zooms the orbit camera only while this is true. */
   zoomEnabled: boolean
-  handleRef: React.Ref<PrevizViewportHandle>
 }
+
+export type PrevizGizmoStatusRef = RefObject<PrevizGizmoStatus>

@@ -189,14 +189,19 @@ export interface PrevizLayout {
   setPieces: PrevizSetPiece[]
 }
 
-/** A user move of one placed item, kept apart from the agent's layout so it can be reset. */
-export interface PrevizEdit {
-  /** Multiplies the placed height. `1` is as laid out. */
-  scale: number
-  x: number
-  yaw: number
-  z: number
+/**
+ * Where an object stands in the previz world. Position is in metres, rotation
+ * in degrees applied yaw first (Y, then X, then Z), and scale multiplies the
+ * size the layout gave the object (`1` is as laid out).
+ */
+export interface PrevizTransform {
+  position: PrevizVec3
+  rotation: PrevizVec3
+  scale: PrevizVec3
 }
+
+/** A user override of one object's transform, kept apart from the agent's layout so it can be reset. */
+export type PrevizEdit = PrevizTransform
 
 /** One character or prop that needs a 3D mesh. */
 export interface PrevizAsset {
@@ -216,12 +221,18 @@ export interface PrevizAsset {
 
 /** Persisted state of the `06 · Previz` step. */
 export interface PrevizState {
+  /** Copies of layout set pieces the user duplicated. Their ids start with `set-copy-`. */
+  addedSetPieces: PrevizSetPiece[]
   assets: PrevizAsset[]
   /** The view the Burst Shooting Director's blocking frame is rendered from. */
   blockingCamera: PrevizCamera | null
   edits: Record<string, PrevizEdit>
   error?: string
+  /** Set pieces the user hid. They are not drawn, in the viewer or the blocking frame. */
+  hiddenIds: string[]
   layout: PrevizLayout | null
+  /** Layout set pieces the user deleted. */
+  removedIds: string[]
   /** `generating` covers the layout pass and the mesh builds. */
   status: "done" | "error" | "generating" | "idle"
   /** Local `/generated/...` JPEG of the blocking frame. */

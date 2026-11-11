@@ -4,10 +4,6 @@ import { Color } from "three"
 
 import type { PrevizSetPiece } from "@/lib/pipeline/types"
 
-import { PrevizLabel } from "./previz-label"
-
-const DEG_TO_RAD = Math.PI / 180
-
 function shade(color: string, amount: number): string {
   const result = new Color(color)
   result.offsetHSL(0, 0, amount)
@@ -243,20 +239,7 @@ function Shape({ piece }: { piece: PrevizSetPiece }) {
   }
 }
 
-/** One piece of the room, drawn as what the layout agent called it. Not draggable. */
-export function PrevizSetPieceView({ piece }: { piece: PrevizSetPiece }) {
-  const elevation = piece.elevation ?? 0
-  return (
-    <group
-      position={[piece.x, elevation, piece.z]}
-      rotation={[0, piece.yaw * DEG_TO_RAD, 0]}
-    >
-      <Shape piece={piece} />
-      <PrevizLabel
-        size={Math.max(0.18, Math.min(0.5, piece.height * 0.1))}
-        text={piece.label}
-        y={piece.height + 0.2}
-      />
-    </group>
-  )
+/** One piece of the room, drawn as what the layout agent called it. Its base sits at the origin of the object that holds it. */
+export function PrevizSetPieceShape({ piece }: { piece: PrevizSetPiece }) {
+  return <Shape piece={piece} />
 }

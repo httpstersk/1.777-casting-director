@@ -6,11 +6,9 @@ import type { SubmitPrevizLayoutInput } from "@/lib/pipeline/schemas"
 import type {
   PrevizAsset,
   PrevizCamera,
-  PrevizEdit,
   PrevizExtra,
   PrevizLayout,
   PrevizPlacement,
-  PrevizPose,
   PrevizSetPiece,
 } from "@/lib/pipeline/types"
 
@@ -165,18 +163,6 @@ export function normalizePrevizLayout(
   }
 }
 
-/** Where the agent put an asset or extra, or `null` when the id is unknown. */
-export function findPlacement(
-  layout: PrevizLayout,
-  id: string
-): { height: number; pose?: PrevizPose; x: number; yaw: number; z: number } | null {
-  return (
-    layout.placements.find((item) => item.assetId === id) ??
-    layout.extras?.find((item) => item.id === id) ??
-    null
-  )
-}
-
 /** One character or prop that the cast and props currently call for. */
 export interface PrevizSubject {
   id: string
@@ -238,48 +224,4 @@ export function planPrevizAssets(
   })
 
   return { assets, toBuild }
-}
-
-const MIN_EDIT_SCALE = 0.25
-const MAX_EDIT_SCALE = 4
-
-/**
- * Applies a partial move to an item's edit, starting from where the layout
- * agent placed it when there is no edit yet. Scale stays within a sane range
- * and yaw wraps to `(-180, 180]`.
- */
-export function applyEditPatch(
-  placement: Pick<PrevizPlacement, "x" | "yaw" | "z">,
-  edit: PrevizEdit | undefined,
-  patch: Partial<PrevizEdit>
-): PrevizEdit {
-  const next = {
-    scale: 1,
-    x: placement.x,
-    yaw: placement.yaw,
-    z: placement.z,
-    ...edit,
-    ...patch,
-  }
-  const wrapped = ((((next.yaw + 180) % 360) + 360) % 360) - 180
-  return {
-    scale: clamp(next.scale, MIN_EDIT_SCALE, MAX_EDIT_SCALE),
-    x: next.x,
-    yaw: wrapped === -180 ? 180 : wrapped,
-    z: next.z,
-  }
-}
-
-/** Where an item stands now: the user's edit when there is one, else the agent's placement. */
-export function resolvePlacement(
-  placement: Pick<PrevizPlacement, "height" | "x" | "yaw" | "z">,
-  edit: PrevizEdit | undefined
-): { height: number; x: number; yaw: number; z: number } {
-  if (!edit) return placement
-  return {
-    height: placement.height * edit.scale,
-    x: edit.x,
-    yaw: edit.yaw,
-    z: edit.z,
-  }
 }

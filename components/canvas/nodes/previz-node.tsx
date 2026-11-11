@@ -1,17 +1,10 @@
 "use client"
 
 import { useAtomValue } from "jotai"
-import dynamic from "next/dynamic"
-import {
-  memo,
-  type KeyboardEvent,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { PrevizEditor } from "@/components/canvas/previz/previz-editor"
 import type { PrevizViewportHandle } from "@/components/canvas/previz/previz-types"
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
@@ -28,31 +21,15 @@ import {
   ProceedIcon,
   RegenerateIcon,
   ResetIcon,
-  ZoomInIcon,
-  ZoomOutIcon,
 } from "@/lib/icons"
-import { applyEditPatch, findPlacement, planPrevizAssets } from "@/lib/previz/layout"
+import { planPrevizAssets } from "@/lib/previz/layout"
+import { hasWorldChanges } from "@/lib/previz/objects"
 import { cn } from "@/lib/utils"
-
-const PrevizViewport = dynamic(
-  () => import("@/components/canvas/previz/previz-viewport"),
-  {
-    loading: () => (
-      <div className="flex h-full w-full items-center justify-center">
-        <Spinner label="Loading 3D viewport" size="sm" />
-      </div>
-    ),
-    ssr: false,
-  }
-)
 
 /** Wait after the last change before a new blocking frame is rendered. */
 const SNAPSHOT_DEBOUNCE_MS = 1500
 const SNAPSHOT_RETRY_MS = 500
 const SNAPSHOT_MAX_RETRIES = 30
-
-const ROTATE_STEP_DEGREES = 15
-const SCALE_STEP = 1.1
 
 /** Plural-aware "3 meshes". */
 function countLabel(count: number, noun: string): string {
@@ -62,20 +39,20 @@ function countLabel(count: number, noun: string): string {
 /**
  * Step 06 · Previz. A generated 3D world of the scene: the layout agent blocks
  * it from the scene still, a mesh is built for every character and prop, and
- * the user orbits it and drags figures where they should stand. The blocking
+ * the user orbits it and moves, turns, and scales anything in it. The blocking
  * frame rendered from it goes to Bursts as an extra reference.
  */
 export const PrevizNode = memo(function PrevizNode() {
   const {
     buildPreviz,
-    editPrevizItem,
     reblockPreviz,
-    resetPrevizEdits,
+    resetPrevizWorld,
     retryPrevizAsset,
     savePrevizSnapshot,
     setPrevizBlockingCamera,
     setPrevizHighFidelity,
     setPrevizUseInBursts,
+    showAllPrevizObjects,
   } = useCanvasActions()
 
   const previz = useAtomValue(previzAtom)
@@ -85,14 +62,11 @@ export const PrevizNode = memo(function PrevizNode() {
 
   const viewportRef = useRef<PrevizViewportHandle>(null)
   const lastSnapshotKeyRef = useRef<string | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
-  const [isZoomActive, setIsZoomActive] = useState(false)
 
   const isBuilding = previz?.status === "generating"
   const layout = previz?.layout ?? null
   const assets = previz?.assets ?? []
-  const edits = previz?.edits ?? {}
 
   const plan = useMemo(
     () => planPrevizAssets(previz?.assets ?? [], subjects, 0, highFidelity),
@@ -109,25 +83,20 @@ export const PrevizNode = memo(function PrevizNode() {
     missingSheets === 0 &&
     (!layout || newMeshCount > 0 || subjectsChanged)
 
-  const selectedLabel =
-    assets.find((asset) => asset.id === selectedId)?.label ??
-    layout?.extras?.find((extra) => extra.id === selectedId)?.label ??
-    null
-  const selectedPlacement =
-    layout && selectedId ? findPlacement(layout, selectedId) : null
-  const selectedEdit = selectedId ? edits[selectedId] : undefined
-
   const blockingCamera = previz?.blockingCamera ?? layout?.camera ?? null
   const snapshotKey = useMemo(
     () =>
       JSON.stringify([
         layout,
-        edits,
+        previz?.edits,
+        previz?.addedSetPieces,
+        previz?.hiddenIds,
+        previz?.removedIds,
         blockingCamera,
         highFidelity,
         assets.map((asset) => asset.modelUrl ?? ""),
       ]),
-    [assets, blockingCamera, edits, highFidelity, layout]
+    [assets, blockingCamera, highFidelity, layout, previz]
   )
   const hasSnapshot = Boolean(previz?.snapshotUrl)
   const isDone = previz?.status === "done"
@@ -161,28 +130,6 @@ export const PrevizNode = memo(function PrevizNode() {
     snapshotKey,
   ])
 
-  function releaseZoom() {
-    setIsZoomActive(false)
-  }
-
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") releaseZoom()
-  }
-
-  function patchSelected(patch: { yaw?: number; scale?: number }) {
-    if (!selectedPlacement || !selectedId) return
-    editPrevizItem(
-      selectedId,
-      applyEditPatch(selectedPlacement, selectedEdit, patch)
-    )
-  }
-
-  function handleMoveItem(assetId: string, x: number, z: number) {
-    const placement = layout ? findPlacement(layout, assetId) : null
-    if (!placement) return
-    editPrevizItem(assetId, applyEditPatch(placement, edits[assetId], { x, z }))
-  }
-
   const buildLabel = isBuilding
     ? "Building…"
     : !layout
@@ -198,7 +145,8 @@ export const PrevizNode = memo(function PrevizNode() {
   const failedAssets = highFidelity
     ? assets.filter((asset) => asset.status === "error")
     : []
-  const hasEdits = Object.keys(edits).length > 0
+  const hasChanges = hasWorldChanges(previz)
+  const hiddenCount = previz?.hiddenIds.length ?? 0
 
   let emptyHint: string | null = null
   if (!sceneStill) emptyHint = "Upload a scene still in 04 first."
@@ -210,28 +158,16 @@ export const PrevizNode = memo(function PrevizNode() {
   return (
     <div className="nodrag nopan flex h-full w-full flex-col gap-2">
       <div
-        className={cn(
-          "studio-tile relative w-full shrink-0 overflow-hidden bg-secondary outline-none",
-          isZoomActive && "nowheel"
-        )}
-        onKeyDown={handleKeyDown}
-        onPointerDown={() => setIsZoomActive(true)}
-        onPointerLeave={releaseZoom}
+        className="studio-tile relative w-full shrink-0 overflow-hidden bg-secondary"
         style={{ height: PREVIZ_VIEWPORT_HEIGHT }}
-        tabIndex={-1}
       >
-        {layout ? (
-          <PrevizViewport
-            assets={assets}
-            edits={edits}
-            handleRef={viewportRef}
+        {layout && previz ? (
+          <PrevizEditor
             highFidelity={highFidelity}
             layout={layout}
             onDragChange={setIsDragging}
-            onMoveItem={handleMoveItem}
-            onSelect={setSelectedId}
-            selectedId={selectedId}
-            zoomEnabled={isZoomActive}
+            previz={previz}
+            viewportRef={viewportRef}
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center">
@@ -254,16 +190,6 @@ export const PrevizNode = memo(function PrevizNode() {
           </div>
         )}
 
-        {layout && (
-          <p
-            aria-live="polite"
-            className="pointer-events-none absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80"
-          >
-            {isZoomActive
-              ? "Scroll to zoom · Esc to release"
-              : "Drag to orbit · click to zoom"}
-          </p>
-        )}
         {isBuilding && layout && highFidelity && (
           <p className="pointer-events-none absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80">
             <Spinner size="xs" />
@@ -327,68 +253,34 @@ export const PrevizNode = memo(function PrevizNode() {
       </div>
 
       <div className="flex min-h-7 shrink-0 flex-wrap items-center gap-1.5 text-xs">
-        {selectedId && selectedLabel && selectedPlacement ? (
-          <>
-            <span className="max-w-32 truncate font-medium text-foreground">
-              {selectedLabel}
-            </span>
-            <StepAction
-              onClick={() => patchSelected({ yaw: (selectedEdit?.yaw ?? selectedPlacement.yaw) - ROTATE_STEP_DEGREES })}
-              icon={<ResetIcon aria-hidden="true" />}
-              size="compact"
-              variant="raised"
-            >
-              Rotate −{ROTATE_STEP_DEGREES}°
-            </StepAction>
-            <StepAction
-              onClick={() => patchSelected({ yaw: (selectedEdit?.yaw ?? selectedPlacement.yaw) + ROTATE_STEP_DEGREES })}
-              icon={<ResetIcon aria-hidden="true" />}
-              size="compact"
-              variant="raised"
-            >
-              Rotate +{ROTATE_STEP_DEGREES}°
-            </StepAction>
-            <StepAction
-              onClick={() => patchSelected({ scale: (selectedEdit?.scale ?? 1) / SCALE_STEP })}
-              icon={<ZoomOutIcon aria-hidden="true" />}
-              size="compact"
-              variant="raised"
-            >
-              Smaller
-            </StepAction>
-            <StepAction
-              onClick={() => patchSelected({ scale: (selectedEdit?.scale ?? 1) * SCALE_STEP })}
-              icon={<ZoomInIcon aria-hidden="true" />}
-              size="compact"
-              variant="raised"
-            >
-              Larger
-            </StepAction>
-            <StepAction
-              disabled={!selectedEdit}
-              onClick={() => editPrevizItem(selectedId, null)}
-              icon={<RegenerateIcon aria-hidden="true" />}
-              size="compact"
-              variant="raised"
-            >
-              Reset
-            </StepAction>
-          </>
-        ) : layout ? (
+        {layout && (
           <span className="text-muted-foreground">
-            Click a person or prop to select it, then drag it across the floor.
+            Click anything to select it, then drag the handles or type exact
+            values. Press M for a larger view.
           </span>
-        ) : null}
+        )}
 
-        {layout && hasEdits && (
+        {layout && hiddenCount > 0 && (
           <StepAction
             className="ml-auto"
-            icon={<ResetIcon aria-hidden="true" />}
-            onClick={resetPrevizEdits}
+            icon={<CheckIcon aria-hidden="true" />}
+            onClick={showAllPrevizObjects}
             size="compact"
             variant="raised"
           >
-            Reset all moves
+            {hiddenCount} hidden · Show all
+          </StepAction>
+        )}
+
+        {layout && hasChanges && (
+          <StepAction
+            className={cn(hiddenCount === 0 && "ml-auto")}
+            icon={<ResetIcon aria-hidden="true" />}
+            onClick={resetPrevizWorld}
+            size="compact"
+            variant="raised"
+          >
+            Reset all changes
           </StepAction>
         )}
       </div>

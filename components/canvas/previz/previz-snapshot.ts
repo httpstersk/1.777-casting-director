@@ -16,8 +16,8 @@ const JPEG_QUALITY = 0.88
 
 /**
  * Renders `scene` from `camera` into an offscreen target and returns a JPEG
- * data URI. Objects flagged `userData.hideInSnapshot` (grid, selection ring,
- * labels, the scene still plane) are hidden for the render only.
+ * data URI. Objects flagged `userData.hideInSnapshot` (grid, selection outline,
+ * transform gizmo, camera rig, labels) are hidden for the render only.
  */
 export function renderPrevizSnapshot(
   gl: WebGLRenderer,
@@ -46,7 +46,10 @@ export function renderPrevizSnapshot(
 
   const hidden: { visible: boolean; object: { visible: boolean } }[] = []
   scene.traverse((object) => {
-    if (object.userData.hideInSnapshot) {
+    if (
+      object.userData.hideInSnapshot ||
+      (object as { isTransformControls?: boolean }).isTransformControls
+    ) {
       hidden.push({ object, visible: object.visible })
       object.visible = false
     }

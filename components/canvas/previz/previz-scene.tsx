@@ -1,24 +1,33 @@
 "use client"
 
-import { resolvePlacement } from "@/lib/previz/layout"
-
-import { PrevizAssetBody, PrevizItem } from "./previz-item"
+import { PrevizAssetBody } from "./previz-asset-body"
+import { PrevizCameraRig } from "./previz-camera-rig"
 import { PrevizMannequin } from "./previz-mannequin"
-import { PrevizSetPieceView } from "./previz-set-piece"
-import type { PrevizViewportProps } from "./previz-types"
+import { PrevizObjectView } from "./previz-object"
+import { PrevizSetPieceShape } from "./previz-set-piece"
+import type { PrevizGizmoStatusRef, PrevizViewportProps } from "./previz-types"
 
-/** The floor, set pieces, and every character and prop. */
+interface PrevizSceneProps
+  extends Omit<PrevizViewportProps, "handleRef" | "layoutCamera" | "zoomEnabled"> {
+  status: PrevizGizmoStatusRef
+}
+
+/** The floor, and every object of the world that is not hidden. */
 export function PrevizScene({
-  assets,
-  edits,
+  floorDepth,
+  floorWidth,
   highFidelity,
-  layout,
+  objects,
   onDragChange,
-  onMoveItem,
+  onLiveTransform,
   onSelect,
+  onTransform,
   selectedId,
-}: Omit<PrevizViewportProps, "handleRef" | "zoomEnabled">) {
-  const { floorDepth, floorWidth } = layout
+  snap,
+  space,
+  status,
+  tool,
+}: PrevizSceneProps) {
   const gridSize = Math.max(floorWidth, floorDepth)
 
   return (
@@ -38,60 +47,46 @@ export function PrevizScene({
         userData={{ hideInSnapshot: true }}
       />
 
-      {layout.setPieces.map((piece) => (
-        <PrevizSetPieceView key={piece.id} piece={piece} />
-      ))}
-
-      {assets.map((asset) => {
-        const placement = layout.placements.find(
-          (item) => item.assetId === asset.id
-        )
-        if (!placement) return null
-        return (
-          <PrevizItem
-            floorDepth={floorDepth}
-            floorWidth={floorWidth}
-            id={asset.id}
-            isSelected={selectedId === asset.id}
-            key={asset.id}
-            label={asset.label}
-            onDragChange={onDragChange}
-            onMove={onMoveItem}
-            onSelect={onSelect}
-            transform={resolvePlacement(placement, edits[asset.id])}
-          >
-            <PrevizAssetBody
-              asset={asset}
-              highFidelity={highFidelity}
-              height={resolvePlacement(placement, edits[asset.id]).height}
-            />
-          </PrevizItem>
-        )
-      })}
-
-      {(layout.extras ?? []).map((extra) => {
-        const transform = resolvePlacement(extra, edits[extra.id])
-        return (
-          <PrevizItem
-            floorDepth={floorDepth}
-            floorWidth={floorWidth}
-            id={extra.id}
-            isSelected={selectedId === extra.id}
-            key={extra.id}
-            label={extra.label}
-            onDragChange={onDragChange}
-            onMove={onMoveItem}
-            onSelect={onSelect}
-            transform={transform}
-          >
-            <PrevizMannequin
-              color={extra.color ?? "#8a8f99"}
-              height={transform.height}
-              pose={extra.pose}
-            />
-          </PrevizItem>
-        )
-      })}
+      {objects
+        .filter((object) => !object.isHidden)
+        .map((object) => {
+          const { source } = object
+          return (
+            <PrevizObjectView
+              floorDepth={floorDepth}
+              floorWidth={floorWidth}
+              isSelected={selectedId === object.id}
+              key={object.id}
+              object={object}
+              onDragChange={onDragChange}
+              onLiveTransform={onLiveTransform}
+              onSelect={onSelect}
+              onTransform={onTransform}
+              snap={snap}
+              space={space}
+              status={status}
+              tool={tool}
+            >
+              {source.type === "asset" ? (
+                <PrevizAssetBody
+                  asset={source.asset}
+                  height={object.size.y}
+                  highFidelity={highFidelity}
+                />
+              ) : source.type === "extra" ? (
+                <PrevizMannequin
+                  color={source.extra.color ?? "#8a8f99"}
+                  height={source.extra.height}
+                  pose={source.extra.pose}
+                />
+              ) : source.type === "set" ? (
+                <PrevizSetPieceShape piece={source.piece} />
+              ) : (
+                <PrevizCameraRig camera={source.camera} />
+              )}
+            </PrevizObjectView>
+          )
+        })}
     </>
   )
 }

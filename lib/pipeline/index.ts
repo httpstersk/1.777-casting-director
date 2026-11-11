@@ -304,6 +304,7 @@ export type {
   PrevizSetKind,
   PrevizSetPiece,
   PrevizState,
+  PrevizTransform,
   PrevizVec3,
   RunStatus,
   SceneCameraReport,

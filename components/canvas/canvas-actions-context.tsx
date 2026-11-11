@@ -22,8 +22,8 @@ export interface CanvasActionsContextValue {
   buildPreviz: () => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
-  /** Sets, or with `null` clears, the user's move of one previz item. */
-  editPrevizItem: (assetId: string, edit: PrevizEdit | null) => void
+  /** Copies a previz set piece beside the original and returns the copy's id. */
+  duplicatePrevizSetPiece: (id: string) => string | null
   /** Drafts the unedited Step 09 shots from the selected stills right away. Hand-edited shots are kept. */
   draftShotList: () => void
   /** Reconciles the storyboard slots with the selection and duration, then drafts the stale ones after a short pause. */
@@ -49,6 +49,10 @@ export interface CanvasActionsContextValue {
   reanalyzeSceneStill: () => Promise<void>
   /** Has the layout agent place the previz scene again, keeping built meshes. */
   reblockPreviz: () => Promise<void>
+  /** Steps the previz world forward again after an undo. */
+  redoPreviz: () => void
+  /** Deletes a previz set piece. */
+  removePrevizSetPiece: (id: string) => void
   /** Removes an additional character, and its sheet, from the cast. */
   removeExtraCharacter: (id: string) => Promise<void>
   /** Removes a prop node from Step 05. */
@@ -61,12 +65,20 @@ export interface CanvasActionsContextValue {
   replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
-  /** Puts every previz item back where the layout agent placed it. */
-  resetPrevizEdits: () => void
+  /** Puts every previz object back as the layout agent placed it. */
+  resetPrevizWorld: () => void
   /** Builds the mesh of one failed previz character or prop again. */
   retryPrevizAsset: (assetId: string) => Promise<void>
   /** Uploads a rendered previz blocking frame, replacing the previous one. */
   savePrevizSnapshot: (dataUri: string) => Promise<void>
+  /** Hides or shows a previz set piece. */
+  setPrevizObjectHidden: (id: string, hidden: boolean) => void
+  /** Shows every hidden previz set piece again. */
+  showAllPrevizObjects: () => void
+  /** Sets, or with `null` clears, the user's transform of one previz object other than the camera. */
+  transformPrevizObject: (id: string, edit: PrevizEdit | null) => void
+  /** Steps the previz world back one edit. */
+  undoPreviz: () => void
   /** Sets the camera the blocking frame is rendered from; `null` follows the layout's camera. */
   setPrevizBlockingCamera: (camera: PrevizCamera | null) => void
   /** Chooses fal 3D meshes (true) or basic shapes that never call fal (false). */

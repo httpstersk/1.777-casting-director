@@ -26,20 +26,48 @@ import type {
   PrevizCamera,
   PrevizEdit,
   PrevizLayout,
+  PrevizSetPiece,
   PrevizState,
 } from "@/lib/pipeline/types"
+import { previzHistoryAtom } from "@/lib/previz/editor-atoms"
+import {
+  emptyHistory,
+  historyFor,
+  recordHistory,
+  snapshotWorld,
+  stepBack,
+  stepForward,
+  type PrevizWorldSnapshot,
+} from "@/lib/previz/history"
 import { planPrevizAssets } from "@/lib/previz/layout"
+import { listPrevizObjects, nextSetCopyId } from "@/lib/previz/objects"
+import { transformsEqual } from "@/lib/previz/transform"
 import { useAbortableRun, writeIfActiveThread } from "@/lib/runs"
 import { getErrorMessage, runWithConcurrency } from "@/lib/utils"
 
 const EMPTY_PREVIZ: PrevizState = {
+  addedSetPieces: [],
   assets: [],
   blockingCamera: null,
   edits: {},
+  hiddenIds: [],
   layout: null,
+  removedIds: [],
   status: "idle",
   useInBursts: true,
 }
+
+/** Offset in metres of a duplicated set piece from the one it copies. */
+const DUPLICATE_OFFSET = 0.5
+
+/** The world as the layout agent left it: no edits, copies, hidden or deleted pieces. */
+const UNEDITED_WORLD = {
+  addedSetPieces: [],
+  blockingCamera: null,
+  edits: {},
+  hiddenIds: [],
+  removedIds: [],
+} satisfies PrevizWorldSnapshot
 
 /** True when every subject already has a placement in `layout`. */
 function layoutCoversSubjects(
@@ -147,10 +175,10 @@ export function usePreviz() {
       if (signal.aborted) return null
       patchPreviz(threadId, (previz) => ({
         ...previz,
-        blockingCamera: null,
-        edits: {},
+        ...UNEDITED_WORLD,
         layout,
       }))
+      getDefaultStore().set(previzHistoryAtom, emptyHistory(threadId))
       return null
     } catch (error) {
       if (signal.aborted) return null
@@ -258,23 +286,154 @@ export function usePreviz() {
     }))
   }
 
-  /** Sets, or with `null` clears, the user's move of one item. */
-  function editPrevizItem(assetId: string, edit: PrevizEdit | null) {
-    setPreviz((prev) => {
-      if (!prev) return prev
-      const edits = { ...prev.edits }
-      if (edit) edits[assetId] = edit
-      else delete edits[assetId]
-      return { ...prev, edits }
+  /**
+   * Applies one user edit of the world and records the state before it, so it
+   * can be undone. Returns without a history step when `update` changes nothing.
+   */
+  function commitWorld(update: (previz: PrevizState) => PrevizState) {
+    const store = getDefaultStore()
+    const previz = store.get(previzAtom)
+    if (!previz) return
+    const next = update(previz)
+    if (next === previz) return
+    const threadId = store.get(activeThreadIdAtom)
+    store.set(
+      previzHistoryAtom,
+      recordHistory(
+        historyFor(store.get(previzHistoryAtom), threadId),
+        snapshotWorld(previz)
+      )
+    )
+    store.set(previzAtom, next)
+  }
+
+  function stepWorld(direction: "redo" | "undo") {
+    const store = getDefaultStore()
+    const previz = store.get(previzAtom)
+    if (!previz || previz.status === "generating") return
+    const threadId = store.get(activeThreadIdAtom)
+    const history = historyFor(store.get(previzHistoryAtom), threadId)
+    const step = (direction === "undo" ? stepBack : stepForward)(
+      history,
+      snapshotWorld(previz)
+    )
+    if (!step) return
+    store.set(previzHistoryAtom, step.history)
+    store.set(previzAtom, { ...previz, ...step.snapshot })
+  }
+
+  /** Sets, or with `null` clears, the user's transform of one object other than the camera. */
+  function transformPrevizObject(id: string, edit: PrevizEdit | null) {
+    commitWorld((previz) => {
+      const current = previz.edits[id]
+      if (!edit && !current) return previz
+      if (edit && current && transformsEqual(edit, current)) return previz
+      const edits = { ...previz.edits }
+      if (edit) edits[id] = edit
+      else delete edits[id]
+      return { ...previz, edits }
     })
   }
 
-  function resetPrevizEdits() {
-    setPreviz((prev) => (prev ? { ...prev, edits: {} } : prev))
+  /** Copies a set piece beside the original and returns the copy's id. */
+  function duplicatePrevizSetPiece(id: string): string | null {
+    const previz = getDefaultStore().get(previzAtom)
+    const source = previz
+      ? listPrevizObjects(previz).find((item) => item.id === id)
+      : null
+    if (!previz || !source || source.source.type !== "set") return null
+
+    const copyId = nextSetCopyId(previz)
+    const { position } = source.transform
+    commitWorld((current) => ({
+      ...current,
+      addedSetPieces: [
+        ...current.addedSetPieces,
+        { ...(source.source as { piece: PrevizSetPiece }).piece, id: copyId },
+      ],
+      edits: {
+        ...current.edits,
+        [copyId]: {
+          ...source.transform,
+          position: {
+            ...position,
+            x: position.x + DUPLICATE_OFFSET,
+            z: position.z + DUPLICATE_OFFSET,
+          },
+        },
+      },
+    }))
+    return copyId
+  }
+
+  /** Deletes a set piece. A copy is dropped for good; a laid-out piece comes back with a reset. */
+  function removePrevizSetPiece(id: string) {
+    commitWorld((previz) => {
+      const edits = { ...previz.edits }
+      delete edits[id]
+      const hiddenIds = previz.hiddenIds.filter((item) => item !== id)
+      if (previz.addedSetPieces.some((piece) => piece.id === id)) {
+        return {
+          ...previz,
+          addedSetPieces: previz.addedSetPieces.filter(
+            (piece) => piece.id !== id
+          ),
+          edits,
+          hiddenIds,
+        }
+      }
+      if (!previz.layout?.setPieces.some((piece) => piece.id === id)) {
+        return previz
+      }
+      return {
+        ...previz,
+        edits,
+        hiddenIds,
+        removedIds: [...previz.removedIds, id],
+      }
+    })
+  }
+
+  function setPrevizObjectHidden(id: string, hidden: boolean) {
+    commitWorld((previz) => {
+      if (previz.hiddenIds.includes(id) === hidden) return previz
+      return {
+        ...previz,
+        hiddenIds: hidden
+          ? [...previz.hiddenIds, id]
+          : previz.hiddenIds.filter((item) => item !== id),
+      }
+    })
+  }
+
+  /** Shows every hidden set piece again. */
+  function showAllPrevizObjects() {
+    commitWorld((previz) =>
+      previz.hiddenIds.length === 0 ? previz : { ...previz, hiddenIds: [] }
+    )
+  }
+
+  /** Puts every object back as the layout agent placed it. The camera is left alone. */
+  function resetPrevizWorld() {
+    commitWorld((previz) => ({
+      ...previz,
+      addedSetPieces: [],
+      edits: {},
+      hiddenIds: [],
+      removedIds: [],
+    }))
+  }
+
+  function undoPreviz() {
+    stepWorld("undo")
+  }
+
+  function redoPreviz() {
+    stepWorld("redo")
   }
 
   function setPrevizBlockingCamera(camera: PrevizCamera | null) {
-    setPreviz((prev) => (prev ? { ...prev, blockingCamera: camera } : prev))
+    commitWorld((previz) => ({ ...previz, blockingCamera: camera }))
   }
 
   function setPrevizHighFidelity(highFidelity: boolean) {
@@ -311,13 +470,19 @@ export function usePreviz() {
   return {
     buildPreviz,
     cancelPreviz,
-    editPrevizItem,
+    duplicatePrevizSetPiece,
     reblockPreviz,
-    resetPrevizEdits,
+    redoPreviz,
+    removePrevizSetPiece,
+    resetPrevizWorld,
     retryPrevizAsset,
     savePrevizSnapshot,
     setPrevizBlockingCamera,
     setPrevizHighFidelity,
+    setPrevizObjectHidden,
     setPrevizUseInBursts,
+    showAllPrevizObjects,
+    transformPrevizObject,
+    undoPreviz,
   }
 }

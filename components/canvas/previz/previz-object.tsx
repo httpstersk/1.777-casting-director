@@ -1,0 +1,325 @@
+"use client"
+
+import { type ThreeEvent, useThree } from "@react-three/fiber"
+import { type ReactNode, useMemo, useRef, useState } from "react"
+import {
+  BoxGeometry,
+  EdgesGeometry,
+  type Group,
+  Plane,
+  Vector3,
+} from "three"
+
+import type { PrevizTransform, PrevizVec3 } from "@/lib/pipeline/types"
+import type { PrevizObject } from "@/lib/previz/objects"
+import {
+  cameraToTransform,
+  sanitizeTransform,
+  transformToCamera,
+} from "@/lib/previz/transform"
+
+import { PrevizGizmo } from "./previz-gizmo"
+import { PrevizLabel } from "./previz-label"
+import {
+  applyTransform,
+  DEG_TO_RAD,
+  readTransform,
+  SNAP_METRES,
+  snapTo,
+} from "./previz-math"
+import type {
+  PrevizGizmoStatusRef,
+  PrevizSpace,
+  PrevizTool,
+} from "./previz-types"
+
+/** Pixels the pointer must travel before a press becomes a drag, so a click never nudges. */
+const DRAG_THRESHOLD_PX = 3
+
+const SELECTED_COLOR = "#7dd3fc"
+const HOVER_COLOR = "#e4e4e7"
+
+interface DragState {
+  active: boolean
+  dx: number
+  dz: number
+  onKey: (event: KeyboardEvent) => void
+  release: () => void
+  startPosition: Vector3
+  startX: number
+  startY: number
+}
+
+interface PrevizObjectViewProps {
+  /** What stands there: a mesh, a mannequin, a set piece, or the camera rig. */
+  children: ReactNode
+  floorDepth: number
+  floorWidth: number
+  isSelected: boolean
+  object: PrevizObject
+  onDragChange: (isDragging: boolean) => void
+  onLiveTransform: (id: string, transform: PrevizTransform | null) => void
+  onSelect: (id: string) => void
+  onTransform: (id: string, transform: PrevizTransform) => void
+  snap: boolean
+  space: PrevizSpace
+  status: PrevizGizmoStatusRef
+  tool: PrevizTool
+}
+
+/** Wireframe box around an object's laid-out bounds; it scales with the object. */
+function BoundsOutline({
+  color,
+  pivot,
+  size,
+}: {
+  color: string
+  pivot: PrevizObject["pivot"]
+  size: PrevizVec3
+}) {
+  const geometry = useMemo(() => {
+    const box = new BoxGeometry(size.x, size.y, size.z)
+    const edges = new EdgesGeometry(box)
+    box.dispose()
+    return edges
+  }, [size.x, size.y, size.z])
+
+  return (
+    <lineSegments
+      geometry={geometry}
+      position={[0, pivot === "base" ? size.y / 2 : 0, 0]}
+      raycast={() => null}
+      renderOrder={9}
+      userData={{ hideInSnapshot: true }}
+    >
+      <lineBasicMaterial color={color} depthTest={false} toneMapped={false} />
+    </lineSegments>
+  )
+}
+
+/**
+ * One selectable thing in the world. A click selects it. People and props
+ * (and anything already selected) slide across the floor when dragged, and the
+ * gizmo handles transform the selected object on every axis. A drag commits on
+ * release, so the thread saves once and undo takes one step.
+ */
+export function PrevizObjectView({
+  children,
+  floorDepth,
+  floorWidth,
+  isSelected,
+  object,
+  onDragChange,
+  onLiveTransform,
+  onSelect,
+  onTransform,
+  snap,
+  space,
+  status,
+  tool,
+}: PrevizObjectViewProps) {
+  const groupRef = useRef<Group>(null)
+  const dragRef = useRef<DragState | null>(null)
+  const [isHovered, setIsHovered] = useState(false)
+  const [isMoving, setIsMoving] = useState(false)
+  const controls = useThree((state) => state.controls) as {
+    enabled: boolean
+  } | null
+  const gl = useThree((state) => state.gl)
+  const invalidate = useThree((state) => state.invalidate)
+
+  const { id, kind, label, pivot, size, transform } = object
+  const { position, rotation, scale } = transform
+  const slidesWhenUnselected =
+    kind === "character" || kind === "extra" || kind === "prop"
+
+  const topOffset = (pivot === "base" ? size.y : size.y / 2) * scale.y
+  const labelHeight = size.y * scale.y
+
+  function setCursor(cursor: string) {
+    gl.domElement.style.cursor = cursor
+  }
+
+  function isGizmoActive(): boolean {
+    return status.current.busy || status.current.controls?.axis != null
+  }
+
+  /** Finishes the object's own drag; `commit` false puts the object back. */
+  function finishDrag(commit: boolean) {
+    const drag = dragRef.current
+    const group = groupRef.current
+    if (!drag) return
+    dragRef.current = null
+    window.removeEventListener("keydown", drag.onKey)
+    drag.release()
+    if (controls) controls.enabled = true
+    if (!drag.active || !group) return
+
+    setIsMoving(false)
+    onDragChange(false)
+    onLiveTransform(id, null)
+    if (commit) commitFromGroup(group)
+    else group.position.copy(drag.startPosition)
+    invalidate()
+  }
+
+  /** Sends the group's pose out as the object's new transform, after fixing it up the way storage will. */
+  function commitFromGroup(group: Group) {
+    let next = sanitizeTransform(readTransform(group), object.scaleMode, transform)
+    if (object.source.type === "camera") {
+      next = cameraToTransform(transformToCamera(next, object.source.camera))
+    }
+    applyTransform(group, next)
+    onTransform(id, next)
+  }
+
+  function floorPoint(event: ThreeEvent<PointerEvent>, y: number) {
+    return event.ray.intersectPlane(
+      new Plane(new Vector3(0, 1, 0), -y),
+      new Vector3()
+    )
+  }
+
+  function handlePointerDown(event: ThreeEvent<PointerEvent>) {
+    if (event.button !== 0 || isGizmoActive()) return
+    if (!slidesWhenUnselected && !isSelected) return
+    event.stopPropagation()
+    onSelect(id)
+
+    const group = groupRef.current
+    if (!group) return
+    const point = floorPoint(event, group.position.y)
+    if (!point) return
+
+    const target = event.target as Element
+    target.setPointerCapture(event.pointerId)
+    const drag: DragState = {
+      active: false,
+      dx: group.position.x - point.x,
+      dz: group.position.z - point.z,
+      onKey: (keyEvent) => {
+        if (keyEvent.key === "Escape") finishDrag(false)
+      },
+      release: () => {
+        if (target.hasPointerCapture(event.pointerId)) {
+          target.releasePointerCapture(event.pointerId)
+        }
+      },
+      startPosition: group.position.clone(),
+      startX: event.clientX,
+      startY: event.clientY,
+    }
+    dragRef.current = drag
+    window.addEventListener("keydown", drag.onKey)
+    if (controls) controls.enabled = false
+  }
+
+  function handlePointerMove(event: ThreeEvent<PointerEvent>) {
+    const drag = dragRef.current
+    const group = groupRef.current
+    if (!drag || !group) return
+
+    if (!drag.active) {
+      const travelled = Math.hypot(
+        event.clientX - drag.startX,
+        event.clientY - drag.startY
+      )
+      if (travelled < DRAG_THRESHOLD_PX) return
+      drag.active = true
+      setIsMoving(true)
+      onDragChange(true)
+    }
+
+    const point = floorPoint(event, group.position.y)
+    if (!point) return
+    let x = point.x + drag.dx
+    let z = point.z + drag.dz
+    if (snap) {
+      x = snapTo(x, SNAP_METRES)
+      z = snapTo(z, SNAP_METRES)
+    }
+    group.position.x = Math.max(-floorWidth / 2, Math.min(floorWidth / 2, x))
+    group.position.z = Math.max(-floorDepth / 2, Math.min(floorDepth / 2, z))
+    invalidate()
+    onLiveTransform(id, readTransform(group))
+  }
+
+  function handleClick(event: ThreeEvent<MouseEvent>) {
+    if (status.current.busy) return
+    event.stopPropagation()
+    onSelect(id)
+  }
+
+  function handleGizmoDragChange(isDragging: boolean) {
+    setIsMoving(isDragging)
+    onDragChange(isDragging)
+    if (!isDragging) onLiveTransform(id, null)
+  }
+
+  return (
+    <>
+      <group
+        onClick={handleClick}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerOut={() => {
+          setIsHovered(false)
+          setCursor("")
+        }}
+        onPointerOver={(event) => {
+          event.stopPropagation()
+          setIsHovered(true)
+          setCursor("pointer")
+        }}
+        onPointerUp={() => finishDrag(true)}
+        position={[position.x, position.y, position.z]}
+        ref={groupRef}
+        rotation={[
+          rotation.x * DEG_TO_RAD,
+          rotation.y * DEG_TO_RAD,
+          rotation.z * DEG_TO_RAD,
+          "YXZ",
+        ]}
+        scale={[scale.x, scale.y, scale.z]}
+        userData={{ hideInSnapshot: kind === "camera" }}
+      >
+        {children}
+        {(isSelected || isHovered) && (
+          <BoundsOutline
+            color={isSelected ? SELECTED_COLOR : HOVER_COLOR}
+            pivot={pivot}
+            size={size}
+          />
+        )}
+      </group>
+
+      {isSelected && (
+        <PrevizGizmo
+          group={groupRef}
+          object={object}
+          onCommit={() => {
+            const group = groupRef.current
+            if (group) commitFromGroup(group)
+          }}
+          onDraggingChange={handleGizmoDragChange}
+          onLiveTransform={(next) => onLiveTransform(id, next)}
+          snap={snap}
+          space={space}
+          status={status}
+          tool={tool}
+        />
+      )}
+
+      {!isMoving && (
+        <group position={[position.x, position.y + topOffset + 0.25, position.z]}>
+          <PrevizLabel
+            hideInSnapshot={kind !== "set"}
+            size={Math.max(0.18, Math.min(0.5, labelHeight * 0.11))}
+            text={label}
+            y={0}
+          />
+        </group>
+      )}
+    </>
+  )
+}

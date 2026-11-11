@@ -1,6 +1,5 @@
 "use client"
 
-import { type ThreeEvent, useThree } from "@react-three/fiber"
 import { useGLTF } from "@react-three/drei"
 import {
   Component,
@@ -8,13 +7,11 @@ import {
   type ReactNode,
   Suspense,
   useMemo,
-  useRef,
 } from "react"
-import { Box3, type Group, Plane, Vector3 } from "three"
+import { Box3, Vector3 } from "three"
 
 import type { PrevizAsset } from "@/lib/pipeline/types"
 
-import { PrevizLabel } from "./previz-label"
 import { PrevizMannequin } from "./previz-mannequin"
 
 /**
@@ -22,31 +19,6 @@ import { PrevizMannequin } from "./previz-mannequin"
  * assumed to face +z already.
  */
 const MODEL_YAW_OFFSET = 0
-
-const FLOOR_PLANE = new Plane(new Vector3(0, 1, 0), 0)
-
-/** An item's world transform: where it stands, which way it faces, and how tall it is. */
-export interface PrevizItemTransform {
-  height: number
-  x: number
-  yaw: number
-  z: number
-}
-
-interface PrevizItemProps {
-  /** What stands there: a mesh, a mannequin, or a placeholder. */
-  children: ReactNode
-  /** Stable id of the asset or extra, used for selection and moves. */
-  id: string
-  label: string
-  floorDepth: number
-  floorWidth: number
-  isSelected: boolean
-  onDragChange: (isDragging: boolean) => void
-  onMove: (assetId: string, x: number, z: number) => void
-  onSelect: (assetId: string) => void
-  transform: PrevizItemTransform
-}
 
 interface ModelBoundaryProps {
   children: ReactNode
@@ -127,107 +99,6 @@ function Model({
   return (
     <group position={offset} rotation={[0, MODEL_YAW_OFFSET, 0]} scale={scale}>
       <primitive object={object} />
-    </group>
-  )
-}
-
-/**
- * One character or prop in the world. Click selects it, and dragging slides it
- * across the floor; the move is committed on release so the thread saves once.
- */
-export function PrevizItem({
-  children,
-  id,
-  label,
-  floorDepth,
-  floorWidth,
-  isSelected,
-  onDragChange,
-  onMove,
-  onSelect,
-  transform,
-}: PrevizItemProps) {
-  const groupRef = useRef<Group>(null)
-  const dragRef = useRef<{ dx: number; dz: number } | null>(null)
-  const controls = useThree((state) => state.controls) as {
-    enabled: boolean
-  } | null
-  const invalidate = useThree((state) => state.invalidate)
-
-  const { height, x, yaw, z } = transform
-
-  function floorPoint(event: ThreeEvent<PointerEvent>): Vector3 | null {
-    return event.ray.intersectPlane(FLOOR_PLANE, new Vector3())
-  }
-
-  function handlePointerDown(event: ThreeEvent<PointerEvent>) {
-    event.stopPropagation()
-    onSelect(id)
-    const group = groupRef.current
-    const point = floorPoint(event)
-    if (!group || !point) return
-
-    dragRef.current = { dx: group.position.x - point.x, dz: group.position.z - point.z }
-    ;(event.target as Element).setPointerCapture(event.pointerId)
-    if (controls) controls.enabled = false
-    onDragChange(true)
-  }
-
-  function handlePointerMove(event: ThreeEvent<PointerEvent>) {
-    const drag = dragRef.current
-    const group = groupRef.current
-    if (!drag || !group) return
-    const point = floorPoint(event)
-    if (!point) return
-
-    group.position.x = Math.max(
-      -floorWidth / 2,
-      Math.min(floorWidth / 2, point.x + drag.dx)
-    )
-    group.position.z = Math.max(
-      -floorDepth / 2,
-      Math.min(floorDepth / 2, point.z + drag.dz)
-    )
-    invalidate()
-  }
-
-  function handlePointerUp(event: ThreeEvent<PointerEvent>) {
-    const group = groupRef.current
-    if (!dragRef.current || !group) return
-    dragRef.current = null
-    ;(event.target as Element).releasePointerCapture(event.pointerId)
-    if (controls) controls.enabled = true
-    onDragChange(false)
-
-    if (group.position.x !== x || group.position.z !== z) {
-      onMove(id, group.position.x, group.position.z)
-    }
-  }
-
-  return (
-    <group
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      position={[x, 0, z]}
-      ref={groupRef}
-      rotation={[0, (yaw * Math.PI) / 180, 0]}
-    >
-      {children}
-
-      {isSelected && (
-        <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ hideInSnapshot: true }}>
-          <ringGeometry args={[Math.max(0.3, height * 0.22), Math.max(0.36, height * 0.22 + 0.06), 40]} />
-          <meshBasicMaterial color="#7dd3fc" toneMapped={false} />
-        </mesh>
-      )}
-
-      <PrevizLabel
-        hideInSnapshot
-        size={Math.max(0.18, Math.min(0.5, height * 0.12))}
-        text={label}
-        y={height + 0.25}
-      />
     </group>
   )
 }
