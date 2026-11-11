@@ -4,10 +4,10 @@ import { useAtom, useAtomValue } from "jotai"
 import { type FormEvent, memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
 import { DirectorCameraField } from "@/components/canvas/nodes/director-camera-field"
-import { Spinner } from "@/components/ui/spinner"
 import {
   burstRunAtom,
   directorDurationAtom,
@@ -19,7 +19,6 @@ import {
 } from "@/lib/atoms"
 import { CheckIcon, ProceedIcon } from "@/lib/icons"
 import { DIRECTOR_DURATION_OPTIONS } from "@/lib/pipeline/constants"
-import type { DirectorRun } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
 
@@ -38,50 +37,6 @@ function ReadyTick({ ready }: { ready: boolean }) {
     >
       {ready && <CheckIcon aria-hidden="true" className="size-2.5" />}
     </span>
-  )
-}
-
-/** Props for {@link DirectorSubmitContent}. */
-interface DirectorSubmitContentProps {
-  directorRun: DirectorRun | null
-  isLoading: boolean
-  promptsOnly: boolean
-}
-
-/** Resolves the submit button's label + icon for the loading/idle run states. */
-function DirectorSubmitContent({
-  directorRun,
-  isLoading,
-  promptsOnly,
-}: DirectorSubmitContentProps) {
-  if (isLoading) {
-    return (
-      <>
-        <span className="text-shimmer">
-          {directorRun?.status === "generating" ? "Rendering…" : "Directing…"}
-        </span>
-        <InputNode.SubmitIconBubble isLoading>
-          <Spinner label="Epic Director in progress" size="sm" />
-        </InputNode.SubmitIconBubble>
-      </>
-    )
-  }
-
-  return (
-    <>
-      <span>
-        {promptsOnly
-          ? directorRun
-            ? "Re-write prompts"
-            : "Write prompts"
-          : directorRun
-            ? "Re-direct drafts"
-            : "Direct drafts"}
-      </span>
-      <InputNode.SubmitIconBubble>
-        <ProceedIcon aria-hidden="true" />
-      </InputNode.SubmitIconBubble>
-    </>
   )
 }
 
@@ -211,13 +166,23 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
       <div className="space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
-        <InputNode.SubmitButton disabled={!canRun} isLoading={isLoading}>
-          <DirectorSubmitContent
-            directorRun={directorRun}
-            isLoading={isLoading}
-            promptsOnly={promptsOnly}
-          />
-        </InputNode.SubmitButton>
+        <StepAction
+          disabled={!canRun}
+          icon={<ProceedIcon aria-hidden="true" />}
+          isLoading={isLoading}
+          loadingLabel={
+            directorRun?.status === "generating" ? "Rendering…" : "Directing…"
+          }
+          type="submit"
+        >
+          {promptsOnly
+            ? directorRun
+              ? "Re-write prompts"
+              : "Write prompts"
+            : directorRun
+              ? "Re-direct drafts"
+              : "Direct drafts"}
+        </StepAction>
       </div>
     </InputNode.Root>
   )

@@ -9,11 +9,18 @@ import {
   usePipelineCounts,
 } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
-import { Button, ButtonBubble } from "@/components/ui/button"
+import {
+  StepAction,
+  StepActionBar,
+} from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
 import type { CanvasStepId } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
-import { GROUP_HEADER_OFFSET_Y } from "@/lib/canvas/layout"
+import {
+  GROUP_HEADER_OFFSET_Y,
+  hasStepFooter,
+  STEP_FOOTER_ACTION_HEIGHT,
+} from "@/lib/canvas/layout"
 import { PauseIcon, PlayIcon, ProceedIcon } from "@/lib/icons"
 import {
   BURST_VIDEO_COUNT,
@@ -98,11 +105,15 @@ export function resolveStepGroupStatus(
           (counts.selectedCount > 0 && counts.sceneStillImage) ||
           counts.previzState
         ),
-        statusPill: counts.previzIsBusy
-          ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total} meshes`
-          : counts.previzState?.status === "done"
-            ? `${counts.previzMeshes.ready} meshes`
-            : null,
+        statusPill: !counts.previzHighFidelity
+          ? counts.previzState?.status === "done"
+            ? "Basic shapes"
+            : null
+          : counts.previzIsBusy
+            ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total} meshes`
+            : counts.previzState?.status === "done"
+              ? `${counts.previzMeshes.ready} meshes`
+              : null,
       }
     case "bursts":
       return {
@@ -247,41 +258,43 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           )}
         </div>
 
-        {/* Contextual Group Header Actions */}
-        <div className="nodrag nopan flex shrink-0 items-center gap-2">
-          {(canStageSceneFromCasting || canStageSceneFromSheets) && (
-            <Button onClick={confirmCastAndProceedToScene} size="sm">
-              <span>Stage scene</span>
-              <ButtonBubble className="size-5">
-                <ProceedIcon aria-hidden="true" />
-              </ButtonBubble>
-            </Button>
-          )}
-
-          {stepId === "bursts" && counts.readyBurstsCount > 0 && (
-            <div className="flex items-center gap-1">
-              <Button
-                aria-label="Play all bursts"
-                onClick={playAllBursts}
-                size="icon-sm"
-                title="Play all bursts"
-                variant="secondary"
-              >
-                <PlayIcon aria-hidden="true" weight="fill" />
-              </Button>
-              <Button
-                aria-label="Pause all bursts"
-                onClick={pauseAllBursts}
-                size="icon-sm"
-                title="Pause all bursts"
-                variant="secondary"
-              >
-                <PauseIcon aria-hidden="true" weight="fill" />
-              </Button>
-            </div>
-          )}
         </div>
-      </div>
+
+      {hasStepFooter(stepId) && (
+        <StepActionBar
+          className="absolute inset-x-2.5 bottom-2.5"
+          style={{ height: STEP_FOOTER_ACTION_HEIGHT }}
+        >
+          {stepId === "bursts" ? (
+            <>
+              <StepAction
+                disabled={counts.readyBurstsCount === 0}
+                icon={<PlayIcon aria-hidden="true" weight="fill" />}
+                onClick={playAllBursts}
+                variant="secondary"
+              >
+                Play all
+              </StepAction>
+              <StepAction
+                disabled={counts.readyBurstsCount === 0}
+                icon={<PauseIcon aria-hidden="true" weight="fill" />}
+                onClick={pauseAllBursts}
+                variant="secondary"
+              >
+                Pause all
+              </StepAction>
+            </>
+          ) : (
+            <StepAction
+              disabled={!(canStageSceneFromCasting || canStageSceneFromSheets)}
+              icon={<ProceedIcon aria-hidden="true" />}
+              onClick={confirmCastAndProceedToScene}
+            >
+              Stage scene
+            </StepAction>
+          )}
+        </StepActionBar>
+      )}
     </div>
   )
 })

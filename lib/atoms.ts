@@ -359,6 +359,9 @@ export const propSheetIdsAtom = selectAtom(
 /** Previz world of the active thread: built meshes, layout, user edits, and the blocking frame. */
 export const previzAtom = atom<PrevizState | null>(null)
 
+/** True when previz builds fal 3D meshes; false keeps basic R3F shapes and never calls fal. Saved per thread. */
+export const previzHighFidelityAtom = atom(false)
+
 /** What the previz step has to build from right now: cast with a ready sheet, and included props. */
 export interface PrevizSubjectsSnapshot {
   /** Cast members whose character sheet is not ready yet. */

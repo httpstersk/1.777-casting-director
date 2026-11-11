@@ -350,6 +350,7 @@ export function createEmptyThread(id?: string): CastingThread {
     extraCharacters: [],
     id: threadId,
     previz: null,
+    previzHighFidelity: false,
     propSheets: [],
     sceneBrief: "",
     sceneStillFileName: null,

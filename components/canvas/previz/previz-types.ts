@@ -20,6 +20,8 @@ export interface PrevizViewportHandle {
 export interface PrevizViewportProps {
   assets: readonly PrevizAsset[]
   edits: Record<string, PrevizEdit>
+  /** True draws built GLB meshes; false draws basic shapes. */
+  highFidelity: boolean
   /** Called after a drag ends with where the item now stands. */
   onMoveItem: (assetId: string, x: number, z: number) => void
   onSelect: (assetId: string | null) => void

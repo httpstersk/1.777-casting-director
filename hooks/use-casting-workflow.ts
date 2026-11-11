@@ -143,6 +143,7 @@ export function useCastingWorkflow() {
     savePrevizSnapshot: previz.savePrevizSnapshot,
     sendDirectorChatMessage: directorChat.sendMessage,
     setPrevizBlockingCamera: previz.setPrevizBlockingCamera,
+    setPrevizHighFidelity: previz.setPrevizHighFidelity,
     setPrevizUseInBursts: previz.setPrevizUseInBursts,
     setDirectorBrief,
     setSceneBrief: burstVideos.setSceneBrief,

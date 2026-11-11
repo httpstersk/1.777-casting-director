@@ -13,6 +13,7 @@ import {
   isStoryboardDisabledAtom,
   directorRunAtom,
   previzAtom,
+  previzHighFidelityAtom,
   propSheetsAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
@@ -59,6 +60,8 @@ export interface PipelineCounts {
   castingRun: CastingRun | null
   /** True while the previz layout or any mesh is building. */
   previzIsBusy: boolean
+  /** True when previz builds fal meshes instead of basic shapes. */
+  previzHighFidelity: boolean
   /** Meshes built so far, and how many the last build called for. */
   previzMeshes: { ready: number; total: number }
   previzState: PrevizState | null
@@ -106,6 +109,7 @@ export function usePipelineCounts(): PipelineCounts {
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const propCounts = useAtomValue(propCountsAtom)
   const previzState = useAtomValue(previzAtom)
+  const previzHighFidelity = useAtomValue(previzHighFidelityAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
@@ -150,6 +154,7 @@ export function usePipelineCounts(): PipelineCounts {
     castingIsBusy: isRunInFlight(castingRun),
     castingRun,
     directorFramesCount: directorFrames.length,
+    previzHighFidelity,
     previzIsBusy: previzState?.status === "generating",
     previzMeshes: {
       ready:

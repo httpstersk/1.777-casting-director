@@ -5,9 +5,8 @@ import { memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { InputNode } from "@/components/canvas/input-node/input-node"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { ShotRow } from "@/components/canvas/nodes/shot-row"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
 import {
   burstRunAtom,
   directorDurationAtom,
@@ -176,45 +175,18 @@ const ShotListEditor = memo(function ShotListEditor() {
       <div className="flex min-h-7 shrink-0 items-center justify-between gap-2">
         <h3 className="text-xs font-medium text-foreground">Storyboard</h3>
         <div className="flex items-center gap-1.5">
-          <Button
+          <StepAction
             disabled={
               shots.length >=
               Math.min(SHOT_LIST_MAX_SHOTS, getMaxSlotCount(duration))
             }
+            icon={<AddIcon aria-hidden="true" />}
             onClick={addShot}
-            size="sm"
-            type="button"
+            size="compact"
             variant="raised"
           >
-            <AddIcon aria-hidden="true" />
-            <span>Add shot</span>
-          </Button>
-          <Button
-            aria-busy={isDrafting || undefined}
-            className={cn(
-              isDrafting &&
-                "generating-border bg-secondary text-foreground disabled:opacity-100"
-            )}
-            disabled={!canDraft}
-            onClick={() => void draftShotList()}
-            size="sm"
-            type="button"
-            variant={shots.length > 0 ? "secondary" : "default"}
-          >
-            {isDrafting ? (
-              <>
-                <Spinner label="Shot List Planner in progress" size="xs" />
-                <span className="text-shimmer">Drafting…</span>
-              </>
-            ) : (
-              <>
-                <RegenerateIcon aria-hidden="true" />
-                <span>
-                  {shots.length > 0 ? "Redraft" : "Draft from stills"}
-                </span>
-              </>
-            )}
-          </Button>
+            Add shot
+          </StepAction>
         </div>
       </div>
 
@@ -271,6 +243,17 @@ const ShotListEditor = memo(function ShotListEditor() {
           })}
         </ol>
       )}
+
+      <StepAction
+        disabled={!canDraft}
+        icon={<RegenerateIcon aria-hidden="true" />}
+        isLoading={isDrafting}
+        loadingLabel="Drafting…"
+        onClick={() => void draftShotList()}
+        variant={shots.length > 0 ? "secondary" : "default"}
+      >
+        {shots.length > 0 ? "Redraft" : "Draft from stills"}
+      </StepAction>
     </div>
   )
 })

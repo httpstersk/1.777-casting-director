@@ -13,15 +13,24 @@ import {
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import type { PrevizViewportHandle } from "@/components/canvas/previz/previz-types"
-import { Button } from "@/components/ui/button"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
   previzAtom,
+  previzHighFidelityAtom,
   previzSubjectsAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import { PREVIZ_VIEWPORT_HEIGHT } from "@/lib/canvas/layout"
+import {
+  CheckIcon,
+  ProceedIcon,
+  RegenerateIcon,
+  ResetIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "@/lib/icons"
 import { applyEditPatch, findPlacement, planPrevizAssets } from "@/lib/previz/layout"
 import { cn } from "@/lib/utils"
 
@@ -65,10 +74,12 @@ export const PrevizNode = memo(function PrevizNode() {
     retryPrevizAsset,
     savePrevizSnapshot,
     setPrevizBlockingCamera,
+    setPrevizHighFidelity,
     setPrevizUseInBursts,
   } = useCanvasActions()
 
   const previz = useAtomValue(previzAtom)
+  const highFidelity = useAtomValue(previzHighFidelityAtom)
   const sceneStill = useAtomValue(sceneStillImageAtom)
   const { missingSheets, subjects } = useAtomValue(previzSubjectsAtom)
 
@@ -84,8 +95,8 @@ export const PrevizNode = memo(function PrevizNode() {
   const edits = previz?.edits ?? {}
 
   const plan = useMemo(
-    () => planPrevizAssets(previz?.assets ?? [], subjects, 0),
-    [previz?.assets, subjects]
+    () => planPrevizAssets(previz?.assets ?? [], subjects, 0, highFidelity),
+    [highFidelity, previz?.assets, subjects]
   )
   const subjectsChanged =
     plan.assets.length !== assets.length ||
@@ -96,7 +107,7 @@ export const PrevizNode = memo(function PrevizNode() {
     Boolean(sceneStill) &&
     subjects.length > 0 &&
     missingSheets === 0 &&
-    (!previz || newMeshCount > 0 || subjectsChanged)
+    (!layout || newMeshCount > 0 || subjectsChanged)
 
   const selectedLabel =
     assets.find((asset) => asset.id === selectedId)?.label ??
@@ -113,9 +124,10 @@ export const PrevizNode = memo(function PrevizNode() {
         layout,
         edits,
         blockingCamera,
+        highFidelity,
         assets.map((asset) => asset.modelUrl ?? ""),
       ]),
-    [assets, blockingCamera, edits, layout]
+    [assets, blockingCamera, edits, highFidelity, layout]
   )
   const hasSnapshot = Boolean(previz?.snapshotUrl)
   const isDone = previz?.status === "done"
@@ -173,15 +185,19 @@ export const PrevizNode = memo(function PrevizNode() {
 
   const buildLabel = isBuilding
     ? "Building…"
-    : !previz
-      ? `Build previz · ${countLabel(subjects.length, "mesh")}`
+    : !layout
+      ? highFidelity
+        ? `Build previz · ${countLabel(subjects.length, "mesh")}`
+        : "Build previz"
       : newMeshCount > 0
         ? `Build previz · ${countLabel(newMeshCount, "new mesh")}`
         : subjectsChanged
           ? "Update previz"
           : "Previz is up to date"
 
-  const failedAssets = assets.filter((asset) => asset.status === "error")
+  const failedAssets = highFidelity
+    ? assets.filter((asset) => asset.status === "error")
+    : []
   const hasEdits = Object.keys(edits).length > 0
 
   let emptyHint: string | null = null
@@ -209,6 +225,7 @@ export const PrevizNode = memo(function PrevizNode() {
             assets={assets}
             edits={edits}
             handleRef={viewportRef}
+            highFidelity={highFidelity}
             layout={layout}
             onDragChange={setIsDragging}
             onMoveItem={handleMoveItem}
@@ -230,7 +247,7 @@ export const PrevizNode = memo(function PrevizNode() {
                 </p>
                 <p className="max-w-xs text-xs text-muted-foreground">
                   {emptyHint ??
-                    "An agent blocks the room and everyone in it from the scene still and brief. Cast and props are built as 3D meshes (a few minutes and credits each). Other people appear as mannequins."}
+                    "An agent blocks the room and everyone in it from the scene still and brief. Cast and props are drawn as basic shapes. Turn on high-fidelity meshes to build them with fal (a few minutes and credits each). Other people appear as mannequins."}
                 </p>
               </>
             )}
@@ -247,7 +264,7 @@ export const PrevizNode = memo(function PrevizNode() {
               : "Drag to orbit · click to zoom"}
           </p>
         )}
-        {isBuilding && layout && (
+        {isBuilding && layout && highFidelity && (
           <p className="pointer-events-none absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80">
             <Spinner size="xs" />
             Building meshes…
@@ -256,50 +273,50 @@ export const PrevizNode = memo(function PrevizNode() {
       </div>
 
       <div className="flex min-h-7 shrink-0 flex-wrap items-center gap-1.5">
-        <Button
-          disabled={!canBuild}
-          onClick={() => void buildPreviz()}
-          size="sm"
-          type="button"
-        >
-          <span className={cn(isBuilding && "text-shimmer")}>{buildLabel}</span>
-        </Button>
-        <Button
+        <StepAction
           disabled={!layout || isBuilding}
+          icon={<RegenerateIcon aria-hidden="true" />}
           onClick={() => void reblockPreviz()}
-          size="sm"
+          size="compact"
           title="Have the agent place everything again. Built meshes are kept."
-          type="button"
           variant="raised"
         >
           Re-block
-        </Button>
-        <Button
+        </StepAction>
+        <StepAction
           disabled={!layout}
+          icon={<ResetIcon aria-hidden="true" />}
           onClick={() => {
             if (layout) viewportRef.current?.setView(layout.camera)
           }}
-          size="sm"
+          size="compact"
           title="Return to the camera that matches the scene still"
-          type="button"
           variant="raised"
         >
           Match still
-        </Button>
-        <Button
+        </StepAction>
+        <StepAction
           disabled={!layout}
+          icon={<CheckIcon aria-hidden="true" />}
           onClick={() => {
             const view = viewportRef.current?.getView()
             if (view) setPrevizBlockingCamera(view)
           }}
-          size="sm"
+          size="compact"
           title="Use the current view for the blocking frame sent to Bursts"
-          type="button"
           variant="raised"
         >
           Set blocking frame
-        </Button>
+        </StepAction>
         <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          <span>High-fidelity meshes</span>
+          <Switch
+            checked={highFidelity}
+            disabled={isBuilding}
+            onCheckedChange={setPrevizHighFidelity}
+          />
+        </label>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Use in Bursts</span>
           <Switch
             checked={previz?.useInBursts ?? true}
@@ -315,47 +332,47 @@ export const PrevizNode = memo(function PrevizNode() {
             <span className="max-w-32 truncate font-medium text-foreground">
               {selectedLabel}
             </span>
-            <Button
+            <StepAction
               onClick={() => patchSelected({ yaw: (selectedEdit?.yaw ?? selectedPlacement.yaw) - ROTATE_STEP_DEGREES })}
-              size="xs"
-              type="button"
-              variant="secondary"
+              icon={<ResetIcon aria-hidden="true" />}
+              size="compact"
+              variant="raised"
             >
               Rotate −{ROTATE_STEP_DEGREES}°
-            </Button>
-            <Button
+            </StepAction>
+            <StepAction
               onClick={() => patchSelected({ yaw: (selectedEdit?.yaw ?? selectedPlacement.yaw) + ROTATE_STEP_DEGREES })}
-              size="xs"
-              type="button"
-              variant="secondary"
+              icon={<ResetIcon aria-hidden="true" />}
+              size="compact"
+              variant="raised"
             >
               Rotate +{ROTATE_STEP_DEGREES}°
-            </Button>
-            <Button
+            </StepAction>
+            <StepAction
               onClick={() => patchSelected({ scale: (selectedEdit?.scale ?? 1) / SCALE_STEP })}
-              size="xs"
-              type="button"
-              variant="secondary"
+              icon={<ZoomOutIcon aria-hidden="true" />}
+              size="compact"
+              variant="raised"
             >
               Smaller
-            </Button>
-            <Button
+            </StepAction>
+            <StepAction
               onClick={() => patchSelected({ scale: (selectedEdit?.scale ?? 1) * SCALE_STEP })}
-              size="xs"
-              type="button"
-              variant="secondary"
+              icon={<ZoomInIcon aria-hidden="true" />}
+              size="compact"
+              variant="raised"
             >
               Larger
-            </Button>
-            <Button
+            </StepAction>
+            <StepAction
               disabled={!selectedEdit}
               onClick={() => editPrevizItem(selectedId, null)}
-              size="xs"
-              type="button"
-              variant="secondary"
+              icon={<RegenerateIcon aria-hidden="true" />}
+              size="compact"
+              variant="raised"
             >
               Reset
-            </Button>
+            </StepAction>
           </>
         ) : layout ? (
           <span className="text-muted-foreground">
@@ -364,15 +381,15 @@ export const PrevizNode = memo(function PrevizNode() {
         ) : null}
 
         {layout && hasEdits && (
-          <Button
+          <StepAction
             className="ml-auto"
+            icon={<ResetIcon aria-hidden="true" />}
             onClick={resetPrevizEdits}
-            size="xs"
-            type="button"
-            variant="ghost"
+            size="compact"
+            variant="raised"
           >
             Reset all moves
-          </Button>
+          </StepAction>
         )}
       </div>
 
@@ -384,19 +401,29 @@ export const PrevizNode = memo(function PrevizNode() {
               <span className="truncate">
                 {asset.label}: {asset.error ?? "Mesh failed."}
               </span>
-              <Button
+              <StepAction
                 disabled={isBuilding}
+                icon={<RegenerateIcon aria-hidden="true" />}
                 onClick={() => void retryPrevizAsset(asset.id)}
-                size="xs"
-                type="button"
-                variant="destructive"
+                size="compact"
+                variant="raised"
               >
                 Retry
-              </Button>
+              </StepAction>
             </p>
           ))}
         </div>
       )}
+
+      <StepAction
+        disabled={!canBuild}
+        icon={<ProceedIcon aria-hidden="true" />}
+        isLoading={isBuilding}
+        loadingLabel="Building…"
+        onClick={() => void buildPreviz()}
+      >
+        {buildLabel}
+      </StepAction>
     </div>
   )
 })

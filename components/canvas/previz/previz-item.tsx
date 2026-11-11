@@ -15,6 +15,7 @@ import { Box3, type Group, Plane, Vector3 } from "three"
 import type { PrevizAsset } from "@/lib/pipeline/types"
 
 import { PrevizLabel } from "./previz-label"
+import { PrevizMannequin } from "./previz-mannequin"
 
 /**
  * Turns generated meshes to face the viewer at `yaw: 0`. Hunyuan3D's GLBs are
@@ -231,14 +232,36 @@ export function PrevizItem({
   )
 }
 
-/** The body of a cast member or prop: its mesh, or a placeholder while it builds or after it failed. */
+/** Opaque stand-in used when high-fidelity meshes are off. */
+function BasicShape({
+  height,
+  kind,
+}: {
+  height: number
+  kind: PrevizAsset["kind"]
+}) {
+  if (kind === "character") {
+    return <PrevizMannequin color="#8a8f99" height={height} pose="standing" />
+  }
+  return (
+    <mesh position={[0, height / 2, 0]}>
+      <boxGeometry args={[height, height, height]} />
+      <meshStandardMaterial color="#8a8f99" roughness={1} />
+    </mesh>
+  )
+}
+
+/** The body of a cast member or prop: its mesh, basic shapes when high fidelity is off, or a placeholder while it builds or after it failed. */
 export function PrevizAssetBody({
   asset,
+  highFidelity,
   height,
 }: {
   asset: PrevizAsset
+  highFidelity: boolean
   height: number
 }) {
+  if (!highFidelity) return <BasicShape height={height} kind={asset.kind} />
   const placeholder = <Placeholder height={height} kind={asset.kind} />
   if (!asset.modelUrl) return placeholder
   return (

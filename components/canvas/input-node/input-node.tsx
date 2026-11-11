@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from "react"
 
-import { Button, ButtonBubble, type ButtonProps } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 /** Props for {@link InputNodeDropzone}. */
@@ -152,14 +151,6 @@ function InputNodeMediaActions({ children }: InputNodeMediaActionsProps) {
   )
 }
 
-/** Props for {@link InputNodePillCta}. */
-export type InputNodePillCtaProps = Omit<ButtonProps, "size" | "variant">
-
-/** Small pill button (e.g. "Replace") used alongside the dropzone preview. */
-function InputNodePillCta(props: InputNodePillCtaProps) {
-  return <Button size="sm" {...props} />
-}
-
 /** Props for {@link InputNodeRoot}. */
 export type InputNodeRootProps = ComponentPropsWithoutRef<"form">
 
@@ -173,60 +164,6 @@ function InputNodeRoot({ className, ...props }: InputNodeRootProps) {
       )}
       {...props}
     />
-  )
-}
-
-/** Props for {@link InputNodeSubmitButton}. */
-export interface InputNodeSubmitButtonProps extends Omit<
-  ButtonProps,
-  "size" | "type" | "variant"
-> {
-  /** Keeps full tonal contrast and orbits an animated border beam while a run is active. */
-  isLoading?: boolean
-}
-
-/**
- * Full-width run/submit button shell. Callers supply the label + icon-bubble
- * children directly since the loading/idle content differs per run (casting,
- * direct cast, burst shooting).
- */
-function InputNodeSubmitButton({
-  className,
-  isLoading = false,
-  ...props
-}: InputNodeSubmitButtonProps) {
-  return (
-    <Button
-      aria-busy={isLoading || undefined}
-      className={cn(
-        "w-full",
-        isLoading &&
-          "generating-border bg-secondary text-foreground disabled:opacity-100",
-        className
-      )}
-      size="lg"
-      type="submit"
-      {...props}
-    />
-  )
-}
-
-/** Props for {@link InputNodeSubmitIconBubble}. */
-export interface InputNodeSubmitIconBubbleProps {
-  children: ReactNode
-  /** Switches from solid-button contrast to raised tonal chip when its parent button is busy. */
-  isLoading?: boolean
-}
-
-/** Circular trailing bubble inside {@link InputNodeSubmitButton} (arrow icon or loading indicator). */
-function InputNodeSubmitIconBubble({
-  children,
-  isLoading = false,
-}: InputNodeSubmitIconBubbleProps) {
-  return (
-    <ButtonBubble className={cn(isLoading && "bg-raised text-foreground")}>
-      {children}
-    </ButtonBubble>
   )
 }
 
@@ -250,7 +187,7 @@ function InputNodeSubmitIconBubble({
  *       <>
  *         <ProgressiveImage src={selfieImage} ... />
  *         <InputNode.MediaActions>
- *           <InputNode.PillCta onClick={() => fileInputRef.current?.click()}>Replace</InputNode.PillCta>
+ *           <StepAction size="compact" variant="raised" icon={<SwapIcon />} onClick={() => fileInputRef.current?.click()}>Replace</StepAction>
  *         </InputNode.MediaActions>
  *       </>
  *     ) : (
@@ -258,10 +195,7 @@ function InputNodeSubmitIconBubble({
  *     )}
  *   </InputNode.Dropzone>
  *   {error && <InputNode.Error>{error}</InputNode.Error>}
- *   <InputNode.SubmitButton disabled={!selfieImage}>
- *     <span>Generate cast</span>
- *     <InputNode.SubmitIconBubble><ProceedIcon /></InputNode.SubmitIconBubble>
- *   </InputNode.SubmitButton>
+ *   <StepAction disabled={!selfieImage} icon={<ProceedIcon />} type="submit">Generate cast</StepAction>
  * </InputNode.Root>
  * ```
  */
@@ -270,8 +204,5 @@ export const InputNode = {
   DropzoneEmpty: InputNodeDropzoneEmpty,
   Error: InputNodeError,
   MediaActions: InputNodeMediaActions,
-  PillCta: InputNodePillCta,
   Root: InputNodeRoot,
-  SubmitButton: InputNodeSubmitButton,
-  SubmitIconBubble: InputNodeSubmitIconBubble,
 } as const

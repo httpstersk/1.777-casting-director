@@ -87,7 +87,7 @@ function resolveTopBarStepStatus(
       }
     case "previz":
       return {
-        badge: counts.previzIsBusy
+        badge: counts.previzIsBusy && counts.previzHighFidelity
           ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total}`
           : undefined,
         isBusy: counts.previzIsBusy,

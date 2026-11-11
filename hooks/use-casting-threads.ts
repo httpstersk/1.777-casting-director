@@ -27,6 +27,7 @@ import {
   extraCharactersAtom,
   isThreadsHydratedAtom,
   previzAtom,
+  previzHighFidelityAtom,
   propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
@@ -97,6 +98,7 @@ type ThreadContentSignature = Pick<
   | "extraCharacters"
   | "id"
   | "previz"
+  | "previzHighFidelity"
   | "propSheets"
   | "sceneBrief"
   | "sceneStillFileName"
@@ -136,6 +138,7 @@ function isSameThreadContent(
     synced.extraCharacters === current.extraCharacters &&
     synced.id === current.id &&
     synced.previz === current.previz &&
+    synced.previzHighFidelity === current.previzHighFidelity &&
     synced.propSheets === current.propSheets &&
     synced.sceneBrief === current.sceneBrief &&
     synced.sceneStillFileName === current.sceneStillFileName &&
@@ -286,6 +289,9 @@ export function useCastingThreads({
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
   const [previz, setPrevizState] = useAtom(previzAtom)
+  const [previzHighFidelity, setPrevizHighFidelity] = useAtom(
+    previzHighFidelityAtom
+  )
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
@@ -354,6 +360,7 @@ export function useCastingThreads({
     setSceneBrief(thread.sceneBrief)
     setPropSheets(thread.propSheets)
     setPrevizState(interruptPreviz(thread.previz))
+    setPrevizHighFidelity(thread.previzHighFidelity)
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)
     setDirectorTakes(thread.directorTakes)
@@ -430,6 +437,7 @@ export function useCastingThreads({
       extraCharacters,
       id: activeThreadId,
       previz,
+      previzHighFidelity,
       propSheets,
       sceneBrief,
       sceneStillFileName,
@@ -454,6 +462,7 @@ export function useCastingThreads({
       directorTakes,
       extraCharacters,
       previz,
+      previzHighFidelity,
       propSheets,
       sceneBrief,
       sceneStillFileName,

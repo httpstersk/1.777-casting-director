@@ -60,6 +60,7 @@ export interface LegacyOrV2ThreadRecord {
   extraCharacters?: ExtraCharacter[]
   id: string
   previz?: PrevizState | null
+  previzHighFidelity?: boolean
   propSheets?: PropSheet[]
   sceneBrief?: string
   sceneStillFileName?: string | null
@@ -430,6 +431,9 @@ export function migrateThreadRecord(
     extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
     id: raw.id,
     previz: interruptPreviz(raw.previz),
+    previzHighFidelity:
+      raw.previzHighFidelity ??
+      Boolean(raw.previz?.assets?.some((asset) => asset.modelUrl)),
     propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
     sceneStillFileName: raw.sceneStillFileName ?? null,

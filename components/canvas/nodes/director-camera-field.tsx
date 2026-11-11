@@ -4,7 +4,7 @@ import { useAtom, useAtomValue } from "jotai"
 import { memo, useId, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
-import { Button } from "@/components/ui/button"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -12,7 +12,7 @@ import {
   sceneCameraReportStatusAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
-import { ExpandIcon } from "@/lib/icons"
+import { ExpandIcon, RegenerateIcon } from "@/lib/icons"
 import { CAMERA_LOOK_LINE_MAX_LENGTH } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -85,27 +85,27 @@ export const DirectorCameraField = memo(function DirectorCameraField({
             <span className="text-xs text-destructive" role="alert">
               Read failed
             </span>
-            <Button
+            <StepAction
               disabled={disabled || !hasSceneStill}
+              icon={<RegenerateIcon aria-hidden="true" />}
               onClick={requestAnalysis}
-              size="xs"
-              type="button"
-              variant="secondary"
+              size="compact"
+              variant="raised"
             >
               Try again
-            </Button>
+            </StepAction>
           </span>
         )}
         {hasSceneStill && !isAnalyzing && !hasError && (
-          <Button
+          <StepAction
             disabled={disabled}
+            icon={<RegenerateIcon aria-hidden="true" />}
             onClick={requestAnalysis}
-            size="xs"
-            type="button"
-            variant="ghost"
+            size="compact"
+            variant="raised"
           >
             Re-analyse
-          </Button>
+          </StepAction>
         )}
       </div>
 

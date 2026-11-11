@@ -69,6 +69,8 @@ export interface CanvasActionsContextValue {
   savePrevizSnapshot: (dataUri: string) => Promise<void>
   /** Sets the camera the blocking frame is rendered from; `null` follows the layout's camera. */
   setPrevizBlockingCamera: (camera: PrevizCamera | null) => void
+  /** Chooses fal 3D meshes (true) or basic shapes that never call fal (false). */
+  setPrevizHighFidelity: (highFidelity: boolean) => void
   /** Turns on or off sending the blocking frame to Bursts. */
   setPrevizUseInBursts: (useInBursts: boolean) => void
   /** Regenerates a single Step 10 Epic Director draft in place; `takeId` is `null` for the original run. */

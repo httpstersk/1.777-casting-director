@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
 import { ErrorIcon, RegenerateIcon } from "@/lib/icons"
 import { cn, getCodeShimmerDelayMs, isSafeMediaSrc } from "@/lib/utils"
@@ -110,17 +110,17 @@ function PlaceholderErrorBody({
             {error ?? "Generation failed"}
           </p>
           {onRetry && (
-            <Button
+            <StepAction
               className="nodrag nopan"
+              icon={<RegenerateIcon aria-hidden="true" />}
               onClick={(event) => {
                 event.stopPropagation()
                 onRetry()
               }}
-              size="sm"
+              size="compact"
             >
-              <RegenerateIcon aria-hidden="true" />
-              <span>Retry</span>
-            </Button>
+              Retry
+            </StepAction>
           )}
         </>
       )}

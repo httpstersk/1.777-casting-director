@@ -9,6 +9,7 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { FrameTile } from "@/components/canvas/nodes/frame-tile"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -19,7 +20,7 @@ import {
   SELECT_ROW_LABEL_WIDTH,
   SELECT_ROW_VISIBLE_FRAMES,
 } from "@/lib/canvas/layout"
-import { ErrorIcon, RegenerateIcon } from "@/lib/icons"
+import { ErrorIcon, ProceedIcon, RegenerateIcon } from "@/lib/icons"
 import { cn, getCodeShimmerDelayMs } from "@/lib/utils"
 
 /** Visual state of a select row's frame area while it has zero selected frames. */
@@ -80,18 +81,27 @@ function SelectRowFrameArea({
             {message}
           </p>
           {canRepick && (
-            <Button className="nodrag nopan" onClick={onRetry} size="sm">
-              <RegenerateIcon aria-hidden="true" />
-              <span>Retry</span>
-            </Button>
+            <StepAction
+              className="nodrag nopan"
+              icon={<RegenerateIcon aria-hidden="true" />}
+              onClick={onRetry}
+              size="compact"
+            >
+              Retry
+            </StepAction>
           )}
         </div>
       )
     case "ready-to-pick":
       return (
-        <Button className="nodrag nopan" onClick={onRetry} size="sm">
+        <StepAction
+          className="nodrag nopan"
+          icon={<ProceedIcon aria-hidden="true" />}
+          onClick={onRetry}
+          size="compact"
+        >
           Pick frames
-        </Button>
+        </StepAction>
       )
     case "waiting":
       return <p className="text-xs text-muted-foreground">Waiting for clip</p>

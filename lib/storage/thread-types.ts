@@ -44,6 +44,8 @@ export interface CastingThread {
   id: string
   /** The `06 · Previz` world: meshes, layout, user edits, and the blocking frame. */
   previz: PrevizState | null
+  /** True when previz builds fal meshes; false draws basic shapes and skips fal. */
+  previzHighFidelity: boolean
   /** Prop sheets uploaded into the `05 · Props` group. */
   propSheets: PropSheet[]
   /** Schema version (`2` for canvas-based normalized run records). */

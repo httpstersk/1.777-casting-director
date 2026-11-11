@@ -12,6 +12,7 @@ import {
 import {
   activeThreadIdAtom,
   previzAtom,
+  previzHighFidelityAtom,
   previzSubjectsAtom,
   sceneBriefAtom,
   sceneStillImageAtom,
@@ -60,6 +61,7 @@ function layoutCoversSubjects(
  */
 export function usePreviz() {
   const setPreviz = useSetAtom(previzAtom)
+  const setHighFidelity = useSetAtom(previzHighFidelityAtom)
   const buildRun = useAbortableRun()
 
   /** Applies `update` to the active thread's previz, if it still belongs to `threadId`. */
@@ -178,7 +180,8 @@ export function usePreviz() {
     const { assets, toBuild } = planPrevizAssets(
       existing?.assets ?? [],
       subjects,
-      Date.now()
+      Date.now(),
+      store.get(previzHighFidelityAtom)
     )
     const needsLayout = !layoutCoversSubjects(
       existing?.layout ?? null,
@@ -236,6 +239,7 @@ export function usePreviz() {
     const previz = store.get(previzAtom)
     const asset = previz?.assets.find((item) => item.id === assetId)
     if (!previz || !asset || asset.status === "generating") return
+    if (!store.get(previzHighFidelityAtom)) return
 
     const controller = buildRun.start()
     patchAsset(threadId, assetId, {
@@ -271,6 +275,10 @@ export function usePreviz() {
 
   function setPrevizBlockingCamera(camera: PrevizCamera | null) {
     setPreviz((prev) => (prev ? { ...prev, blockingCamera: camera } : prev))
+  }
+
+  function setPrevizHighFidelity(highFidelity: boolean) {
+    setHighFidelity(highFidelity)
   }
 
   function setPrevizUseInBursts(useInBursts: boolean) {
@@ -309,6 +317,7 @@ export function usePreviz() {
     retryPrevizAsset,
     savePrevizSnapshot,
     setPrevizBlockingCamera,
+    setPrevizHighFidelity,
     setPrevizUseInBursts,
   }
 }

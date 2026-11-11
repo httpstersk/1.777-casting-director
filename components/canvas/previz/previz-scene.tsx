@@ -11,6 +11,7 @@ import type { PrevizViewportProps } from "./previz-types"
 export function PrevizScene({
   assets,
   edits,
+  highFidelity,
   layout,
   onDragChange,
   onMoveItem,
@@ -61,6 +62,7 @@ export function PrevizScene({
           >
             <PrevizAssetBody
               asset={asset}
+              highFidelity={highFidelity}
               height={resolvePlacement(placement, edits[asset.id]).height}
             />
           </PrevizItem>

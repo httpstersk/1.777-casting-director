@@ -47,7 +47,16 @@ export const GROUP_PADDING_X = TILE_GAP
 export const GROUP_PADDING_BOTTOM = TILE_GAP
 /** Header height, which is also where content starts. Keep in step with the header's `h-9` class. */
 export const GROUP_HEADER_OFFSET_Y = 36
+/** Height of the full-width action button that closes Casting, Sheets and Bursts. */
+export const STEP_FOOTER_ACTION_HEIGHT = 36
+/** Reserved below a footer step's content: the gap above the button, then the button. */
+export const STEP_FOOTER_HEIGHT = TILE_GAP + STEP_FOOTER_ACTION_HEIGHT
 const STEP_GROUP_GAP = 72
+
+/** Steps whose group closes with a bottom action bar instead of a header action. */
+export function hasStepFooter(stepId: CanvasStepId): boolean {
+  return stepId === "casting" || stepId === "sheets" || stepId === "bursts"
+}
 
 /*
  * Every tile and panel is cut from one module so the groups read as a single
@@ -105,7 +114,7 @@ export const PROP_TILE_HEIGHT = MODULE_HEIGHT
  */
 export const PREVIZ_NODE_WIDTH = 2 * MODULE_WIDTH + TILE_GAP
 export const PREVIZ_VIEWPORT_HEIGHT = (PREVIZ_NODE_WIDTH * 9) / 16
-export const PREVIZ_NODE_HEIGHT = 572
+export const PREVIZ_NODE_HEIGHT = 572 + 46
 
 export const BURST_TILE_WIDTH = MODULE_WIDTH
 export const BURST_TILE_HEIGHT = MODULE_HEIGHT
@@ -223,7 +232,7 @@ export function computeDirectorGroupHeight(takeCount: number): number {
  * Props (`propCount`) and Director (`takeCount`, the chat takes) change size
  * at runtime.
  */
-export function computeStepGroupHeight(
+function computeStepContentGroupHeight(
   stepId: CanvasStepId,
   selectedCount = 0,
   propCount = 0,
@@ -252,6 +261,25 @@ export function computeStepGroupHeight(
     case "director":
       return computeDirectorGroupHeight(takeCount)
   }
+}
+
+/** Height of one step group, including its bottom action bar when it has one. */
+export function computeStepGroupHeight(
+  stepId: CanvasStepId,
+  selectedCount = 0,
+  propCount = 0,
+  extraCount = 0,
+  takeCount = 0
+): number {
+  return (
+    computeStepContentGroupHeight(
+      stepId,
+      selectedCount,
+      propCount,
+      extraCount,
+      takeCount
+    ) + (hasStepFooter(stepId) ? STEP_FOOTER_HEIGHT : 0)
+  )
 }
 
 const STEP_GROUP_SEEDS: readonly Omit<

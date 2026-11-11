@@ -4,9 +4,9 @@ import { useAtom, useAtomValue } from "jotai"
 import { type FormEvent, memo, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
-import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
@@ -14,40 +14,8 @@ import {
   sceneBriefAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
-import { ProceedIcon, UploadIcon } from "@/lib/icons"
-import type { BurstRun } from "@/lib/pipeline/types"
+import { ProceedIcon, SwapIcon, UploadIcon } from "@/lib/icons"
 import { isRunInFlight } from "@/lib/runs"
-
-/** Props for {@link SceneSubmitContent}. */
-interface SceneSubmitContentProps {
-  burstRun: BurstRun | null
-  isLoading: boolean
-}
-
-/** Resolves the submit button's label + icon for the loading/idle run states. */
-function SceneSubmitContent({ burstRun, isLoading }: SceneSubmitContentProps) {
-  if (isLoading) {
-    return (
-      <>
-        <span className="text-shimmer">
-          {burstRun?.status === "waiting" ? "Preparing sheets…" : "Shooting…"}
-        </span>
-        <InputNode.SubmitIconBubble isLoading>
-          <Spinner label="Burst shooting in progress" size="sm" />
-        </InputNode.SubmitIconBubble>
-      </>
-    )
-  }
-
-  return (
-    <>
-      <span>{burstRun ? "Reshoot bursts" : "Shoot bursts"}</span>
-      <InputNode.SubmitIconBubble>
-        <ProceedIcon aria-hidden="true" />
-      </InputNode.SubmitIconBubble>
-    </>
-  )
-}
 
 /**
  * Step 04 · Scene Setup node inside `group-scene`.
@@ -94,12 +62,15 @@ export const SceneInputNode = memo(function SceneInputNode() {
               width={800}
             />
             <InputNode.MediaActions>
-              <InputNode.PillCta
+              <StepAction
                 disabled={isLoading}
+                icon={<SwapIcon aria-hidden="true" />}
                 onClick={() => fileInputRef.current?.click()}
+                size="compact"
+                variant="raised"
               >
                 Replace
-              </InputNode.PillCta>
+              </StepAction>
             </InputNode.MediaActions>
           </>
         ) : (
@@ -132,12 +103,17 @@ export const SceneInputNode = memo(function SceneInputNode() {
       <div className="space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
-        <InputNode.SubmitButton
+        <StepAction
           disabled={!sceneStillImage || castCount === 0 || isLoading}
+          icon={<ProceedIcon aria-hidden="true" />}
           isLoading={isLoading}
+          loadingLabel={
+            burstRun?.status === "waiting" ? "Preparing sheets…" : "Shooting…"
+          }
+          type="submit"
         >
-          <SceneSubmitContent burstRun={burstRun} isLoading={isLoading} />
-        </InputNode.SubmitButton>
+          {burstRun ? "Reshoot bursts" : "Shoot bursts"}
+        </StepAction>
       </div>
     </InputNode.Root>
   )

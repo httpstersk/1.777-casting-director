@@ -210,7 +210,8 @@ export interface PrevizAsset {
   /** Character sheet or prop image the mesh was built from. A change invalidates the mesh. */
   sourceImageUrl: string
   startedAt?: number
-  status: AssetStatus
+  /** `pending` means no mesh was requested (basic shapes are drawn instead). */
+  status: AssetStatus | "pending"
 }
 
 /** Persisted state of the `06 · Previz` step. */

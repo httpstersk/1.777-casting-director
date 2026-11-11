@@ -4,10 +4,10 @@ import { useAtom, useAtomValue } from "jotai"
 import { type FormEvent, memo, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { StepAction } from "@/components/canvas/step-action/step-action"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { Input } from "@/components/ui/input"
-import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
   castingRunAtom,
@@ -16,57 +16,9 @@ import {
   steeringNotesAtom,
 } from "@/lib/atoms"
 import { SELFIE_DROPZONE_HEIGHT } from "@/lib/canvas/layout"
-import { ProceedIcon, SkipIcon, UploadIcon } from "@/lib/icons"
-import type { CastingRun } from "@/lib/pipeline/types"
+import { ProceedIcon, SkipIcon, SwapIcon, UploadIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 import { isRunInFlight } from "@/lib/runs"
-
-/** Props for {@link SelfieSubmitContent}. */
-interface SelfieSubmitContentProps {
-  castingRun: CastingRun | null
-  hasDirectCastRun: boolean
-  isDirectCastMode: boolean
-  isLoading: boolean
-}
-
-/** Resolves the submit button's label + icon for the three possible run states. */
-function SelfieSubmitContent({
-  castingRun,
-  hasDirectCastRun,
-  isDirectCastMode,
-  isLoading,
-}: SelfieSubmitContentProps) {
-  if (isLoading) {
-    return (
-      <>
-        <span className="text-shimmer">Casting…</span>
-        <InputNode.SubmitIconBubble isLoading>
-          <Spinner label="Casting in progress" size="sm" />
-        </InputNode.SubmitIconBubble>
-      </>
-    )
-  }
-
-  if (isDirectCastMode) {
-    return (
-      <>
-        <span>{hasDirectCastRun ? "Regenerate sheet" : "Generate sheet"}</span>
-        <InputNode.SubmitIconBubble>
-          <ProceedIcon aria-hidden="true" />
-        </InputNode.SubmitIconBubble>
-      </>
-    )
-  }
-
-  return (
-    <>
-      <span>{castingRun ? "Recast" : "Generate cast"}</span>
-      <InputNode.SubmitIconBubble>
-        <ProceedIcon aria-hidden="true" />
-      </InputNode.SubmitIconBubble>
-    </>
-  )
-}
 
 /**
  * Step 01 · Reference node inside `group-reference`.
@@ -121,12 +73,15 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
               width={600}
             />
             <InputNode.MediaActions>
-              <InputNode.PillCta
+              <StepAction
                 disabled={isLoading}
+                icon={<SwapIcon aria-hidden="true" />}
                 onClick={() => fileInputRef.current?.click()}
+                size="compact"
+                variant="raised"
               >
                 Replace
-              </InputNode.PillCta>
+              </StepAction>
             </InputNode.MediaActions>
           </>
         ) : (
@@ -176,17 +131,21 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
 
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
-        <InputNode.SubmitButton
+        <StepAction
           disabled={!selfieImage || isLoading}
+          icon={<ProceedIcon aria-hidden="true" />}
           isLoading={isLoading}
+          loadingLabel="Casting…"
+          type="submit"
         >
-          <SelfieSubmitContent
-            castingRun={castingRun}
-            hasDirectCastRun={hasDirectCastRun}
-            isDirectCastMode={isDirectCastMode}
-            isLoading={isLoading}
-          />
-        </InputNode.SubmitButton>
+          {isDirectCastMode
+            ? hasDirectCastRun
+              ? "Regenerate sheet"
+              : "Generate sheet"
+            : castingRun
+              ? "Recast"
+              : "Generate cast"}
+        </StepAction>
       </div>
     </InputNode.Root>
   )

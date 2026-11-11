@@ -201,7 +201,8 @@ export interface PrevizAssetPlan {
 export function planPrevizAssets(
   existing: readonly PrevizAsset[],
   subjects: readonly PrevizSubject[],
-  startedAt: number
+  startedAt: number,
+  buildMeshes: boolean
 ): PrevizAssetPlan {
   const byId = new Map(existing.map((asset) => [asset.id, asset]))
   const toBuild: string[] = []
@@ -215,6 +216,15 @@ export function planPrevizAssets(
       previous.sourceImageUrl === subject.sourceImageUrl
     ) {
       return { ...previous, kind: subject.kind, label: subject.label }
+    }
+    if (!buildMeshes) {
+      return {
+        id: subject.id,
+        kind: subject.kind,
+        label: subject.label,
+        sourceImageUrl: subject.sourceImageUrl,
+        status: "pending",
+      }
     }
     toBuild.push(subject.id)
     return {
