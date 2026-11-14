@@ -87,11 +87,21 @@ function resolveTopBarStepStatus(
       }
     case "previz":
       return {
-        badge: counts.previzIsBusy && counts.previzHighFidelity
-          ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total}`
-          : undefined,
+        badge:
+          counts.previzIsBusy && counts.previzHighFidelity
+            ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total}`
+            : undefined,
         isBusy: counts.previzIsBusy,
         isCompleted: counts.previzState?.status === "done",
+      }
+    case "world":
+      return {
+        badge:
+          counts.worldState?.status === "review"
+            ? `${counts.worldKeptViews}`
+            : undefined,
+        isBusy: counts.worldIsBusy,
+        isCompleted: counts.worldState?.status === "done",
       }
     case "selects":
       return {
@@ -144,6 +154,7 @@ function resolveActiveStepId(
   if (counts.directorRun) return "director"
   if (counts.shotCount > 0 && !counts.isStoryboardDisabled) return "shotList"
   if (counts.burstRun) return "bursts"
+  if (counts.worldState) return "world"
   if (counts.previzState) return "previz"
   if (counts.sceneStillImage) return "scene"
   if (counts.selectedCount > 0) return "sheets"
@@ -246,7 +257,11 @@ export const CanvasTopBar = memo(function CanvasTopBar({
                   key={spec.stepId}
                   onClick={() => onFocusStep(spec.stepId)}
                   size="sm"
-                  title={`${spec.title} (Shortcut: ${Number(spec.code)})`}
+                  title={
+                    Number.isNaN(Number(spec.code))
+                      ? spec.title
+                      : `${spec.title} (Shortcut: ${Number(spec.code)})`
+                  }
                   variant={isActive ? "hud-active" : "hud"}
                 >
                   <span

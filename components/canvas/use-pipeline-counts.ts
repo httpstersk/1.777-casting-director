@@ -20,6 +20,7 @@ import {
   selfieImageAtom,
   shotListAtom,
   shotListStatusAtom,
+  worldAtom,
 } from "@/lib/atoms"
 import type {
   BurstFrameSet,
@@ -27,8 +28,10 @@ import type {
   CastingRun,
   DirectorRun,
   PrevizState,
+  WorldState,
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs"
+import { isWorldRunning, isWorldStale } from "@/lib/world/state"
 
 const propCountsAtom = selectAtom(
   propSheetsAtom,
@@ -65,6 +68,13 @@ export interface PipelineCounts {
   /** Meshes built so far, and how many the last build called for. */
   previzMeshes: { ready: number; total: number }
   previzState: PrevizState | null
+  /** True while an Atlas stage (pose, views, or splat) is in flight. */
+  worldIsBusy: boolean
+  /** True when the world was made from a scene still that has since been replaced. */
+  worldIsStale: boolean
+  /** Views the user has not dropped from the splat. */
+  worldKeptViews: number
+  worldState: WorldState | null
   /** True while a written Director brief turns the Shot List step off. */
   isStoryboardDisabled: boolean
   /** Shots currently in the Step 09 shot list. */
@@ -110,6 +120,7 @@ export function usePipelineCounts(): PipelineCounts {
   const propCounts = useAtomValue(propCountsAtom)
   const previzState = useAtomValue(previzAtom)
   const previzHighFidelity = useAtomValue(previzHighFidelityAtom)
+  const worldState = useAtomValue(worldAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
@@ -163,6 +174,11 @@ export function usePipelineCounts(): PipelineCounts {
       total: previzState?.assets.length ?? 0,
     },
     previzState,
+    worldIsBusy: isWorldRunning(worldState),
+    worldIsStale: isWorldStale(worldState, sceneStillImage),
+    worldKeptViews:
+      worldState?.views.filter((view) => !view.isExcluded).length ?? 0,
+    worldState,
     isStoryboardDisabled,
     shotCount,
     shotListIsBusy: shotListStatus === "drafting" && !isStoryboardDisabled,

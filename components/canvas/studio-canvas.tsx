@@ -119,7 +119,10 @@ function StudioCanvasInner() {
 
     const stepNumber = event.key === "0" ? 10 : Number(event.key)
     if (stepNumber >= 1 && stepNumber <= STEP_GROUP_SPECS.length) {
-      const spec = STEP_GROUP_SPECS[stepNumber - 1]
+      // Codes like "06B" have no digit shortcut.
+      const spec = STEP_GROUP_SPECS.find(
+        (candidate) => Number(candidate.code) === stepNumber
+      )
       if (spec) {
         event.preventDefault()
         requestCanvasFocus({

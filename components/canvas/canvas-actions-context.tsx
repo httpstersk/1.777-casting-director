@@ -20,6 +20,8 @@ export interface CanvasActionsContextValue {
   addPropSheets: (files: readonly File[]) => Promise<void>
   /** Lays out the scene and builds a mesh for each character and prop that has none yet. */
   buildPreviz: () => Promise<void>
+  /** Builds the world splat from the still and the views the user kept (06B). */
+  buildWorld: () => void
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
   /** Copies a previz set piece beside the original and returns the copy's id. */
@@ -37,6 +39,8 @@ export interface CanvasActionsContextValue {
   setDirectorBrief: (value: string) => void
   /** Smoothly pans & zooms the canvas viewport to a step group. */
   focusStep: (stepId: CanvasStepId) => void
+  /** Poses the scene still and has Atlas invent views to review (06B). */
+  generateWorldViews: () => void
   /** Uploads and persists the 16:9 Scene Visual Still (`@Image 1`). */
   handleSceneStillUpload: (file: File) => Promise<void>
   /** Uploads and persists the 3:4 reference portrait (`Image 1`). */
@@ -69,6 +73,12 @@ export interface CanvasActionsContextValue {
   resetPrevizWorld: () => void
   /** Builds the mesh of one failed previz character or prop again. */
   retryPrevizAsset: (assetId: string) => Promise<void>
+  /** Retries the World stage that failed. */
+  retryWorld: () => void
+  /** Chooses the Refined splat (true) or the Draft (false) for the next build. */
+  setWorldRefined: (refined: boolean) => void
+  /** Drops a generated view from the splat, or brings it back. */
+  setWorldViewExcluded: (viewId: string, isExcluded: boolean) => void
   /** Uploads a rendered previz blocking frame, replacing the previous one. */
   savePrevizSnapshot: (dataUri: string) => Promise<void>
   /** Hides or shows a previz set piece. */
@@ -94,7 +104,7 @@ export interface CanvasActionsContextValue {
   retryBurstFrames: (burstId: BurstId) => Promise<void>
   /** Regenerates a single 5s Seedance burst video in place. */
   retryBurstVideo: (burstId: BurstId) => Promise<void>
-  /** Regenerates a single 3:4 Seedream 5.0 Pro portrait in place. */
+  /** Regenerates a single 3:4 Seedream 5.5 portrait in place. */
   retryCastingVariant: (variantNumber: number) => Promise<void>
   /** Retries a failed GPT Image 2.6 Sunburst character sheet query. */
   retryCharacterSheet: (variantNumber: number) => void

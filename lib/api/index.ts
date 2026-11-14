@@ -16,6 +16,7 @@ export {
   fetchSceneCameraReport,
   type FetchShotListInput,
   fetchShotList,
+  fetchWorldStatus,
   persistUploadedMedia,
   type PersistUploadedMediaInput,
   regenerateBurstVideo,
@@ -30,6 +31,7 @@ export {
   streamBurstVideos,
   streamCastingVariants,
   streamDirectorChat,
+  startWorldStage,
   streamDirectorVideos,
 } from "./casting-api"
 export {

@@ -232,6 +232,10 @@ export {
   submitSlotShotListInputSchema,
   type SubmitShotListInput,
   upscaleDirectorVideoRequestSchema,
+  worldStartRequestSchema,
+  type WorldStartRequest,
+  worldStatusRequestSchema,
+  type WorldStatusRequest,
 } from "./schemas"
 export {
   buildPrevizModel,
@@ -306,6 +310,12 @@ export type {
   PrevizState,
   PrevizTransform,
   PrevizVec3,
+  WorldSourceCamera,
+  WorldStartResponse,
+  WorldState,
+  WorldStatus,
+  WorldStatusResponse,
+  WorldView,
   RunStatus,
   SceneCameraReport,
   ShotListDraft,

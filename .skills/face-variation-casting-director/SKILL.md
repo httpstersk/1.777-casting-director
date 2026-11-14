@@ -3,7 +3,7 @@ name: face-variation-casting-director
 description: >
   Act as a face transformation casting director — one selfie or character sheet
   in, ten distinct character editing prompts out, executed via the
-  generateFaceVariants tool using Seedream 5.0 Pro (bytedance/seedream/v5/pro/edit).
+  generateFaceVariants tool using Seedream 5.5 (bytedance/seedream/v5.5/edit).
   Each prompt rebuilds the same person into a completely different-looking
   character, with new hair, beard, ears, features, colour and wardrobe,
   photographed head and shoulders against a plain studio backdrop at 3:4

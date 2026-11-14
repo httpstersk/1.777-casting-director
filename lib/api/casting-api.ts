@@ -36,7 +36,13 @@ import type {
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
+  WorldStartResponse,
+  WorldStatusResponse,
 } from "@/lib/pipeline/types"
+import type {
+  WorldStartRequest,
+  WorldStatusRequest,
+} from "@/lib/pipeline/schemas"
 import {
   deleteJson,
   patchJson,
@@ -191,7 +197,7 @@ export interface RegenerateCastingVariantInput {
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Stored variant specification to re-run on Seedream 5.0 Pro. */
+  /** Stored variant specification to re-run on Seedream 5.5. */
   variant: FaceVariantInputItem
 }
 
@@ -395,6 +401,33 @@ export async function fetchSceneCameraReport(
   return report
 }
 
+/** Starts one World stage (`POST /api/world`); resolves to the Atlas operation id to poll. */
+export async function startWorldStage(
+  payload: WorldStartRequest,
+  signal?: AbortSignal
+): Promise<string> {
+  const { operationId } = await postJson<WorldStartRequest, WorldStartResponse>(
+    "/api/world",
+    payload,
+    "World stage failed",
+    signal
+  )
+  return operationId
+}
+
+/** Reads one World operation (`POST /api/world/status`). */
+export async function fetchWorldStatus(
+  payload: WorldStatusRequest,
+  signal?: AbortSignal
+): Promise<WorldStatusResponse> {
+  return postJson<WorldStatusRequest, WorldStatusResponse>(
+    "/api/world/status",
+    payload,
+    "World status failed",
+    signal
+  )
+}
+
 /** Calls `POST /api/previz-layout` to have the Previz Layout Artist block the scene. */
 export async function fetchPrevizLayout(
   payload: FetchPrevizLayoutInput,
@@ -475,7 +508,7 @@ export function fetchDirectorVideoUpscale(
 
 /**
  * Streams NDJSON events from `POST /api/casting-variants` as the Face Variation
- * Casting Director agent plans and generates 10 Seedream 5.0 Pro character variants.
+ * Casting Director agent plans and generates 10 Seedream 5.5 character variants.
  *
  * @param payload - Selfie URL/data URI and optional steering notes.
  * @param onEvent - Callback invoked for each streamed `CastingStreamEvent`.

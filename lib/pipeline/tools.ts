@@ -122,7 +122,7 @@ export interface CreateGenerateDirectorVideosToolOptions {
 export interface CreateGenerateFaceVariantsToolOptions {
   /** Optional callback invoked with the plan and with each portrait as it settles. */
   emit?: EmitEvent<CastingStreamEvent>
-  /** Image model for the 10 portraits. Defaults to Seedream 5.0 Pro. */
+  /** Image model for the 10 portraits. Defaults to Seedream 5.5. */
   imageModel?: ImageModelId
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
@@ -156,11 +156,11 @@ export interface GenerateDirectorClipOptions {
   video: DirectorVideoInputItem
 }
 
-/** Options for generating a single Seedream 5.0 Pro face variant. */
+/** Options for generating a single Seedream 5.5 face variant. */
 export interface GenerateFaceVariantImageOptions {
   /** Optional abort signal to cancel the generation request. */
   abortSignal?: AbortSignal
-  /** Image model for the portrait. Defaults to Seedream 5.0 Pro. */
+  /** Image model for the portrait. Defaults to Seedream 5.5. */
   imageModel?: ImageModelId
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
@@ -464,20 +464,24 @@ async function saveDirectorPromptRecord(options: {
 
 /**
  * Resolves the fal endpoint and provider options for a reference-guided image
- * generation. Seedream 5.0 Pro, GPT Image 2.6 Sunburst, and MiniMax H3 Image
+ * generation. Seedream 5.5, GPT Image 2.6 Sunburst, and MiniMax H3 Image
  * take `image_urls` (populated by `@ai-sdk/fal` from `prompt.images` when
  * `useMultipleImages` is enabled). Sunburst additionally takes a `quality`
- * tier. MiniMax defaults to PNG, so portrait calls pass `outputFormat` so the
- * saved `.jpg` matches the bytes.
+ * tier. Seedream 5.5 and MiniMax default to PNG, so callers pass
+ * `outputFormat` and `@ai-sdk/fal` maps it to `output_format`. Sunburst
+ * ignores that field.
  */
 export function buildReferenceImageRequest(options: {
   imageHeight: number
   imageModel: ImageModelId | undefined
   imageWidth: number
-  /** File format requested from MiniMax. Other models ignore it. */
+  /** File format requested from Seedream 5.5 and MiniMax. Sunburst ignores it. */
   outputFormat?: "jpeg" | "png"
 }) {
   const imageModel = options.imageModel ?? DEFAULT_IMAGE_MODEL
+  const sendsOutputFormat =
+    (imageModel === "seedream" || imageModel === "minimax") &&
+    options.outputFormat !== undefined
   return {
     modelId: resolveImageModelOption(imageModel).endpointId,
     providerOptions: {
@@ -490,9 +494,7 @@ export function buildReferenceImageRequest(options: {
         ...(imageModel === "sunburst"
           ? { quality: CHARACTER_SHEET_QUALITY }
           : {}),
-        ...(imageModel === "minimax" && options.outputFormat
-          ? { outputFormat: options.outputFormat }
-          : {}),
+        ...(sendsOutputFormat ? { outputFormat: options.outputFormat } : {}),
       },
     },
   }
@@ -500,7 +502,7 @@ export function buildReferenceImageRequest(options: {
 
 /**
  * Generates a single 3:4 portrait variant from the selfie reference on the
- * selected image model (Seedream 5.0 Pro by default) and persists it locally.
+ * selected image model (Seedream 5.5 by default) and persists it locally.
  *
  * Never throws for generation failures (returns `status: "error"`), but
  * re-throws when `abortSignal` is aborted.
@@ -899,7 +901,7 @@ export function createProposeRevisionTool(
  * Creates the `generateFaceVariants` AI SDK tool for the Face Variation Casting Director agent.
  *
  * Emits a `casting.plan` event as soon as the agent submits its 10 specs, then
- * a `casting.variant` event as each Seedream 5.0 Pro portrait settles.
+ * a `casting.variant` event as each Seedream 5.5 portrait settles.
  *
  * @param options - Uploaded selfie data URI (`Image 1`) and `emit`.
  * @returns An AI SDK `tool` instance.
@@ -966,7 +968,7 @@ export function createGenerateFaceVariantsTool(
 /**
  * Generates a 16:9 Three-Panel Body Composite character reference sheet
  * (`Body Front` headless, `Rear` full-body, `Portrait` chest-up) from a
- * selected 3:4 portrait variant on the chosen image model (Seedream 5.0 Pro
+ * selected 3:4 portrait variant on the chosen image model (Seedream 5.5
  * or GPT Image 2.6 Sunburst) via fal.ai.
  *
  * @param options - Selected variant details, image model, and optional abort signal.

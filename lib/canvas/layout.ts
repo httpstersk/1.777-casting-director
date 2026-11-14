@@ -12,7 +12,7 @@ import {
 
 /** Metadata and geometry for each of the 10 pipeline step groups on the canvas. */
 export interface StepGroupLayoutSpec {
-  /** Two-digit step badge (`"01"`–`"10"`). */
+  /** Step badge: two digits (`"01"`–`"10"`), or a letter after them for a step beside another (`"06B"`). */
   code: string
   /** Height in canvas pixels with no cast or props yet; Sheets and Props grow past it. */
   defaultHeight: number
@@ -115,6 +115,15 @@ export const PROP_TILE_HEIGHT = MODULE_HEIGHT
 export const PREVIZ_NODE_WIDTH = 2 * MODULE_WIDTH + TILE_GAP
 export const PREVIZ_VIEWPORT_HEIGHT = (PREVIZ_NODE_WIDTH * 9) / 16
 export const PREVIZ_NODE_HEIGHT = 572 + 46
+
+/**
+ * The world panel sits under Previz at its width: a 16:9 stage (the still and
+ * views, then the splat viewer) over a toolbar.
+ */
+export const WORLD_NODE_WIDTH = PREVIZ_NODE_WIDTH
+export const WORLD_VIEWPORT_HEIGHT = PREVIZ_VIEWPORT_HEIGHT
+export const WORLD_TOOLBAR_HEIGHT = 52
+export const WORLD_NODE_HEIGHT = WORLD_VIEWPORT_HEIGHT + WORLD_TOOLBAR_HEIGHT
 
 export const BURST_TILE_WIDTH = MODULE_WIDTH
 export const BURST_TILE_HEIGHT = MODULE_HEIGHT
@@ -252,6 +261,8 @@ function computeStepContentGroupHeight(
       return computePropsGroupHeight(propCount)
     case "previz":
       return groupHeight(PREVIZ_NODE_HEIGHT)
+    case "world":
+      return groupHeight(WORLD_NODE_HEIGHT)
     case "bursts":
       return groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT))
     case "selects":
@@ -282,10 +293,12 @@ export function computeStepGroupHeight(
   )
 }
 
-const STEP_GROUP_SEEDS: readonly Omit<
-  StepGroupLayoutSpec,
-  "defaultHeight" | "x" | "y"
->[] = [
+/** A step group seed. `below` stacks the group under another step's group instead of giving it a column. */
+type StepGroupSeed = Omit<StepGroupLayoutSpec, "defaultHeight" | "x" | "y"> & {
+  below?: CanvasStepId
+}
+
+const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "01",
     groupId: "group-reference",
@@ -297,7 +310,7 @@ const STEP_GROUP_SEEDS: readonly Omit<
   {
     code: "02",
     groupId: "group-casting",
-    modelLabel: "Seedream 5.0 Pro · 2K",
+    modelLabel: "Seedream 5.5 · 2K",
     stepId: "casting",
     title: "Casting",
     width: groupWidth(span(VARIANT_GRID_COLS, VARIANT_TILE_WIDTH)),
@@ -333,6 +346,15 @@ const STEP_GROUP_SEEDS: readonly Omit<
     stepId: "previz",
     title: "Previz",
     width: groupWidth(PREVIZ_NODE_WIDTH),
+  },
+  {
+    below: "previz",
+    code: "06B",
+    groupId: "group-world",
+    modelLabel: "World Labs Atlas · Splat",
+    stepId: "world",
+    title: "World",
+    width: groupWidth(WORLD_NODE_WIDTH),
   },
   {
     code: "07",
@@ -371,18 +393,46 @@ const STEP_GROUP_SEEDS: readonly Omit<
   },
 ]
 
-/** Canonical ordered layout specifications for the 10 step groups, laid out left to right. */
+/**
+ * Canonical ordered layout specifications for the step groups, laid out left to
+ * right. A group seeded `below` another takes that group's column and does not
+ * move the groups after it.
+ */
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
-  STEP_GROUP_SEEDS.reduce<StepGroupLayoutSpec[]>((specs, seed) => {
-    const previous = specs[specs.length - 1]
-    specs.push({
-      ...seed,
-      defaultHeight: computeStepGroupHeight(seed.stepId),
-      x: previous ? previous.x + previous.width + STEP_GROUP_GAP : 0,
-      y: GROUP_BASELINE_Y,
-    })
-    return specs
-  }, [])
+  STEP_GROUP_SEEDS.reduce<{
+    lastColumn: StepGroupLayoutSpec | undefined
+    specs: StepGroupLayoutSpec[]
+  }>(
+    (state, { below, ...seed }) => {
+      const defaultHeight = computeStepGroupHeight(seed.stepId)
+      const anchor = below
+        ? state.specs.find((spec) => spec.stepId === below)
+        : undefined
+
+      if (anchor) {
+        state.specs.push({
+          ...seed,
+          defaultHeight,
+          x: anchor.x,
+          y: anchor.y + anchor.defaultHeight + STEP_GROUP_GAP,
+        })
+        return state
+      }
+
+      const spec = {
+        ...seed,
+        defaultHeight,
+        x: state.lastColumn
+          ? state.lastColumn.x + state.lastColumn.width + STEP_GROUP_GAP
+          : 0,
+        y: GROUP_BASELINE_Y,
+      }
+      state.specs.push(spec)
+      state.lastColumn = spec
+      return state
+    },
+    { lastColumn: undefined, specs: [] }
+  ).specs
 
 const SPEC_BY_STEP_ID = new Map<CanvasStepId, StepGroupLayoutSpec>(
   STEP_GROUP_SPECS.map((spec) => [spec.stepId, spec])

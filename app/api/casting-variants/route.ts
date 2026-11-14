@@ -14,7 +14,7 @@ import {
   runFaceVariationCastingAgent,
 } from "@/lib/pipeline"
 
-/** Allow up to 5 minutes for the Face Variation Casting Director agent + 10 Seedream 5.0 Pro portraits. */
+/** Allow up to 5 minutes for the Face Variation Casting Director agent + 10 Seedream 5.5 portraits. */
 export const maxDuration = 300
 
 /** Run in the full Node.js runtime for `just-bash` skill loading and media persistence. */
@@ -25,7 +25,7 @@ export const runtime = "nodejs"
  *
  * Streams NDJSON events (`status`, `casting.plan`, `casting.variant`, `done`, `error`)
  * as the Face Variation Casting Director agent plans and generates 10 character variants
- * with Seedream 5.0 Pro (`bytedance/seedream/v5/pro/edit`).
+ * with Seedream 5.5 (`bytedance/seedream/v5.5/edit`).
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(
@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
 /**
  * `PUT /api/casting-variants`
  *
- * Regenerates a single 3:4 Seedream 5.0 Pro character variant portrait from its
+ * Regenerates a single 3:4 Seedream 5.5 character variant portrait from its
  * stored specification without re-running the Casting Director agent.
  */
 export async function PUT(request: Request): Promise<Response> {

@@ -42,6 +42,7 @@ import type {
   PrevizState,
   PropSheet,
   ShotListItem,
+  WorldState,
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs/run-status"
 import type { CastingThread } from "@/lib/storage"
@@ -58,6 +59,7 @@ export type CanvasStepId =
   | "selects"
   | "sheets"
   | "shotList"
+  | "world"
 
 /** Summary metrics for background GPT Image 2.6 Sunburst character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -361,6 +363,12 @@ export const previzAtom = atom<PrevizState | null>(null)
 
 /** True when previz builds fal 3D meshes; false keeps basic R3F shapes and never calls fal. Saved per thread. */
 export const previzHighFidelityAtom = atom(false)
+
+/** 3D world of the active thread (`06B · World`): Atlas operations, reviewed views, and the splat. */
+export const worldAtom = atom<WorldState | null>(null)
+
+/** True when the world is built as a refined splat (about $5, 15 to 25 minutes); false builds the Draft. Saved per thread. */
+export const worldRefinedAtom = atom(false)
 
 /** What the previz step has to build from right now: cast with a ready sheet, and included props. */
 export interface PrevizSubjectsSnapshot {

@@ -20,6 +20,7 @@ import type {
   PrevizState,
   PropSheet,
   ShotListItem,
+  WorldState,
 } from "@/lib/pipeline/types"
 
 import { interruptPreviz } from "@/lib/previz/state"
@@ -74,6 +75,8 @@ export interface LegacyOrV2ThreadRecord {
   title?: string
   titleManuallyEdited?: boolean
   updatedAt?: number
+  world?: WorldState | null
+  worldRefined?: boolean
 }
 
 function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
@@ -447,5 +450,7 @@ export function migrateThreadRecord(
     title: raw.title ?? DEFAULT_THREAD_TITLE,
     titleManuallyEdited: raw.titleManuallyEdited ?? false,
     updatedAt: raw.updatedAt ?? now,
+    world: raw.world ?? null,
+    worldRefined: raw.worldRefined ?? false,
   }
 }

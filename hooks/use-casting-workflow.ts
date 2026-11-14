@@ -19,6 +19,7 @@ import { usePreviz } from "./use-previz"
 import { usePropSheets } from "./use-prop-sheets"
 import { useSceneCameraReport } from "./use-scene-camera-report"
 import { useShotList } from "./use-shot-list"
+import { useWorld } from "./use-world"
 
 /**
  * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
@@ -29,6 +30,7 @@ import { useShotList } from "./use-shot-list"
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
  * - {@link usePropSheets} (Step 05 Props)
  * - {@link usePreviz} (Step 06 Previz)
+ * - {@link useWorld} (Step 06B World)
  * - {@link useBurstVideosMutation} (Step 04 Scene & Step 07 Bursts)
  * - {@link useSceneCameraReport} (Step 04 scene still camera read, shown in Step 10)
  * - {@link useShotList} (Step 09 Shot List Planner)
@@ -44,6 +46,7 @@ export function useCastingWorkflow() {
   const propSheets = usePropSheets()
   const cameraReport = useSceneCameraReport()
   const previz = usePreviz()
+  const world = useWorld()
   const shotList = useShotList()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
@@ -61,8 +64,10 @@ export function useCastingWorkflow() {
   const threadHistory = useCastingThreads({
     cancelCameraReport: cameraReport.cancelCameraReport,
     cancelPreviz: previz.cancelPreviz,
+    cancelWorld: world.cancelWorld,
     cancelShotList: shotList.cancelShotList,
     resetBurstMutation: burstVideos.resetBurstMutation,
+    resumeWorld: world.resumeWorld,
     resetCastingMutation: castingVariants.resetCastingMutation,
     resetDirectorChat: directorChat.resetDirectorChat,
     resetDirectorMutation: directorVideos.resetDirectorMutation,
@@ -87,6 +92,7 @@ export function useCastingWorkflow() {
     burstRun: burstVideos.burstRun,
     burstStatusMessage: burstVideos.burstStatusMessage,
     buildPreviz: previz.buildPreviz,
+    buildWorld: world.buildWorld,
     castingError: castingVariants.castingError,
     castingRun: castingVariants.castingRun,
     characterSheetsMap: characterSheets.characterSheetsMap,
@@ -100,6 +106,7 @@ export function useCastingWorkflow() {
     dismissProposal: directorChat.dismissProposal,
     focusStep: (stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]) =>
       requestCanvasFocus({ reason: "user", stepId }),
+    generateWorldViews: world.generateWorldViews,
     handleSceneStillUpload: burstVideos.handleSceneStillUpload,
     handleSelfieUpload: castingVariants.handleSelfieUpload,
     isBurstLoading: burstVideos.isBurstLoading,
@@ -124,6 +131,7 @@ export function useCastingWorkflow() {
     resetWorkflow: threadHistory.resetActiveThread,
     retryDirectorChatReply: directorChat.retryReply,
     retryPrevizAsset: previz.retryPrevizAsset,
+    retryWorld: world.retryWorld,
     retryBurstFrames: burstVideos.retryBurstFrames,
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,
@@ -146,6 +154,8 @@ export function useCastingWorkflow() {
     sendDirectorChatMessage: directorChat.sendMessage,
     setPrevizBlockingCamera: previz.setPrevizBlockingCamera,
     setPrevizHighFidelity: previz.setPrevizHighFidelity,
+    setWorldRefined: world.setWorldRefined,
+    setWorldViewExcluded: world.setWorldViewExcluded,
     setPrevizObjectHidden: previz.setPrevizObjectHidden,
     showAllPrevizObjects: previz.showAllPrevizObjects,
     transformPrevizObject: previz.transformPrevizObject,

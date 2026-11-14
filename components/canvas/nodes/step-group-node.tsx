@@ -38,6 +38,29 @@ export interface StepGroupStatus {
   statusPill: string | null
 }
 
+/** Status pill text of the World step: the stage in flight, or what the run holds. */
+function resolveWorldStatusPill(counts: PipelineCounts): string | null {
+  const world = counts.worldState
+  if (!world) return null
+  if (counts.worldIsStale) return "Still changed"
+  switch (world.status) {
+    case "posing":
+      return "Posing"
+    case "viewing":
+      return `Views ${world.viewRound}/2`
+    case "review":
+      return `${counts.worldKeptViews} views`
+    case "building":
+      return world.buildRefined ? "Refining" : "Building"
+    case "done":
+      return world.buildRefined ? "Refined" : "Draft"
+    case "error":
+      return "Failed"
+    case "idle":
+      return null
+  }
+}
+
 /** Resolves a step-group header's lock state and status pill from the shared pipeline counts. */
 export function resolveStepGroupStatus(
   stepId: CanvasStepId,
@@ -114,6 +137,13 @@ export function resolveStepGroupStatus(
             : counts.previzState?.status === "done"
               ? `${counts.previzMeshes.ready} meshes`
               : null,
+      }
+    case "world":
+      return {
+        isBusy: counts.worldIsBusy,
+        isDimmed: false,
+        isUnlocked: Boolean(counts.sceneStillImage || counts.worldState),
+        statusPill: resolveWorldStatusPill(counts),
       }
     case "bursts":
       return {

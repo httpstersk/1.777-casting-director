@@ -154,7 +154,7 @@ export interface RunFaceVariationCastingAgentOptions {
   abortSignal?: AbortSignal
   /** Optional stream event emitter for progressive NDJSON updates. */
   emit?: EmitEvent<CastingStreamEvent>
-  /** Image model for the 10 portraits. Defaults to Seedream 5.0 Pro. */
+  /** Image model for the 10 portraits. Defaults to Seedream 5.5. */
   imageModel?: ImageModelId
   /** Data URI or public URL of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
@@ -651,7 +651,7 @@ export async function runFrameSelectsAgent(
 /**
  * Runs the Face Variation Casting Director agent (`ToolLoopAgent`),
  * loading `.skills/face-variation-casting-director/SKILL.md` via `bash-tool` + `just-bash`
- * and generating 10 character variants with Seedream 5.0 Pro (`bytedance/seedream/v5/pro/edit`).
+ * and generating 10 character variants with Seedream 5.5 (`bytedance/seedream/v5.5/edit`).
  *
  * @param options - Uploaded selfie data URI, optional steering notes, and optional `emit`.
  * @returns Reference read, identity anchor, coherence note, and 10 generated variants.

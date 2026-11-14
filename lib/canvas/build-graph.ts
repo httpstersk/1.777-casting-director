@@ -52,6 +52,8 @@ import {
   STEP_GROUP_SPECS,
   VARIANT_TILE_HEIGHT,
   VARIANT_TILE_WIDTH,
+  WORLD_NODE_HEIGHT,
+  WORLD_NODE_WIDTH,
 } from "./layout"
 
 /** Data payload for a `stepGroup` container node. */
@@ -386,6 +388,24 @@ export function buildCanvasGraph({
     zIndex: 1,
   })
 
+  // 6c. Step 06B · World splat inside group-world, under Previz
+  nodes.push({
+    data: {},
+    draggable: false,
+    extent: "parent",
+    id: "node-world",
+    parentId: "group-world",
+    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
+    selectable: false,
+    style: {
+      height: WORLD_NODE_HEIGHT,
+      pointerEvents: "all",
+      width: WORLD_NODE_WIDTH,
+    },
+    type: "worldNode",
+    zIndex: 1,
+  })
+
   // 7. Step 07 · 3 Burst video monitor tile nodes (3×1) inside group-bursts
   BURST_DEFINITIONS.forEach((def, index) => {
     nodes.push({
@@ -584,6 +604,22 @@ export function buildCanvasGraph({
     data: { fromStep: "previz", toStep: "bursts" },
     id: "edge-previz-to-bursts",
     source: "group-previz",
+    target: "group-bursts",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "props", toStep: "world" },
+    id: "edge-props-to-world",
+    source: "group-props",
+    target: "group-world",
+    type: "pipelineEdge",
+  })
+
+  edges.push({
+    data: { fromStep: "world", toStep: "bursts" },
+    id: "edge-world-to-bursts",
+    source: "group-world",
     target: "group-bursts",
     type: "pipelineEdge",
   })

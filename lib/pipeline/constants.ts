@@ -21,6 +21,7 @@ const MEDIA_CATEGORY_VALUES = {
   Sheets: "03-sheets",
   Uploads: "01-uploads",
   Variants: "02-variants",
+  World: "08-world",
 } as const
 
 /** Maximum number of tool-loop steps permitted per agent invocation. */
@@ -117,6 +118,7 @@ export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   sheets: MEDIA_CATEGORY_VALUES.Sheets,
   uploads: MEDIA_CATEGORY_VALUES.Uploads,
   variants: MEDIA_CATEGORY_VALUES.Variants,
+  world: MEDIA_CATEGORY_VALUES.World,
 }
 
 /** Pixel height for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
@@ -159,10 +161,10 @@ export interface ImageModelOption {
  */
 export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
   {
-    endpointId: "bytedance/seedream/v5/pro/edit",
+    endpointId: "bytedance/seedream/v5.5/edit",
     id: "seedream",
-    label: "Seedream 5.0",
-    longLabel: "Seedream 5.0 Pro",
+    label: "Seedream 5.5",
+    longLabel: "Seedream 5.5",
   },
   {
     endpointId: "openai/gpt-image-2.6/sunburst/edit",
@@ -294,23 +296,23 @@ export const DIRECTOR_VIDEO_POLL_TIMEOUT_MS = 480_000
 /** Draft output resolution produced when fal's `draft` flag is on. */
 export const DIRECTOR_VIDEO_RESOLUTION = "480p" as const
 
-/** Portrait aspect ratio used for the 10 Seedream 5.0 Pro casting variants. */
+/** Portrait aspect ratio used for the 10 Seedream 5.5 casting variants. */
 export const FACE_VARIANT_ASPECT_RATIO = "3:4" as const
 
-/** Maximum concurrent Seedream 5.0 Pro / Sunburst image generation calls per batch. */
+/** Maximum concurrent Seedream 5.5 / Sunburst image generation calls per batch. */
 export const FACE_VARIANT_CONCURRENCY = 10
 
 /** Exact number of character variants produced by the Face Variation Casting Director. */
 export const FACE_VARIANT_COUNT = 10
 
 /**
- * Pixel height for a 3:4 Seedream 5.0 Pro casting portrait.
+ * Pixel height for a 3:4 Seedream 5.5 casting portrait.
  * 1536×2048 is 3,145,728 pixels, inside Seedream's 921,600–4,624,220 range, with a 2048 long edge.
  */
 export const FACE_VARIANT_IMAGE_HEIGHT = 2048
 
 /**
- * Pixel width for a 3:4 Seedream 5.0 Pro casting portrait.
+ * Pixel width for a 3:4 Seedream 5.5 casting portrait.
  * Paired with {@link FACE_VARIANT_IMAGE_HEIGHT}.
  */
 export const FACE_VARIANT_IMAGE_WIDTH = 1536
@@ -386,6 +388,7 @@ export const GENERATED_MEDIA_CATEGORIES = [
   MEDIA_CATEGORY_VALUES.Director,
   MEDIA_CATEGORY_VALUES.Selects,
   MEDIA_CATEGORY_VALUES.Previz,
+  MEDIA_CATEGORY_VALUES.World,
   ...(Object.keys(
     CATEGORY_SUBDIRECTORY_MAP
   ) as (keyof typeof CATEGORY_SUBDIRECTORY_MAP)[]),
@@ -395,7 +398,8 @@ export const GENERATED_MEDIA_CATEGORIES = [
 export type GeneratedMediaCategory = (typeof GENERATED_MEDIA_CATEGORIES)[number]
 
 /** Supported binary file extensions for local media persistence. */
-export type GeneratedMediaExtension = "glb" | "jpg" | "mp4" | "png" | "webp"
+export type GeneratedMediaExtension =
+  "glb" | "jpg" | "mp4" | "png" | "spz" | "webp"
 
 /** Minimum character length required for the agent-authored Identity Anchor. */
 export const IDENTITY_ANCHOR_MIN_LENGTH = 20
@@ -439,6 +443,7 @@ export const MEDIA_MIME_BY_EXTENSION: Readonly<
   jpg: "image/jpeg",
   mp4: "video/mp4",
   png: "image/png",
+  spz: "application/octet-stream",
   webp: "image/webp",
 }
 
@@ -550,6 +555,45 @@ export const SkillName = {
 
 /** Union of valid skill name literals. */
 export type SkillNameValue = (typeof SkillName)[keyof typeof SkillName]
+
+/** Pixel size every Atlas pose, view, and splat frame shares (all frames must sit on one grid). */
+export const WORLD_FRAME_WIDTH = 1280
+export const WORLD_FRAME_HEIGHT = 720
+
+/** New views Atlas invents around the scene: round one steps into the room, round two looks back. */
+export const WORLD_STEP_IN_VIEW_COUNT = 4
+export const WORLD_LOOK_BACK_VIEW_COUNT = 3
+
+/** Evenly spaced bands across the horizontal field of view whose free distance the camera rig measures. */
+export const WORLD_RIG_BAND_COUNT = 5
+
+/** Share of the free distance a round-one camera walks along its band (0.5 stays well clear of the first surface). */
+export const WORLD_STEP_IN_DISTANCE_FRACTION = 0.5
+
+/** Share of the free distance a round-two camera walks along its band before turning back. */
+export const WORLD_LOOK_BACK_DISTANCE_FRACTION = 0.65
+
+/** Share of the centre band's free distance round-one cameras aim at, along the scene's centre line. */
+export const WORLD_AIM_DISTANCE_FRACTION = 0.8
+
+/** Fallback free distance (depth units) for a band with no measurable surface. */
+export const WORLD_RIG_FALLBACK_FREE_DISTANCE = 3
+
+/** Rows of the depth map (top and bottom share trimmed) read for free distance, so floor and ceiling do not shorten it. */
+export const WORLD_RIG_ROW_TRIM = 0.3
+
+/** Low percentile of a band's horizontal ranges taken as its free distance, so a few stray pixels do not set it. */
+export const WORLD_RIG_RANGE_PERCENTILE = 0.1
+
+/** Polling interval in milliseconds the World node waits between Atlas status checks. */
+export const WORLD_POLL_INTERVAL_MS = 4_000
+
+/** Polling interval in milliseconds while a refined splat builds (15 to 25 minutes). */
+export const WORLD_REFINED_POLL_INTERVAL_MS = 15_000
+
+/** Dollar cost shown on the Draft and Refined world buttons (Atlas docs, per splat task). */
+export const WORLD_DRAFT_COST_USD = 0.5
+export const WORLD_REFINED_COST_USD = 5
 
 /** Maximum character length permitted for the optional steering note. */
 export const STEERING_NOTES_MAX_LENGTH = 500

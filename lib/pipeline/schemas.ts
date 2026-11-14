@@ -72,7 +72,7 @@ const threadIdFieldSchema = z
 const imageModelFieldSchema = z
   .enum(IMAGE_MODEL_IDS)
   .optional()
-  .describe("Image model for generation. Defaults to Seedream 5.0 Pro.")
+  .describe("Image model for generation. Defaults to Seedream 5.5.")
 
 /** Schema for a single character sheet reference passed to `POST /api/burst-videos`. */
 export const burstCharacterSheetRefSchema = z.object({
@@ -462,7 +462,7 @@ export const faceVariantItemSchema = z.object({
     .string()
     .min(FACE_VARIANT_PROMPT_MIN_LENGTH)
     .describe(
-      "Complete copy-ready Seedream 5.0 Pro image generation prompt embedding the Identity Anchor verbatim."
+      "Complete copy-ready Seedream 5.5 image generation prompt embedding the Identity Anchor verbatim."
     ),
   transformation: z
     .string()
@@ -911,6 +911,62 @@ export const submitCameraReportInputSchema = z.object({
 export type SubmitCameraReportInput = z.infer<
   typeof submitCameraReportInputSchema
 >
+
+/** An Atlas operation id or idempotency key: short, URL-safe, no path characters. */
+const worldTokenSchema = z
+  .string()
+  .min(8)
+  .max(200)
+  .regex(/^[A-Za-z0-9_-]+$/, "Must be URL-safe.")
+
+const worldViewIdSchema = z
+  .string()
+  .regex(/^r[12]-\d{1,2}$/, "Must look like r1-0.")
+
+/** Schema for starting one World stage (`POST /api/world`). Later stages name the operations they build on. */
+export const worldStartRequestSchema = z.discriminatedUnion("stage", [
+  z.object({
+    idempotencyKey: worldTokenSchema,
+    sceneStillDataUri: mediaRefFieldSchema.describe(
+      "Scene still as a data URI or local /generated/ URL."
+    ),
+    stage: z.literal("pose"),
+    threadId: threadIdFieldSchema,
+  }),
+  z.object({
+    idempotencyKey: worldTokenSchema,
+    poseOperationId: worldTokenSchema,
+    prompt: z.string().max(SCENE_BRIEF_MAX_LENGTH).optional(),
+    round: z.union([z.literal(1), z.literal(2)]),
+    roundOneOperationId: worldTokenSchema.optional(),
+    stage: z.literal("views"),
+    threadId: threadIdFieldSchema,
+  }),
+  z.object({
+    excludedViewIds: z.array(worldViewIdSchema).max(32),
+    idempotencyKey: worldTokenSchema,
+    poseOperationId: worldTokenSchema,
+    refine: z.boolean(),
+    roundOneOperationId: worldTokenSchema,
+    roundTwoOperationId: worldTokenSchema,
+    stage: z.literal("splats"),
+    threadId: threadIdFieldSchema,
+  }),
+])
+
+/** Inferred TypeScript type for {@link worldStartRequestSchema}. */
+export type WorldStartRequest = z.infer<typeof worldStartRequestSchema>
+
+/** Schema for polling one World operation (`POST /api/world/status`). */
+export const worldStatusRequestSchema = z.object({
+  operationId: worldTokenSchema,
+  round: z.union([z.literal(1), z.literal(2)]).optional(),
+  stage: z.enum(["pose", "views", "splats"]),
+  threadId: threadIdFieldSchema,
+})
+
+/** Inferred TypeScript type for {@link worldStatusRequestSchema}. */
+export type WorldStatusRequest = z.infer<typeof worldStatusRequestSchema>
 
 /** Schema for completing one Epic Director draft at 1080p (`POST /api/director-videos/upscale`). */
 export const upscaleDirectorVideoRequestSchema = z.object({

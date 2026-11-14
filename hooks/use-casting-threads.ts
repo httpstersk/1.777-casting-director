@@ -39,6 +39,8 @@ import {
   shotListAtom,
   steeringNotesAtom,
   threadsListAtom,
+  worldAtom,
+  worldRefinedAtom,
 } from "@/lib/atoms"
 import { interruptPreviz } from "@/lib/previz/state"
 import { briefDisablesStoryboard } from "@/lib/pipeline/shot-slots"
@@ -65,6 +67,10 @@ export interface UseCastingThreadsOptions {
   cancelPreviz: () => void
   /** Aborts any in-flight Step 9 shot list draft. */
   cancelShotList: () => void
+  /** Stops polling a World run locally. The Atlas task keeps running and resumes with its thread. */
+  cancelWorld: () => void
+  /** Resumes a World run saved mid-flight in the thread that was just opened. */
+  resumeWorld: () => void
   /** Aborts any in-flight scene still camera analysis. */
   cancelCameraReport: () => void
   /** Aborts any in-flight Step 5 Burst Shooting Director stream. */
@@ -108,6 +114,8 @@ type ThreadContentSignature = Pick<
   | "selfieImage"
   | "shotList"
   | "steeringNotes"
+  | "world"
+  | "worldRefined"
 >
 
 /**
@@ -147,7 +155,9 @@ function isSameThreadContent(
     synced.selfieFileName === current.selfieFileName &&
     synced.selfieImage === current.selfieImage &&
     synced.shotList === current.shotList &&
-    synced.steeringNotes === current.steeringNotes
+    synced.steeringNotes === current.steeringNotes &&
+    synced.world === current.world &&
+    synced.worldRefined === current.worldRefined
   )
 }
 
@@ -160,6 +170,7 @@ function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
     return "shotList"
   }
   if (thread.burstRun) return "bursts"
+  if (thread.world) return "world"
   if (thread.previz) return "previz"
   if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
@@ -260,10 +271,12 @@ export function useCastingThreads({
   cancelCameraReport,
   cancelPreviz,
   cancelShotList,
+  cancelWorld,
   resetBurstMutation,
   resetCastingMutation,
   resetDirectorChat,
   resetDirectorMutation,
+  resumeWorld,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
   const [activeThreadId, setActiveThreadId] = useAtom(activeThreadIdAtom)
@@ -292,6 +305,8 @@ export function useCastingThreads({
   const [previzHighFidelity, setPrevizHighFidelity] = useAtom(
     previzHighFidelityAtom
   )
+  const [world, setWorldState] = useAtom(worldAtom)
+  const [worldRefined, setWorldRefined] = useAtom(worldRefinedAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
@@ -347,6 +362,7 @@ export function useCastingThreads({
     resetDirectorChat()
     cancelCameraReport()
     cancelPreviz()
+    cancelWorld()
     cancelShotList()
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)
@@ -361,6 +377,8 @@ export function useCastingThreads({
     setPropSheets(thread.propSheets)
     setPrevizState(interruptPreviz(thread.previz))
     setPrevizHighFidelity(thread.previzHighFidelity)
+    setWorldState(thread.world)
+    setWorldRefined(thread.worldRefined)
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)
     setDirectorTakes(thread.directorTakes)
@@ -372,6 +390,7 @@ export function useCastingThreads({
     setExtraCharacters(thread.extraCharacters)
     setShotList(thread.shotList)
     setDirectCastMode(thread.castingRun?.isDirectCast === true)
+    resumeWorld()
     requestCanvasFocus({
       reason: "user",
       stepId,
@@ -447,6 +466,8 @@ export function useCastingThreads({
       selfieImage,
       shotList,
       steeringNotes,
+      world,
+      worldRefined,
     }),
     [
       activeThreadId,
@@ -472,6 +493,8 @@ export function useCastingThreads({
       selfieImage,
       shotList,
       steeringNotes,
+      world,
+      worldRefined,
     ]
   )
 

@@ -241,6 +241,82 @@ export interface PrevizState {
   useInBursts: boolean
 }
 
+/** A scene still camera in the splat's world (RUB: +X right, +Y up, looks along -Z), as the viewer needs it. */
+export interface WorldSourceCamera {
+  position: [number, number, number]
+  /** Unit quaternion, XYZW. */
+  quaternion: [number, number, number, number]
+  verticalFovDegrees: number
+}
+
+/** One view Atlas invented around the scene. */
+export interface WorldView {
+  /** `r<round>-<index>`. */
+  id: string
+  /** True when the user dropped it from the splat. */
+  isExcluded: boolean
+  round: 1 | 2
+  /** Local `/generated/...` image. */
+  url: string
+}
+
+/** Where a World run stands. `review` waits for the user between the free views and the paid splat. */
+export type WorldStatus =
+  | "building"
+  | "done"
+  | "error"
+  | "idle"
+  | "posing"
+  | "review"
+  | "viewing"
+
+/** Persisted state of the `06B · World` step. */
+export interface WorldState {
+  /** True when the splat in flight (or built) is the refined one. */
+  buildRefined: boolean
+  error?: string
+  /** `operation`: Atlas reported the task failed. `request`: the call or the poll broke, the task may still run. */
+  errorKind?: "operation" | "request"
+  /** The stage that failed, so Retry resumes there. */
+  failedStatus?: "building" | "posing" | "viewing"
+  /** Sent with the next submission, saved first so a retry cannot be charged twice. */
+  idempotencyKey: string | null
+  poseOperationId: string | null
+  /** Scene brief sent with round 1, saved so a retry sends the identical request. */
+  prompt?: string
+  roundOneOperationId: string | null
+  roundTwoOperationId: string | null
+  /** The scene still the pose was made from. A different still makes the world stale. */
+  sceneStillUrl: string | null
+  sourceCamera: WorldSourceCamera | null
+  splatOperationId: string | null
+  /** Local `/generated/...` SPZ file, once built. */
+  splatUrl?: string
+  /** Epoch milliseconds when the running stage started. */
+  startedAt?: number
+  status: WorldStatus
+  views: WorldView[]
+  /** Which round of views is being generated while `status` is `viewing`. */
+  viewRound: 1 | 2
+}
+
+/** Response of `POST /api/world`: the Atlas operation to poll. */
+export interface WorldStartResponse {
+  operationId: string
+}
+
+/** Response of `POST /api/world/status`. */
+export type WorldStatusResponse =
+  | { error: string; status: "error" }
+  | { stage: "pose"; sourceCamera: WorldSourceCamera; status: "done" }
+  | {
+      stage: "views"
+      status: "done"
+      views: Array<Pick<WorldView, "id" | "round" | "url">>
+    }
+  | { splatUrl: string; stage: "splats"; status: "done" }
+  | { status: "running" }
+
 /** A character or prop the previz layout agent places. */
 export interface PrevizLayoutSubject {
   assetId: string
@@ -518,7 +594,7 @@ export interface DirectorChatMessage {
 
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
 export interface CharacterSheetInput {
-  /** Image model for the sheet render. Defaults to Seedream 5.0 Pro. */
+  /** Image model for the sheet render. Defaults to Seedream 5.5. */
   imageModel?: ImageModelId
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
@@ -566,7 +642,7 @@ export interface CharacterSheetStateEntry {
 export interface FaceVariantInputItem {
   /** Canonical name assigned from `variantNumber`, never invented by the agent. */
   label: string
-  /** Complete copy-ready Seedream 5.0 Pro image generation prompt. */
+  /** Complete copy-ready Seedream 5.5 image generation prompt. */
   prompt: string
   /** Physical transformation summary (hair, facial hair, grooming, age/weight shift, skin). */
   transformation: string
@@ -576,7 +652,7 @@ export interface FaceVariantInputItem {
   wardrobe: string
 }
 
-/** Result item for a single generated Seedream 5.0 Pro face variant. */
+/** Result item for a single generated Seedream 5.5 face variant. */
 export interface FaceVariantResultItem extends FaceVariantInputItem {
   /** Error message if generation failed for this variant. */
   error?: string
