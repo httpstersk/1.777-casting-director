@@ -558,6 +558,22 @@ export function buildThreePanelCharacterSheetPrompt(
   ].join(" ")
 }
 
+/**
+ * Builds the edit prompt that paints the objects named in the scene brief into
+ * the scene still before the 3D world is built from it.
+ *
+ * @param brief - The scene brief the user wrote in step 04.
+ * @returns Copy-ready prompt for the selected image model's edit endpoint.
+ */
+export function buildWorldStillEditPrompt(brief: string): string {
+  return [
+    "Edit this film still. Keep the framing, camera angle, lens, every person and their pose, expression, wardrobe, set, lighting, colour grade and film grain exactly as they are.",
+    "Only add the objects or set elements that the brief below names and the image does not already show. Place them where the brief says, at believable real-world scale, resting on the floor or a surface, lit by the scene's existing light with matching shadows and contact shadows. Do not add people, text or logos.",
+    "If every object in the brief is already visible, return the image unchanged.",
+    `Brief: ${brief.trim()}`,
+  ].join(" ")
+}
+
 /** Options for building the Previz Layout Artist system prompt. */
 export interface BuildPrevizLayoutSystemPromptOptions {
   /** Dynamic skill discovery instructions from `bash-tool`. */

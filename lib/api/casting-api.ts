@@ -40,6 +40,7 @@ import type {
   WorldStatusResponse,
 } from "@/lib/pipeline/types"
 import type {
+  WorldEditRequest,
   WorldStartRequest,
   WorldStatusRequest,
 } from "@/lib/pipeline/schemas"
@@ -413,6 +414,18 @@ export async function startWorldStage(
     signal
   )
   return operationId
+}
+
+/** Paints the scene brief's objects into the scene still (`POST /api/world/edit`); resolves to the edited image URL. */
+export async function editWorldStill(
+  payload: WorldEditRequest,
+  signal?: AbortSignal
+): Promise<string> {
+  const { editedStillUrl } = await postJson<
+    WorldEditRequest,
+    { editedStillUrl: string }
+  >("/api/world/edit", payload, "Editing the scene still failed", signal)
+  return editedStillUrl
 }
 
 /** Reads one World operation (`POST /api/world/status`). */

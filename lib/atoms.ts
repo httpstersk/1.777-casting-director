@@ -370,6 +370,9 @@ export const worldAtom = atom<WorldState | null>(null)
 /** True when the world is built as a refined splat (about $5, 15 to 25 minutes); false builds the Draft. Saved per thread. */
 export const worldRefinedAtom = atom(false)
 
+/** True when the scene brief's objects are painted into the scene still before the world is built. Saved per thread. */
+export const worldEditStillAtom = atom(true)
+
 /** What the previz step has to build from right now: cast with a ready sheet, and included props. */
 export interface PrevizSubjectsSnapshot {
   /** Cast members whose character sheet is not ready yet. */

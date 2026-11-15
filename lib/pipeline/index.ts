@@ -189,6 +189,7 @@ export {
   type BuildSceneCameraAnalystSystemPromptOptions,
   buildThreePanelCharacterSheetPrompt,
   type BuildThreePanelCharacterSheetPromptOptions,
+  buildWorldStillEditPrompt,
 } from "./prompts"
 export {
   burstCharacterSheetRefSchema,
@@ -232,6 +233,8 @@ export {
   submitSlotShotListInputSchema,
   type SubmitShotListInput,
   upscaleDirectorVideoRequestSchema,
+  worldEditRequestSchema,
+  type WorldEditRequest,
   worldStartRequestSchema,
   type WorldStartRequest,
   worldStatusRequestSchema,

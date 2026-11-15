@@ -44,6 +44,8 @@ function resolveWorldStatusPill(counts: PipelineCounts): string | null {
   if (!world) return null
   if (counts.worldIsStale) return "Still changed"
   switch (world.status) {
+    case "editing":
+      return "Editing"
     case "posing":
       return "Posing"
     case "viewing":

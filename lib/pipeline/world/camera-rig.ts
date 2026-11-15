@@ -1,5 +1,9 @@
 import {
   WORLD_AIM_DISTANCE_FRACTION,
+  WORLD_CIRCLE_LOOK_BACK_ANGLES,
+  WORLD_CIRCLE_PULL_BACK_FRACTION,
+  WORLD_CIRCLE_STEP_IN_ANGLES,
+  WORLD_CLOSE_UP_RATIO,
   WORLD_LOOK_BACK_DISTANCE_FRACTION,
   WORLD_LOOK_BACK_VIEW_COUNT,
   WORLD_RIG_BAND_COUNT,
@@ -199,6 +203,131 @@ export function measureBands(
     const centreColumn = ((band + 0.5) / bandCount) * width
     return { azimuth: Math.atan((centreColumn - cx) / fx), freeDistance }
   })
+}
+
+/** What the still is mostly of: the distance to the subject in the middle of the frame, and whether it is a close-up. */
+export interface SubjectMeasure {
+  /** Horizontal distance below which nine tenths of the frame lies. */
+  background: number
+  /** Horizontal distance from the source camera to the subject. */
+  distance: number
+  isCloseUp: boolean
+}
+
+/**
+ * Compares the median range of the middle of the frame with a high percentile
+ * of the ranges across the whole frame. A subject that sits much closer than
+ * the background means the still is a close-up, not a room.
+ */
+export function measureSubject(
+  depth: DepthMap,
+  camera: SourceCamera
+): SubjectMeasure {
+  const rotation = rubRotation(camera)
+  const { forward, right } = levelFrame(camera)
+  const { cx, cy, fx, fy, height, width } = camera.intrinsics
+  const scaleX = width / depth.width
+  const scaleY = height / depth.height
+  const all: number[] = []
+  const middle: number[] = []
+
+  for (let row = 0; row < depth.height; row += 2) {
+    for (let column = 0; column < depth.width; column += 2) {
+      const z = depth.data[row * depth.width + column] ?? Number.NaN
+      if (!Number.isFinite(z) || z <= 0) continue
+      const point = rotate(rotation, [
+        (((column + 0.5) * scaleX - cx) / fx) * z,
+        (-((row + 0.5) * scaleY - cy) / fy) * z,
+        -z,
+      ])
+      const range = Math.hypot(dot(point, forward), dot(point, right))
+      all.push(range)
+      const u = (column + 0.5) / depth.width
+      const v = (row + 0.5) / depth.height
+      if (u > 0.3 && u < 0.7 && v > 0.25 && v < 0.75) middle.push(range)
+    }
+  }
+
+  if (all.length < 10 || middle.length < 10) {
+    return {
+      background: WORLD_RIG_FALLBACK_FREE_DISTANCE,
+      distance: WORLD_RIG_FALLBACK_FREE_DISTANCE,
+      isCloseUp: false,
+    }
+  }
+  all.sort((a, b) => a - b)
+  middle.sort((a, b) => a - b)
+  const distance = middle[Math.floor(middle.length / 2)] as number
+  const background = all[Math.floor(all.length * 0.9)] as number
+  return {
+    background,
+    distance,
+    isCloseUp: distance < background * WORLD_CLOSE_UP_RATIO,
+  }
+}
+
+/** A level camera that has walked `angle` degrees round `pivot`, to the right of the source camera when positive, looking at it. */
+function circleCamera(
+  camera: SourceCamera,
+  pivot: Vec3,
+  angleDegrees: number,
+  forward: Vec3,
+  right: Vec3,
+  radius: number
+): RigCamera {
+  const angle = (angleDegrees * Math.PI) / 180
+  const position: Vec3 = [
+    pivot[0] +
+      (-forward[0] * Math.cos(angle) + right[0] * Math.sin(angle)) * radius,
+    camera.position[1],
+    pivot[2] +
+      (-forward[2] * Math.cos(angle) + right[2] * Math.sin(angle)) * radius,
+  ]
+  return levelCameraFacing(position, pivot, forward)
+}
+
+function circlePivot(camera: SourceCamera, subject: SubjectMeasure) {
+  const { forward, right } = levelFrame(camera)
+  const pivot: Vec3 = [
+    camera.position[0] + forward[0] * subject.distance,
+    camera.position[1],
+    camera.position[2] + forward[2] * subject.distance,
+  ]
+  return { forward, pivot, right }
+}
+
+/** Round one for a close-up: walk round the subject at the still's distance and height, always looking at it. */
+export function buildCircleStepInRig(
+  camera: SourceCamera,
+  subject: SubjectMeasure
+): RigCamera[] {
+  const { forward, pivot, right } = circlePivot(camera, subject)
+  return WORLD_CIRCLE_STEP_IN_ANGLES.map((angle) =>
+    circleCamera(camera, pivot, angle, forward, right, subject.distance)
+  )
+}
+
+/** Round two for a close-up: wider on the same circle, plus one view pulled straight back to show the room. */
+export function buildCircleLookBackRig(
+  camera: SourceCamera,
+  subject: SubjectMeasure
+): RigCamera[] {
+  const { forward, pivot, right } = circlePivot(camera, subject)
+  const wide = WORLD_CIRCLE_LOOK_BACK_ANGLES.map((angle) =>
+    circleCamera(camera, pivot, angle, forward, right, subject.distance)
+  )
+  const pullBack = levelCameraFacing(
+    [
+      camera.position[0] -
+        forward[0] * subject.distance * WORLD_CIRCLE_PULL_BACK_FRACTION,
+      camera.position[1],
+      camera.position[2] -
+        forward[2] * subject.distance * WORLD_CIRCLE_PULL_BACK_FRACTION,
+    ],
+    pivot,
+    forward
+  )
+  return [...wide, pullBack]
 }
 
 /** A level camera at `from` turned toward `to`; it keeps the height of `from`. */

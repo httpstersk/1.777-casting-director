@@ -923,6 +923,17 @@ const worldViewIdSchema = z
   .string()
   .regex(/^r[12]-\d{1,2}$/, "Must look like r1-0.")
 
+/** Schema for painting the scene brief's objects into the scene still (`POST /api/world/edit`). */
+export const worldEditRequestSchema = z.object({
+  brief: z.string().trim().min(1).max(SCENE_BRIEF_MAX_LENGTH),
+  imageModel: imageModelFieldSchema,
+  sceneStillUrl: mediaRefFieldSchema,
+  threadId: threadIdFieldSchema,
+})
+
+/** Inferred TypeScript type for {@link worldEditRequestSchema}. */
+export type WorldEditRequest = z.infer<typeof worldEditRequestSchema>
+
 /** Schema for starting one World stage (`POST /api/world`). Later stages name the operations they build on. */
 export const worldStartRequestSchema = z.discriminatedUnion("stage", [
   z.object({

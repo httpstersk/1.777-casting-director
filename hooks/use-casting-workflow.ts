@@ -154,6 +154,7 @@ export function useCastingWorkflow() {
     sendDirectorChatMessage: directorChat.sendMessage,
     setPrevizBlockingCamera: previz.setPrevizBlockingCamera,
     setPrevizHighFidelity: previz.setPrevizHighFidelity,
+    setWorldEditStill: world.setWorldEditStill,
     setWorldRefined: world.setWorldRefined,
     setWorldViewExcluded: world.setWorldViewExcluded,
     setPrevizObjectHidden: previz.setPrevizObjectHidden,

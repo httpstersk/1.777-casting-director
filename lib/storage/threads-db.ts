@@ -99,6 +99,9 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
       urls.push(asset.modelUrl)
     }
   }
+  if (thread.world?.editedStillUrl?.startsWith("/generated/")) {
+    urls.push(thread.world.editedStillUrl)
+  }
   for (const view of thread.world?.views ?? []) {
     if (view.url.startsWith("/generated/")) urls.push(view.url)
   }
@@ -333,6 +336,7 @@ export function rebaseThreadMediaUrls(
     selfieImage: rebase(thread.selfieImage),
     world: thread.world && {
       ...thread.world,
+      editedStillUrl: rebase(thread.world.editedStillUrl),
       sceneStillUrl: rebase(thread.world.sceneStillUrl),
       splatUrl: rebase(thread.world.splatUrl),
       views: thread.world.views.map((view) => ({
@@ -380,6 +384,7 @@ export function createEmptyThread(id?: string): CastingThread {
     titleManuallyEdited: false,
     updatedAt: now,
     world: null,
+    worldEditStill: true,
     worldRefined: false,
   }
 }

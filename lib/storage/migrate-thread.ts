@@ -76,6 +76,7 @@ export interface LegacyOrV2ThreadRecord {
   titleManuallyEdited?: boolean
   updatedAt?: number
   world?: WorldState | null
+  worldEditStill?: boolean
   worldRefined?: boolean
 }
 
@@ -451,6 +452,7 @@ export function migrateThreadRecord(
     titleManuallyEdited: raw.titleManuallyEdited ?? false,
     updatedAt: raw.updatedAt ?? now,
     world: raw.world ?? null,
+    worldEditStill: raw.worldEditStill ?? true,
     worldRefined: raw.worldRefined ?? false,
   }
 }

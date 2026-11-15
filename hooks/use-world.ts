@@ -5,14 +5,17 @@ import { useCallback } from "react"
 
 import {
   deleteUploadedAndGeneratedMedia,
+  editWorldStill,
   fetchWorldStatus,
   startWorldStage,
 } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  imageModelAtom,
   sceneBriefAtom,
   sceneStillImageAtom,
   worldAtom,
+  worldEditStillAtom,
   worldRefinedAtom,
 } from "@/lib/atoms"
 import {
@@ -73,6 +76,7 @@ type DoneStatus = Exclude<WorldStatusResponse, { status: "error" | "running" }>
 export function useWorld() {
   const setWorld = useSetAtom(worldAtom)
   const setRefined = useSetAtom(worldRefinedAtom)
+  const setEditStill = useSetAtom(worldEditStillAtom)
   const run = useAbortableRun()
 
   /** Applies `update` to the active thread's world, if it still belongs to `threadId`. */
@@ -92,6 +96,7 @@ export function useWorld() {
   ) {
     const urls = [
       ...(keepViews ? [] : (world?.views.map((view) => view.url) ?? [])),
+      ...(!keepViews && world?.editedStillUrl ? [world.editedStillUrl] : []),
       ...(world?.splatUrl ? [world.splatUrl] : []),
     ]
     if (urls.length === 0) return
@@ -138,6 +143,45 @@ export function useWorld() {
     }
   }
 
+  /** Paints the brief's objects into the scene still. One request, so a reload stops here with Retry. */
+  async function stepEdit(
+    threadId: string,
+    world: WorldState,
+    signal: AbortSignal
+  ) {
+    const { prompt, sceneStillUrl } = world
+    if (!prompt || !sceneStillUrl) {
+      throw new WorldStageFailure(
+        "The still edit request was lost.",
+        "operation"
+      )
+    }
+    let editedStillUrl: string
+    try {
+      editedStillUrl = await editWorldStill(
+        {
+          brief: prompt,
+          imageModel: getDefaultStore().get(imageModelAtom),
+          sceneStillUrl,
+          threadId,
+        },
+        signal
+      )
+    } catch (error) {
+      if (signal.aborted) throw error
+      throw new WorldStageFailure(
+        getErrorMessage(error, "Editing the scene still failed."),
+        "operation"
+      )
+    }
+    patchWorld(threadId, (current) => ({
+      ...current,
+      editedStillUrl,
+      startedAt: Date.now(),
+      status: "posing",
+    }))
+  }
+
   async function stepPose(
     threadId: string,
     world: WorldState,
@@ -145,7 +189,8 @@ export function useWorld() {
   ) {
     let operationId = world.poseOperationId
     if (!operationId) {
-      const { idempotencyKey, sceneStillUrl } = world
+      const { idempotencyKey } = world
+      const sceneStillUrl = world.editedStillUrl ?? world.sceneStillUrl
       if (!idempotencyKey || !sceneStillUrl) {
         throw new WorldStageFailure("The pose request was lost.", "operation")
       }
@@ -321,8 +366,10 @@ export function useWorld() {
       if (!world) return
 
       try {
-        if (world.status === "posing") await stepPose(threadId, world, signal)
-        else if (world.status === "viewing") {
+        if (world.status === "editing") await stepEdit(threadId, world, signal)
+        else if (world.status === "posing") {
+          await stepPose(threadId, world, signal)
+        } else if (world.status === "viewing") {
           await stepViews(threadId, world, signal)
         } else if (world.status === "building") {
           await stepSplats(threadId, world, signal)
@@ -337,6 +384,7 @@ export function useWorld() {
                 "request"
               )
         const failedStatus =
+          world.status === "editing" ||
           world.status === "posing" ||
           world.status === "viewing" ||
           world.status === "building"
@@ -372,14 +420,15 @@ export function useWorld() {
     if (!sceneStill || isWorldRunning(existing)) return
 
     deleteWorldMedia(existing, { keepViews: false })
+    const prompt = store.get(sceneBriefAtom).trim() || undefined
     setWorld({
       ...EMPTY_WORLD,
       buildRefined: store.get(worldRefinedAtom),
       idempotencyKey: createIdempotencyKey(),
-      prompt: store.get(sceneBriefAtom).trim() || undefined,
+      prompt,
       sceneStillUrl: sceneStill,
       startedAt: Date.now(),
-      status: "posing",
+      status: prompt && store.get(worldEditStillAtom) ? "editing" : "posing",
     })
     resumeWorld()
   }
@@ -449,6 +498,11 @@ export function useWorld() {
     )
   }
 
+  /** Turns painting the brief's objects into the still on or off for the next run. */
+  function setWorldEditStill(edit: boolean) {
+    setEditStill(edit)
+  }
+
   /** Chooses between the Draft (default) and Refined splat for the next build. */
   function setWorldRefined(refined: boolean) {
     setRefined(refined)
@@ -463,6 +517,7 @@ export function useWorld() {
     generateWorldViews,
     resumeWorld,
     retryWorld,
+    setWorldEditStill,
     setWorldRefined,
     setWorldViewExcluded,
   }

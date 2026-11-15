@@ -264,6 +264,7 @@ export interface WorldView {
 export type WorldStatus =
   | "building"
   | "done"
+  | "editing"
   | "error"
   | "idle"
   | "posing"
@@ -274,11 +275,13 @@ export type WorldStatus =
 export interface WorldState {
   /** True when the splat in flight (or built) is the refined one. */
   buildRefined: boolean
+  /** The scene still with the brief's objects painted in. Pose, views and splat are built from it. */
+  editedStillUrl?: string
   error?: string
   /** `operation`: Atlas reported the task failed. `request`: the call or the poll broke, the task may still run. */
   errorKind?: "operation" | "request"
   /** The stage that failed, so Retry resumes there. */
-  failedStatus?: "building" | "posing" | "viewing"
+  failedStatus?: "building" | "editing" | "posing" | "viewing"
   /** Sent with the next submission, saved first so a retry cannot be charged twice. */
   idempotencyKey: string | null
   poseOperationId: string | null

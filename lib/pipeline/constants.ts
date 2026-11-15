@@ -585,6 +585,20 @@ export const WORLD_RIG_ROW_TRIM = 0.3
 /** Low percentile of a band's horizontal ranges taken as its free distance, so a few stray pixels do not set it. */
 export const WORLD_RIG_RANGE_PERCENTILE = 0.1
 
+/** Pixel size of the scene still after the brief's object is painted into it (16:9, same as the character sheets' width class). */
+export const WORLD_EDIT_IMAGE_WIDTH = 2048
+export const WORLD_EDIT_IMAGE_HEIGHT = 1152
+
+/** A scene whose middle band starts closer than this share of its background distance is a close-up of a subject, not a room. */
+export const WORLD_CLOSE_UP_RATIO = 0.55
+
+/** Angles in degrees from the still's camera on the circle round a close-up subject. */
+export const WORLD_CIRCLE_STEP_IN_ANGLES = [-40, -20, 20, 40] as const
+export const WORLD_CIRCLE_LOOK_BACK_ANGLES = [-65, 65] as const
+
+/** How far the extra close-up round-two camera backs away from the still's camera, as a share of the subject distance. */
+export const WORLD_CIRCLE_PULL_BACK_FRACTION = 0.8
+
 /** Polling interval in milliseconds the World node waits between Atlas status checks. */
 export const WORLD_POLL_INTERVAL_MS = 4_000
 

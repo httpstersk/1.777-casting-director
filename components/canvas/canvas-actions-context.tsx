@@ -75,6 +75,8 @@ export interface CanvasActionsContextValue {
   retryPrevizAsset: (assetId: string) => Promise<void>
   /** Retries the World stage that failed. */
   retryWorld: () => void
+  /** Turns painting the brief's objects into the still on or off for the next run. */
+  setWorldEditStill: (edit: boolean) => void
   /** Chooses the Refined splat (true) or the Draft (false) for the next build. */
   setWorldRefined: (refined: boolean) => void
   /** Drops a generated view from the splat, or brings it back. */

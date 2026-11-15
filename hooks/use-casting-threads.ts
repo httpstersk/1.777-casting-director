@@ -40,9 +40,11 @@ import {
   steeringNotesAtom,
   threadsListAtom,
   worldAtom,
+  worldEditStillAtom,
   worldRefinedAtom,
 } from "@/lib/atoms"
 import { interruptPreviz } from "@/lib/previz/state"
+import { interruptWorld } from "@/lib/world/state"
 import { briefDisablesStoryboard } from "@/lib/pipeline/shot-slots"
 import {
   type CastingThread,
@@ -115,6 +117,7 @@ type ThreadContentSignature = Pick<
   | "shotList"
   | "steeringNotes"
   | "world"
+  | "worldEditStill"
   | "worldRefined"
 >
 
@@ -157,6 +160,7 @@ function isSameThreadContent(
     synced.shotList === current.shotList &&
     synced.steeringNotes === current.steeringNotes &&
     synced.world === current.world &&
+    synced.worldEditStill === current.worldEditStill &&
     synced.worldRefined === current.worldRefined
   )
 }
@@ -307,6 +311,7 @@ export function useCastingThreads({
   )
   const [world, setWorldState] = useAtom(worldAtom)
   const [worldRefined, setWorldRefined] = useAtom(worldRefinedAtom)
+  const [worldEditStill, setWorldEditStill] = useAtom(worldEditStillAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
@@ -377,7 +382,8 @@ export function useCastingThreads({
     setPropSheets(thread.propSheets)
     setPrevizState(interruptPreviz(thread.previz))
     setPrevizHighFidelity(thread.previzHighFidelity)
-    setWorldState(thread.world)
+    setWorldState(interruptWorld(thread.world))
+    setWorldEditStill(thread.worldEditStill)
     setWorldRefined(thread.worldRefined)
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)
@@ -467,6 +473,7 @@ export function useCastingThreads({
       shotList,
       steeringNotes,
       world,
+      worldEditStill,
       worldRefined,
     }),
     [
@@ -494,6 +501,7 @@ export function useCastingThreads({
       shotList,
       steeringNotes,
       world,
+      worldEditStill,
       worldRefined,
     ]
   )

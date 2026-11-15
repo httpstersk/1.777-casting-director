@@ -9,7 +9,13 @@ import { StepAction } from "@/components/canvas/step-action/step-action"
 import type { WorldViewportHandle } from "@/components/canvas/world/world-viewport"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
-import { sceneStillImageAtom, worldAtom, worldRefinedAtom } from "@/lib/atoms"
+import {
+  sceneBriefAtom,
+  sceneStillImageAtom,
+  worldAtom,
+  worldEditStillAtom,
+  worldRefinedAtom,
+} from "@/lib/atoms"
 import { WORLD_VIEWPORT_HEIGHT } from "@/lib/canvas/layout"
 import { ProceedIcon, RegenerateIcon, ResetIcon } from "@/lib/icons"
 import {
@@ -65,12 +71,15 @@ export const WorldNode = memo(function WorldNode() {
     buildWorld,
     generateWorldViews,
     retryWorld,
+    setWorldEditStill,
     setWorldRefined,
     setWorldViewExcluded,
   } = useCanvasActions()
 
   const world = useAtomValue(worldAtom)
   const refined = useAtomValue(worldRefinedAtom)
+  const editStill = useAtomValue(worldEditStillAtom)
+  const hasBrief = useAtomValue(sceneBriefAtom).trim().length > 0
   const sceneStill = useAtomValue(sceneStillImageAtom)
   const viewportRef = useRef<WorldViewportHandle>(null)
   const [isZoomActive, setIsZoomActive] = useState(false)
@@ -119,7 +128,11 @@ export const WorldNode = memo(function WorldNode() {
         icon={<ProceedIcon aria-hidden="true" />}
         isLoading={isRunning}
         loadingLabel={
-          status === "building" ? "Building world…" : "Generating views…"
+          status === "building"
+            ? "Building world…"
+            : status === "editing"
+              ? "Editing still…"
+              : "Generating views…"
         }
         onClick={generateWorldViews}
       >
@@ -172,6 +185,22 @@ export const WorldNode = memo(function WorldNode() {
           will build the world.
         </p>
         <div className="grid min-h-0 flex-1 grid-cols-4 gap-1.5 overflow-y-auto">
+          {world.editedStillUrl && (
+            <div
+              className="relative aspect-video overflow-hidden rounded-md bg-black ring-2 ring-primary"
+              title="The still with the brief's objects added. Every view is made from it."
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- local generated file */}
+              <img
+                alt="Scene still with the brief's objects added"
+                className="h-full w-full object-cover"
+                src={world.editedStillUrl}
+              />
+              <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                Edited still
+              </span>
+            </div>
+          )}
           {world.views.map((view) => (
             <button
               aria-pressed={view.isExcluded}
@@ -220,13 +249,15 @@ export const WorldNode = memo(function WorldNode() {
     )
   } else if (isRunning) {
     const label =
-      status === "posing"
-        ? "Locating the camera in the still"
-        : status === "viewing"
-          ? `Generating views (round ${world?.viewRound ?? 1} of 2)`
-          : refined
-            ? "Building the refined world (15–25 min)"
-            : "Building the world"
+      status === "editing"
+        ? "Adding the brief's objects to the still"
+        : status === "posing"
+          ? "Locating the camera in the still"
+          : status === "viewing"
+            ? `Generating views (round ${world?.viewRound ?? 1} of 2)`
+            : refined
+              ? "Building the refined world (15–25 min)"
+              : "Building the world"
     stage = (
       <Stage>
         <Spinner label={label} size="sm" />
@@ -244,7 +275,7 @@ export const WorldNode = memo(function WorldNode() {
         </p>
         <p className="max-w-xs text-xs text-muted-foreground">
           {sceneStill
-            ? "Atlas invents views around the room, guided by the scene brief from 04. You review them, then a 3D splat is built (about $0.50 as a draft). The result is a viewer only."
+            ? "Atlas invents views around the room. Objects named in the scene brief from 04 are painted into the still first. You review the views, then a 3D splat is built (about $0.50 as a draft). The result is a viewer only."
             : "Upload a scene still in 04 first."}
         </p>
       </Stage>
@@ -260,7 +291,30 @@ export const WorldNode = memo(function WorldNode() {
         {stage}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {(status === "review" || status === "done" || status === "error") && (
+        {(status === "idle" ||
+          status === "review" ||
+          status === "done" ||
+          status === "error") && (
+          <label
+            className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
+            title={
+              hasBrief
+                ? "Paint the objects from the scene brief into the still before the world is built"
+                : "Write a scene brief in 04 to add objects"
+            }
+          >
+            <span>Add brief</span>
+            <Switch
+              checked={editStill && hasBrief}
+              disabled={!hasBrief}
+              onCheckedChange={setWorldEditStill}
+            />
+          </label>
+        )}
+        {(status === "idle" ||
+          status === "review" ||
+          status === "done" ||
+          status === "error") && (
           <label
             className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
             title={`Refined: about $${WORLD_REFINED_COST_USD}, 15–25 minutes`}

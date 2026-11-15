@@ -49,6 +49,8 @@ export interface CastingThread {
   previzHighFidelity: boolean
   /** The `06B · World` run: Atlas operations, reviewed views, and the splat. */
   world: WorldState | null
+  /** True when the brief's objects are painted into the still before the world is built. */
+  worldEditStill: boolean
   /** True when the world is built as a refined splat instead of the Draft. */
   worldRefined: boolean
   /** Prop sheets uploaded into the `05 · Props` group. */

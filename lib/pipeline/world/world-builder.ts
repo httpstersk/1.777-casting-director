@@ -37,10 +37,13 @@ import {
 } from "./atlas-client"
 import {
   assertDistinctPositions,
+  buildCircleLookBackRig,
+  buildCircleStepInRig,
   buildLookBackRig,
   buildStepInRig,
   type Intrinsics,
   measureBands,
+  measureSubject,
   type RigCamera,
   scaleIntrinsics,
   type SourceCamera,
@@ -352,12 +355,15 @@ export async function startWorldViews(
     await downloadAsset(atlas, pose.depthAsset, abortSignal)
   )
   const bands = measureBands(depth, source)
+  const subject = measureSubject(depth, source)
 
   let rig: RigCamera[]
   let contextFrames: PosedRGBDAsset[]
   let prompt: string | null | undefined
   if (round === 1) {
-    rig = buildStepInRig(source, bands)
+    rig = subject.isCloseUp
+      ? buildCircleStepInRig(source, subject)
+      : buildStepInRig(source, bands)
     contextFrames = [sourceFrame]
     prompt = options.prompt?.trim() || undefined
   } else {
@@ -370,7 +376,9 @@ export async function startWorldViews(
       "first views",
       abortSignal
     )
-    rig = buildLookBackRig(source, bands)
+    rig = subject.isCloseUp
+      ? buildCircleLookBackRig(source, subject)
+      : buildLookBackRig(source, bands)
     contextFrames = [
       sourceFrame,
       ...(roundOne.frames ?? []).map(atlasFrameToPosed),
