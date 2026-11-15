@@ -32,6 +32,10 @@ import {
   isRunInFlight,
   markError,
   markGenerating,
+  resolveAttempt,
+  settleRun,
+  UNFINISHED_ITEM_MESSAGE,
+  UNFINISHED_RUN_MESSAGE,
   updateItemBy,
   useAbortableRun,
   useMediaUploadPersistence,
@@ -200,13 +204,36 @@ export function useCastingVariantsMutation() {
           if (event.type === "done") {
             writeIfActiveThread(threadId, () => {
               setCastingRun((prev) =>
-                prev ? { ...prev, message: undefined, status: "done" } : prev
+                prev
+                  ? {
+                      ...prev,
+                      message: undefined,
+                      status: "done",
+                      variants: failPendingItems(
+                        prev.variants,
+                        UNFINISHED_ITEM_MESSAGE
+                      ),
+                    }
+                  : prev
               )
             })
           }
         },
         controller.signal
       )
+      if (controller.signal.aborted) return
+
+      // A stream that closes without `done` or `error` must not leave the run spinning.
+      writeIfActiveThread(threadId, () => {
+        setCastingRun((prev) => {
+          if (!prev || !isRunInFlight(prev)) return prev
+          const { error, items, status } = settleRun(
+            prev.variants,
+            UNFINISHED_RUN_MESSAGE
+          )
+          return { ...prev, error, message: undefined, status, variants: items }
+        })
+      })
     } catch (error) {
       if (controller.signal.aborted) return
       const message = getErrorMessage(
@@ -306,7 +333,7 @@ export function useCastingVariantsMutation() {
                   prev.variants,
                   (item) => item.variantNumber,
                   variantNumber,
-                  () => refreshed
+                  (item) => resolveAttempt(item, startedAt, () => refreshed)
                 ),
               }
             : prev
@@ -324,7 +351,10 @@ export function useCastingVariantsMutation() {
                   prev.variants,
                   (item) => item.variantNumber,
                   variantNumber,
-                  (item) => markError(item, message)
+                  (item) =>
+                    resolveAttempt(item, startedAt, () =>
+                      markError(item, message)
+                    )
                 ),
               }
             : prev

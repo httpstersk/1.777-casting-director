@@ -36,11 +36,16 @@ import type {
   DirectorVideoResultItem,
   ShotListItem,
 } from "@/lib/pipeline/types"
+import { dismissPendingProposal } from "@/lib/director/proposal-machine"
 import {
   failPendingItems,
   isRunInFlight,
   markError,
   markGenerating,
+  resolveAttempt,
+  settleRun,
+  UNFINISHED_ITEM_MESSAGE,
+  UNFINISHED_RUN_MESSAGE,
   updateItemBy,
   useAbortableRun,
   writeIfActiveThread,
@@ -134,14 +139,7 @@ export function useDirectorVideosMutation() {
     if (directorChat.length === 0) return
 
     setDirectorChat((prev) => [
-      ...prev.map((message) =>
-        message.proposal?.state === "pending"
-          ? {
-              ...message,
-              proposal: { ...message.proposal, state: "dismissed" as const },
-            }
-          : message
-      ),
+      ...prev.map(dismissPendingProposal),
       {
         createdAt: startedAt,
         id: crypto.randomUUID(),
@@ -255,7 +253,17 @@ export function useDirectorVideosMutation() {
           if (event.type === "done") {
             writeIfActiveThread(threadId, () => {
               setDirectorRun((prev) =>
-                prev ? { ...prev, message: undefined, status: "done" } : prev
+                prev
+                  ? {
+                      ...prev,
+                      message: undefined,
+                      status: "done",
+                      videos: failPendingItems(
+                        prev.videos,
+                        UNFINISHED_ITEM_MESSAGE
+                      ),
+                    }
+                  : prev
               )
               if (isFirstRun && !promptsOnly) setDirectorChatOpen(true)
             })
@@ -263,6 +271,19 @@ export function useDirectorVideosMutation() {
         },
         controller.signal
       )
+      if (controller.signal.aborted) return
+
+      // A stream that closes without `done` or `error` must not leave the run spinning.
+      writeIfActiveThread(threadId, () => {
+        setDirectorRun((prev) => {
+          if (!prev || !isRunInFlight(prev)) return prev
+          const { error, items, status } = settleRun(
+            prev.videos,
+            UNFINISHED_RUN_MESSAGE
+          )
+          return { ...prev, error, message: undefined, status, videos: items }
+        })
+      })
     } catch (error) {
       if (controller.signal.aborted) return
       const message = getErrorMessage(error, "Epic Director failed.")
@@ -328,8 +349,9 @@ export function useDirectorVideosMutation() {
     if (!inputs || !target || target.status === "generating") return
 
     const threadId = activeThreadId
+    const startedAt = Date.now()
     patchDraft(takeId, variationNumber, (item) =>
-      markGenerating(item, Date.now())
+      markGenerating(item, startedAt)
     )
 
     try {
@@ -347,13 +369,17 @@ export function useDirectorVideosMutation() {
       })
 
       writeIfActiveThread(threadId, () => {
-        patchDraft(takeId, variationNumber, () => refreshed)
+        patchDraft(takeId, variationNumber, (item) =>
+          resolveAttempt(item, startedAt, () => refreshed)
+        )
       })
     } catch (error) {
       const message = getErrorMessage(error, "Director regeneration failed.")
 
       writeIfActiveThread(threadId, () => {
-        patchDraft(takeId, variationNumber, (item) => markError(item, message))
+        patchDraft(takeId, variationNumber, (item) =>
+          resolveAttempt(item, startedAt, () => markError(item, message))
+        )
       })
     }
   }

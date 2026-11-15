@@ -75,6 +75,8 @@ export interface CanvasActionsContextValue {
   resetPrevizWorld: () => void
   /** Builds the mesh of one failed previz character or prop again. */
   retryPrevizAsset: (assetId: string) => Promise<void>
+  /** Clears a failed mesh and shows the finished splat again. */
+  dismissWorldMeshFailure: () => void
   /** Retries the World stage that failed. */
   retryWorld: () => void
   /** Turns sending the scene still to Chisel as a style reference on or off for the next run. */

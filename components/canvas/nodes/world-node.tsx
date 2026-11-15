@@ -21,8 +21,8 @@ import {
   WORLD_DRAFT_COST_USD,
   WORLD_REFINED_COST_USD,
 } from "@/lib/pipeline/constants"
-import { isWorldRunning, isWorldStale } from "@/lib/world/state"
 import { cn } from "@/lib/utils"
+import { resolveWorldView } from "@/lib/world/view"
 
 const WorldViewport = dynamic(
   () => import("@/components/canvas/world/world-viewport"),
@@ -71,6 +71,7 @@ export const WorldNode = memo(function WorldNode() {
   const {
     buildWorld,
     buildWorldMesh,
+    dismissWorldMeshFailure,
     generateWorldViews,
     retryWorld,
     setWorldMatchStill,
@@ -86,67 +87,43 @@ export const WorldNode = memo(function WorldNode() {
   const [isZoomActive, setIsZoomActive] = useState(false)
   const [viewMode, setViewMode] = useState<"mesh" | "splat">("splat")
 
-  const status = world?.status ?? "idle"
-  const isRunning = isWorldRunning(world)
-  const isStale = isWorldStale(world, sceneStill)
-  const keptViews = world?.views.filter((view) => !view.isExcluded).length ?? 0
-  const buildCost = refined ? WORLD_REFINED_COST_USD : WORLD_DRAFT_COST_USD
-  const costLabel = `$${buildCost.toFixed(2)}`
+  const view = resolveWorldView(world, {
+    buildCostLabel: `$${(refined ? WORLD_REFINED_COST_USD : WORLD_DRAFT_COST_USD).toFixed(2)}`,
+    sceneStill,
+  })
+  const { action: actionView, keptViews } = view
 
-  let action: React.ReactNode
-  if (status === "error") {
-    action = (
-      <StepAction
-        icon={<RegenerateIcon aria-hidden="true" />}
-        onClick={retryWorld}
-      >
-        Retry
-      </StepAction>
-    )
-  } else if (status === "review") {
-    action = (
-      <StepAction
-        disabled={keptViews === 0}
-        icon={<ProceedIcon aria-hidden="true" />}
-        onClick={buildWorld}
-      >
-        {`Build world · ${costLabel}`}
-      </StepAction>
-    )
-  } else if (status === "done") {
-    action = (
-      <StepAction
-        icon={<RegenerateIcon aria-hidden="true" />}
-        onClick={generateWorldViews}
-        variant={isStale ? "default" : "raised"}
-      >
-        {isStale ? "Still changed · Rebuild" : "Rebuild world"}
-      </StepAction>
-    )
-  } else {
-    action = (
-      <StepAction
-        disabled={!sceneStill}
-        icon={<ProceedIcon aria-hidden="true" />}
-        isLoading={isRunning}
-        loadingLabel={
-          status === "building"
-            ? "Building world…"
-            : status === "captioning"
-              ? "Captioning still…"
-              : status === "meshing"
-                ? "Building mesh…"
-                : "Generating views…"
-        }
-        onClick={generateWorldViews}
-      >
-        Generate views
-      </StepAction>
-    )
-  }
+  const actionHandlers = {
+    build: buildWorld,
+    generate: generateWorldViews,
+    rebuild: generateWorldViews,
+    retry: retryWorld,
+  } as const
+  const actionIcons = {
+    build: <ProceedIcon aria-hidden="true" />,
+    generate: <ProceedIcon aria-hidden="true" />,
+    rebuild: <RegenerateIcon aria-hidden="true" />,
+    retry: <RegenerateIcon aria-hidden="true" />,
+  } as const
+  const action = (
+    <StepAction
+      disabled={actionView.disabled}
+      icon={actionIcons[actionView.kind]}
+      isLoading={actionView.isLoading}
+      loadingLabel={actionView.loadingLabel}
+      onClick={actionHandlers[actionView.kind]}
+      variant={
+        actionView.kind === "rebuild" && !actionView.isEmphasized
+          ? "raised"
+          : "default"
+      }
+    >
+      {actionView.label}
+    </StepAction>
+  )
 
   let stage: React.ReactNode
-  if (status === "done" && world?.splatUrl && world.sourceCamera) {
+  if (view.stage === "viewer" && world?.splatUrl && world.sourceCamera) {
     stage = (
       <div
         className={cn("h-full w-full outline-none", isZoomActive && "nowheel")}
@@ -186,6 +163,29 @@ export const WorldNode = memo(function WorldNode() {
             ))}
           </div>
         )}
+        {view.meshProgressLabel && (
+          <p className="pointer-events-none absolute right-2 bottom-2 left-2 flex items-center justify-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80">
+            <Spinner size="xs" />
+            {view.meshProgressLabel}…
+          </p>
+        )}
+        {view.canDismissMeshFailure && (
+          <div
+            className="absolute right-2 bottom-2 left-2 flex items-center gap-2 rounded-md bg-black/70 px-2 py-1 text-xs text-white"
+            role="alert"
+          >
+            <span className="line-clamp-2 min-w-0 flex-1">
+              Mesh failed: {world.error ?? "Something went wrong."}
+            </span>
+            <button
+              className="shrink-0 underline"
+              onClick={dismissWorldMeshFailure}
+              type="button"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         <button
           className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white/85 hover:bg-black/70"
           onClick={() => viewportRef.current?.reset()}
@@ -201,7 +201,7 @@ export const WorldNode = memo(function WorldNode() {
         </p>
       </div>
     )
-  } else if (status === "review" && world) {
+  } else if (view.stage === "review" && world) {
     stage = (
       <div className="flex h-full flex-col gap-2 p-2">
         <p className="shrink-0 text-xs text-muted-foreground">
@@ -237,7 +237,7 @@ export const WorldNode = memo(function WorldNode() {
         </div>
       </div>
     )
-  } else if (status === "error") {
+  } else if (view.stage === "error") {
     stage = (
       <Stage>
         <p className="text-xs font-medium text-destructive">World failed</p>
@@ -255,19 +255,8 @@ export const WorldNode = memo(function WorldNode() {
         )}
       </Stage>
     )
-  } else if (isRunning) {
-    const label =
-      status === "captioning"
-        ? "Describing the scene still"
-        : status === "posing"
-          ? "Locating the camera in the still"
-          : status === "viewing"
-            ? "Painting views with Chisel"
-            : status === "meshing"
-              ? "Turning the splat into a mesh"
-              : refined
-                ? "Building the refined world (15–25 min)"
-                : "Building the world"
+  } else if (view.stage === "progress") {
+    const label = view.progressLabel
     stage = (
       <Stage>
         <Spinner label={label} size="sm" />
@@ -301,10 +290,7 @@ export const WorldNode = memo(function WorldNode() {
         {stage}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {(status === "idle" ||
-          status === "review" ||
-          status === "done" ||
-          status === "error") && (
+        {view.showToggles && (
           <label
             className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
             title="Send the scene still to Chisel as a style reference, so the world keeps its palette and light"
@@ -316,10 +302,7 @@ export const WorldNode = memo(function WorldNode() {
             />
           </label>
         )}
-        {(status === "idle" ||
-          status === "review" ||
-          status === "done" ||
-          status === "error") && (
+        {view.showToggles && (
           <label
             className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
             title={`Refined: about $${WORLD_REFINED_COST_USD}, 15–25 minutes`}
@@ -328,7 +311,7 @@ export const WorldNode = memo(function WorldNode() {
             <Switch checked={refined} onCheckedChange={setWorldRefined} />
           </label>
         )}
-        {status === "done" && (
+        {view.showMeshAction && (
           <>
             <StepAction
               className="shrink-0"
@@ -351,7 +334,7 @@ export const WorldNode = memo(function WorldNode() {
             )}
           </>
         )}
-        {status === "review" && (
+        {view.showRegenerateViews && (
           <StepAction
             className="shrink-0"
             icon={<RegenerateIcon aria-hidden="true" />}
@@ -361,6 +344,18 @@ export const WorldNode = memo(function WorldNode() {
             variant="raised"
           >
             Regenerate views
+          </StepAction>
+        )}
+        {view.canStartOver && (
+          <StepAction
+            className="shrink-0"
+            icon={<RegenerateIcon aria-hidden="true" />}
+            onClick={generateWorldViews}
+            size="compact"
+            title="Throw this run away and start again from the scene still"
+            variant="raised"
+          >
+            Start over
           </StepAction>
         )}
         <div className="min-w-0 flex-1">{action}</div>

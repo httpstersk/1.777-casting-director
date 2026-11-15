@@ -3,11 +3,7 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
-import {
-  type PipelineCounts,
-  usePipelineCounts,
-} from "@/components/canvas/use-pipeline-counts"
-import { resolveStepGroupStatus } from "@/components/canvas/nodes/step-group-node"
+import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { SidebarTrigger } from "@/components/ui/sidebar"
@@ -20,147 +16,15 @@ import {
   toggleDirectorChatAtom,
 } from "@/lib/atoms"
 import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
-import { AddIcon, DiscussIcon, ResetIcon } from "@/lib/icons"
 import {
-  BURST_VIDEO_COUNT,
-  DIRECTOR_VIDEO_COUNT,
-  IMAGE_MODEL_OPTIONS,
-} from "@/lib/pipeline/constants"
+  resolveActiveStepId,
+  resolveStepBadge,
+  resolveStepBusy,
+  resolveStepDimmed,
+} from "@/lib/canvas/step-status"
+import { AddIcon, DiscussIcon, ResetIcon } from "@/lib/icons"
+import { IMAGE_MODEL_OPTIONS } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
-
-/** Progress badge and busy/completed state for one dock step pill. */
-interface TopBarStepStatus {
-  /** Compact numeric badge (e.g. `"4/10"`), or `undefined` when nothing to show. */
-  badge?: string
-  isBusy: boolean
-  isCompleted: boolean
-}
-
-/** Resolves a dock step pill's badge and busy/completed state from the shared pipeline counts. */
-function resolveTopBarStepStatus(
-  stepId: CanvasStepId,
-  counts: PipelineCounts
-): TopBarStepStatus {
-  switch (stepId) {
-    case "reference":
-      return { isBusy: false, isCompleted: Boolean(counts.selfieImage) }
-    case "casting":
-      return {
-        badge:
-          counts.castingIsBusy && counts.readyVariantsCount > 0
-            ? `${counts.readyVariantsCount}/10`
-            : undefined,
-        isBusy: counts.castingIsBusy,
-        isCompleted:
-          !counts.isDirectCast &&
-          counts.readyVariantsCount > 0 &&
-          !counts.castingIsBusy,
-      }
-    case "sheets":
-      return {
-        badge:
-          counts.selectedCount > 0
-            ? counts.sheetsIsBusy
-              ? `${counts.readySheetsCount}/${counts.selectedCount}`
-              : `${counts.selectedCount}`
-            : undefined,
-        isBusy: counts.sheetsIsBusy,
-        isCompleted:
-          counts.selectedCount > 0 &&
-          counts.readySheetsCount === counts.selectedCount,
-      }
-    case "scene":
-      return {
-        isBusy: false,
-        isCompleted: Boolean(
-          counts.sceneStillImage && counts.selectedCount > 0
-        ),
-      }
-    case "props":
-      return {
-        badge:
-          counts.propCounts.included > 0
-            ? `${counts.propCounts.included}`
-            : undefined,
-        isBusy: false,
-        isCompleted: counts.propCounts.included > 0,
-      }
-    case "previz":
-      return {
-        badge:
-          counts.previzIsBusy && counts.previzHighFidelity
-            ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total}`
-            : undefined,
-        isBusy: counts.previzIsBusy,
-        isCompleted: counts.previzState?.status === "done",
-      }
-    case "world":
-      return {
-        badge:
-          counts.worldState?.status === "review"
-            ? `${counts.worldKeptViews}`
-            : undefined,
-        isBusy: counts.worldIsBusy,
-        isCompleted: counts.worldState?.status === "done",
-      }
-    case "selects":
-      return {
-        badge:
-          counts.selectedFramesCount > 0
-            ? `${counts.selectedFramesCount}`
-            : undefined,
-        isBusy: counts.selectsIsBusy,
-        isCompleted: counts.selectedFramesCount > 0 && !counts.selectsIsBusy,
-      }
-    case "bursts":
-      return {
-        badge:
-          counts.burstsIsBusy && counts.readyBurstsCount > 0
-            ? `${counts.readyBurstsCount}/${BURST_VIDEO_COUNT}`
-            : undefined,
-        isBusy: counts.burstsIsBusy,
-        isCompleted: counts.readyBurstsCount > 0 && !counts.burstsIsBusy,
-      }
-    case "shotList":
-      if (counts.isStoryboardDisabled)
-        return { isBusy: false, isCompleted: false }
-      return {
-        badge: counts.shotCount > 0 ? `${counts.shotCount}` : undefined,
-        isBusy: counts.shotListIsBusy,
-        isCompleted: counts.shotCount > 0 && !counts.shotListIsBusy,
-      }
-    case "director":
-      return {
-        badge: counts.directorIsBusy
-          ? `${counts.readyDirectorVideosCount}/${DIRECTOR_VIDEO_COUNT}`
-          : counts.readyDirectorVideosCount > 0
-            ? `${counts.readyDirectorVideosCount}`
-            : counts.directorFramesCount > 0
-              ? `${counts.directorFramesCount}`
-              : undefined,
-        isBusy: counts.directorIsBusy,
-        isCompleted:
-          counts.readyDirectorVideosCount > 0 && !counts.directorIsBusy,
-      }
-  }
-}
-
-/** Picks whichever step group the canvas should treat as "active" right now. */
-function resolveActiveStepId(
-  counts: PipelineCounts,
-  focusedStepId: CanvasStepId | undefined
-): CanvasStepId {
-  if (focusedStepId) return focusedStepId
-  if (counts.directorRun) return "director"
-  if (counts.shotCount > 0 && !counts.isStoryboardDisabled) return "shotList"
-  if (counts.burstRun) return "bursts"
-  if (counts.worldState) return "world"
-  if (counts.previzState) return "previz"
-  if (counts.sceneStillImage) return "scene"
-  if (counts.selectedCount > 0) return "sheets"
-  if (counts.castingRun) return "casting"
-  return "reference"
-}
 
 /** Props for {@link CanvasTopBar}. */
 export interface CanvasTopBarProps {
@@ -243,11 +107,9 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             className="flex items-center gap-0.5"
           >
             {STEP_GROUP_SPECS.map((spec) => {
-              const { badge, isBusy } = resolveTopBarStepStatus(
-                spec.stepId,
-                counts
-              )
-              const { isDimmed } = resolveStepGroupStatus(spec.stepId, counts)
+              const badge = resolveStepBadge(spec.stepId, counts)
+              const isBusy = resolveStepBusy(spec.stepId, counts)
+              const isDimmed = resolveStepDimmed(spec.stepId, counts)
               const isActive = activeStepId === spec.stepId
 
               return (

@@ -19,7 +19,7 @@ Load `shot-list-format` and follow its fields, limits, and rules. This skill cov
 ## Runtime Binding (1.777 Studio)
 
 - **Do not ask questions.** Assume, and keep the list plain.
-- **Attached images** are bound in strict order and listed in the system prompt: character sheets first (`@Image 1..N`), then the selected stills. Use them to learn who is in the scene, where it takes place, the light, and the wardrobe. Ignore the lime-green facial topology wireframe on each sheet's Portrait panel. Never write green lines or a wireframe into action, dialogue, or camera. Never write an `@Image` tag in a field.
+- **Attached images** are bound in strict order and listed in the system prompt: character sheets first (`@Image 1..N`), then the selected stills. Use them to learn who is in the scene, where it takes place, the light, and the wardrobe. The Reference step has a Facial Wireframe switch. When a Portrait shows the lime-green facial topology wireframe, ignore those lines. Never write green lines or a wireframe into action, dialogue, or camera. Never write an `@Image` tag in a field.
 - **Names** are the character labels from the system prompt.
 - **Duration** is the target in the system prompt. `durationSeconds` of all shots sum to it exactly.
 - **No brief.** A written Director brief turns the storyboard off, so you never get one. Derive one beat directly from the stills and the cast.

@@ -32,6 +32,11 @@ import type {
   DirectorVariationNumber,
   DirectorVideoResultItem,
 } from "@/lib/pipeline/types"
+import {
+  dismissProposal as dismissProposalState,
+  finishProposalRender,
+  startProposalRender,
+} from "@/lib/director/proposal-machine"
 import { markError, useAbortableRun, writeIfActiveThread } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
 
@@ -107,7 +112,6 @@ export function useDirectorChat() {
   const chatRun = useAbortableRun()
   const setChat = useSetAtom(directorChatAtom)
   const setReply = useSetAtom(directorChatReplyAtom)
-  const setStatus = useSetAtom(directorChatStatusAtom)
   const setOpen = useSetAtom(directorChatOpenAtom)
   const setUnread = useSetAtom(directorChatUnreadAtom)
   const setAttachments = useSetAtom(directorChatAttachmentsAtom)
@@ -131,13 +135,11 @@ export function useDirectorChat() {
       text: "",
     }
     setReply(reply)
-    setStatus("streaming")
 
     const finish = (final: DirectorChatMessage) =>
       writeIfActiveThread(threadId, () => {
         setChat((prev) => [...prev, final])
         setReply(null)
-        setStatus("idle")
         if (!store.get(directorChatOpenAtom)) setUnread(true)
       })
 
@@ -234,17 +236,15 @@ export function useDirectorChat() {
       setChat((prev) => [...prev, partial])
     }
     setReply(null)
-    setStatus("idle")
   }
 
   /** Aborts the reply and clears what only belonged to the thread being left (thread switch or reset). */
   const resetDirectorChat = useCallback(() => {
     chatRun.reset()
     setReply(null)
-    setStatus("idle")
     setAttachments([])
     setUnread(false)
-  }, [chatRun, setAttachments, setReply, setStatus, setUnread])
+  }, [chatRun, setAttachments, setReply, setUnread])
 
   /** Opens the chat with the draft attached, so the user can say what is wrong with it. */
   function discussDirectorVideo(
@@ -348,12 +348,9 @@ export function useDirectorChat() {
     }
 
     setTakes((prev) => [...prev, take])
-    patchProposal(messageId, (current) => ({
-      ...current,
-      state: "rendering",
-      takeId: take.id,
-      videos,
-    }))
+    patchProposal(messageId, (current) =>
+      startProposalRender(current, take.id, videos)
+    )
     requestCanvasFocus({
       directorTakeRow: existingTakes.length,
       reason: "user",
@@ -397,15 +394,13 @@ export function useDirectorChat() {
     )
 
     writeIfActiveThread(threadId, () =>
-      patchProposal(messageId, (current) => ({ ...current, state: "rendered" }))
+      patchProposal(messageId, finishProposalRender)
     )
   }
 
   /** Dismisses a proposal the user does not want to render. */
   function dismissProposal(messageId: string): void {
-    patchProposal(messageId, (current) =>
-      current.state === "pending" ? { ...current, state: "dismissed" } : current
-    )
+    patchProposal(messageId, dismissProposalState)
   }
 
   return {

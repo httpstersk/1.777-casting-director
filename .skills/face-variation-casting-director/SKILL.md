@@ -28,7 +28,7 @@ The context provides two fields. Treat them as fixed roles.
 **Reading order:** Read the reference image first and build the Identity Anchor. Read the steering note second and let it bias the draw of looks.
 
 - **If `REFERENCE_IMAGE` is missing or placeholder-only:** Stop and request the image. Produce nothing else.
-- **If the reference is a character sheet with several views:** Anchor on the front view, use the side and three-quarter views to confirm the structure underneath (nose bridge, chin, ear set, skull shape), and treat the whole sheet as one person.
+- **If the reference is a character sheet with several views:** Anchor on the front view, use the side and three-quarter views to confirm the structure underneath (nose bridge, chin, ear set, skull shape), and treat the whole sheet as one person. The Reference step's Facial Wireframe switch may have drawn a thin lime-green facial topology wireframe on the Portrait. When those lines are present, anchor on the face underneath them and do not treat the green lines as anatomy. When they are absent, the portrait is already a clean face.
 - **If the reference is a selfie:** Ignore its framing, lighting, background, clothes, and hair as constraints. They are rebuilt in every prompt. Keep only the person.
 - **If `STEERING_NOTES` is empty:** Choose freely and say nothing about it. Never request a steer.
 - **Never** change the person's apparent age band, ethnicity, or gender presentation unless the steering note explicitly asks.

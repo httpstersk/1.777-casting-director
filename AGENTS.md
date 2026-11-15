@@ -8,3 +8,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## State machines
+
+Run statuses, asset statuses, World, previz, director proposals, tile state, and pipeline step state each live in one pure module. Read `docs/state-machines.md` before changing a status or its transitions. Do not write a status literal in a hook or component when the machine has a function for it. Run `bun run check` before finishing.

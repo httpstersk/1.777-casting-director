@@ -154,7 +154,7 @@ export function buildBurstShootingSystemPrompt(
     "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere).",
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}". Use appearance, hairstyle, and clothing only. The lime-green facial topology wireframe on the Portrait panel is a guide, not part of the person.`
+        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}". Use appearance, hairstyle, and clothing only. The Reference step's Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If those lines are present, they are a guide and not part of the person. If they are absent, do not invent them.`
     ),
     ...propLabels.map(
       (label, index) =>
@@ -189,7 +189,7 @@ ${imageMappingLines}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
-   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe. The lime-green lines on each sheet's Portrait panel are a topology overlay only. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
+   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
    - \`bursts\`: All 3 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
@@ -210,7 +210,7 @@ function buildDirectorImageMapping(
   return [
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only). The lime-green facial topology wireframe on the Portrait panel is a guide. Do not use the navy backdrop, panel layout, sheet camera, or the wireframe. Faces are clean photographic skin.`
+        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only). The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If it is there, it is a guide: do not use it. If it is absent, do not invent it. Do not use the navy backdrop, panel layout, or sheet camera. Faces are clean photographic skin.`
     ),
     ...frames.map(
       (frame, index) =>
@@ -442,7 +442,7 @@ HOW TO TALK
 
 HOW TO REVISE
 1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${SkillName.SeedanceEpicDirector}"\` and follow its prompt format.
-2. A revised prompt is a complete, paste-ready sheet, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the camera look, and Maintain Consistency. Keep the clean-face lock: the lime-green facial topology wireframe on each character sheet is a Portrait-panel guide only, and every face in the video is clean skin. Never add a wireframe face.
+2. A revised prompt is a complete, paste-ready sheet, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the camera look, and Maintain Consistency. Keep the clean-face lock. The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
 3. Use only \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
 4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
 5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters (aim for 4,500 to 5,500), and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a heading.
@@ -615,8 +615,8 @@ ${options.skillInstructions}`
 /**
  * Builds the prompt that turns a character sheet into the single full-body
  * front view the image-to-3D model meshes. The sheet's headless front panel,
- * its rear panel, its printed labels, and the Portrait panel's lime-green
- * facial topology overlay are all kept out of the result.
+ * its rear panel, its printed labels, and any lime-green facial topology
+ * overlay on the Portrait panel are kept out of the result.
  *
  * @param label - Character name, used only for identity.
  * @returns Copy-ready image-edit prompt.
@@ -624,7 +624,7 @@ ${options.skillInstructions}`
 export function buildPrevizFrontImagePrompt(label: string): string {
   return [
     `Single full-body front view of the character "${label}", standing straight toward camera in a relaxed neutral A-pose with arms slightly away from the body, head to shoes fully in frame and centered, on a flat plain light-grey seamless backdrop under even soft lighting with no cast shadow.`,
-    "Take bone structure, skin, and hair from under the lime-green facial topology overlay on the Portrait panel, and the outfit, footwear, and proportions from the Body Front panel of the input character sheet. The head is present and matches the portrait exactly. Output a clean photographic face with no green lines, wireframe, or topology overlay.",
+    "If the Portrait panel has a lime-green facial topology overlay, take bone structure, skin, and hair from under it. If the portrait is already a clean face, take that face. Take the outfit, footwear, and proportions from the Body Front panel. The head is present and matches the portrait exactly. Output a clean photographic face with no green lines, wireframe, or topology overlay.",
     "Output one single figure only: no triptych, no panel lines, no rear view, no text, no labels, no props, no ground plane details, no other people.",
   ].join(" ")
 }

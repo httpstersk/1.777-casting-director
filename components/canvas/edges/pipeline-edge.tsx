@@ -3,86 +3,9 @@
 import { BaseEdge, type EdgeProps, getSmoothStepPath } from "@xyflow/react"
 import { memo } from "react"
 
-import {
-  type PipelineCounts,
-  usePipelineCounts,
-} from "@/components/canvas/use-pipeline-counts"
-import type { CanvasStepId } from "@/lib/atoms"
+import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import type { PipelineEdgeData } from "@/lib/canvas/build-graph"
-
-/** Whether an edge should animate (its downstream step is actively running) and is reachable. */
-interface PipelineEdgeStatus {
-  isAnimated: boolean
-  isUnlocked: boolean
-}
-
-/** Resolves an edge's animation/lock state from the step it flows into. */
-function resolveEdgeStatus(
-  toStep: CanvasStepId,
-  counts: PipelineCounts
-): PipelineEdgeStatus {
-  switch (toStep) {
-    case "reference":
-      return { isAnimated: false, isUnlocked: false }
-    case "casting":
-      return {
-        isAnimated: counts.castingIsBusy,
-        isUnlocked: Boolean(counts.selfieImage || counts.castingRun),
-      }
-    case "sheets":
-      return {
-        isAnimated: counts.sheetsIsBusy,
-        isUnlocked: counts.selectedCount > 0,
-      }
-    case "scene":
-      return { isAnimated: false, isUnlocked: counts.selectedCount > 0 }
-    case "props":
-      return {
-        isAnimated: false,
-        isUnlocked: counts.selectedCount > 0 || Boolean(counts.sceneStillImage),
-      }
-    case "previz":
-      return {
-        isAnimated: counts.previzIsBusy,
-        isUnlocked: Boolean(
-          (counts.selectedCount > 0 && counts.sceneStillImage) ||
-          counts.previzState
-        ),
-      }
-    case "world":
-      return {
-        isAnimated: counts.worldIsBusy,
-        isUnlocked: Boolean(counts.sceneStillImage || counts.worldState),
-      }
-    case "bursts":
-      return {
-        isAnimated: counts.burstsIsBusy,
-        isUnlocked: Boolean(
-          (counts.selectedCount > 0 && counts.sceneStillImage) ||
-          counts.burstRun
-        ),
-      }
-    case "selects":
-      return {
-        isAnimated: counts.selectsIsBusy,
-        isUnlocked: counts.readyBurstsCount > 0,
-      }
-    case "shotList":
-      if (counts.isStoryboardDisabled) {
-        return { isAnimated: false, isUnlocked: false }
-      }
-      return {
-        isAnimated: counts.shotListIsBusy,
-        isUnlocked: counts.selectedFramesCount > 0 || counts.shotCount > 0,
-      }
-    case "director":
-      return {
-        isAnimated: counts.directorIsBusy,
-        isUnlocked:
-          counts.selectedFramesCount > 0 || Boolean(counts.directorRun),
-      }
-  }
-}
+import { resolveEdgeUnlocked, resolveStepBusy } from "@/lib/canvas/step-status"
 
 /**
  * Custom smoothstep edge connecting pipeline steps and selected variants to
@@ -105,7 +28,8 @@ export const PipelineEdge = memo(function PipelineEdge({
   const toStep = edgeData?.toStep ?? "casting"
 
   const counts = usePipelineCounts()
-  const { isAnimated, isUnlocked } = resolveEdgeStatus(toStep, counts)
+  const isAnimated = resolveStepBusy(toStep, counts)
+  const isUnlocked = resolveEdgeUnlocked(toStep, counts)
 
   const [edgePath] = getSmoothStepPath({
     borderRadius: 24,

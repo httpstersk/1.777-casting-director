@@ -235,7 +235,9 @@ export const directorChatReplyAtom = atom<DirectorChatMessage | null>(null)
 export type DirectorChatStatus = "idle" | "streaming"
 
 /** Lifecycle of the director chat's current reply. */
-export const directorChatStatusAtom = atom<DirectorChatStatus>("idle")
+export const directorChatStatusAtom = atom<DirectorChatStatus>((get) =>
+  get(directorChatReplyAtom) ? "streaming" : "idle"
+)
 
 /**
  * Global image model for casting portraits and character sheets, persisted in

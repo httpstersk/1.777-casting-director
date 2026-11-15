@@ -9,7 +9,9 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test lib",
+    "check": "bun run typecheck && bun run test"
   },
   "dependencies": {
     "@ai-sdk/fal": "^3.0.77",

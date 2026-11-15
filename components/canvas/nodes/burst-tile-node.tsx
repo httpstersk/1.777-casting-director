@@ -17,20 +17,23 @@ import {
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import type { BurstTileNodeData } from "@/lib/canvas/build-graph"
+import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
+import { isBurstReady } from "@/lib/runs/asset-machine"
+import { isRunPrePlan } from "@/lib/runs/run-machine"
 import { getCodeShimmerDelayMs } from "@/lib/utils"
 
 /** Which visual state a {@link BurstTileNode} is currently in. */
-type BurstTileStatus = "directing" | "error" | "generating" | "idle" | "ready"
+type BurstTileStatus = TileStatus
 
 const selectBurstPrePlanState = selectAtom(
   burstRunAtom,
   (run) =>
-    run?.status === "waiting" || run?.status === "directing"
+    isRunPrePlan(run)
       ? {
           isPrePlan: true,
-          message: run.message,
-          startedAt: run.startedAt,
+          message: run?.message,
+          startedAt: run?.startedAt,
         }
       : { isPrePlan: false, message: undefined, startedAt: undefined },
   (a, b) =>
@@ -49,11 +52,11 @@ function resolveBurstTileStatus(options: {
   isPrePlan: boolean
 }): BurstTileStatus {
   const { burst, isPrePlan } = options
-  if (burst?.status === "ready" && burst.videoUrl) return "ready"
-  if (burst?.status === "generating") return "generating"
-  if (isPrePlan) return "directing"
-  if (burst?.status === "error") return "error"
-  return "idle"
+  return resolveTileStatus({
+    asset: burst,
+    isPrePlan,
+    isReady: isBurstReady(burst),
+  })
 }
 
 /** Props for {@link BurstTilePlaceholder}. */

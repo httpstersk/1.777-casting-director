@@ -25,16 +25,19 @@ import type {
   CharacterSheetStateEntry,
   FaceVariantResultItem,
 } from "@/lib/pipeline/types"
+import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
+import { isVariantReady } from "@/lib/runs/asset-machine"
+import { isRunPrePlan } from "@/lib/runs/run-machine"
 import { cn, padTwoDigits } from "@/lib/utils"
 
 /** Which visual state a {@link VariantTileNode} is currently in. */
-type VariantTileStatus = "directing" | "error" | "generating" | "idle" | "ready"
+type VariantTileStatus = TileStatus
 
 const selectCastingDirectingState = selectAtom(
   castingRunAtom,
   (run) =>
-    run?.status === "directing"
-      ? { isDirecting: true, startedAt: run.startedAt }
+    isRunPrePlan(run)
+      ? { isDirecting: true, startedAt: run?.startedAt }
       : { isDirecting: false, startedAt: undefined },
   (a, b) => a.isDirecting === b.isDirecting && a.startedAt === b.startedAt
 )
@@ -54,11 +57,11 @@ function resolveVariantTileStatus(options: {
   // While "Skip casting" is on (live switch state, not tied to a run), every
   // tile renders idle and non-interactive — the real portrait grid never runs.
   if (isDirectCast) return "idle"
-  if (variant?.status === "ready" && variant.imageUrl) return "ready"
-  if (variant?.status === "generating") return "generating"
-  if (isDirecting) return "directing"
-  if (variant?.status === "error") return "error"
-  return "idle"
+  return resolveTileStatus({
+    asset: variant,
+    isPrePlan: isDirecting,
+    isReady: isVariantReady(variant),
+  })
 }
 
 /** Props for {@link VariantTilePlaceholder}. */

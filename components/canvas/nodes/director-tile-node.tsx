@@ -19,6 +19,9 @@ import {
   getDirectorTakeItemAtom,
 } from "@/lib/atoms"
 import type { DirectorTileNodeData } from "@/lib/canvas/build-graph"
+import { resolveTileStatus } from "@/lib/canvas/tile-status"
+import { isDraftReady } from "@/lib/runs/asset-machine"
+import { isRunPrePlan } from "@/lib/runs/run-machine"
 import { DiscussIcon, UpscaleIcon } from "@/lib/icons"
 import {
   DIRECTOR_DEFAULT_DURATION_SECONDS,
@@ -52,10 +55,7 @@ const selectDirectorRunTileState = selectAtom(
     promptsOnly: run?.promptsOnly ?? false,
     runError: run?.status === "error" ? run.error : undefined,
     startedAt: run?.startedAt,
-    status:
-      run?.status === "waiting" || run?.status === "directing"
-        ? "directing"
-        : "other",
+    status: isRunPrePlan(run) ? "directing" : "other",
   }),
   (a, b) =>
     a.durationSeconds === b.durationSeconds &&
@@ -78,13 +78,14 @@ function resolveDirectorTileStatus(options: {
   video: DirectorVideoResultItem | null
 }): DirectorTileStatus {
   const { isPrePlan, runError, video } = options
-  if (video?.status === "ready" && video.videoUrl) return "ready"
+  if (isDraftReady(video)) return "ready"
   if (video?.status === "ready" && video.promptJsonUrl) return "prompts"
-  if (video?.status === "generating") return "generating"
-  if (isPrePlan) return "directing"
-  if (video?.status === "error") return "error"
-  if (!video && runError) return "error"
-  return "idle"
+  return resolveTileStatus({
+    asset: video,
+    isPrePlan,
+    isReady: false,
+    runError: Boolean(runError),
+  })
 }
 
 /** Props for {@link DirectorTilePlaceholder}. */

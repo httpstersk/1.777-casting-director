@@ -1,19 +1,8 @@
 import type { WorldState } from "@/lib/pipeline/types"
 
-/** A World run that has not started. */
-export const EMPTY_WORLD: WorldState = {
-  buildRefined: false,
-  idempotencyKey: null,
-  matchStill: true,
-  meshOperationId: null,
-  poseOperationId: null,
-  sceneStillUrl: null,
-  sourceCamera: null,
-  splatOperationId: null,
-  status: "idle",
-  views: [],
-  viewsOperationId: null,
-}
+import { EMPTY_WORLD } from "./machine"
+
+export { EMPTY_WORLD, isWorldRunning } from "./machine"
 
 /** A fresh key for one Atlas submission. Saved before the request, so a retry returns the same operation. */
 export function createIdempotencyKey(): string {
@@ -78,17 +67,6 @@ export function upgradeWorld(
     }
   }
   return base
-}
-
-/** True while an Atlas stage is in flight (and will be resumed after a reload). */
-export function isWorldRunning(world: WorldState | null): boolean {
-  return (
-    world?.status === "building" ||
-    world?.status === "captioning" ||
-    world?.status === "meshing" ||
-    world?.status === "posing" ||
-    world?.status === "viewing"
-  )
 }
 
 /**

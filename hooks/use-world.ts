@@ -26,10 +26,20 @@ import type { WorldState, WorldStatusResponse } from "@/lib/pipeline/types"
 import { useAbortableRun, writeIfActiveThread } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
 import {
-  createIdempotencyKey,
-  EMPTY_WORLD,
+  captionDone,
+  dismissMeshFailure,
+  failWorld,
   isWorldRunning,
-} from "@/lib/world/state"
+  meshDone,
+  poseDone,
+  retryWorldStage,
+  splatDone,
+  startWorld,
+  startWorldBuild,
+  startWorldMesh,
+  viewsDone,
+} from "@/lib/world/machine"
+import { createIdempotencyKey } from "@/lib/world/state"
 
 /** Consecutive failed status checks tolerated before the run stops with an error. */
 const MAX_POLL_FAILURES = 5
@@ -167,12 +177,9 @@ export function useWorld() {
         "operation"
       )
     }
-    patchWorld(threadId, (current) => ({
-      ...current,
-      prompt,
-      startedAt: Date.now(),
-      status: "posing",
-    }))
+    patchWorld(threadId, (current) =>
+      captionDone(current, { now: Date.now(), prompt })
+    )
   }
 
   async function stepPose(
@@ -211,13 +218,13 @@ export function useWorld() {
       signal
     )
     if (done.stage !== "pose") return
-    patchWorld(threadId, (current) => ({
-      ...current,
-      idempotencyKey: createIdempotencyKey(),
-      sourceCamera: done.sourceCamera,
-      startedAt: Date.now(),
-      status: "viewing",
-    }))
+    patchWorld(threadId, (current) =>
+      poseDone(current, {
+        idempotencyKey: createIdempotencyKey(),
+        now: Date.now(),
+        sourceCamera: done.sourceCamera,
+      })
+    )
   }
 
   async function stepViews(
@@ -262,13 +269,7 @@ export function useWorld() {
     if (done.stage !== "views") return
     const views = done.views.map((view) => ({ ...view, isExcluded: false }))
 
-    patchWorld(threadId, (current) => ({
-      ...current,
-      idempotencyKey: null,
-      startedAt: undefined,
-      status: "review",
-      views,
-    }))
+    patchWorld(threadId, (current) => viewsDone(current, views))
   }
 
   async function stepSplats(
@@ -313,12 +314,7 @@ export function useWorld() {
       signal
     )
     if (done.stage !== "splats") return
-    patchWorld(threadId, (current) => ({
-      ...current,
-      splatUrl: done.splatUrl,
-      startedAt: undefined,
-      status: "done",
-    }))
+    patchWorld(threadId, (current) => splatDone(current, done.splatUrl))
   }
 
   async function stepMesh(
@@ -352,12 +348,7 @@ export function useWorld() {
       signal
     )
     if (done.stage !== "mesh") return
-    patchWorld(threadId, (current) => ({
-      ...current,
-      meshUrl: done.meshUrl,
-      startedAt: undefined,
-      status: "done",
-    }))
+    patchWorld(threadId, (current) => meshDone(current, done.meshUrl))
   }
 
   /** Runs the saved world forward, stage by stage, until it needs the user or finishes. */
@@ -389,22 +380,9 @@ export function useWorld() {
                 getErrorMessage(error, "The world stage failed."),
                 "request"
               )
-        const failedStatus =
-          world.status === "captioning" ||
-          world.status === "posing" ||
-          world.status === "viewing" ||
-          world.status === "building" ||
-          world.status === "meshing"
-            ? world.status
-            : undefined
-        patchWorld(threadId, (current) => ({
-          ...current,
-          error: failure.message,
-          errorKind: failure.kind,
-          failedStatus,
-          startedAt: undefined,
-          status: "error",
-        }))
+        patchWorld(threadId, (current) =>
+          failWorld(current, { kind: failure.kind, message: failure.message })
+        )
         return
       }
     }
@@ -426,17 +404,18 @@ export function useWorld() {
     const existing = store.get(worldAtom)
     if (!sceneStill || isWorldRunning(existing)) return
 
-    deleteWorldMedia(existing, { keepViews: false })
-    setWorld({
-      ...EMPTY_WORLD,
+    const next = startWorld(existing, {
       brief: store.get(sceneBriefAtom).trim() || undefined,
       buildRefined: store.get(worldRefinedAtom),
       idempotencyKey: createIdempotencyKey(),
       matchStill: store.get(worldMatchStillAtom),
+      now: Date.now(),
       sceneStillUrl: sceneStill,
-      startedAt: Date.now(),
-      status: "captioning",
     })
+    if (!next) return
+
+    deleteWorldMedia(existing, { keepViews: false })
+    setWorld(next)
     resumeWorld()
   }
 
@@ -444,74 +423,50 @@ export function useWorld() {
   function buildWorld() {
     const store = getDefaultStore()
     const world = store.get(worldAtom)
-    if (!world || (world.status !== "review" && world.status !== "done")) return
-    if (world.views.every((view) => view.isExcluded)) return
+    const next = startWorldBuild(world, {
+      buildRefined: store.get(worldRefinedAtom),
+      idempotencyKey: createIdempotencyKey(),
+      now: Date.now(),
+    })
+    if (!world || !next) return
 
     deleteWorldMedia(world, { keepViews: true })
-    setWorld({
-      ...world,
-      buildRefined: store.get(worldRefinedAtom),
-      error: undefined,
-      errorKind: undefined,
-      failedStatus: undefined,
-      idempotencyKey: createIdempotencyKey(),
-      meshOperationId: null,
-      meshUrl: undefined,
-      splatOperationId: null,
-      splatUrl: undefined,
-      startedAt: Date.now(),
-      status: "building",
-    })
+    setWorld(next)
     resumeWorld()
   }
 
   /** Turns the built splat into a mesh. The splat stays in place. */
   function buildWorldMesh() {
     const world = getDefaultStore().get(worldAtom)
-    if (world?.status !== "done" || !world.splatOperationId) return
+    const next = startWorldMesh(world, {
+      idempotencyKey: createIdempotencyKey(),
+      now: Date.now(),
+    })
+    if (!world || !next) return
 
     deleteWorldMedia(
       { ...world, splatUrl: undefined },
       { keepSplat: true, keepViews: true }
     )
-    setWorld({
-      ...world,
-      error: undefined,
-      errorKind: undefined,
-      failedStatus: undefined,
-      idempotencyKey: createIdempotencyKey(),
-      meshOperationId: null,
-      meshUrl: undefined,
-      startedAt: Date.now(),
-      status: "meshing",
-    })
+    setWorld(next)
     resumeWorld()
   }
 
   /** Retries the stage that failed. A task Atlas rejected is resubmitted; a broken call resumes the saved one. */
   function retryWorld() {
-    const world = getDefaultStore().get(worldAtom)
-    if (world?.status !== "error" || !world.failedStatus) return
-
-    const resubmit = world.errorKind === "operation"
-    const clear: Partial<WorldState> = {}
-    if (resubmit) {
-      clear.idempotencyKey = createIdempotencyKey()
-      if (world.failedStatus === "posing") clear.poseOperationId = null
-      if (world.failedStatus === "building") clear.splatOperationId = null
-      if (world.failedStatus === "viewing") clear.viewsOperationId = null
-      if (world.failedStatus === "meshing") clear.meshOperationId = null
-    }
-    setWorld({
-      ...world,
-      ...clear,
-      error: undefined,
-      errorKind: undefined,
-      failedStatus: undefined,
-      startedAt: Date.now(),
-      status: world.failedStatus,
+    const next = retryWorldStage(getDefaultStore().get(worldAtom), {
+      idempotencyKey: createIdempotencyKey(),
+      now: Date.now(),
     })
+    if (!next) return
+
+    setWorld(next)
     resumeWorld()
+  }
+
+  /** Clears a mesh failure and shows the finished splat again. */
+  function dismissWorldMeshFailure() {
+    setWorld((prev) => dismissMeshFailure(prev) ?? prev)
   }
 
   /** Drops a view from the splat, or brings it back. Only possible while reviewing. */
@@ -545,6 +500,7 @@ export function useWorld() {
     buildWorld,
     buildWorldMesh,
     cancelWorld,
+    dismissWorldMeshFailure,
     generateWorldViews,
     resumeWorld,
     retryWorld,

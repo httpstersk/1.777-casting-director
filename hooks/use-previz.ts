@@ -40,6 +40,11 @@ import {
   type PrevizWorldSnapshot,
 } from "@/lib/previz/history"
 import { planPrevizAssets } from "@/lib/previz/layout"
+import {
+  finishPrevizBuild,
+  finishPrevizLayoutOnly,
+  isPrevizBuilding,
+} from "@/lib/previz/machine"
 import { listPrevizObjects, nextSetCopyId } from "@/lib/previz/objects"
 import { transformsEqual } from "@/lib/previz/transform"
 import { useAbortableRun, writeIfActiveThread } from "@/lib/runs"
@@ -192,7 +197,7 @@ export function usePreviz() {
     const threadId = store.get(activeThreadIdAtom)
     const { missingSheets, subjects } = store.get(previzSubjectsAtom)
     if (!store.get(sceneStillImageAtom) || subjects.length === 0) return
-    if (store.get(previzAtom)?.status === "generating") return
+    if (isPrevizBuilding(store.get(previzAtom))) return
 
     const existing = store.get(previzAtom)
     if (missingSheets > 0) {
@@ -233,11 +238,7 @@ export function usePreviz() {
     ])
     if (controller.signal.aborted) return
 
-    patchPreviz(threadId, (previz) => {
-      const error =
-        layoutError ?? (previz.layout ? undefined : "No layout was returned.")
-      return { ...previz, error, status: error ? "error" : "done" }
-    })
+    patchPreviz(threadId, (previz) => finishPrevizBuild(previz, layoutError))
   }
 
   /** Has the layout agent place everything again, keeping every built mesh. */
@@ -253,11 +254,9 @@ export function usePreviz() {
     const layoutError = await requestLayout(threadId, controller.signal)
     if (controller.signal.aborted) return
 
-    patchPreviz(threadId, (previz) => ({
-      ...previz,
-      error: layoutError ?? undefined,
-      status: previz.layout ? "done" : "error",
-    }))
+    patchPreviz(threadId, (previz) =>
+      finishPrevizLayoutOnly(previz, layoutError)
+    )
   }
 
   /** Builds the mesh of one failed character or prop again. */
@@ -267,6 +266,7 @@ export function usePreviz() {
     const previz = store.get(previzAtom)
     const asset = previz?.assets.find((item) => item.id === assetId)
     if (!previz || !asset || asset.status === "generating") return
+    if (isPrevizBuilding(previz)) return
     if (!store.get(previzHighFidelityAtom)) return
 
     const controller = buildRun.start()
@@ -279,11 +279,7 @@ export function usePreviz() {
 
     await buildAsset(threadId, assetId, controller.signal)
     if (controller.signal.aborted) return
-    patchPreviz(threadId, (current) => ({
-      ...current,
-      error: undefined,
-      status: current.layout ? "done" : "error",
-    }))
+    patchPreviz(threadId, (current) => finishPrevizLayoutOnly(current, null))
   }
 
   /**

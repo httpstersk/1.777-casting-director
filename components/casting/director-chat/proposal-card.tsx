@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { directorTakesAtom, requestCanvasFocusAtom } from "@/lib/atoms"
+import { isProposalTakeGone } from "@/lib/director/proposal-machine"
 import { ExpandIcon } from "@/lib/icons"
 import type {
   DirectorRevisionProposal,
@@ -79,8 +80,7 @@ export function ProposalCard({
   const takeNumber =
     take?.takeNumber ?? Math.max(1, ...takes.map((item) => item.takeNumber)) + 1
   const isPending = proposal.state === "pending"
-  const isGone =
-    (proposal.state === "rendering" || proposal.state === "rendered") && !take
+  const isGone = isProposalTakeGone(proposal, Boolean(take))
 
   function focusTake() {
     if (takeRow < 0) return

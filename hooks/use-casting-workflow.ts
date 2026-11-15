@@ -133,6 +133,7 @@ export function useCastingWorkflow() {
     retryDirectorChatReply: directorChat.retryReply,
     retryPrevizAsset: previz.retryPrevizAsset,
     retryWorld: world.retryWorld,
+    dismissWorldMeshFailure: world.dismissWorldMeshFailure,
     retryBurstFrames: burstVideos.retryBurstFrames,
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,

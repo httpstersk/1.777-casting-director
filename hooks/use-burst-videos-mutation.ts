@@ -38,6 +38,10 @@ import {
   isRunInFlight,
   markError,
   markGenerating,
+  resolveAttempt,
+  settleRun,
+  UNFINISHED_ITEM_MESSAGE,
+  UNFINISHED_RUN_MESSAGE,
   updateItemBy,
   useAbortableRun,
   useMediaUploadPersistence,
@@ -318,13 +322,36 @@ export function useBurstVideosMutation({
           if (event.type === "done") {
             writeIfActiveThread(threadId, () => {
               setBurstRun((prev) =>
-                prev ? { ...prev, message: undefined, status: "done" } : prev
+                prev
+                  ? {
+                      ...prev,
+                      bursts: failPendingItems(
+                        prev.bursts,
+                        UNFINISHED_ITEM_MESSAGE
+                      ),
+                      message: undefined,
+                      status: "done",
+                    }
+                  : prev
               )
             })
           }
         },
         controller.signal
       )
+      if (controller.signal.aborted) return
+
+      // A stream that closes without `done` or `error` must not leave the run spinning.
+      writeIfActiveThread(threadId, () => {
+        setBurstRun((prev) => {
+          if (!prev || !isRunInFlight(prev)) return prev
+          const { error, items, status } = settleRun(
+            prev.bursts,
+            UNFINISHED_RUN_MESSAGE
+          )
+          return { ...prev, bursts: items, error, message: undefined, status }
+        })
+      })
     } catch (error) {
       if (controller.signal.aborted) return
       const message = getErrorMessage(error, "Burst Shooting Director failed.")
@@ -394,7 +421,7 @@ export function useBurstVideosMutation({
               prev.bursts,
               (item) => item.burstId,
               burstId,
-              () => refreshed
+              (item) => resolveAttempt(item, startedAt, () => refreshed)
             ),
           }
         })
@@ -412,7 +439,8 @@ export function useBurstVideosMutation({
               prev.bursts,
               (item) => item.burstId,
               burstId,
-              (item) => markError(item, message)
+              (item) =>
+                resolveAttempt(item, startedAt, () => markError(item, message))
             ),
           }
         })

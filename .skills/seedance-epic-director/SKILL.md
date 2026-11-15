@@ -26,7 +26,7 @@ This skill runs inside the 1.777 Studio **Director** step. The inputs below repl
 - **Duration** is `15`, `20`, or `30` seconds, stated in the system prompt. Action beats sum exactly to it in both prompts.
 - **Aspect** is always `16:9`. Duration, resolution, aspect ratio, and seed are owned by the tool. The prompt states duration and look intent in prose only (FORMAT MODE, OUTPUT SETTINGS). Never write a parameter flag, a seed, or the name of an AI model. Camera, lens, and film stock names from the Camera Report are allowed.
 - **Attached assets** are images only, bound by the runtime in strict order:
-  - **`@Image 1` .. `@Image N`**: the selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite per character). They come first because early references carry the most weight. Each sheet controls face, hair, build, and wardrobe only. Never inherit a sheet's navy studio backdrop, panel layout, camera, or the lime-green facial topology wireframe on the Portrait panel. Faces in the video are clean photographic skin.
+  - **`@Image 1` .. `@Image N`**: the selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite per character). They come first because early references carry the most weight. Each sheet controls face, hair, build, and wardrobe only. The Reference step has a Facial Wireframe switch. When it was on for a sheet, the Portrait panel carries a thin lime-green facial topology wireframe and the face stays visible underneath. When it was off, the Portrait is a clean photographic face. Read the attached sheet. If the green lines are present, they are a guide and not part of the person. If they are absent, do not invent them. Never inherit a sheet's navy studio backdrop, panel layout, or camera. Faces in the video are clean photographic skin.
   - **`@Image N+1` .. `@Image N+M`**: the user's selected **still frames** pulled from earlier burst coverage of the same scene. A still controls place geography, light, palette, wardrobe in context, or a composition the shot may open on or land near. The stills are references, not keyframes: neither video has to start or end on a still's exact frame, and the opening and landing only need to stay consistent with the scene's place, light, and people. Identity always comes from the sheets, never from a still. Do not copy a still's camera angle into a shot whose composition is different.
   - There is **no** `@Video` and **no** `@Audio`. Never write either tag. Never write an `@Image` index outside the range the system prompt lists.
 - The system prompt lists the exact `@Image` index of every sheet and still. Use those indexes.
@@ -124,7 +124,7 @@ One paragraph. Time of day and interior or exterior. The place, named. Who is pr
 
 One line per attached image, in `@Image` order. This is the inventory and the role map. Include every character sheet and every still. Each line is `Name: @Image N`, then what the file controls and, where leak risk is real, what it must not contribute.
 
-`Character 01: @Image 1 — controls face, hair, build, and wardrobe only. Do not use the navy backdrop, panel layout, sheet camera, or the lime-green facial topology wireframe.`
+`Character 01: @Image 1 — controls face, hair, build, and wardrobe only. Do not use the navy backdrop, panel layout, or sheet camera. If the Portrait shows a lime-green facial topology wireframe, do not use it.`
 
 `Pier Wide: @Image 3 — controls pier geography, grey river, and late-afternoon light only. Do not use any people in the image.`
 
@@ -255,7 +255,7 @@ SCENE CONTEXT
 
 ACTIVE REFERENCES
 
-[Name: @Image N — what it controls only. Do not use …]   (one line per attached image; each character sheet excludes the navy backdrop, panel layout, sheet camera, and lime-green facial topology wireframe)
+[Name: @Image N — what it controls only. Do not use …]   (one line per attached image; each character sheet excludes the navy backdrop, panel layout, and sheet camera, and excludes a lime-green facial topology wireframe when the Portrait shows one)
 
 LOCATION MAP
 

@@ -23,7 +23,9 @@ import type {
   WorldState,
 } from "@/lib/pipeline/types"
 
+import { restoreProposal } from "@/lib/director/proposal-machine"
 import { interruptPreviz } from "@/lib/previz/state"
+import { restoreRunOutcome } from "@/lib/runs/run-machine"
 import { upgradeWorld } from "@/lib/world/state"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
@@ -267,14 +269,8 @@ function sanitizeRestoredDirectorRun(
   const hasVideos = videos.length > 0
 
   return {
-    error:
-      run.status === "error"
-        ? run.error
-        : !hasVideos && run.status !== "done"
-          ? "Epic Director run was interrupted."
-          : undefined,
+    ...restoreRunOutcome(run, hasVideos, "Epic Director run was interrupted."),
     inputs: run.inputs,
-    status: hasVideos ? "done" : "error",
     videos,
   }
 }
@@ -318,10 +314,7 @@ function sanitizeRestoredDirectorChat(
       if (proposal?.state !== "rendering") return message
 
       const hasTake = takes.some((take) => take.id === proposal.takeId)
-      return {
-        ...message,
-        proposal: { ...proposal, state: hasTake ? "rendered" : "pending" },
-      }
+      return { ...message, proposal: restoreProposal(proposal, hasTake) }
     })
 }
 
@@ -363,15 +356,13 @@ export function migrateThreadRecord(
     const hasVariants = variants.length > 0
     castingRun = {
       coherenceNote: raw.castingRun.coherenceNote,
-      error:
-        raw.castingRun.status === "error"
-          ? raw.castingRun.error
-          : !hasVariants && raw.castingRun.status !== "done"
-            ? "Casting run was interrupted."
-            : undefined,
+      ...restoreRunOutcome(
+        raw.castingRun,
+        hasVariants,
+        "Casting run was interrupted."
+      ),
       identityAnchor: raw.castingRun.identityAnchor,
       referenceRead: raw.castingRun.referenceRead,
-      status: hasVariants ? "done" : "error",
       variants,
     }
   } else if (raw.castingResult) {
@@ -394,15 +385,13 @@ export function migrateThreadRecord(
     const hasBursts = bursts.length > 0
     burstRun = {
       bursts,
-      error:
-        raw.burstRun.status === "error"
-          ? raw.burstRun.error
-          : !hasBursts && raw.burstRun.status !== "done"
-            ? "Burst shooting run was interrupted."
-            : undefined,
+      ...restoreRunOutcome(
+        raw.burstRun,
+        hasBursts,
+        "Burst shooting run was interrupted."
+      ),
       inputs: raw.burstRun.inputs,
       selects: sanitizeRestoredSelects(raw.burstRun.selects),
-      status: hasBursts ? "done" : "error",
     }
   } else if (raw.burstResult) {
     burstRun = {
