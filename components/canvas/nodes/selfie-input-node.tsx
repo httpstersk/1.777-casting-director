@@ -12,19 +12,25 @@ import { Switch } from "@/components/ui/switch"
 import {
   castingRunAtom,
   directCastModeAtom,
+  facialWireframeAtom,
   selfieImageAtom,
   steeringNotesAtom,
 } from "@/lib/atoms"
 import { SELFIE_DROPZONE_HEIGHT } from "@/lib/canvas/layout"
-import { ProceedIcon, SkipIcon, SwapIcon, UploadIcon } from "@/lib/icons"
+import {
+  ProceedIcon,
+  SkipIcon,
+  SmileyNervousIcon,
+  SwapIcon,
+  UploadIcon,
+} from "@/lib/icons"
 import { cn } from "@/lib/utils"
 import { isRunInFlight } from "@/lib/runs"
 
 /**
  * Step 01 · Reference node inside `group-reference`.
- * Houses the 3:4 portrait dropzone, a "Skip casting" switch that lets the
- * character sheet generate directly from the photo, and the morphing
- * cast/sheet generation action button directly on the canvas.
+ * Houses the 3:4 portrait dropzone, Skip casting and Wireframe switches, and
+ * the morphing cast/sheet generation action button directly on the canvas.
  */
 export const SelfieInputNode = memo(function SelfieInputNode() {
   const { handleSelfieUpload, runCastingDirector, runDirectCast } =
@@ -34,6 +40,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const castingRun = useAtomValue(castingRunAtom)
   const [isDirectCastMode, setIsDirectCastMode] = useAtom(directCastModeAtom)
+  const [facialWireframe, setFacialWireframe] = useAtom(facialWireframeAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -94,20 +101,38 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
         )}
       </InputNode.Dropzone>
 
-      {/* Skip Casting Switch + Notes/Explainer + Submit Button */}
+      {/* Skip casting and wireframe switches, then notes and the submit button */}
       <div className="mt-auto space-y-2.5">
-        {/* Skip-casting mode toggle */}
-        <div className="flex h-9 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <SkipIcon aria-hidden="true" className="size-3.5" />
-            <span>Skip casting</span>
-          </span>
-          <Switch
-            aria-label="Skip casting and generate a character sheet directly from this photo"
-            checked={isDirectCastMode}
-            disabled={isLoading}
-            onCheckedChange={setIsDirectCastMode}
-          />
+        <div className="flex gap-2">
+          <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
+              <SkipIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">Skip casting</span>
+            </span>
+            <Switch
+              aria-label="Skip casting and generate a character sheet directly from this photo"
+              checked={isDirectCastMode}
+              disabled={isLoading}
+              onCheckedChange={setIsDirectCastMode}
+            />
+          </div>
+          <div
+            className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5"
+            title="Draw a lime-green facial topology overlay on the Portrait panel. Applies the next time a sheet is generated."
+          >
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
+              <SmileyNervousIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0"
+              />
+              <span className="truncate">Facial Wireframe</span>
+            </span>
+            <Switch
+              aria-label="Facial Wireframe"
+              checked={facialWireframe}
+              onCheckedChange={setFacialWireframe}
+            />
+          </div>
         </div>
 
         <div>

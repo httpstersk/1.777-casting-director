@@ -988,6 +988,7 @@ export async function generateCharacterSheet(
 
   const variantDataUri = await resolveMediaToDataUri(variantImageUrl)
   const prompt = buildThreePanelCharacterSheetPrompt({
+    facialWireframe: options.facialWireframe,
     label,
     transformation,
     wardrobe,

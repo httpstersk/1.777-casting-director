@@ -272,6 +272,36 @@ export const imageModelAtom = atomWithStorage<ImageModelId>(
   }
 )
 
+/**
+ * Whether character sheets draw a lime-green facial topology wireframe on the
+ * Portrait panel. Persisted in `localStorage`. A stale or tampered value
+ * falls back to on.
+ */
+export const facialWireframeAtom = atomWithStorage<boolean>(
+  "casting-director:facial-wireframe",
+  true,
+  {
+    getItem: (key, initialValue) => {
+      try {
+        const stored = globalThis.localStorage?.getItem(key)
+        if (typeof stored === "string") {
+          const parsed: unknown = JSON.parse(stored)
+          if (typeof parsed === "boolean") return parsed
+        }
+      } catch {
+        // Unavailable storage or malformed JSON: use the default.
+      }
+      return initialValue
+    },
+    setItem: (key, value) => {
+      globalThis.localStorage?.setItem(key, JSON.stringify(value))
+    },
+    removeItem: (key) => {
+      globalThis.localStorage?.removeItem(key)
+    },
+  }
+)
+
 /** Whether the right-hand director chat sidebar is open. */
 export const directorChatOpenAtom = atom<boolean>(false)
 

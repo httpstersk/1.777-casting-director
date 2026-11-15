@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
 import { getDefaultStore } from "jotai"
 
-import { imageModelAtom } from "@/lib/atoms"
+import { facialWireframeAtom, imageModelAtom } from "@/lib/atoms"
 import type {
   CATEGORY_SUBDIRECTORY_MAP,
   DirectorDraftModelId,
@@ -176,6 +176,11 @@ export interface FetchDirectorVideoUpscaleInput {
 /** Reads the globally selected image model at request time (top-right switch). */
 function currentImageModel(): ImageModelId {
   return getDefaultStore().get(imageModelAtom)
+}
+
+/** Reads the Sheets wireframe switch at request time. */
+function currentFacialWireframe(): boolean {
+  return getDefaultStore().get(facialWireframeAtom)
 }
 
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
@@ -602,7 +607,11 @@ export function fetchCharacterSheet(
 ): Promise<CharacterSheetResult> {
   return postJson<CharacterSheetInput, CharacterSheetResult>(
     "/api/character-sheets",
-    { imageModel: currentImageModel(), ...payload },
+    {
+      facialWireframe: currentFacialWireframe(),
+      imageModel: currentImageModel(),
+      ...payload,
+    },
     "Character sheet generation failed",
     signal
   )

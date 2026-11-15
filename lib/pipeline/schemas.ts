@@ -183,6 +183,13 @@ export const castingVariantsRequestSchema = z.object({
 
 /** Schema for `POST /api/character-sheets` request body. */
 export const characterSheetRequestSchema = z.object({
+  facialWireframe: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe(
+      "When true, the Portrait panel carries a lime-green facial topology wireframe."
+    ),
   imageModel: imageModelFieldSchema,
   label: z
     .string()

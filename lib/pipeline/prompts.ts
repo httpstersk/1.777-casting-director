@@ -118,6 +118,11 @@ export interface BuildFaceVariationSystemPromptOptions {
 
 /** Options for building the Three-Panel Body Composite character sheet prompt. */
 export interface BuildThreePanelCharacterSheetPromptOptions {
+  /**
+   * When true, the Portrait panel carries a lime-green facial topology
+   * wireframe. Defaults to true.
+   */
+  facialWireframe?: boolean
   /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Physical transformation details from the selected variant. */
@@ -149,7 +154,7 @@ export function buildBurstShootingSystemPrompt(
     "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere).",
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}".`
+        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}". Use appearance, hairstyle, and clothing only. The lime-green facial topology wireframe on the Portrait panel is a guide, not part of the person.`
     ),
     ...propLabels.map(
       (label, index) =>
@@ -184,7 +189,7 @@ ${imageMappingLines}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
-   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe.${propsRule}${previzRule}
+   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe. The lime-green lines on each sheet's Portrait panel are a topology overlay only. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
    - \`bursts\`: All 3 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
@@ -205,7 +210,7 @@ function buildDirectorImageMapping(
   return [
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only).`
+        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only). The lime-green facial topology wireframe on the Portrait panel is a guide. Do not use the navy backdrop, panel layout, sheet camera, or the wireframe. Faces are clean photographic skin.`
     ),
     ...frames.map(
       (frame, index) =>
@@ -437,7 +442,7 @@ HOW TO TALK
 
 HOW TO REVISE
 1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${SkillName.SeedanceEpicDirector}"\` and follow its prompt format.
-2. A revised prompt is a complete, paste-ready sheet, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the camera look, and Maintain Consistency.
+2. A revised prompt is a complete, paste-ready sheet, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the camera look, and Maintain Consistency. Keep the clean-face lock: the lime-green facial topology wireframe on each character sheet is a Portrait-panel guide only, and every face in the video is clean skin. Never add a wireframe face.
 3. Use only \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
 4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
 5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters (aim for 4,500 to 5,500), and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a heading.
@@ -537,23 +542,28 @@ ${skillInstructions}`
 /**
  * Builds the prompt for GPT Image 2.6 Sunburst (`openai/gpt-image-2.6/sunburst/edit`)
  * to generate a 16:9 Three-Panel Body Composite character reference sheet from a
- * selected 3:4 portrait variant.
+ * selected 3:4 portrait variant. When `facialWireframe` is on, the Portrait
+ * panel carries a thin lime-green facial topology wireframe over the face.
+ * Body Front and Rear stay clean either way.
  *
- * @param options - Canonical character label, transformation notes, and wardrobe.
+ * @param options - Canonical character label, transformation notes, wardrobe, and wireframe flag.
  * @returns Copy-ready prompt for GPT Image 2.6 Sunburst.
  */
 export function buildThreePanelCharacterSheetPrompt(
   options: BuildThreePanelCharacterSheetPromptOptions
 ): string {
-  const { label, transformation, wardrobe } = options
+  const { facialWireframe = true, label, transformation, wardrobe } = options
+  const portrait = facialWireframe
+    ? 'Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, hair, and collar matching the input reference. A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.'
+    : 'Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, hair, and collar matching the input reference. Clean photographic face with no green lines, wireframe, green mask, or topology cage.'
 
   return [
-    "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a flat light-taupe seamless studio backdrop under even overhead copy-stand lighting with zero dramatic shadows and neutral color temperature.",
+    "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a deep navy seamless backdrop under soft frontal technical fill: even plane-reading light across the face, not overhead, not split-key, not sculptural.",
     `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, and physical traits (${transformation}).`,
-    `Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color across all three panels in a relaxed neutral standing stance.`,
-    'Left panel — labeled "Body Front" in small clean sans-serif type at the bottom-left corner: full-body front view standing straight toward camera at the exact same scale and ground line as the center panel, full outfit and shoes visible, with the head, neck, and hair mass above the collar opening cleanly omitted (empty studio backdrop above the collar so only the headless full-body front costume and physique are shown).',
-    'Center panel — labeled "Rear" in small clean sans-serif type at the bottom-left corner: full-body rear view from directly behind at the exact same camera distance and head-to-toe scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, trousers/skirt, and heels of the footwear.',
-    'Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight chest-up front identity portrait with a neutral resting expression, direct eye contact, razor-sharp facial features, hair, and collar matching the input reference.',
+    `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color.`,
+    'Left panel — labeled "Body Front" in small clean sans-serif type at the bottom-left corner: full-body front view at the same camera distance and body scale as the center panel, full outfit and shoes visible, with the head, neck, and hair mass absent as a clean omission (empty navy backdrop above the collar, not a severed stump or gore). No wireframe.',
+    'Center panel — labeled "Rear" in small clean sans-serif type at the bottom-left corner: full-body rear view from directly behind, crown to shoes, at the same camera distance and body scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, and heels of the footwear. The rear head stays a clean photographic head. No wireframe.',
+    portrait,
     "Clean technical production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter.",
   ].join(" ")
 }
@@ -605,7 +615,8 @@ ${options.skillInstructions}`
 /**
  * Builds the prompt that turns a character sheet into the single full-body
  * front view the image-to-3D model meshes. The sheet's headless front panel,
- * its rear panel, and its printed labels are all kept out of the result.
+ * its rear panel, its printed labels, and the Portrait panel's lime-green
+ * facial topology overlay are all kept out of the result.
  *
  * @param label - Character name, used only for identity.
  * @returns Copy-ready image-edit prompt.
@@ -613,7 +624,7 @@ ${options.skillInstructions}`
 export function buildPrevizFrontImagePrompt(label: string): string {
   return [
     `Single full-body front view of the character "${label}", standing straight toward camera in a relaxed neutral A-pose with arms slightly away from the body, head to shoes fully in frame and centered, on a flat plain light-grey seamless backdrop under even soft lighting with no cast shadow.`,
-    "Take identity from the Portrait panel (face, hair, skin) and the outfit, footwear, and proportions from the Body Front panel of the input character sheet. The head is present and matches the portrait exactly.",
+    "Take bone structure, skin, and hair from under the lime-green facial topology overlay on the Portrait panel, and the outfit, footwear, and proportions from the Body Front panel of the input character sheet. The head is present and matches the portrait exactly. Output a clean photographic face with no green lines, wireframe, or topology overlay.",
     "Output one single figure only: no triptych, no panel lines, no rear view, no text, no labels, no props, no ground plane details, no other people.",
   ].join(" ")
 }

@@ -600,6 +600,11 @@ export interface DirectorChatMessage {
 
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
 export interface CharacterSheetInput {
+  /**
+   * When true, the Portrait panel carries a lime-green facial topology
+   * wireframe. Defaults to true.
+   */
+  facialWireframe?: boolean
   /** Image model for the sheet render. Defaults to Seedream 5.5. */
   imageModel?: ImageModelId
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */

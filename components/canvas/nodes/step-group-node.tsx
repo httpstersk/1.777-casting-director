@@ -291,8 +291,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
             </Badge>
           )}
         </div>
-
-        </div>
+      </div>
 
       {hasStepFooter(stepId) && (
         <StepActionBar

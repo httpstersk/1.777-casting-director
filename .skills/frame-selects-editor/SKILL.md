@@ -15,7 +15,7 @@ description: >
 
 ## Inputs
 
-- **Character sheets** come first. Use them only to judge whether a frame is **on-model**: face, hair, wardrobe, and body match the sheet. Never select a character sheet.
+- **Character sheets** come first. Use them only to judge whether a frame is **on-model**: face, hair, wardrobe, and body match the sheet. The lime-green lines on the Portrait panel are a guide, not part of the character. Never select a character sheet. A video frame that copied those lines onto a face is flawed.
 - **Candidate frames** follow, each labelled `Frame NN @ T.TTs`. Each one was taken from the middle of a detected cut, so frames are already spread across the clip's shots. These are the only images you may select. Refer to them by their 1-based `NN` number.
 - **Burst grammar & prompt** describe what the clip was meant to cover (e.g. Framing, Occlusion, Angle). Use it to understand which cuts are intended coverage.
 
@@ -24,7 +24,7 @@ description: >
 ## Selection Rubric (in priority order)
 
 1. **Sharp and clean.** Reject motion blur, smeared transitions between cuts, morphing faces or hands, warped anatomy, melted props, flicker, or half-dissolved frames. A frame caught mid-cut is never a select.
-2. **On-model.** Characters must match their sheets: facial structure, hairstyle, wardrobe colour and cut. Reject frames where identity drifts.
+2. **On-model.** Characters must match their sheets: facial structure, hairstyle, wardrobe colour and cut. On-model means the face under the Portrait panel's lime-green topology overlay. The overlay is not a required match. Reject frames where identity drifts, and reject any frame whose face carries green lines, a green mask, or a topology cage.
 3. **Well-composed.** Clear subject, intentional framing, readable action, no awkward crops through joints or faces unless clearly deliberate (extreme close-up).
 4. **Distinct.** A frame is a duplicate only when it shows the same crop as another: same shot size, lens feel, angle, camera position, and subject placement. Frames that differ in any of those are different and both belong in the selects. When two frames are duplicates, keep the stronger one.
 

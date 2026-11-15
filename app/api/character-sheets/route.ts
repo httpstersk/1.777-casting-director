@@ -32,6 +32,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const result = await generateCharacterSheet({
       abortSignal: request.signal,
+      facialWireframe: parsed.data.facialWireframe,
       imageModel: parsed.data.imageModel,
       label: resolveCharacterLabel(
         parsed.data.variantNumber,

@@ -26,7 +26,7 @@ This skill runs inside the 1.777 Studio **Director** step. The inputs below repl
 - **Duration** is `15`, `20`, or `30` seconds, stated in the system prompt. Action beats sum exactly to it in both prompts.
 - **Aspect** is always `16:9`. Duration, resolution, aspect ratio, and seed are owned by the tool. The prompt states duration and look intent in prose only (FORMAT MODE, OUTPUT SETTINGS). Never write a parameter flag, a seed, or the name of an AI model. Camera, lens, and film stock names from the Camera Report are allowed.
 - **Attached assets** are images only, bound by the runtime in strict order:
-  - **`@Image 1` .. `@Image N`**: the selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite per character). They come first because early references carry the most weight. Each sheet controls face, hair, build, and wardrobe only. Never inherit a sheet's studio backdrop, panel layout, or camera.
+  - **`@Image 1` .. `@Image N`**: the selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite per character). They come first because early references carry the most weight. Each sheet controls face, hair, build, and wardrobe only. Never inherit a sheet's navy studio backdrop, panel layout, camera, or the lime-green facial topology wireframe on the Portrait panel. Faces in the video are clean photographic skin.
   - **`@Image N+1` .. `@Image N+M`**: the user's selected **still frames** pulled from earlier burst coverage of the same scene. A still controls place geography, light, palette, wardrobe in context, or a composition the shot may open on or land near. The stills are references, not keyframes: neither video has to start or end on a still's exact frame, and the opening and landing only need to stay consistent with the scene's place, light, and people. Identity always comes from the sheets, never from a still. Do not copy a still's camera angle into a shot whose composition is different.
   - There is **no** `@Video` and **no** `@Audio`. Never write either tag. Never write an `@Image` index outside the range the system prompt lists.
 - The system prompt lists the exact `@Image` index of every sheet and still. Use those indexes.
@@ -124,7 +124,7 @@ One paragraph. Time of day and interior or exterior. The place, named. Who is pr
 
 One line per attached image, in `@Image` order. This is the inventory and the role map. Include every character sheet and every still. Each line is `Name: @Image N`, then what the file controls and, where leak risk is real, what it must not contribute.
 
-`Character 01: @Image 1 — controls face, hair, build, and wardrobe only. Do not use the sheet backdrop, panel layout, or camera.`
+`Character 01: @Image 1 — controls face, hair, build, and wardrobe only. Do not use the navy backdrop, panel layout, sheet camera, or the lime-green facial topology wireframe.`
 
 `Pier Wide: @Image 3 — controls pier geography, grey river, and late-afternoon light only. Do not use any people in the image.`
 
@@ -224,6 +224,7 @@ Continuous, true in every frame:
 - No visible cut occurs.
 - The hero object keeps one size relative to a hand or a body. Name that size.
 - Each person keeps their name, wardrobe, and screen direction.
+- Each face is clean skin, with no green lines, wireframe, or topology overlay.
 - A practical that is already on at frame one stays on until Action turns it off.
 - The frame carries no subtitles, captions, or watermark.
 
@@ -233,6 +234,7 @@ Multi-shot, true across every shot:
 - Cuts occur only at the boundaries named in Action.
 - The hero object keeps the same named size.
 - Each person keeps their name, wardrobe, and screen direction across the cut.
+- Each face is clean skin, with no green lines, wireframe, or topology overlay.
 - A practical that is already on in shot 1 stays on until Action turns it off.
 - The frame carries no subtitles, captions, or watermark.
 
@@ -253,7 +255,7 @@ SCENE CONTEXT
 
 ACTIVE REFERENCES
 
-[Name: @Image N — what it controls only. Do not use …]   (one line per attached image)
+[Name: @Image N — what it controls only. Do not use …]   (one line per attached image; each character sheet excludes the navy backdrop, panel layout, sheet camera, and lime-green facial topology wireframe)
 
 LOCATION MAP
 
@@ -309,7 +311,7 @@ OUTPUT SETTINGS
 
 POSITIVE LOCKS
 
-[opening match, scale lock, no cut / cuts only at declared boundaries]
+[opening match, scale lock, clean skin on every face, no cut / cuts only at declared boundaries]
 ```
 
 ---
@@ -357,7 +359,7 @@ Run these on both prompts before the tool call. If one fails, rewrite that promp
 4. The continuous Camera ends on the focus path and names a speed, an ease in, and an ease out. The multi-shot Camera has one paragraph per shot, matching the shot count in Format Mode, Action, and Output Settings.
 5. Every attached image appears in Active References as `Name: @Image N`, and the same pair is repeated wherever that file is referenced. No `@Image` index falls outside the system prompt's list. There is no `@Video` and no `@Audio`.
 6. Every contact in Action has a sentence in Physics. Every `{line}` in Action reappears in Audio with a timestamp inside that beat.
-7. Style contains the tonal character. Positive Locks include the opening match and one scale lock on the hero object. The continuous locks ban cuts. The multi-shot locks allow cuts only at the declared boundaries.
+7. Style contains the tonal character. Positive Locks include the opening match, one scale lock on the hero object, and clean skin on every face. The continuous locks ban cuts. The multi-shot locks allow cuts only at the declared boundaries.
 8. Neither prompt contains the name of an AI model, a parameter flag, a seed, or an angle-bracket name. Each prompt is under 6,000 characters, and each `stageArchitecture` is under 2,500.
 9. When a Camera Report is present, OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS agree with it, and the two prompts carry the same camera, glass, exposure, and stock. A zoom appears only on a zoom lens, never on a prime the report names, with start and end focal length, speed, ease in, and ease out stated, and never on a cut.
 

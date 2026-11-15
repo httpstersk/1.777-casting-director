@@ -21,7 +21,7 @@ description: >
 The tool runtime binds uploaded images in strict order:
 
 - **`@Image 1`**: The **Scene Visual Still** (location / environment / architectural and lighting reference). Use only the environment geography, architecture, surface materials, and lighting direction. Never copy `@Image 1`'s camera angle, lens, or framing into any smash cut.
-- **`@Image 2` .. `@Image N`**: The selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite sheet per character). Bind each character one-to-one (`A corresponds to @Image 2`, `B corresponds to @Image 3`, etc.): `Use only the appearance, hairstyle, and clothing.` Never inherit the character sheet's studio backdrop, triptych layout, or camera.
+- **`@Image 2` .. `@Image N`**: The selected **Three-Panel Body Composite Character Sheets** (one `16:9` composite sheet per character). Bind each character one-to-one (`A corresponds to @Image 2`, `B corresponds to @Image 3`, etc.): `Use only the appearance, hairstyle, and clothing.` The thin lime-green facial topology wireframe on the Portrait panel is a guide, not part of the person. Never inherit the character sheet's navy studio backdrop, triptych layout, camera, or wireframe. Faces in the video are clean photographic skin.
 - **Previz Blocking Frame (optional, the last `@Image`, after any prop sheets)**: an untextured 3D mock-up. Use it only for who stands where, spacing, facing direction, and relative scale. Grey mannequins are people with no character sheet: render them as ordinary background people matching the brief. Cast figures may stand where the brief says they sit, so take posture from the brief and the scene still. Never copy its look, colors, lighting, or mannequin faces, and never mention it as an image in a prompt.
 - **`SCENE` (Optional Brief)**: Who, where, and **one** action beat, frozen at its peak. If `SCENE` is empty or brief, invent a distinctive peak collision or dramatic frozen instant inside the `@Image 1` environment featuring the attached `@Image 2+` character(s). Compress any multi-beat description to a single peak instant.
 
@@ -54,12 +54,12 @@ Each of the three burst prompts must be a self-contained Seedance 2.5 prompt wit
 
 1. **Asset map**:
    - Bind `@Image 1` as the environment/location still (`@Image 1 defines the location geography, architecture, and scene lighting only. Do not copy its camera angle or framing.`)
-   - Bind each character sheet (`A corresponds to @Image 2. Use only the appearance, hairstyle, and clothing. Do not use the reference background or triptych layout.` Repeat for `@Image 3`, etc.)
+   - Bind each character sheet (`A corresponds to @Image 2. Use only the appearance, hairstyle, and clothing. Do not use the navy reference background, triptych layout, or the lime-green facial topology wireframe. The face is clean photographic skin.` Repeat for `@Image 3`, etc.)
 2. **One-sentence brief**: Subject + frozen pose + scene + this burst's grammar (first 20–30 words). State explicitly that time is frozen.
 3. **Five timed stages**: `0–1s:`, `1–2s:`, `2–3s:`, `3–4s:`, `4–5s:`. Each stage continues the same freeze with 2–3 smash cuts naming `mm + shot size + subject/object + placement` (plus camera angle in Burst C), shutter `<SFX>`, and `End state:` (same pose, new unique crop).
 4. **Visual treatment**: Concrete lighting, color, materials, and texture locked across the burst (or camera angle per cut in Burst C).
 5. **Maintain Consistency + constraint tail**: Close every prompt with consistency locks and:
-   `No background music. Keep only shutter, motor-drive, and room tone. Bodies do not move. No subtitles, no watermark.`
+   `No background music. Keep only shutter, motor-drive, and room tone. Bodies do not move. Faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage. No subtitles, no watermark.`
 
 ---
 

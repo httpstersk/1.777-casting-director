@@ -34,6 +34,7 @@ export {
   ChatCircleDots as DiscussIcon,
   Check as CheckIcon,
   FastForward as SkipIcon,
+  SmileyNervous as SmileyNervousIcon,
   HighDefinition as UpscaleIcon,
   MagnifyingGlass as SearchIcon,
   Minus as ZoomOutIcon,
