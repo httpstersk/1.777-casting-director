@@ -40,7 +40,7 @@ import {
   steeringNotesAtom,
   threadsListAtom,
   worldAtom,
-  worldEditStillAtom,
+  worldMatchStillAtom,
   worldRefinedAtom,
 } from "@/lib/atoms"
 import { interruptPreviz } from "@/lib/previz/state"
@@ -117,7 +117,7 @@ type ThreadContentSignature = Pick<
   | "shotList"
   | "steeringNotes"
   | "world"
-  | "worldEditStill"
+  | "worldMatchStill"
   | "worldRefined"
 >
 
@@ -160,7 +160,7 @@ function isSameThreadContent(
     synced.shotList === current.shotList &&
     synced.steeringNotes === current.steeringNotes &&
     synced.world === current.world &&
-    synced.worldEditStill === current.worldEditStill &&
+    synced.worldMatchStill === current.worldMatchStill &&
     synced.worldRefined === current.worldRefined
   )
 }
@@ -311,7 +311,7 @@ export function useCastingThreads({
   )
   const [world, setWorldState] = useAtom(worldAtom)
   const [worldRefined, setWorldRefined] = useAtom(worldRefinedAtom)
-  const [worldEditStill, setWorldEditStill] = useAtom(worldEditStillAtom)
+  const [worldMatchStill, setWorldMatchStill] = useAtom(worldMatchStillAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
@@ -383,7 +383,7 @@ export function useCastingThreads({
     setPrevizState(interruptPreviz(thread.previz))
     setPrevizHighFidelity(thread.previzHighFidelity)
     setWorldState(interruptWorld(thread.world))
-    setWorldEditStill(thread.worldEditStill)
+    setWorldMatchStill(thread.worldMatchStill)
     setWorldRefined(thread.worldRefined)
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)
@@ -473,7 +473,7 @@ export function useCastingThreads({
       shotList,
       steeringNotes,
       world,
-      worldEditStill,
+      worldMatchStill,
       worldRefined,
     }),
     [
@@ -501,7 +501,7 @@ export function useCastingThreads({
       shotList,
       steeringNotes,
       world,
-      worldEditStill,
+      worldMatchStill,
       worldRefined,
     ]
   )

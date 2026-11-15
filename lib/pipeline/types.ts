@@ -249,24 +249,24 @@ export interface WorldSourceCamera {
   verticalFovDegrees: number
 }
 
-/** One view Atlas invented around the scene. */
+/** One view Atlas Chisel rendered around the scene. */
 export interface WorldView {
-  /** `r<round>-<index>`. */
+  /** `v<index>`. */
   id: string
   /** True when the user dropped it from the splat. */
   isExcluded: boolean
-  round: 1 | 2
   /** Local `/generated/...` image. */
   url: string
 }
 
-/** Where a World run stands. `review` waits for the user between the free views and the paid splat. */
+/** Where a World run stands. `review` waits for the user between the views and the splat. */
 export type WorldStatus =
   | "building"
+  | "captioning"
   | "done"
-  | "editing"
   | "error"
   | "idle"
+  | "meshing"
   | "posing"
   | "review"
   | "viewing"
@@ -275,20 +275,23 @@ export type WorldStatus =
 export interface WorldState {
   /** True when the splat in flight (or built) is the refined one. */
   buildRefined: boolean
-  /** The scene still with the brief's objects painted in. Pose, views and splat are built from it. */
-  editedStillUrl?: string
+  /** Scene brief the caption was written from, saved so a retry captions the same text. */
+  brief?: string
   error?: string
   /** `operation`: Atlas reported the task failed. `request`: the call or the poll broke, the task may still run. */
   errorKind?: "operation" | "request"
   /** The stage that failed, so Retry resumes there. */
-  failedStatus?: "building" | "editing" | "posing" | "viewing"
+  failedStatus?: "building" | "captioning" | "meshing" | "posing" | "viewing"
   /** Sent with the next submission, saved first so a retry cannot be charged twice. */
   idempotencyKey: string | null
+  /** True when the scene still is sent to Chisel as a style reference. */
+  matchStill: boolean
+  meshOperationId: string | null
+  /** Local `/generated/...` GLB, once the splat has been meshed. */
+  meshUrl?: string
   poseOperationId: string | null
-  /** Scene brief sent with round 1, saved so a retry sends the identical request. */
+  /** Finished-scene caption sent to Chisel, saved so a retry sends the identical request. */
   prompt?: string
-  roundOneOperationId: string | null
-  roundTwoOperationId: string | null
   /** The scene still the pose was made from. A different still makes the world stale. */
   sceneStillUrl: string | null
   sourceCamera: WorldSourceCamera | null
@@ -299,8 +302,7 @@ export interface WorldState {
   startedAt?: number
   status: WorldStatus
   views: WorldView[]
-  /** Which round of views is being generated while `status` is `viewing`. */
-  viewRound: 1 | 2
+  viewsOperationId: string | null
 }
 
 /** Response of `POST /api/world`: the Atlas operation to poll. */
@@ -315,9 +317,10 @@ export type WorldStatusResponse =
   | {
       stage: "views"
       status: "done"
-      views: Array<Pick<WorldView, "id" | "round" | "url">>
+      views: Array<Pick<WorldView, "id" | "url">>
     }
   | { splatUrl: string; stage: "splats"; status: "done" }
+  | { meshUrl: string; stage: "mesh"; status: "done" }
   | { status: "running" }
 
 /** A character or prop the previz layout agent places. */

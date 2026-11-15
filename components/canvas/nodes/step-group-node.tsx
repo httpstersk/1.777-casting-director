@@ -44,12 +44,14 @@ function resolveWorldStatusPill(counts: PipelineCounts): string | null {
   if (!world) return null
   if (counts.worldIsStale) return "Still changed"
   switch (world.status) {
-    case "editing":
-      return "Editing"
+    case "captioning":
+      return "Captioning"
     case "posing":
       return "Posing"
     case "viewing":
-      return `Views ${world.viewRound}/2`
+      return "Views"
+    case "meshing":
+      return "Meshing"
     case "review":
       return `${counts.worldKeptViews} views`
     case "building":

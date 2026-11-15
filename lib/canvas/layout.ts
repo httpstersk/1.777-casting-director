@@ -351,7 +351,7 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
     below: "previz",
     code: "06B",
     groupId: "group-world",
-    modelLabel: "World Labs Atlas · Splat",
+    modelLabel: "World Labs Atlas · Chisel",
     stepId: "world",
     title: "World",
     width: groupWidth(WORLD_NODE_WIDTH),

@@ -34,7 +34,6 @@ export async function POST(request: Request): Promise<Response> {
     const result = await readWorldOperation({
       abortSignal: request.signal,
       operationId: parsed.data.operationId,
-      round: parsed.data.round,
       stage: parsed.data.stage,
       threadId: parsed.data.threadId,
     })

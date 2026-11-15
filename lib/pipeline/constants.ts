@@ -560,7 +560,7 @@ export type SkillNameValue = (typeof SkillName)[keyof typeof SkillName]
 export const WORLD_FRAME_WIDTH = 1280
 export const WORLD_FRAME_HEIGHT = 720
 
-/** New views Atlas invents around the scene: round one steps into the room, round two looks back. */
+/** New views Atlas Chisel renders around the scene: some step into the room, the rest look back. */
 export const WORLD_STEP_IN_VIEW_COUNT = 4
 export const WORLD_LOOK_BACK_VIEW_COUNT = 3
 
@@ -585,10 +585,6 @@ export const WORLD_RIG_ROW_TRIM = 0.3
 /** Low percentile of a band's horizontal ranges taken as its free distance, so a few stray pixels do not set it. */
 export const WORLD_RIG_RANGE_PERCENTILE = 0.1
 
-/** Pixel size of the scene still after the brief's object is painted into it (16:9, same as the character sheets' width class). */
-export const WORLD_EDIT_IMAGE_WIDTH = 2048
-export const WORLD_EDIT_IMAGE_HEIGHT = 1152
-
 /** A scene whose middle band starts closer than this share of its background distance is a close-up of a subject, not a room. */
 export const WORLD_CLOSE_UP_RATIO = 0.55
 
@@ -604,6 +600,13 @@ export const WORLD_POLL_INTERVAL_MS = 4_000
 
 /** Polling interval in milliseconds while a refined splat builds (15 to 25 minutes). */
 export const WORLD_REFINED_POLL_INTERVAL_MS = 15_000
+
+/** Polling interval in milliseconds while the splat is turned into a mesh. */
+export const WORLD_MESH_POLL_INTERVAL_MS = 8_000
+
+/** The mesh is decimated to at most this many faces and textured on one atlas of this size (pixels). */
+export const WORLD_MESH_TARGET_FACES = 200_000
+export const WORLD_MESH_TEXTURE_SIZE = 2048
 
 /** Dollar cost shown on the Draft and Refined world buttons (Atlas docs, per splat task). */
 export const WORLD_DRAFT_COST_USD = 0.5

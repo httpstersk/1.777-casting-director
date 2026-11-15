@@ -8,12 +8,13 @@ import {
 import { worldStartRequestSchema } from "@/lib/pipeline"
 import { WorldStageError } from "@/lib/pipeline/world/atlas-client"
 import {
+  startWorldMesh,
   startWorldPose,
   startWorldSplats,
   startWorldViews,
 } from "@/lib/pipeline/world/world-builder"
 
-/** Posing downloads and decodes a depth map before submitting, which can take a few seconds. */
+/** Views reproject the depth into every camera and upload the maps before submitting, which can take a while. */
 export const maxDuration = 120
 
 /** Decoding EXR depth and writing files need the full Node.js runtime. */
@@ -22,7 +23,7 @@ export const runtime = "nodejs"
 /**
  * `POST /api/world`
  *
- * Submits one Atlas stage (pose, views, or splats) and answers with the Atlas
+ * Submits one Atlas stage (pose, views, splats, or mesh) and answers with the Atlas
  * operation id as `{ operationId }`. It does not wait: a refined splat takes
  * longer than a request lives, so the client polls `/api/world/status`. The
  * client's idempotency key makes a retried submission return the same
@@ -52,10 +53,9 @@ export async function POST(request: Request): Promise<Response> {
         operationId = await startWorldViews({
           ...common,
           idempotencyKey: body.idempotencyKey,
+          matchStill: body.matchStill,
           poseOperationId: body.poseOperationId,
           prompt: body.prompt,
-          round: body.round,
-          roundOneOperationId: body.roundOneOperationId,
         })
         break
       case "splats":
@@ -63,10 +63,15 @@ export async function POST(request: Request): Promise<Response> {
           ...common,
           excludedViewIds: body.excludedViewIds,
           idempotencyKey: body.idempotencyKey,
-          poseOperationId: body.poseOperationId,
           refine: body.refine,
-          roundOneOperationId: body.roundOneOperationId,
-          roundTwoOperationId: body.roundTwoOperationId,
+          viewsOperationId: body.viewsOperationId,
+        })
+        break
+      case "mesh":
+        operationId = await startWorldMesh({
+          ...common,
+          idempotencyKey: body.idempotencyKey,
+          splatOperationId: body.splatOperationId,
         })
         break
     }

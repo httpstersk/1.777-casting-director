@@ -10,10 +10,9 @@ import type { WorldViewportHandle } from "@/components/canvas/world/world-viewpo
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
-  sceneBriefAtom,
   sceneStillImageAtom,
   worldAtom,
-  worldEditStillAtom,
+  worldMatchStillAtom,
   worldRefinedAtom,
 } from "@/lib/atoms"
 import { WORLD_VIEWPORT_HEIGHT } from "@/lib/canvas/layout"
@@ -62,27 +61,30 @@ function Stage({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Step 06B · World. World Labs Atlas invents extra views around the scene
- * still, the user drops bad ones, and a Gaussian splat is built from the rest.
- * The splat is explored in the node. It is a viewer only and feeds nothing else.
+ * Step 06B · World. The scene still's depth is the layout and World Labs Atlas
+ * Chisel paints it, from a caption of the still, into views around the room.
+ * The user drops bad views, and a Gaussian splat (and optionally a mesh) is
+ * built from the rest. It is explored in the node. It is a viewer only and
+ * feeds nothing else.
  */
 export const WorldNode = memo(function WorldNode() {
   const {
     buildWorld,
+    buildWorldMesh,
     generateWorldViews,
     retryWorld,
-    setWorldEditStill,
+    setWorldMatchStill,
     setWorldRefined,
     setWorldViewExcluded,
   } = useCanvasActions()
 
   const world = useAtomValue(worldAtom)
   const refined = useAtomValue(worldRefinedAtom)
-  const editStill = useAtomValue(worldEditStillAtom)
-  const hasBrief = useAtomValue(sceneBriefAtom).trim().length > 0
+  const matchStill = useAtomValue(worldMatchStillAtom)
   const sceneStill = useAtomValue(sceneStillImageAtom)
   const viewportRef = useRef<WorldViewportHandle>(null)
   const [isZoomActive, setIsZoomActive] = useState(false)
+  const [viewMode, setViewMode] = useState<"mesh" | "splat">("splat")
 
   const status = world?.status ?? "idle"
   const isRunning = isWorldRunning(world)
@@ -130,9 +132,11 @@ export const WorldNode = memo(function WorldNode() {
         loadingLabel={
           status === "building"
             ? "Building world…"
-            : status === "editing"
-              ? "Editing still…"
-              : "Generating views…"
+            : status === "captioning"
+              ? "Captioning still…"
+              : status === "meshing"
+                ? "Building mesh…"
+                : "Generating views…"
         }
         onClick={generateWorldViews}
       >
@@ -158,10 +162,30 @@ export const WorldNode = memo(function WorldNode() {
       >
         <WorldViewport
           handleRef={viewportRef}
+          meshUrl={world.meshUrl}
           sourceCamera={world.sourceCamera}
           splatUrl={world.splatUrl}
+          view={world.meshUrl ? viewMode : "splat"}
           zoomEnabled={isZoomActive}
         />
+        {world.meshUrl && (
+          <div className="absolute top-2 left-2 flex overflow-hidden rounded-full bg-black/55 text-xs text-white/85">
+            {(["splat", "mesh"] as const).map((mode) => (
+              <button
+                aria-pressed={viewMode === mode}
+                className={cn(
+                  "px-2.5 py-1 capitalize hover:bg-black/70",
+                  viewMode === mode && "bg-white/20"
+                )}
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                type="button"
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white/85 hover:bg-black/70"
           onClick={() => viewportRef.current?.reset()}
@@ -185,22 +209,6 @@ export const WorldNode = memo(function WorldNode() {
           will build the world.
         </p>
         <div className="grid min-h-0 flex-1 grid-cols-4 gap-1.5 overflow-y-auto">
-          {world.editedStillUrl && (
-            <div
-              className="relative aspect-video overflow-hidden rounded-md bg-black ring-2 ring-primary"
-              title="The still with the brief's objects added. Every view is made from it."
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- local generated file */}
-              <img
-                alt="Scene still with the brief's objects added"
-                className="h-full w-full object-cover"
-                src={world.editedStillUrl}
-              />
-              <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                Edited still
-              </span>
-            </div>
-          )}
           {world.views.map((view) => (
             <button
               aria-pressed={view.isExcluded}
@@ -249,15 +257,17 @@ export const WorldNode = memo(function WorldNode() {
     )
   } else if (isRunning) {
     const label =
-      status === "editing"
-        ? "Adding the brief's objects to the still"
+      status === "captioning"
+        ? "Describing the scene still"
         : status === "posing"
           ? "Locating the camera in the still"
           : status === "viewing"
-            ? `Generating views (round ${world?.viewRound ?? 1} of 2)`
-            : refined
-              ? "Building the refined world (15–25 min)"
-              : "Building the world"
+            ? "Painting views with Chisel"
+            : status === "meshing"
+              ? "Turning the splat into a mesh"
+              : refined
+                ? "Building the refined world (15–25 min)"
+                : "Building the world"
     stage = (
       <Stage>
         <Spinner label={label} size="sm" />
@@ -275,7 +285,7 @@ export const WorldNode = memo(function WorldNode() {
         </p>
         <p className="max-w-xs text-xs text-muted-foreground">
           {sceneStill
-            ? "Atlas invents views around the room. Objects named in the scene brief from 04 are painted into the still first. You review the views, then a 3D splat is built (about $0.50 as a draft). The result is a viewer only."
+            ? "The still's shapes become a 3D layout. Atlas Chisel paints it, as described by a caption of the still and the scene brief from 04, into views around the room. You review the views, then a 3D splat is built (about $0.50 as a draft). You can also turn it into a mesh. The result is a viewer only."
             : "Upload a scene still in 04 first."}
         </p>
       </Stage>
@@ -297,17 +307,12 @@ export const WorldNode = memo(function WorldNode() {
           status === "error") && (
           <label
             className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
-            title={
-              hasBrief
-                ? "Paint the objects from the scene brief into the still before the world is built"
-                : "Write a scene brief in 04 to add objects"
-            }
+            title="Send the scene still to Chisel as a style reference, so the world keeps its palette and light"
           >
-            <span>Add brief</span>
+            <span>Match still</span>
             <Switch
-              checked={editStill && hasBrief}
-              disabled={!hasBrief}
-              onCheckedChange={setWorldEditStill}
+              checked={matchStill}
+              onCheckedChange={setWorldMatchStill}
             />
           </label>
         )}
@@ -322,6 +327,29 @@ export const WorldNode = memo(function WorldNode() {
             <span>Refined</span>
             <Switch checked={refined} onCheckedChange={setWorldRefined} />
           </label>
+        )}
+        {status === "done" && (
+          <>
+            <StepAction
+              className="shrink-0"
+              icon={<RegenerateIcon aria-hidden="true" />}
+              onClick={buildWorldMesh}
+              size="compact"
+              title="Convert the splat into a textured GLB mesh"
+              variant="raised"
+            >
+              {world?.meshUrl ? "Rebuild mesh" : "Build mesh"}
+            </StepAction>
+            {world?.meshUrl && (
+              <a
+                className="shrink-0 text-xs text-muted-foreground underline"
+                download
+                href={world.meshUrl}
+              >
+                GLB
+              </a>
+            )}
+          </>
         )}
         {status === "review" && (
           <StepAction

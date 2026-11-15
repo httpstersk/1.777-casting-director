@@ -18,7 +18,7 @@ import type { DepthMap } from "./depth"
 
 export type Vec3 = [number, number, number]
 export type Quat = [number, number, number, number]
-type Mat3 = [Vec3, Vec3, Vec3]
+export type Mat3 = [Vec3, Vec3, Vec3]
 
 /** Pinhole intrinsics in pixels. */
 export interface Intrinsics {
@@ -58,7 +58,7 @@ function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-function quatToMatrix([x, y, z, w]: Quat): Mat3 {
+export function quatToMatrix([x, y, z, w]: Quat): Mat3 {
   return [
     [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
@@ -107,7 +107,7 @@ function matrixToQuat(m: Mat3): Quat {
 }
 
 /** Rotation of the camera in `rub`, whichever convention the pose came in. */
-function rubRotation(camera: SourceCamera): Mat3 {
+export function rubRotation(camera: SourceCamera): Mat3 {
   const m = quatToMatrix(camera.quaternion)
   if (camera.coordinateSystem !== "rdf") return m
   return m.map(([a, b, c]) => [a, -b, -c]) as Mat3

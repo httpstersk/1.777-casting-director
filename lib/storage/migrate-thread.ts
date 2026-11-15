@@ -24,6 +24,7 @@ import type {
 } from "@/lib/pipeline/types"
 
 import { interruptPreviz } from "@/lib/previz/state"
+import { upgradeWorld } from "@/lib/world/state"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
 
@@ -76,7 +77,7 @@ export interface LegacyOrV2ThreadRecord {
   titleManuallyEdited?: boolean
   updatedAt?: number
   world?: WorldState | null
-  worldEditStill?: boolean
+  worldMatchStill?: boolean
   worldRefined?: boolean
 }
 
@@ -451,8 +452,8 @@ export function migrateThreadRecord(
     title: raw.title ?? DEFAULT_THREAD_TITLE,
     titleManuallyEdited: raw.titleManuallyEdited ?? false,
     updatedAt: raw.updatedAt ?? now,
-    world: raw.world ?? null,
-    worldEditStill: raw.worldEditStill ?? true,
+    world: upgradeWorld(raw.world),
+    worldMatchStill: raw.worldMatchStill ?? true,
     worldRefined: raw.worldRefined ?? false,
   }
 }

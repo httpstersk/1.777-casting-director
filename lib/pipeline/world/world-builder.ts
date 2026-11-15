@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises"
 
 import {
-  type AtlasGenerateResponse,
+  type AtlasChiselResponse,
   assetRef,
   type Images2PosedRGBDResponse,
   type PinholeCamera,
   type PosedImages2SplatsResponse,
   type PosedRGBAsset,
   type PosedRGBDAsset,
+  type Splats2MeshResponse,
   type TaskAsset,
   type WorldLabsClient,
 } from "@worldlabsai/client"
@@ -15,6 +16,8 @@ import {
 import {
   MAX_PERSISTED_MEDIA_BYTES,
   MAX_UPLOAD_BYTES,
+  WORLD_MESH_TARGET_FACES,
+  WORLD_MESH_TEXTURE_SIZE,
   MEDIA_MIME_BY_EXTENSION,
   MediaCategory,
   WORLD_FRAME_HEIGHT,
@@ -50,8 +53,13 @@ import {
   toViewerCamera,
 } from "./camera-rig"
 import { decodeDepthExr } from "./depth"
+import { encodeDepthSet } from "./png"
+import { reprojectDepth } from "./reproject"
 
 const DOWNLOAD_TIMEOUT_MS = 180_000
+
+/** Binary glTF files start with the ASCII bytes `glTF`. */
+const GLB_MAGIC = [0x67, 0x6c, 0x54, 0x46]
 
 /** SPZ files are gzip streams. */
 const GZIP_MAGIC = [0x1f, 0x8b]
@@ -324,81 +332,104 @@ export async function startWorldPose(
   }
 }
 
+/** The refined splat when the build made one, else the draft. */
+function pickSplat(response: PosedImages2SplatsResponse): TaskAsset | undefined {
+  const refined = Object.entries(response.refinedSplats ?? {}).sort(
+    ([a], [b]) => Number(b) - Number(a)
+  )[0]?.[1]
+  return refined ?? response.draftSplat
+}
+
+function pngBlob(bytes: Uint8Array): Blob {
+  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/png" })
+}
+
 /** Options for {@link startWorldViews}. */
 export interface StartWorldViewsOptions extends StageOptions {
   idempotencyKey: string
+  /** True sends the scene still to Chisel as a style reference. */
+  matchStill: boolean
   poseOperationId: string
-  /** Scene brief for round 1. Round 2 reuses the prompt Atlas wrote for round 1. */
-  prompt?: string
-  round: 1 | 2
-  roundOneOperationId?: string
+  /** Finished-scene caption of the still. */
+  prompt: string
 }
 
 /**
- * Has Atlas invent one round of views. The camera rig is derived from the
- * pose's depth map so every camera stands in space the still shows as empty.
- * Returns the operation id.
+ * Has Atlas Chisel render the scene from several cameras. The still's depth is
+ * the layout: it is reprojected into every camera of a rig derived from that
+ * depth, so each camera stands in space the still shows as empty, and Chisel
+ * paints the caption onto those shapes. Returns the operation id.
  */
 export async function startWorldViews(
   options: StartWorldViewsOptions
 ): Promise<string> {
-  const { abortSignal, idempotencyKey, poseOperationId, round } = options
+  const { abortSignal, idempotencyKey, poseOperationId } = options
   const atlas = getWorldLabsClient()
   const pose = await loadPoseFrame(atlas, poseOperationId, abortSignal)
   const source = toSourceCamera(pose.camera)
-  const sourceFrame = toPosedRGBD({
-    camera: pose.camera,
-    depthAsset: pose.depthAsset,
-    imageAsset: pose.imageAsset,
-  })
   const depth = decodeDepthExr(
     await downloadAsset(atlas, pose.depthAsset, abortSignal)
   )
   const bands = measureBands(depth, source)
   const subject = measureSubject(depth, source)
 
-  let rig: RigCamera[]
-  let contextFrames: PosedRGBDAsset[]
-  let prompt: string | null | undefined
-  if (round === 1) {
-    rig = subject.isCloseUp
-      ? buildCircleStepInRig(source, subject)
-      : buildStepInRig(source, bands)
-    contextFrames = [sourceFrame]
-    prompt = options.prompt?.trim() || undefined
-  } else {
-    if (!options.roundOneOperationId) {
-      throw new WorldStageError("Round two needs the round one views.", 400)
-    }
-    const roundOne = await readDoneResponse<AtlasGenerateResponse>(
-      atlas,
-      options.roundOneOperationId,
-      "first views",
-      abortSignal
-    )
-    rig = subject.isCloseUp
-      ? buildCircleLookBackRig(source, subject)
-      : buildLookBackRig(source, bands)
-    contextFrames = [
-      sourceFrame,
-      ...(roundOne.frames ?? []).map(atlasFrameToPosed),
-    ]
-    prompt = roundOne.promptUsed
+  const rig: RigCamera[] = subject.isCloseUp
+    ? [
+        ...buildCircleStepInRig(source, subject),
+        ...buildCircleLookBackRig(source, subject),
+      ]
+    : [...buildStepInRig(source, bands), ...buildLookBackRig(source, bands)]
+  const sourceRig: RigCamera = {
+    position: source.position,
+    quaternion: toViewerCamera(source).quaternion,
   }
-  assertDistinctPositions(rig)
+  const cameras = [sourceRig, ...rig]
+  assertDistinctPositions(cameras)
+
+  const encoded = encodeDepthSet(
+    cameras.map((camera) => ({
+      data: reprojectDepth(depth, source, camera),
+      height: WORLD_FRAME_HEIGHT,
+      width: WORLD_FRAME_WIDTH,
+    }))
+  )
 
   try {
-    const operation = await atlas.tasks.atlasGenerate(
+    const uploads = await Promise.all(
+      encoded.frames.map(async (frame, index) => {
+        const [logDepth, mask] = await Promise.all([
+          atlas.assets.upload(pngBlob(frame.logDepth), {
+            displayName: `chisel-depth-${index}`,
+            mimeType: "image/png",
+            signal: abortSignal,
+          }),
+          atlas.assets.upload(pngBlob(frame.mask), {
+            displayName: `chisel-mask-${index}`,
+            mimeType: "image/png",
+            signal: abortSignal,
+          }),
+        ])
+        return { logDepth, mask }
+      })
+    )
+
+    const operation = await atlas.tasks.atlasChisel(
       {
-        contextFrames,
+        contextFrames: [],
+        enhancePrompt: false,
+        prompt: options.prompt,
         returnDepth: true,
-        targetCameras: rig.map((camera) =>
-          toPinholeCamera(camera, source.intrinsics)
-        ),
-        ...(prompt
-          ? round === 1
-            ? { prompt }
-            : { enhancePrompt: false, prompt }
+        targetFrames: cameras.map((camera, index) => ({
+          camera: toPinholeCamera(camera, source.intrinsics),
+          depth: {
+            logDepthAsset: assetRef(uploads[index]!.logDepth),
+            zMax: encoded.zMax,
+            zMin: encoded.zMin,
+          },
+          maskAsset: assetRef(uploads[index]!.mask),
+        })),
+        ...(options.matchStill
+          ? { styleReferenceImageAsset: assetInput(pose.imageAsset) }
           : {}),
       },
       { idempotencyKey, signal: abortSignal }
@@ -413,57 +444,33 @@ export async function startWorldViews(
 export interface StartWorldSplatsOptions extends StageOptions {
   excludedViewIds: string[]
   idempotencyKey: string
-  poseOperationId: string
   refine: boolean
-  roundOneOperationId: string
-  roundTwoOperationId: string
+  viewsOperationId: string
 }
 
-/** Has Atlas reconstruct a Gaussian splat from the still and the views the user kept. Returns the operation id. */
+/** Has Atlas reconstruct a Gaussian splat from the Chisel views the user kept. Returns the operation id. */
 export async function startWorldSplats(
   options: StartWorldSplatsOptions
 ): Promise<string> {
   const { abortSignal, idempotencyKey, refine } = options
   const atlas = getWorldLabsClient()
-  const pose = await loadPoseFrame(atlas, options.poseOperationId, abortSignal)
-  const roundOne = await readDoneResponse<AtlasGenerateResponse>(
+  const response = await readDoneResponse<AtlasChiselResponse>(
     atlas,
-    options.roundOneOperationId,
-    "first views",
-    abortSignal
-  )
-  const roundTwo = await readDoneResponse<AtlasGenerateResponse>(
-    atlas,
-    options.roundTwoOperationId,
-    "second views",
+    options.viewsOperationId,
+    "views",
     abortSignal
   )
 
   const excluded = new Set(options.excludedViewIds)
-  const kept = [
-    ...(roundOne.frames ?? []).map((frame, index) => ({
-      frame,
-      id: `r1-${index}`,
-    })),
-    ...(roundTwo.frames ?? []).map((frame, index) => ({
-      frame,
-      id: `r2-${index}`,
-    })),
-  ].filter((view) => !excluded.has(view.id))
-
-  const posedFrames = [
-    toPosedRGBD({
-      camera: pose.camera,
-      depthAsset: pose.depthAsset,
-      imageAsset: pose.imageAsset,
-    }),
-    ...kept.map((view) => atlasFrameToPosed(view.frame)),
-  ]
+  const posedFrames = (response.frames ?? [])
+    .map((frame, index) => ({ frame, id: `v${index}` }))
+    .filter((view) => !excluded.has(view.id))
+    .map((view) => atlasFrameToPosed(view.frame))
   if (posedFrames.length < 2) {
-    throw new WorldStageError("Keep at least one view to build a world.", 400)
+    throw new WorldStageError("Keep at least two views to build a world.", 400)
   }
 
-  const prompt = roundTwo.promptUsed ?? roundOne.promptUsed
+  const prompt = response.promptUsed
   try {
     const operation = await atlas.tasks.posedImages2Splats(
       {
@@ -479,11 +486,47 @@ export async function startWorldSplats(
   }
 }
 
+/** Options for {@link startWorldMesh}. */
+export interface StartWorldMeshOptions extends StageOptions {
+  idempotencyKey: string
+  splatOperationId: string
+}
+
+/** Has Atlas convert the built splat into a textured GLB mesh. Returns the operation id. */
+export async function startWorldMesh(
+  options: StartWorldMeshOptions
+): Promise<string> {
+  const { abortSignal, idempotencyKey } = options
+  const atlas = getWorldLabsClient()
+  const response = await readDoneResponse<PosedImages2SplatsResponse>(
+    atlas,
+    options.splatOperationId,
+    "build",
+    abortSignal
+  )
+  const splat = pickSplat(response)
+  if (!splat) throw new WorldStageError("Atlas returned no splat.", 502)
+
+  try {
+    const operation = await atlas.tasks.splats2Mesh(
+      {
+        splatAsset: assetInput(splat),
+        targetFaces: WORLD_MESH_TARGET_FACES,
+        textureMode: "image_texture",
+        textureSize: WORLD_MESH_TEXTURE_SIZE,
+      },
+      { idempotencyKey, signal: abortSignal }
+    )
+    return operation.id
+  } catch (error) {
+    throw toWorldStageError(error)
+  }
+}
+
 /** Options for {@link readWorldOperation}. */
 export interface ReadWorldOperationOptions extends StageOptions {
   operationId: string
-  round?: 1 | 2
-  stage: "pose" | "splats" | "views"
+  stage: "mesh" | "pose" | "splats" | "views"
 }
 
 /**
@@ -494,7 +537,7 @@ export interface ReadWorldOperationOptions extends StageOptions {
 export async function readWorldOperation(
   options: ReadWorldOperationOptions
 ): Promise<WorldStatusResponse> {
-  const { abortSignal, operationId, round, stage, threadId } = options
+  const { abortSignal, operationId, stage, threadId } = options
   const atlas = getWorldLabsClient()
   const operation = await getOperation(atlas, operationId, abortSignal)
 
@@ -518,15 +561,14 @@ export async function readWorldOperation(
   }
 
   if (stage === "views") {
-    if (!round) throw new WorldStageError("Views need a round number.", 400)
-    const response = operation.response as unknown as AtlasGenerateResponse
+    const response = operation.response as unknown as AtlasChiselResponse
     const frames = response.frames ?? []
     const views = await Promise.all(
       frames.map(
         async (
           frame,
           index
-        ): Promise<Pick<WorldView, "id" | "round" | "url">> => {
+        ): Promise<Pick<WorldView, "id" | "url">> => {
           const bytes = await downloadAsset(
             atlas,
             frame.imageAsset,
@@ -543,10 +585,10 @@ export async function readWorldOperation(
             bytes,
             category: MediaCategory.World,
             extension,
-            prefix: `view-r${round}-${index}`,
+            prefix: `view-${index}`,
             threadId,
           })
-          return { id: `r${round}-${index}`, round, url }
+          return { id: `v${index}`, url }
         }
       )
     )
@@ -556,11 +598,28 @@ export async function readWorldOperation(
     return { stage, status: "done", views }
   }
 
+  if (stage === "mesh") {
+    const response = operation.response as unknown as Splats2MeshResponse
+    if (!response.mesh) {
+      return { error: "Atlas returned no mesh.", status: "error" }
+    }
+    const bytes = await downloadAsset(atlas, response.mesh, abortSignal)
+    if (!GLB_MAGIC.every((value, index) => bytes[index] === value)) {
+      throw new WorldStageError("Atlas returned a mesh that is not a GLB.", 502)
+    }
+    const meshUrl = await persistGeneratedMedia({
+      bytes,
+      category: MediaCategory.World,
+      extension: "glb",
+      mediaType: "model/gltf-binary",
+      prefix: "world-mesh",
+      threadId,
+    })
+    return { meshUrl, stage, status: "done" }
+  }
+
   const response = operation.response as unknown as PosedImages2SplatsResponse
-  const refined = Object.entries(response.refinedSplats ?? {}).sort(
-    ([a], [b]) => Number(b) - Number(a)
-  )[0]?.[1]
-  const asset = refined ?? response.draftSplat
+  const asset = pickSplat(response)
   if (!asset) return { error: "Atlas returned no splat.", status: "error" }
 
   const bytes = await downloadAsset(atlas, asset, abortSignal)

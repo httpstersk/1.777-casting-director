@@ -1,9 +1,15 @@
 "use client"
 
-import { OrbitControls } from "@react-three/drei"
+import { OrbitControls, useGLTF } from "@react-three/drei"
 import { Canvas, useThree } from "@react-three/fiber"
 import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark"
-import { type RefObject, useEffect, useImperativeHandle, useMemo } from "react"
+import {
+  type RefObject,
+  Suspense,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+} from "react"
 import { PerspectiveCamera, Quaternion, Vector3 } from "three"
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib"
 
@@ -19,9 +25,24 @@ export interface WorldViewportHandle {
 
 interface WorldViewportProps {
   handleRef: RefObject<WorldViewportHandle | null>
+  /** Shown when `view` is `mesh`. */
+  meshUrl?: string
   sourceCamera: WorldSourceCamera
   splatUrl: string
+  /** `splat` draws the Gaussian splat, `mesh` the textured GLB. */
+  view: "mesh" | "splat"
   zoomEnabled: boolean
+}
+
+function Mesh({ url }: { url: string }) {
+  const { scene } = useGLTF(url)
+  return (
+    <>
+      <ambientLight intensity={2.2} />
+      <directionalLight intensity={1.5} position={[4, 8, 6]} />
+      <primitive object={scene} />
+    </>
+  )
 }
 
 function Splat({ url }: { url: string }) {
@@ -94,8 +115,10 @@ function View({
 /** Orbits a Gaussian splat. The camera starts where the scene still was shot. */
 export default function WorldViewport({
   handleRef,
+  meshUrl,
   sourceCamera,
   splatUrl,
+  view,
   zoomEnabled,
 }: WorldViewportProps) {
   const [x, y, z] = sourceCamera.position
@@ -121,7 +144,13 @@ export default function WorldViewport({
       gl={{ antialias: false }}
       resize={{ offsetSize: true }}
     >
-      <Splat url={splatUrl} />
+      {view === "mesh" && meshUrl ? (
+        <Suspense fallback={null}>
+          <Mesh url={meshUrl} />
+        </Suspense>
+      ) : (
+        <Splat url={splatUrl} />
+      )}
       <OrbitControls
         enableDamping
         enableZoom={zoomEnabled}

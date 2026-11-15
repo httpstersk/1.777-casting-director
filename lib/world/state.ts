@@ -4,15 +4,15 @@ import type { WorldState } from "@/lib/pipeline/types"
 export const EMPTY_WORLD: WorldState = {
   buildRefined: false,
   idempotencyKey: null,
+  matchStill: true,
+  meshOperationId: null,
   poseOperationId: null,
-  roundOneOperationId: null,
-  roundTwoOperationId: null,
   sceneStillUrl: null,
   sourceCamera: null,
   splatOperationId: null,
   status: "idle",
   views: [],
-  viewRound: 1,
+  viewsOperationId: null,
 }
 
 /** A fresh key for one Atlas submission. Saved before the request, so a retry returns the same operation. */
@@ -21,29 +21,73 @@ export function createIdempotencyKey(): string {
 }
 
 /**
- * A world loaded from storage. The still edit is a single request that cannot
- * be resumed, so one cut off by a reload stops with Retry instead of
- * generating a second image on its own.
+ * A world loaded from storage. The caption is a single request that cannot be
+ * resumed, so one cut off by a reload stops with Retry instead of running a
+ * second time on its own.
  */
 export function interruptWorld(world: WorldState | null): WorldState | null {
-  if (world?.status !== "editing") return world
+  if (world?.status !== "captioning") return world
   return {
     ...world,
-    error: "Editing the still was interrupted.",
+    error: "Captioning the still was interrupted.",
     errorKind: "operation",
-    failedStatus: "editing",
+    failedStatus: "captioning",
     startedAt: undefined,
     status: "error",
   }
 }
 
+/**
+ * Brings a world saved before Chisel (two rounds of `atlasGenerate` views and
+ * a painted still) to the current shape. A finished one keeps its splat. Any
+ * other has no operation that fits the new flow, so it goes back to idle and
+ * keeps only its files, which the next run deletes.
+ */
+export function upgradeWorld(
+  saved: WorldState | null | undefined
+): WorldState | null {
+  if (!saved) return null
+  const legacy = saved as WorldState & {
+    editedStillUrl?: string
+    viewRound?: number
+  }
+  if (legacy.viewRound === undefined && "viewsOperationId" in saved) {
+    return saved
+  }
+
+  const views = saved.views.map((view, index) => ({
+    id: `v${index}`,
+    isExcluded: view.isExcluded,
+    url: view.url,
+  }))
+  const base: WorldState = {
+    ...EMPTY_WORLD,
+    buildRefined: saved.buildRefined,
+    sceneStillUrl: saved.sceneStillUrl,
+    splatUrl: saved.splatUrl,
+    views,
+  }
+  if (saved.status === "done" && saved.splatUrl && saved.sourceCamera) {
+    return {
+      ...base,
+      poseOperationId: saved.poseOperationId,
+      prompt: saved.prompt,
+      sourceCamera: saved.sourceCamera,
+      splatOperationId: saved.splatOperationId,
+      status: "done",
+    }
+  }
+  return base
+}
+
 /** True while an Atlas stage is in flight (and will be resumed after a reload). */
 export function isWorldRunning(world: WorldState | null): boolean {
   return (
-    world?.status === "editing" ||
+    world?.status === "building" ||
+    world?.status === "captioning" ||
+    world?.status === "meshing" ||
     world?.status === "posing" ||
-    world?.status === "viewing" ||
-    world?.status === "building"
+    world?.status === "viewing"
   )
 }
 

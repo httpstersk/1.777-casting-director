@@ -921,18 +921,16 @@ const worldTokenSchema = z
 
 const worldViewIdSchema = z
   .string()
-  .regex(/^r[12]-\d{1,2}$/, "Must look like r1-0.")
+  .regex(/^v\d{1,2}$/, "Must look like v0.")
 
-/** Schema for painting the scene brief's objects into the scene still (`POST /api/world/edit`). */
-export const worldEditRequestSchema = z.object({
-  brief: z.string().trim().min(1).max(SCENE_BRIEF_MAX_LENGTH),
-  imageModel: imageModelFieldSchema,
+/** Schema for captioning the scene still (`POST /api/world/caption`). */
+export const worldCaptionRequestSchema = z.object({
+  brief: z.string().trim().max(SCENE_BRIEF_MAX_LENGTH).optional(),
   sceneStillUrl: mediaRefFieldSchema,
-  threadId: threadIdFieldSchema,
 })
 
-/** Inferred TypeScript type for {@link worldEditRequestSchema}. */
-export type WorldEditRequest = z.infer<typeof worldEditRequestSchema>
+/** Inferred TypeScript type for {@link worldCaptionRequestSchema}. */
+export type WorldCaptionRequest = z.infer<typeof worldCaptionRequestSchema>
 
 /** Schema for starting one World stage (`POST /api/world`). Later stages name the operations they build on. */
 export const worldStartRequestSchema = z.discriminatedUnion("stage", [
@@ -946,21 +944,24 @@ export const worldStartRequestSchema = z.discriminatedUnion("stage", [
   }),
   z.object({
     idempotencyKey: worldTokenSchema,
+    matchStill: z.boolean(),
     poseOperationId: worldTokenSchema,
-    prompt: z.string().max(SCENE_BRIEF_MAX_LENGTH).optional(),
-    round: z.union([z.literal(1), z.literal(2)]),
-    roundOneOperationId: worldTokenSchema.optional(),
+    prompt: z.string().trim().min(1).max(2000),
     stage: z.literal("views"),
     threadId: threadIdFieldSchema,
   }),
   z.object({
     excludedViewIds: z.array(worldViewIdSchema).max(32),
     idempotencyKey: worldTokenSchema,
-    poseOperationId: worldTokenSchema,
     refine: z.boolean(),
-    roundOneOperationId: worldTokenSchema,
-    roundTwoOperationId: worldTokenSchema,
     stage: z.literal("splats"),
+    threadId: threadIdFieldSchema,
+    viewsOperationId: worldTokenSchema,
+  }),
+  z.object({
+    idempotencyKey: worldTokenSchema,
+    splatOperationId: worldTokenSchema,
+    stage: z.literal("mesh"),
     threadId: threadIdFieldSchema,
   }),
 ])
@@ -971,8 +972,7 @@ export type WorldStartRequest = z.infer<typeof worldStartRequestSchema>
 /** Schema for polling one World operation (`POST /api/world/status`). */
 export const worldStatusRequestSchema = z.object({
   operationId: worldTokenSchema,
-  round: z.union([z.literal(1), z.literal(2)]).optional(),
-  stage: z.enum(["pose", "views", "splats"]),
+  stage: z.enum(["pose", "views", "splats", "mesh"]),
   threadId: threadIdFieldSchema,
 })
 

@@ -31,7 +31,7 @@ export {
   streamBurstVideos,
   streamCastingVariants,
   streamDirectorChat,
-  editWorldStill,
+  fetchWorldCaption,
   startWorldStage,
   streamDirectorVideos,
 } from "./casting-api"

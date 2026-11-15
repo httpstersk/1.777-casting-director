@@ -47,10 +47,10 @@ export interface CastingThread {
   previz: PrevizState | null
   /** True when previz builds fal meshes; false draws basic shapes and skips fal. */
   previzHighFidelity: boolean
-  /** The `06B · World` run: Atlas operations, reviewed views, and the splat. */
+  /** The `06B · World` run: Atlas operations, reviewed views, the splat, and the mesh. */
   world: WorldState | null
-  /** True when the brief's objects are painted into the still before the world is built. */
-  worldEditStill: boolean
+  /** True when the scene still is sent to Chisel as a style reference. */
+  worldMatchStill: boolean
   /** True when the world is built as a refined splat instead of the Draft. */
   worldRefined: boolean
   /** Prop sheets uploaded into the `05 · Props` group. */

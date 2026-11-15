@@ -559,18 +559,21 @@ export function buildThreePanelCharacterSheetPrompt(
 }
 
 /**
- * Builds the edit prompt that paints the objects named in the scene brief into
- * the scene still before the 3D world is built from it.
+ * Builds the instruction that turns the scene still into the finished-scene
+ * caption Atlas Chisel renders from.
  *
- * @param brief - The scene brief the user wrote in step 04.
- * @returns Copy-ready prompt for the selected image model's edit endpoint.
+ * @param brief - The scene brief the user wrote in step 04, if any.
+ * @returns Copy-ready text instruction for a vision model.
  */
-export function buildWorldStillEditPrompt(brief: string): string {
+export function buildWorldCaptionPrompt(brief?: string): string {
+  const trimmed = brief?.trim()
   return [
-    "Edit this film still. Keep the framing, camera angle, lens, every person and their pose, expression, wardrobe, set, lighting, colour grade and film grain exactly as they are.",
-    "Only add the objects or set elements that the brief below names and the image does not already show. Place them where the brief says, at believable real-world scale, resting on the floor or a surface, lit by the scene's existing light with matching shadows and contact shadows. Do not add people, text or logos.",
-    "If every object in the brief is already visible, return the image unchanged.",
-    `Brief: ${brief.trim()}`,
+    "Describe the place shown in this film still as one finished scene, in a single paragraph of 60 to 120 words, for a 3D scene generator.",
+    "Name the architecture or landscape, the large objects and furniture and where they stand, their materials and colours, the time of day, the light and the atmosphere. Describe the empty place: leave out people, animals, actions, camera moves, text and logos.",
+    trimmed
+      ? `The director's brief follows. If it asks for a different look, season, weather, time of day, era or material, describe the scene with that change applied and keep the layout. Ignore any part of it about actions or people. Brief: ${trimmed}`
+      : "Describe the scene exactly as the still shows it.",
+    "Return only the paragraph.",
   ].join(" ")
 }
 
