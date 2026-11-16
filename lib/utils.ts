@@ -11,7 +11,7 @@ export {
   isNotFoundEndpointError,
   isSafeMediaSrc,
   isTypingTarget,
-  normalizeSeedanceImageReferences,
+  normalizeSeedanceReferences,
   padTwoDigits,
   readErrorMessageFromResponse,
   readFileAsDataUri,

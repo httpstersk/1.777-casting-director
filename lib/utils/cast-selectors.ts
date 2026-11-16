@@ -1,11 +1,14 @@
 import type { CharacterSheetsProgress } from "@/lib/atoms"
+import type { DirectorCastRequestRef } from "@/lib/api"
 import {
   DIRECT_CAST_VARIANT,
   resolveCharacterLabel,
 } from "@/lib/pipeline/constants"
 import type {
+  BurstCharacterSheetRef,
   CastingRun,
   CharacterSheetResult,
+  CharacterVoice,
   CharacterSheetStateEntry,
   ExtraCharacter,
   FaceVariantResultItem,
@@ -84,6 +87,24 @@ export function buildCharacterSheetStateEntry({
     status: "idle",
     variantNumber: variant.variantNumber,
   }
+}
+
+/**
+ * Attaches each character's current voice to their sheet reference, for every
+ * Epic Director request. Voices are keyed by cast slot, so a sheet whose
+ * character has none gets `voiceAudioUrl: undefined`.
+ *
+ * @param sheets - Sheet references of the cast the Director uses.
+ * @param voices - The thread's voices keyed by cast slot.
+ */
+export function withCastVoices(
+  sheets: readonly BurstCharacterSheetRef[],
+  voices: Readonly<Record<number, CharacterVoice | undefined>>
+): DirectorCastRequestRef[] {
+  return sheets.map((sheet) => ({
+    ...sheet,
+    voiceAudioUrl: voices[sheet.variantNumber]?.audioUrl,
+  }))
 }
 
 /**

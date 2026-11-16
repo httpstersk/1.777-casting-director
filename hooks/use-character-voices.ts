@@ -1,0 +1,151 @@
+"use client"
+
+import { getDefaultStore, useAtomValue } from "jotai"
+
+import {
+  deleteUploadedAndGeneratedMedia,
+  uploadCharacterVoice,
+} from "@/lib/api"
+import {
+  activeThreadIdAtom,
+  characterVoicesAtom,
+  characterVoiceUploadsAtom,
+  isThreadsHydratedAtom,
+} from "@/lib/atoms"
+import {
+  FACE_VARIANT_COUNT,
+  MAX_CHARACTER_VOICES,
+  MAX_UPLOAD_BYTES,
+} from "@/lib/pipeline/constants"
+import { writeIfActiveThread } from "@/lib/runs"
+import { getErrorMessage, readFileAsDataUri } from "@/lib/utils"
+
+/** Voice file types the picker offers; the server still checks the real bytes. */
+export const CHARACTER_VOICE_ACCEPT =
+  ".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a"
+
+/** Why a voice cannot be added right now, or `null` when it can. Used for the control's disabled title. */
+export function getVoiceLimitReason(
+  voices: Readonly<Record<number, unknown>>,
+  slot: number
+): string | null {
+  if (slot in voices) return null
+  return Object.keys(voices).length >= MAX_CHARACTER_VOICES
+    ? `A thread can hold ${MAX_CHARACTER_VOICES} voices. Remove one to add another.`
+    : null
+}
+
+function setUploadState(
+  slot: number,
+  state: { error?: string; uploading: boolean } | null
+): void {
+  getDefaultStore().set(characterVoiceUploadsAtom, (prev) => {
+    const next = { ...prev }
+    if (state) next[slot] = state
+    else delete next[slot]
+    return next
+  })
+}
+
+/** Removes stored voice files from disk; a file left behind is only wasted space, so failures are ignored. */
+function deleteVoiceFiles(urls: readonly string[]): void {
+  void deleteUploadedAndGeneratedMedia(urls).catch(() => undefined)
+}
+
+/**
+ * Drops the voices of every cast slot `shouldDiscard` accepts, along with their
+ * files. Used when the character a voice belongs to goes away.
+ */
+export function discardCharacterVoices(
+  shouldDiscard: (slot: number) => boolean
+): void {
+  const store = getDefaultStore()
+  const voices = store.get(characterVoicesAtom)
+  const discarded = Object.entries(voices).filter(([slot]) =>
+    shouldDiscard(Number(slot))
+  )
+  if (discarded.length === 0) return
+
+  store.set(
+    characterVoicesAtom,
+    Object.fromEntries(
+      Object.entries(voices).filter(([slot]) => !shouldDiscard(Number(slot)))
+    )
+  )
+  deleteVoiceFiles(discarded.map(([, voice]) => voice.audioUrl))
+}
+
+/** Drops the voices of the main character's ten variants, which a new cast replaces. */
+export function discardMainCastVoices(): void {
+  discardCharacterVoices((slot) => slot <= FACE_VARIANT_COUNT)
+}
+
+/**
+ * Adds, replaces, and removes the voice that represents a character in Epic
+ * Director renders. A voice belongs to a cast slot, so it survives sheet
+ * regeneration and an extra character's portrait swap.
+ */
+export function useCharacterVoices() {
+  const activeThreadId = useAtomValue(activeThreadIdAtom)
+  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
+
+  /** Converts `file` on the server and makes it the voice for `slot`, replacing any earlier one. */
+  async function uploadVoice(slot: number, file: File): Promise<void> {
+    const store = getDefaultStore()
+    if (!isThreadsHydrated) return
+    if (store.get(characterVoiceUploadsAtom)[slot]?.uploading) return
+
+    const limitReason = getVoiceLimitReason(
+      store.get(characterVoicesAtom),
+      slot
+    )
+    if (limitReason) {
+      setUploadState(slot, { error: limitReason, uploading: false })
+      return
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setUploadState(slot, {
+        error: "Voice files can be up to 25 MB.",
+        uploading: false,
+      })
+      return
+    }
+
+    const threadId = activeThreadId
+    setUploadState(slot, { uploading: true })
+
+    try {
+      const { audioUrl, durationSeconds } = await uploadCharacterVoice({
+        dataUri: await readFileAsDataUri(file),
+        fileName: file.name,
+        slot,
+        threadId,
+      })
+
+      writeIfActiveThread(threadId, () => {
+        const replaced = store.get(characterVoicesAtom)[slot]
+        store.set(characterVoicesAtom, (prev) => ({
+          ...prev,
+          [slot]: { audioUrl, durationSeconds, fileName: file.name },
+        }))
+        if (replaced) deleteVoiceFiles([replaced.audioUrl])
+        setUploadState(slot, null)
+      })
+    } catch (error) {
+      writeIfActiveThread(threadId, () =>
+        setUploadState(slot, {
+          error: getErrorMessage(error, "Failed to store the voice."),
+          uploading: false,
+        })
+      )
+    }
+  }
+
+  /** Removes the voice for `slot` and its file. */
+  function removeVoice(slot: number): void {
+    discardCharacterVoices((candidate) => candidate === slot)
+    setUploadState(slot, null)
+  }
+
+  return { removeVoice, uploadVoice }
+}

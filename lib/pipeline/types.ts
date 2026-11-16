@@ -81,6 +81,22 @@ export interface BurstCharacterSheetRef {
   variantNumber: number
 }
 
+/** A character sheet reference with the character's voice, as the Epic Director receives it. */
+export interface DirectorCastRef extends BurstCharacterSheetRef {
+  /** Public `/generated/...` MP3 of the character's voice; the Director binds it to the sheet. */
+  voiceAudioUrl?: string
+}
+
+/** A user-uploaded voice that represents a character in Epic Director renders. */
+export interface CharacterVoice {
+  /** Public `/generated/...` URL of the converted MP3. */
+  audioUrl: string
+  /** Length of the stored MP3 in seconds. */
+  durationSeconds: number
+  /** Original filename of the uploaded audio. */
+  fileName: string
+}
+
 /** User-uploaded prop reference sheet shown as a node in the `Props` canvas group. */
 export interface PropSheet {
   /** Original filename of the uploaded image. */

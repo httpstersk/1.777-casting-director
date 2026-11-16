@@ -42,6 +42,8 @@ export interface BuildEpicDirectorSystemPromptOptions {
   shotList?: readonly ShotListItem[]
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
+  /** Labels of the characters whose voice file is attached to the render. */
+  voicedLabels?: readonly string[]
 }
 
 /** Options for building the Shot List Planner system prompt. */
@@ -197,6 +199,20 @@ ${briefSection}
 ${skillInstructions}`
 }
 
+/**
+ * Tells the Epic Director which characters have a voice file. The studio
+ * attaches each voice beside its sheet and binds it in the prompt, so the
+ * director only has to know the voice exists.
+ */
+function buildDirectorVoiceSection(voicedLabels: readonly string[]): string {
+  if (voicedLabels.length === 0) return ""
+  const names = voicedLabels.map((label) => `"${label}"`).join(", ")
+
+  return `
+VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Do not describe these characters' voice timbre, pitch, or accent. Write their dialogue as usual, and the voice is applied to it.
+`
+}
+
 /** Lists what each `@Image` tag stands for in the Epic Director's reference set. */
 function buildDirectorImageMapping(
   options: Pick<
@@ -322,6 +338,7 @@ export function buildEpicDirectorSystemPrompt(
     frames,
     shotList,
     skillInstructions,
+    voicedLabels = [],
   } = options
   const imageMappingLines = buildDirectorImageMapping({
     characterLabels,
@@ -341,7 +358,7 @@ MANDATORY EXECUTION PROTOCOL:
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
-${cameraReportSection}${shotListSection}
+${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels)}
 3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Action beats of each prompt sum to exactly ${durationSeconds} seconds.
 4. Reference every cast member as \`Name: @Image N\` using their sheet tag, and anchor environment, lighting, and composition to the stills' \`@Image\` tags the same way. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
 5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
@@ -414,6 +431,7 @@ export function buildDirectorChatSystemPrompt(
     frames,
     skillInstructions,
     takes,
+    voicedLabels = [],
   } = options
 
   return `You are the 1.777 Studio Epic Director, in a conversation with the person who asked for the drafts.
@@ -424,7 +442,7 @@ You directed Seedance 2.5 drafts: V1 is a continuous shot and V2 is a multi-shot
 REFERENCES (the same images are attached to the first user message):
 ${buildDirectorImageMapping({ characterLabels, frames })}
 ${buildDirectorBriefSection(brief)}
-${buildDirectorCameraReportSection(cameraReport)}
+${buildDirectorCameraReportSection(cameraReport)}${buildDirectorVoiceSection(voicedLabels)}
 
 DURATION: ${durationSeconds} seconds for every draft. The Action beats of a revised prompt still sum to exactly ${durationSeconds} seconds.
 

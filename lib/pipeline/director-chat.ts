@@ -11,13 +11,14 @@ import {
   resolveCharacterLabel,
   ToolName,
 } from "./constants"
-import { resolveDirectorReferenceImages } from "./director-references"
+import { resolveDirectorReferences } from "./director-references"
 import type { DirectorChatStreamEvent, EmitEvent } from "./events"
 import { buildDirectorChatSystemPrompt } from "./prompts"
 import type { DirectorChatTakeContext } from "./prompts"
 import { createProposeRevisionTool } from "./tools"
 import type {
   DirectorCameraReport,
+  DirectorCastRef,
   DirectorFrameRef,
   DirectorRevisionProposal,
 } from "./types"
@@ -42,12 +43,8 @@ export interface RunDirectorChatOptions {
   brief?: string
   /** Optional Camera Report read from the scene still. */
   cameraReport?: DirectorCameraReport
-  /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
-  characterSheets: readonly {
-    label: string
-    sheetImageUrl: string
-    variantNumber: number
-  }[]
+  /** Selected characters' sheets, each with its voice when one is set. */
+  characterSheets: readonly DirectorCastRef[]
   /** Setpiece duration in seconds applied to every draft. */
   durationSeconds: number
   /** Stream event emitter for the reply text and the proposal. */
@@ -140,9 +137,9 @@ export async function runDirectorChat(
     takes,
   } = options
 
-  const [{ orderedReferenceImages }, { instructions, skill }] =
+  const [{ orderedReferenceImages, voices }, { instructions, skill }] =
     await Promise.all([
-      resolveDirectorReferenceImages({ characterSheets, frames }),
+      resolveDirectorReferences({ characterSheets, frames }),
       getSkillTool(),
     ])
 
@@ -158,6 +155,7 @@ export async function runDirectorChat(
       frames,
       skillInstructions: instructions,
       takes,
+      voicedLabels: voices.map((voice) => voice.label),
     }),
     maxRetries: 0,
     model: openai(AGENT_MODEL_ID),

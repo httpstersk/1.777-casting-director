@@ -17,6 +17,7 @@ import {
   type CanvasStepId,
   castingRunAtom,
   characterSheetsRecordAtom,
+  characterVoicesAtom,
   directCastModeAtom,
   directorBriefAtom,
   directorChatAtom,
@@ -97,6 +98,7 @@ type ThreadContentSignature = Pick<
   | "cameraLookLine"
   | "castingRun"
   | "characterSheets"
+  | "characterVoices"
   | "directorBrief"
   | "directorChat"
   | "directorDurationSeconds"
@@ -140,6 +142,7 @@ function isSameThreadContent(
     synced.cameraLookLine === current.cameraLookLine &&
     synced.castingRun === current.castingRun &&
     synced.characterSheets === current.characterSheets &&
+    synced.characterVoices === current.characterVoices &&
     synced.directorBrief === current.directorBrief &&
     synced.directorChat === current.directorChat &&
     synced.directorDurationSeconds === current.directorDurationSeconds &&
@@ -299,6 +302,7 @@ export function useCastingThreads({
   const [characterSheetsRecord, setCharacterSheetsRecord] = useAtom(
     characterSheetsRecordAtom
   )
+  const [characterVoices, setCharacterVoices] = useAtom(characterVoicesAtom)
   const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
   const [sceneStillFileName, setSceneStillFileName] = useAtom(
     sceneStillFileNameAtom
@@ -376,6 +380,7 @@ export function useCastingThreads({
     setCastingRun(thread.castingRun)
     setSelectedVariantNumbers(thread.selectedVariantNumbers)
     setCharacterSheetsRecord(thread.characterSheets)
+    setCharacterVoices(thread.characterVoices)
     setSceneStillImage(thread.sceneStillImage)
     setSceneStillFileName(thread.sceneStillFileName)
     setSceneBrief(thread.sceneBrief)
@@ -453,6 +458,7 @@ export function useCastingThreads({
       cameraLookLine,
       castingRun,
       characterSheets: characterSheetsRecord,
+      characterVoices,
       directorBrief,
       directorChat,
       directorDurationSeconds,
@@ -482,6 +488,7 @@ export function useCastingThreads({
       cameraLookLine,
       castingRun,
       characterSheetsRecord,
+      characterVoices,
       directorBrief,
       directorChat,
       directorDurationSeconds,

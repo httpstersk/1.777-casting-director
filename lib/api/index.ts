@@ -1,6 +1,7 @@
 export {
   characterSheetQueryOptions,
   deleteUploadedAndGeneratedMedia,
+  type DirectorCastRequestRef,
   type FetchBurstVideosInput,
   type FetchCastingVariantsInput,
   fetchCharacterSheet,
@@ -34,6 +35,8 @@ export {
   fetchWorldCaption,
   startWorldStage,
   streamDirectorVideos,
+  uploadCharacterVoice,
+  type UploadCharacterVoiceInput,
 } from "./casting-api"
 export {
   deleteJson,

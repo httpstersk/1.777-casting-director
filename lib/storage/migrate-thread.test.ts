@@ -147,4 +147,26 @@ describe("migrateThreadRecord", () => {
     expect(video?.upscaleStatus).toBe("error")
     expect(video?.upscaleError).toBe("Upscale interrupted before completion.")
   })
+
+  test("a thread saved before voices existed gets none", () => {
+    expect(migrateThreadRecord({ id: "t" }).characterVoices).toEqual({})
+  })
+
+  test("saved voices are kept and malformed or out-of-range ones are dropped", () => {
+    const voice = {
+      audioUrl: "/generated/t/01-uploads/v.mp3",
+      durationSeconds: 4,
+      fileName: "v.mp3",
+    }
+    const thread = migrateThreadRecord({
+      characterVoices: {
+        1: voice,
+        16: voice,
+        2: { audioUrl: "" } as never,
+      },
+      id: "t",
+    })
+    expect(thread.characterVoices).toEqual({ 1: voice })
+    expect(thread.schemaVersion).toBe(2)
+  })
 })

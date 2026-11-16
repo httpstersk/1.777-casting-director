@@ -12,6 +12,7 @@ import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
 import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
+import { useCharacterVoices } from "./use-character-voices"
 import { useDirectorChat } from "./use-director-chat"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
 import { useExtraCharacters } from "./use-extra-characters"
@@ -28,6 +29,7 @@ import { useWorld } from "./use-world"
  * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 02 Casting)
  * - {@link useExtraCharacters} (Step 01 additional characters)
  * - {@link useCharacterSheetsQueries} (Step 03 Character Sheets)
+ * - {@link useCharacterVoices} (Step 03 character voices, sent with every Epic Director render)
  * - {@link usePropSheets} (Step 05 Props)
  * - {@link usePreviz} (Step 06 Previz)
  * - {@link useWorld} (Step 06B World)
@@ -43,6 +45,7 @@ export function useCastingWorkflow() {
   const castingVariants = useCastingVariantsMutation()
   const extraCharacters = useExtraCharacters()
   const characterSheets = useCharacterSheetsQueries()
+  const characterVoices = useCharacterVoices()
   const propSheets = usePropSheets()
   const cameraReport = useSceneCameraReport()
   const previz = usePreviz()
@@ -118,6 +121,7 @@ export function useCastingWorkflow() {
     reanalyzeSceneStill: cameraReport.reanalyzeSceneStill,
     reblockPreviz: previz.reblockPreviz,
     removeDirectorChatAttachment: directorChat.removeAttachment,
+    removeCharacterVoice: characterVoices.removeVoice,
     removeExtraCharacter: extraCharacters.removeExtraCharacter,
     removePropSheet: propSheets.removePropSheet,
     renameExtraCharacter: extraCharacters.renameExtraCharacter,
@@ -177,6 +181,7 @@ export function useCastingWorkflow() {
       shotList.syncShotList()
     },
     toggleVariantSelection: characterSheets.toggleVariantSelection,
+    uploadCharacterVoice: characterVoices.uploadVoice,
     upscaleDirectorVideo: directorVideos.upscaleDirectorVideo,
   }
 }

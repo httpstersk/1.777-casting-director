@@ -6,6 +6,7 @@ import { useCallback } from "react"
 import { regenerateDirectorVideo, streamDirectorChat } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  characterVoicesAtom,
   directorChatAtom,
   directorChatAttachmentsAtom,
   directorChatFocusSeqAtom,
@@ -39,6 +40,7 @@ import {
 } from "@/lib/director/proposal-machine"
 import { markError, useAbortableRun, writeIfActiveThread } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
+import { withCastVoices } from "@/lib/utils/cast-selectors"
 
 /** Longest error text sent back to the director as context. */
 const CONTEXT_ERROR_MAX_LENGTH = 500
@@ -74,7 +76,11 @@ function toHistory(
   return messages
     .flatMap((message): DirectorChatHistoryMessage[] => {
       if (message.role === "note") return []
-      if (message.role === "assistant" && !message.text.trim() && !message.proposal) {
+      if (
+        message.role === "assistant" &&
+        !message.text.trim() &&
+        !message.proposal
+      ) {
         return []
       }
 
@@ -148,7 +154,10 @@ export function useDirectorChat() {
         {
           brief: inputs.brief,
           cameraReport: inputs.cameraReport,
-          characterSheets: inputs.characterSheets,
+          characterSheets: withCastVoices(
+            inputs.characterSheets,
+            store.get(characterVoicesAtom)
+          ),
           durationSeconds: inputs.durationSeconds,
           frames: inputs.frames,
           messages: toHistory(store.get(directorChatAtom)),
@@ -195,7 +204,11 @@ export function useDirectorChat() {
     const store = getDefaultStore()
     const text = rawText.trim().slice(0, DIRECTOR_CHAT_MESSAGE_MAX_LENGTH)
     const hasDrafts = (store.get(directorRunAtom)?.videos.length ?? 0) > 0
-    if (!text || !hasDrafts || store.get(directorChatStatusAtom) === "streaming") {
+    if (
+      !text ||
+      !hasDrafts ||
+      store.get(directorChatStatusAtom) === "streaming"
+    ) {
       return
     }
 
@@ -362,7 +375,10 @@ export function useDirectorChat() {
         const { variationNumber } = video
         try {
           const rendered = await regenerateDirectorVideo({
-            characterSheets: inputs.characterSheets,
+            characterSheets: withCastVoices(
+              inputs.characterSheets,
+              store.get(characterVoicesAtom)
+            ),
             durationSeconds: inputs.durationSeconds,
             frames: inputs.frames,
             threadId,

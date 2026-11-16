@@ -43,6 +43,8 @@ import {
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
 
+import { discardMainCastVoices } from "./use-character-voices"
+
 /** True for a sheet query that belongs to the main character's variants, not an additional character. */
 function isMainCastSheetQuery(queryKey: readonly unknown[]): boolean {
   const variantNumber = queryKey[3]
@@ -52,8 +54,9 @@ function isMainCastSheetQuery(queryKey: readonly unknown[]): boolean {
 }
 
 /**
- * Drops the main character's cached character sheets. Additional characters
- * are not part of casting, so recasting must leave their sheets in place.
+ * Drops the main character's cached character sheets and their voices: a new
+ * cast is new people. Additional characters are not part of casting, so
+ * recasting must leave their sheets and voices in place.
  */
 function clearMainCastSheets(
   queryClient: QueryClient,
@@ -68,6 +71,7 @@ function clearMainCastSheets(
     predicate: (query) => isMainCastSheetQuery(query.queryKey),
     queryKey: castingQueryKeys.characterSheets(threadId),
   })
+  discardMainCastVoices()
   setCharacterSheetsRecord((prev) =>
     Object.fromEntries(
       Object.entries(prev).filter(

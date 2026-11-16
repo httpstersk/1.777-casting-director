@@ -30,6 +30,7 @@ import {
   GENERATED_MEDIA_CATEGORIES,
   IDENTITY_ANCHOR_MIN_LENGTH,
   MAX_CAST_SIZE,
+  MAX_CHARACTER_VOICES,
   MAX_DATA_URI_LENGTH,
   MAX_DIRECTOR_FRAMES,
   MAX_PROP_SHEETS,
@@ -87,6 +88,32 @@ const characterSheetsFieldSchema = z
   .min(1)
   .max(MAX_CAST_SIZE)
   .describe("Generated 16:9 Three-Panel Body Composite character sheets.")
+
+/**
+ * Character sheets plus each character's optional voice, as the Epic Director
+ * endpoints receive them. A voice is only ever a persisted `/generated/` MP3.
+ */
+const directorCastFieldSchema = z
+  .array(
+    burstCharacterSheetRefSchema.extend({
+      voiceAudioUrl: z
+        .string()
+        .startsWith("/generated/")
+        .max(MAX_DATA_URI_LENGTH)
+        .optional()
+        .describe("Public /generated/ MP3 of this character's voice."),
+    })
+  )
+  .min(1)
+  .max(MAX_CAST_SIZE)
+  .refine(
+    (cast) =>
+      cast.filter((ref) => ref.voiceAudioUrl).length <= MAX_CHARACTER_VOICES,
+    { message: `At most ${MAX_CHARACTER_VOICES} character voices per render.` }
+  )
+  .describe(
+    "Generated 16:9 Three-Panel Body Composite character sheets, each with its voice when one is set."
+  )
 
 /** Schema for a single prop sheet reference passed to `POST /api/burst-videos`. */
 export const burstPropSheetRefSchema = z.object({
@@ -345,7 +372,7 @@ export const directorVideosRequestSchema = z.object({
   cameraReport: directorCameraReportSchema
     .optional()
     .describe("Optional Camera Report read from the scene still."),
-  characterSheets: characterSheetsFieldSchema,
+  characterSheets: directorCastFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
   promptsOnly: z
@@ -451,7 +478,7 @@ const directorChatMessageSchema = z.object({
 export const directorChatRequestSchema = z.object({
   brief: z.string().max(DIRECTOR_BRIEF_MAX_LENGTH).optional(),
   cameraReport: directorCameraReportSchema.optional(),
-  characterSheets: characterSheetsFieldSchema,
+  characterSheets: directorCastFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
   messages: z
@@ -566,6 +593,18 @@ export const persistMediaRequestSchema = z.object({
   threadId: threadIdFieldSchema,
 })
 
+/** Schema for `POST /api/character-voices` request body (uploading a character's voice). */
+export const uploadCharacterVoiceRequestSchema = z.object({
+  dataUri: z
+    .string()
+    .min(10)
+    .max(MAX_DATA_URI_LENGTH)
+    .describe("Base64 data URI of the MP3, WAV, or M4A upload."),
+  fileName: z.string().trim().min(1).max(200),
+  slot: z.number().int().min(1).max(MAX_CAST_SIZE),
+  threadId: threadIdFieldSchema,
+})
+
 /** Schema for regenerating a single 5-second burst video clip from its stored specification. */
 export const regenerateBurstVideoRequestSchema = z.object({
   burst: burstVideoItemSchema,
@@ -580,7 +619,7 @@ export const regenerateBurstVideoRequestSchema = z.object({
 
 /** Schema for regenerating a single Epic Director draft from its stored specification. */
 export const regenerateDirectorVideoRequestSchema = z.object({
-  characterSheets: characterSheetsFieldSchema,
+  characterSheets: directorCastFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
   threadId: threadIdFieldSchema,
@@ -926,9 +965,7 @@ const worldTokenSchema = z
   .max(200)
   .regex(/^[A-Za-z0-9_-]+$/, "Must be URL-safe.")
 
-const worldViewIdSchema = z
-  .string()
-  .regex(/^v\d{1,2}$/, "Must look like v0.")
+const worldViewIdSchema = z.string().regex(/^v\d{1,2}$/, "Must look like v0.")
 
 /** Schema for captioning the scene still (`POST /api/world/caption`). */
 export const worldCaptionRequestSchema = z.object({

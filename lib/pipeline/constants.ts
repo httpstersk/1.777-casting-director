@@ -399,7 +399,7 @@ export type GeneratedMediaCategory = (typeof GENERATED_MEDIA_CATEGORIES)[number]
 
 /** Supported binary file extensions for local media persistence. */
 export type GeneratedMediaExtension =
-  "glb" | "jpg" | "mp4" | "png" | "spz" | "webp"
+  "glb" | "jpg" | "mp3" | "mp4" | "png" | "spz" | "webp"
 
 /** Minimum character length required for the agent-authored Identity Anchor. */
 export const IDENTITY_ANCHOR_MIN_LENGTH = 20
@@ -409,6 +409,18 @@ export const IDENTITY_ANCHOR_MIN_LENGTH = 20
  * from {@link MAX_UPLOAD_BYTES} plus headroom for the `data:<mime>;base64,` prefix.
  */
 export const MAX_DATA_URI_LENGTH = Math.ceil((UPLOAD_BYTE_LIMIT * 4) / 3) + 64
+
+/** Most voice files one render accepts: fal's `audio_urls` limit for Seedance 2.5 reference-to-video. */
+export const MAX_CHARACTER_VOICES = 10
+
+/** Longest a stored character voice is kept (seconds); longer uploads are cut here. */
+export const CHARACTER_VOICE_MAX_SECONDS = 30
+
+/** Shortest accepted character voice (seconds); fal rejects audio under 1.8s. */
+export const CHARACTER_VOICE_MIN_SECONDS = 2
+
+/** Combined audio length one Seedance render accepts (seconds); fal's limit is 30.2. */
+export const DIRECTOR_VOICE_BUDGET_SECONDS = 30
 
 /** Maximum number of Step 08 stills the user may select as Director references. */
 export const MAX_DIRECTOR_FRAMES = 8
@@ -441,6 +453,7 @@ export const MEDIA_MIME_BY_EXTENSION: Readonly<
 > = {
   glb: "model/gltf-binary",
   jpg: "image/jpeg",
+  mp3: "audio/mpeg",
   mp4: "video/mp4",
   png: "image/png",
   spz: "application/octet-stream",

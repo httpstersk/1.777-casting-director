@@ -2,6 +2,7 @@ import type {
   BurstRun,
   CastingRun,
   CharacterSheetResult,
+  CharacterVoice,
   DirectorChatMessage,
   DirectorRun,
   DirectorTake,
@@ -25,6 +26,8 @@ export interface CastingThread {
   cameraLookLine: string
   /** Completed 16:9 Three-Panel Body Composite character sheets keyed by 1-based `variantNumber`. */
   characterSheets: Record<number, CharacterSheetResult>
+  /** Uploaded voices keyed by 1-based cast slot; the Epic Director sends each with its character's sheet. */
+  characterVoices: Record<number, CharacterVoice>
   /** Epoch milliseconds when this thread was first created. */
   createdAt: number
   /** Optional concept brief for the Step 10 Epic Director. */

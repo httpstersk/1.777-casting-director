@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
 
 import {
   fetchDirectorVideoUpscale,
@@ -11,6 +11,7 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   cameraLookLineAtom,
+  characterVoicesAtom,
   directorBriefAtom,
   directorChatAtom,
   directorChatOpenAtom,
@@ -51,6 +52,7 @@ import {
   writeIfActiveThread,
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
+import { withCastVoices } from "@/lib/utils/cast-selectors"
 
 /** Camera note used when the user leaves a shot's camera field empty. */
 const DEFAULT_SHOT_CAMERA = "Locked frame composed to fit the action"
@@ -188,6 +190,10 @@ export function useDirectorVideosMutation() {
       await streamDirectorVideos(
         {
           ...inputs,
+          characterSheets: withCastVoices(
+            inputs.characterSheets,
+            getDefaultStore().get(characterVoicesAtom)
+          ),
           promptsOnly,
           shotList: isStoryboardDisabled
             ? undefined
@@ -356,7 +362,10 @@ export function useDirectorVideosMutation() {
 
     try {
       const refreshed = await regenerateDirectorVideo({
-        characterSheets: inputs.characterSheets,
+        characterSheets: withCastVoices(
+          inputs.characterSheets,
+          getDefaultStore().get(characterVoicesAtom)
+        ),
         durationSeconds: inputs.durationSeconds,
         frames: inputs.frames,
         threadId,

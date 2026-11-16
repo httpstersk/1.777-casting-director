@@ -9,7 +9,7 @@ import {
   directorVideosRequestSchema,
   generateDirectorClip,
   regenerateDirectorVideoRequestSchema,
-  resolveDirectorReferenceImages,
+  resolveDirectorReferences,
   runEpicDirectorAgent,
 } from "@/lib/pipeline"
 
@@ -73,7 +73,7 @@ export async function PUT(request: Request): Promise<Response> {
   if (parsed.response) return parsed.response
 
   try {
-    const { orderedReferenceImages } = await resolveDirectorReferenceImages({
+    const references = await resolveDirectorReferences({
       characterSheets: parsed.data.characterSheets,
       frames: parsed.data.frames,
     })
@@ -81,7 +81,7 @@ export async function PUT(request: Request): Promise<Response> {
     const result = await generateDirectorClip({
       abortSignal: request.signal,
       durationSeconds: parsed.data.durationSeconds,
-      orderedReferenceImages,
+      references,
       threadId: parsed.data.threadId,
       video: parsed.data.video,
     })

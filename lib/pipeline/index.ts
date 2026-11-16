@@ -145,14 +145,21 @@ export {
   completeDirectorDraft,
 } from "./draft-completion"
 export {
+  type PersistCharacterVoiceOptions,
+  persistCharacterVoice,
+  type PersistedCharacterVoice,
+  VoiceUploadError,
+} from "./voice-audio"
+export {
   type ExtractCandidateFramesOptions,
   extractCandidateFrames,
   type ExtractedFrame,
 } from "./frame-extraction"
 export {
-  resolveDirectorReferenceImages,
-  type ResolveDirectorReferenceImagesOptions,
-  type ResolvedDirectorReferenceImages,
+  type DirectorReferenceSet,
+  type DirectorVoiceReference,
+  resolveDirectorReferences,
+  type ResolveDirectorReferencesOptions,
 } from "./director-references"
 export {
   type DirectorChatHistoryMessage,
@@ -232,6 +239,7 @@ export {
   submitShotListInputSchema,
   submitSlotShotListInputSchema,
   type SubmitShotListInput,
+  uploadCharacterVoiceRequestSchema,
   upscaleDirectorVideoRequestSchema,
   worldCaptionRequestSchema,
   type WorldCaptionRequest,
@@ -240,10 +248,7 @@ export {
   worldStatusRequestSchema,
   type WorldStatusRequest,
 } from "./schemas"
-export {
-  buildPrevizModel,
-  type BuildPrevizModelOptions,
-} from "./previz-models"
+export { buildPrevizModel, type BuildPrevizModelOptions } from "./previz-models"
 export { createNdjsonResponse } from "./stream"
 export {
   createGenerateBurstVideosTool,

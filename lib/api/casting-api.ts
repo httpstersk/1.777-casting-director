@@ -53,6 +53,16 @@ import {
 } from "./http-client"
 import { castingQueryKeys } from "./query-keys"
 
+/**
+ * A character sheet as an Epic Director request carries it. `voiceAudioUrl`
+ * is a required key (its value may be `undefined`) so a call site cannot
+ * forget to attach the character's current voice; build the list with
+ * `withCastVoices`.
+ */
+export type DirectorCastRequestRef = BurstCharacterSheetRef & {
+  voiceAudioUrl: string | undefined
+}
+
 /** Request payload for Step 5 (`POST /api/burst-videos`). */
 export interface FetchBurstVideosInput {
   /** Ordered character sheets (`@Image 2`, `@Image 3`, ...) for the selected cast. */
@@ -75,8 +85,8 @@ export interface FetchDirectorVideosInput {
   brief?: string
   /** Optional Camera Report read from the scene still, possibly edited by the user. */
   cameraReport?: DirectorCameraReport
-  /** Ordered character sheets (`@Image 1..N`) for the selected cast. */
-  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Ordered character sheets (`@Image 1..N`) for the selected cast, each with its current voice. */
+  characterSheets: readonly DirectorCastRequestRef[]
   /** Setpiece duration in seconds (`15`, `20`, or `30`). */
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`). */
@@ -95,8 +105,8 @@ export interface FetchDirectorChatInput {
   brief?: string
   /** Optional Camera Report read from the scene still. */
   cameraReport?: DirectorCameraReport
-  /** Ordered character sheets (`@Image 1..N`) of the original run. */
-  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Ordered character sheets (`@Image 1..N`) of the original run, each with its current voice. */
+  characterSheets: readonly DirectorCastRequestRef[]
   /** Setpiece duration in seconds. */
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`) of the original run. */
@@ -149,8 +159,8 @@ export interface FetchShotListInput {
 
 /** Request payload for regenerating a single Director draft (`PUT /api/director-videos`). */
 export interface RegenerateDirectorVideoInput {
-  /** Ordered character sheets (`@Image 1..N`). */
-  characterSheets: readonly BurstCharacterSheetRef[]
+  /** Ordered character sheets (`@Image 1..N`), each with its current voice. */
+  characterSheets: readonly DirectorCastRequestRef[]
   /** Setpiece duration in seconds. */
   durationSeconds: number
   /** Ordered selected stills used by the original run. */
@@ -615,6 +625,34 @@ export function fetchCharacterSheet(
     "Character sheet generation failed",
     signal
   )
+}
+
+/** Request payload for uploading a character's voice (`POST /api/character-voices`). */
+export interface UploadCharacterVoiceInput {
+  /** Base64 `data:` URI of the MP3, WAV, or M4A. */
+  dataUri: string
+  /** Original filename, kept for display. */
+  fileName: string
+  /** Cast slot the voice belongs to. */
+  slot: number
+  /** Thread identifier for folder scoping. */
+  threadId: string
+}
+
+/**
+ * Calls `POST /api/character-voices` to convert an uploaded voice to a small
+ * MP3 and store it under the thread's uploads.
+ *
+ * @returns The stored MP3's public URL and duration in seconds.
+ */
+export function uploadCharacterVoice(
+  payload: UploadCharacterVoiceInput,
+  signal?: AbortSignal
+): Promise<{ audioUrl: string; durationSeconds: number }> {
+  return postJson<
+    UploadCharacterVoiceInput,
+    { audioUrl: string; durationSeconds: number }
+  >("/api/character-voices", payload, "Failed to store the voice", signal)
 }
 
 /**

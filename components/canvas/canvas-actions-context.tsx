@@ -59,7 +59,9 @@ export interface CanvasActionsContextValue {
   redoPreviz: () => void
   /** Deletes a previz set piece. */
   removePrevizSetPiece: (id: string) => void
-  /** Removes an additional character, and its sheet, from the cast. */
+  /** Removes the voice that represents the character in `slot`. */
+  removeCharacterVoice: (slot: number) => void
+  /** Removes an additional character, its sheet, and its voice from the cast. */
   removeExtraCharacter: (id: string) => Promise<void>
   /** Removes a prop node from Step 05. */
   removePropSheet: (id: string) => void
@@ -128,6 +130,8 @@ export interface CanvasActionsContextValue {
   togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
+  /** Converts an MP3, WAV, or M4A and makes it the voice of the character in `slot`. */
+  uploadCharacterVoice: (slot: number, file: File) => Promise<void>
   /** Completes a ready Step 10 draft at 1080p and swaps the finished clip into its tile; `takeId` is `null` for the original run. */
   upscaleDirectorVideo: (
     takeId: string | null,

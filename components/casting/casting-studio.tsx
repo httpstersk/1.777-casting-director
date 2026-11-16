@@ -52,6 +52,7 @@ export function CastingStudioRoot() {
     reanalyzeSceneStill,
     reblockPreviz,
     redoPreviz,
+    removeCharacterVoice,
     removeDirectorChatAttachment,
     removeExtraCharacter,
     removePrevizSetPiece,
@@ -96,6 +97,7 @@ export function CastingStudioRoot() {
     toggleVariantSelection,
     transformPrevizObject,
     undoPreviz,
+    uploadCharacterVoice,
     upscaleDirectorVideo,
   } = useCastingWorkflow()
 
@@ -136,6 +138,7 @@ export function CastingStudioRoot() {
     reanalyzeSceneStill,
     reblockPreviz,
     redoPreviz,
+    removeCharacterVoice,
     removeExtraCharacter,
     removePrevizSetPiece,
     removePropSheet,
@@ -171,6 +174,7 @@ export function CastingStudioRoot() {
     toggleVariantSelection,
     transformPrevizObject,
     undoPreviz,
+    uploadCharacterVoice,
     upscaleDirectorVideo,
   }
 

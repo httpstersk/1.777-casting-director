@@ -13,7 +13,7 @@ import {
   SkillName,
   ToolName,
 } from "./constants"
-import { resolveDirectorReferenceImages } from "./director-references"
+import { resolveDirectorReferences } from "./director-references"
 import type {
   BurstStreamEvent,
   CastingStreamEvent,
@@ -44,6 +44,7 @@ import {
 import type { SubmitPrevizLayoutInput } from "./schemas"
 import type {
   BurstCharacterSheetRef,
+  DirectorCastRef,
   BurstFrameSelect,
   BurstPropSheetRef,
   BurstVideoInputItem,
@@ -91,12 +92,8 @@ export interface RunEpicDirectorAgentOptions {
   brief?: string
   /** Optional Camera Report read from the scene still, possibly edited by the user. */
   cameraReport?: DirectorCameraReport
-  /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
-  characterSheets: readonly {
-    label: string
-    sheetImageUrl: string
-    variantNumber: number
-  }[]
+  /** Selected characters' sheets, each with its voice when one is set. */
+  characterSheets: readonly DirectorCastRef[]
   /** Setpiece duration in seconds applied to every variation. */
   durationSeconds: number
   /** Optional stream event emitter for progressive NDJSON updates. */
@@ -312,13 +309,11 @@ export async function runEpicDirectorAgent(
     type: "status",
   })
 
-  const [
-    { frameDataUris, orderedReferenceImages, sheetDataUris },
-    { instructions, tools: skillTools },
-  ] = await Promise.all([
-    resolveDirectorReferenceImages({ characterSheets, frames }),
+  const [references, { instructions, tools: skillTools }] = await Promise.all([
+    resolveDirectorReferences({ characterSheets, frames }),
     loadAgentSkillToolkit(),
   ])
+  const { frameDataUris, sheetDataUris } = references
 
   const characterLabels = characterSheets.map((sheet) =>
     resolveCharacterLabel(sheet.variantNumber, sheet.label)
@@ -332,13 +327,14 @@ export async function runEpicDirectorAgent(
     frames,
     shotList,
     skillInstructions: instructions,
+    voicedLabels: references.voices.map((voice) => voice.label),
   })
 
   const generateDirectorVideos = createGenerateDirectorVideosTool({
     durationSeconds,
     emit,
-    orderedReferenceImages,
     promptsOnly,
+    references,
     threadId: options.threadId,
   })
 
@@ -402,7 +398,7 @@ export async function runShotListPlannerAgent(
     { frameDataUris, sheetDataUris },
     { instructions, tools: skillTools },
   ] = await Promise.all([
-    resolveDirectorReferenceImages({ characterSheets, frames }),
+    resolveDirectorReferences({ characterSheets, frames }),
     loadAgentSkillToolkit(),
   ])
 

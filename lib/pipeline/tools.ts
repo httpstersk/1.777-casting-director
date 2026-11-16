@@ -7,7 +7,7 @@ import {
 import {
   getErrorMessage,
   isNotFoundEndpointError,
-  normalizeSeedanceImageReferences,
+  normalizeSeedanceReferences,
   padTwoDigits,
   runWithConcurrency,
 } from "@/lib/utils"
@@ -42,6 +42,7 @@ import {
   SEEDANCE_2_0_MODEL_ID_PREFIX,
   SHOT_MIN_DURATION_SECONDS,
 } from "./constants"
+import type { DirectorReferenceSet } from "./director-references"
 import { createRecordingFalClient, downloadFalVideo } from "./fal-client"
 import type { ExtractedFrame } from "./frame-extraction"
 import {
@@ -87,6 +88,7 @@ import type {
   ShotListDraft,
 } from "./types"
 import type { SubmitPrevizLayoutInput } from "./schemas"
+import { applyVoiceBindings } from "./voice-binding"
 
 /** Options for creating the `generateBurstVideos` agent tool. */
 export interface CreateGenerateBurstVideosToolOptions {
@@ -110,8 +112,8 @@ export interface CreateGenerateDirectorVideosToolOptions {
   durationSeconds: number
   /** Optional callback invoked with the plan and with each draft as it settles. */
   emit?: EmitEvent<DirectorStreamEvent>
-  /** Ordered data URIs for `@Image 1..N`: character sheets, then selected stills. */
-  orderedReferenceImages: readonly string[]
+  /** Sheets, stills, and voices every draft is anchored to. */
+  references: DirectorReferenceSet
   /** Save the JSON + TXT prompts for each variation instead of rendering videos. */
   promptsOnly?: boolean
   /** Optional thread identifier for folder scoping. */
@@ -148,8 +150,8 @@ export interface GenerateDirectorClipOptions {
   abortSignal?: AbortSignal
   /** Setpiece duration in seconds. */
   durationSeconds: number
-  /** Ordered reference images: character sheets first, then the selected stills. */
-  orderedReferenceImages: readonly string[]
+  /** Sheets, stills, and voices: character sheets first, then the selected stills. */
+  references: DirectorReferenceSet
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Variation specification (slot, style label, prompt). */
@@ -185,6 +187,8 @@ interface RenderSeedanceReferenceVideoOptions {
   /** Records the `draft_id` fal returns, for drafts that must be completed at 1080p later. */
   captureDraftId?: boolean
   category: GeneratedMediaCategory
+  /** Voice files sent as `audio_urls` (`@Audio1..`). Omitted from the request when empty. */
+  audioUrls?: readonly string[]
   /** Fal provider options merged on top of `aspect_ratio`, `image_urls`, and `task: "reference"`. */
   falOptions: Record<string, unknown>
   orderedReferenceImages: readonly string[]
@@ -215,6 +219,7 @@ async function renderSeedanceReferenceVideo(
   const {
     abortSignal,
     aspectRatio,
+    audioUrls = [],
     candidateModelIds,
     captureDraftId = false,
     category,
@@ -251,6 +256,7 @@ async function renderSeedanceReferenceVideo(
           fal: {
             aspect_ratio: aspectRatio,
             image_urls: [...orderedReferenceImages],
+            ...(audioUrls.length > 0 ? { audio_urls: [...audioUrls] } : {}),
             task: "reference",
             ...falOptions,
           },
@@ -302,7 +308,7 @@ export async function generateBurstClip(
   options: GenerateBurstClipOptions
 ): Promise<BurstVideoResultItem> {
   const { abortSignal, burst, orderedReferenceImages } = options
-  const normalizedPrompt = normalizeSeedanceImageReferences(
+  const normalizedPrompt = normalizeSeedanceReferences(
     burst.prompt,
     orderedReferenceImages.length
   )
@@ -349,43 +355,72 @@ export async function generateBurstClip(
 }
 
 /**
- * Generates a single Seedance 2.5 Director draft (480p, `draft: true`) from the
- * character sheets and selected stills, with native audio. The result carries
- * the fal `draftId` (and the endpoint that issued it) needed by
- * {@link completeDirectorDraft} to render the final 1080p clip.
- *
- * Never throws for generation failures (returns `status: "error"`), but
- * re-throws when `abortSignal` is aborted.
- *
- * @param options - Variation spec, ordered reference images, duration, and optional abort signal.
- * @returns The settled Director draft result.
+ * Builds the request every Director draft shares: the prompt as authored
+ * (references clamped), the prompt as sent (with each voice bound to its
+ * character), and the fal draft options. Both a real render and the
+ * prompts-only export call this, so they cannot drift apart.
  */
-export async function generateDirectorClip(
-  options: GenerateDirectorClipOptions
-): Promise<DirectorVideoResultItem> {
-  const { abortSignal, durationSeconds, orderedReferenceImages, video } =
-    options
-  const normalizedPrompt = normalizeSeedanceImageReferences(
+function buildDirectorDraftRequest(options: {
+  durationSeconds: number
+  references: DirectorReferenceSet
+  video: DirectorVideoInputItem
+}) {
+  const { durationSeconds, references, video } = options
+  const { orderedReferenceImages, voices } = references
+
+  const storedPrompt = normalizeSeedanceReferences(
     video.prompt,
     orderedReferenceImages.length
   )
 
-  const result = await renderSeedanceReferenceVideo({
-    abortSignal,
-    aspectRatio: DIRECTOR_VIDEO_ASPECT_RATIO,
-    candidateModelIds: DIRECTOR_VIDEO_MODEL_IDS,
-    captureDraftId: true,
-    category: MediaCategory.Director,
+  return {
+    audioUrls: voices.map((voice) => voice.audioDataUri),
     falOptions: {
       draft: true,
       duration: String(durationSeconds),
       generate_audio: true,
       resolution: DIRECTOR_VIDEO_RESOLUTION,
     },
-    orderedReferenceImages,
+    prompt: applyVoiceBindings(storedPrompt, voices),
+    storedPrompt,
+  }
+}
+
+/**
+ * Generates a single Seedance 2.5 Director draft (480p, `draft: true`) from the
+ * character sheets and selected stills, with native audio. Every character
+ * that has a voice sends it beside their sheet, bound to them in the prompt.
+ * The result carries the fal `draftId` (and the endpoint that issued it)
+ * needed by {@link completeDirectorDraft} to render the final 1080p clip.
+ *
+ * Never throws for generation failures (returns `status: "error"`), but
+ * re-throws when `abortSignal` is aborted.
+ *
+ * @param options - Variation spec, references, duration, and optional abort signal.
+ * @returns The settled Director draft result.
+ */
+export async function generateDirectorClip(
+  options: GenerateDirectorClipOptions
+): Promise<DirectorVideoResultItem> {
+  const { abortSignal, durationSeconds, references, video } = options
+  const request = buildDirectorDraftRequest({
+    durationSeconds,
+    references,
+    video,
+  })
+
+  const result = await renderSeedanceReferenceVideo({
+    abortSignal,
+    aspectRatio: DIRECTOR_VIDEO_ASPECT_RATIO,
+    audioUrls: request.audioUrls,
+    candidateModelIds: DIRECTOR_VIDEO_MODEL_IDS,
+    captureDraftId: true,
+    category: MediaCategory.Director,
+    falOptions: request.falOptions,
+    orderedReferenceImages: references.orderedReferenceImages,
     pollTimeoutMs: DIRECTOR_VIDEO_POLL_TIMEOUT_MS,
     prefix: `director-v${video.variationNumber}`,
-    prompt: normalizedPrompt,
+    prompt: request.prompt,
     threadId: options.threadId,
   })
 
@@ -395,7 +430,7 @@ export async function generateDirectorClip(
       draftId: result.draftId,
       draftModelId: result.modelId,
       durationSeconds,
-      prompt: normalizedPrompt,
+      prompt: request.storedPrompt,
       status: "ready",
       videoUrl: result.videoUrl,
     }
@@ -405,7 +440,7 @@ export async function generateDirectorClip(
     ...video,
     durationSeconds,
     error: getErrorMessage(result.error, "Director draft generation failed."),
-    prompt: normalizedPrompt,
+    prompt: request.storedPrompt,
     status: "error",
   }
 }
@@ -416,28 +451,29 @@ export async function generateDirectorClip(
  */
 async function saveDirectorPromptRecord(options: {
   durationSeconds: number
-  orderedReferenceImages: readonly string[]
+  references: DirectorReferenceSet
   threadId?: string
   video: DirectorVideoInputItem
 }): Promise<DirectorVideoResultItem> {
-  const { durationSeconds, orderedReferenceImages, video } = options
-  const prompt = normalizeSeedanceImageReferences(
-    video.prompt,
-    orderedReferenceImages.length
-  )
+  const { durationSeconds, references, video } = options
+  const request = buildDirectorDraftRequest({
+    durationSeconds,
+    references,
+    video,
+  })
 
   try {
     const { jsonUrl, txtUrl } = await persistFalRequestRecord({
       category: MediaCategory.Director,
       payload: {
         aspect_ratio: DIRECTOR_VIDEO_ASPECT_RATIO,
-        draft: true,
-        duration: String(durationSeconds),
-        generate_audio: true,
-        image_urls: [...orderedReferenceImages],
+        ...request.falOptions,
+        image_urls: [...references.orderedReferenceImages],
+        ...(request.audioUrls.length > 0
+          ? { audio_urls: request.audioUrls }
+          : {}),
         model: DIRECTOR_VIDEO_MODEL_IDS[0],
-        prompt,
-        resolution: DIRECTOR_VIDEO_RESOLUTION,
+        prompt: request.prompt,
         task: "reference",
       },
       prefix: `director-v${video.variationNumber}`,
@@ -446,7 +482,7 @@ async function saveDirectorPromptRecord(options: {
     return {
       ...video,
       durationSeconds,
-      prompt,
+      prompt: request.storedPrompt,
       promptJsonUrl: jsonUrl,
       promptTxtUrl: txtUrl,
       status: "ready",
@@ -456,7 +492,7 @@ async function saveDirectorPromptRecord(options: {
       ...video,
       durationSeconds,
       error: getErrorMessage(error, "Saving the prompt files failed."),
-      prompt,
+      prompt: request.storedPrompt,
       status: "error",
     }
   }
@@ -637,7 +673,7 @@ export function createGenerateBurstVideosTool(
 export function createGenerateDirectorVideosTool(
   options: CreateGenerateDirectorVideosToolOptions
 ) {
-  const { durationSeconds, emit, orderedReferenceImages, promptsOnly } = options
+  const { durationSeconds, emit, promptsOnly, references } = options
 
   return tool({
     description:
@@ -660,14 +696,14 @@ export function createGenerateDirectorVideosTool(
           const result = promptsOnly
             ? await saveDirectorPromptRecord({
                 durationSeconds,
-                orderedReferenceImages,
+                references,
                 threadId: options.threadId,
                 video,
               })
             : await generateDirectorClip({
                 abortSignal,
                 durationSeconds,
-                orderedReferenceImages,
+                references,
                 threadId: options.threadId,
                 video,
               })

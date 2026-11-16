@@ -30,6 +30,7 @@ import type {
   CastingRun,
   CharacterSheetResult,
   CharacterSheetStateEntry,
+  CharacterVoice,
   DirectorChatAttachment,
   DirectorChatMessage,
   DirectorFrameRef,
@@ -372,6 +373,20 @@ export const characterSheetsRecordAtom = atom<
   Record<number, CharacterSheetResult>
 >({})
 
+/** Uploaded character voices for the active thread, keyed by cast slot (`1`–`15`). */
+export const characterVoicesAtom = atom<Record<number, CharacterVoice>>({})
+
+/** Voice upload progress per cast slot: absent when idle, so a tile only re-renders for its own upload. */
+export interface CharacterVoiceUploadState {
+  /** Why the last upload was refused, shown on the tile until the next attempt. */
+  error?: string
+  uploading: boolean
+}
+
+export const characterVoiceUploadsAtom = atom<
+  Record<number, CharacterVoiceUploadState>
+>({})
+
 /** Live character sheet query status entries keyed by `variantNumber`, populated by `useCharacterSheetsQueries`. */
 export const characterSheetsStateMapAtom = atom<
   Record<number, CharacterSheetStateEntry>
@@ -538,6 +553,11 @@ const sheetStateEntryAtoms = new Map<
   number,
   Atom<CharacterSheetStateEntry | undefined>
 >()
+const characterVoiceAtoms = new Map<number, Atom<CharacterVoice | undefined>>()
+const characterVoiceUploadAtoms = new Map<
+  number,
+  Atom<CharacterVoiceUploadState | undefined>
+>()
 const burstItemAtoms = new Map<BurstId, Atom<BurstVideoResultItem | null>>()
 const burstSelectsAtoms = new Map<BurstId, Atom<BurstFrameSet | null>>()
 const directorItemAtoms = new Map<
@@ -569,6 +589,15 @@ for (let n = 1; n <= MAX_CAST_SIZE; n += 1) {
   sheetStateEntryAtoms.set(
     n,
     selectAtom(characterSheetsStateMapAtom, (map) => map[n])
+  )
+
+  characterVoiceAtoms.set(
+    n,
+    selectAtom(characterVoicesAtom, (voices) => voices[n])
+  )
+  characterVoiceUploadAtoms.set(
+    n,
+    selectAtom(characterVoiceUploadsAtom, (uploads) => uploads[n])
   )
 }
 
@@ -614,6 +643,23 @@ export function getSheetStateEntryAtom(
   variantNumber: number
 ): Atom<CharacterSheetStateEntry | undefined> {
   return sheetStateEntryAtoms.get(variantNumber) ?? sheetStateEntryAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting the uploaded voice for cast slot `variantNumber`. */
+export function getCharacterVoiceAtom(
+  variantNumber: number
+): Atom<CharacterVoice | undefined> {
+  return characterVoiceAtoms.get(variantNumber) ?? characterVoiceAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting the voice upload state for cast slot `variantNumber`. */
+export function getCharacterVoiceUploadAtom(
+  variantNumber: number
+): Atom<CharacterVoiceUploadState | undefined> {
+  return (
+    characterVoiceUploadAtoms.get(variantNumber) ??
+    characterVoiceUploadAtoms.get(1)!
+  )
 }
 
 const extraCharacterAtoms = new Map<string, Atom<ExtraCharacter | null>>()

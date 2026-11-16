@@ -1,9 +1,6 @@
-import { spawn } from "node:child_process"
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-
-import ffmpegStaticPath from "ffmpeg-static"
 
 import { runWithConcurrency } from "@/lib/utils/concurrency"
 
@@ -12,14 +9,16 @@ import {
   FRAME_CANDIDATE_COUNT,
   FRAME_CANDIDATE_MAX,
 } from "./constants"
+import {
+  FFMPEG_LOCAL_PROTOCOLS,
+  parseFfmpegDuration,
+  runFfmpeg,
+} from "./ffmpeg"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { resolveSafeGeneratedFilePath } from "./media-storage"
 
 /** Quality setting passed to ffmpeg's `-q:v` JPEG encoder flag (2 is visually lossless). */
 const FFMPEG_JPEG_QUALITY = "2"
-
-/** Protocols ffmpeg may use for a local clip; nothing else is needed to read one file. */
-const FFMPEG_LOCAL_PROTOCOLS = "file"
 
 /** Protocols ffmpeg may use for an allowlisted remote clip. */
 const FFMPEG_REMOTE_PROTOCOLS = "https,tls,tcp"
@@ -35,12 +34,6 @@ function inputSecurityArgs(input: string): string[] {
     : FFMPEG_LOCAL_PROTOCOLS
   return ["-protocol_whitelist", protocols, "-f", "mp4"]
 }
-
-/** Number of trailing stderr characters retained in a thrown ffmpeg error. */
-const FFMPEG_STDERR_TAIL_LENGTH = 2_000
-
-/** Upper bound on stderr kept for parsing cut timestamps, so a noisy run cannot grow without limit. */
-const FFMPEG_STDERR_MAX_LENGTH = 1_000_000
 
 /** `ffmpeg -frames:v` output filename pattern for evenly sampled candidate frames. */
 const FFMPEG_FRAME_FILENAME_PATTERN = "frame-%03d.jpg"
@@ -62,7 +55,6 @@ const MIN_DETECTED_CUTS = 2
 const FRAME_GRAB_CONCURRENCY = 4
 
 const SCENE_CUT_TIME_PATTERN = /pts_time:(\d+(?:\.\d+)?)/g
-const CLIP_DURATION_PATTERN = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/
 
 /** A single candidate still pulled from a burst clip. */
 export interface ExtractedFrame {
@@ -99,31 +91,6 @@ function resolveVideoInput(videoUrl: string): string {
   return resolveSafeGeneratedFilePath(videoUrl)
 }
 
-/** Runs ffmpeg to completion and resolves with everything it wrote to stderr. */
-function runFfmpeg(args: string[], abortSignal?: AbortSignal): Promise<string> {
-  const binary = ffmpegStaticPath ?? "ffmpeg"
-
-  return new Promise((resolve, reject) => {
-    const child = spawn(binary, args, { signal: abortSignal })
-    let stderr = ""
-    child.stderr.on("data", (chunk: Buffer) => {
-      if (stderr.length < FFMPEG_STDERR_MAX_LENGTH) stderr += chunk.toString()
-    })
-    child.on("error", reject)
-    child.on("close", (code) => {
-      if (code === 0) {
-        resolve(stderr)
-        return
-      }
-      reject(
-        new Error(
-          `ffmpeg exited with code ${code}: ${stderr.slice(-FFMPEG_STDERR_TAIL_LENGTH).trim()}`
-        )
-      )
-    })
-  })
-}
-
 /**
  * Finds where each new shot begins in a clip and the clip's real duration.
  * ffmpeg's `select` filter only passes frames whose scene score beats the
@@ -154,14 +121,7 @@ async function detectCuts(
     .map((match) => Number(match[1]))
     .filter((time) => Number.isFinite(time) && time > 0)
 
-  const duration = CLIP_DURATION_PATTERN.exec(stderr)
-  const durationSeconds = duration
-    ? Number(duration[1]) * 3600 +
-      Number(duration[2]) * 60 +
-      Number(duration[3])
-    : null
-
-  return { cutTimes, durationSeconds }
+  return { cutTimes, durationSeconds: parseFfmpegDuration(stderr) }
 }
 
 /**

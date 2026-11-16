@@ -82,6 +82,47 @@ export function detectExtensionFromBytes(
   return null
 }
 
+/** Audio containers accepted for character voice uploads. */
+export type AudioContainer = "m4a" | "mp3" | "wav"
+
+/** Major brands accepted for M4A uploads. */
+const M4A_BRANDS = new Set(["M4A ", "M4B ", "mp42", "isom", "iso2"])
+
+/**
+ * Detects an uploaded audio file's container from its leading bytes,
+ * independent of any client-declared MIME type or filename.
+ *
+ * @param bytes - Decoded file bytes.
+ * @returns The detected container, or `null` when no known signature matches.
+ */
+export function detectAudioContainer(bytes: Uint8Array): AudioContainer | null {
+  if (
+    bytes.length >= 12 &&
+    readAscii(bytes, 0, 4) === "RIFF" &&
+    readAscii(bytes, 8, 4) === "WAVE"
+  ) {
+    return "wav"
+  }
+  if (
+    bytes.length >= 12 &&
+    readAscii(bytes, 4, 4) === "ftyp" &&
+    M4A_BRANDS.has(readAscii(bytes, 8, 4))
+  ) {
+    return "m4a"
+  }
+  if (bytes.length >= 3 && readAscii(bytes, 0, 3) === "ID3") return "mp3"
+  // Bare MPEG audio frame: 11 sync bits, then a non-reserved layer.
+  if (
+    bytes.length >= 2 &&
+    bytes[0] === 0xff &&
+    (bytes[1] & 0xe0) === 0xe0 &&
+    (bytes[1] & 0x06) !== 0
+  ) {
+    return "mp3"
+  }
+  return null
+}
+
 /**
  * Returns true when `url` is an `https:` URL whose hostname matches or ends
  * with one of {@link ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES}.

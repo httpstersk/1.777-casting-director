@@ -1,5 +1,5 @@
 import { DIRECTOR_DEFAULT_DURATION_SECONDS } from "@/lib/pipeline/constants"
-import type { CharacterSheetResult } from "@/lib/pipeline/types"
+import type { CharacterSheetResult, CharacterVoice } from "@/lib/pipeline/types"
 import { truncateText } from "@/lib/utils"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
@@ -128,6 +128,10 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     }
   }
 
+  for (const voice of Object.values(thread.characterVoices)) {
+    if (voice.audioUrl.startsWith("/generated/")) urls.push(voice.audioUrl)
+  }
+
   if (thread.burstRun) {
     for (const burst of thread.burstRun.bursts) {
       if (burst.videoUrl?.startsWith("/generated/")) {
@@ -249,6 +253,14 @@ export function rebaseThreadMediaUrls(
     }
   }
 
+  const characterVoices: Record<number, CharacterVoice> = {}
+  for (const [key, voice] of Object.entries(thread.characterVoices)) {
+    characterVoices[Number(key)] = {
+      ...voice,
+      audioUrl: rebase(voice.audioUrl),
+    }
+  }
+
   return {
     ...thread,
     burstRun: thread.burstRun
@@ -285,6 +297,7 @@ export function rebaseThreadMediaUrls(
         }
       : null,
     characterSheets,
+    characterVoices,
     directorFrameUrls: thread.directorFrameUrls.map((url) => rebase(url)),
     directorTakes: thread.directorTakes.map((take) => ({
       ...take,
@@ -359,6 +372,7 @@ export function createEmptyThread(id?: string): CastingThread {
     cameraLookLine: "",
     castingRun: null,
     characterSheets: {},
+    characterVoices: {},
     createdAt: now,
     directorBrief: "",
     directorChat: [],

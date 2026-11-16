@@ -9,8 +9,10 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { SheetVoiceControl } from "@/components/canvas/nodes/sheet-voice-control"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import {
+  getCharacterVoiceAtom,
   getExtraCharacterBySlotAtom,
   getSheetStateEntryAtom,
   getVariantItemAtom,
@@ -77,6 +79,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
     getExtraCharacterBySlotAtom(variantNumber)
   )
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
+  const hasVoice = Boolean(useAtomValue(getCharacterVoiceAtom(variantNumber)))
   // Lazily seeded once; there is no server-tracked start time for this query,
   // only how long this tile has been mounted and showing a busy state.
   const [startedAt, setStartedAt] = useState(() => Date.now())
@@ -118,8 +121,11 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
               width={800}
             />
 
-            <div className="pointer-events-none absolute top-2.5 left-2.5">
+            <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1">
               <TileNode.Badge variant="solid">{imageRefTag}</TileNode.Badge>
+              {hasVoice && (
+                <TileNode.Badge variant="solid">Voice</TileNode.Badge>
+              )}
             </div>
 
             <TileNode.Actions>
@@ -132,6 +138,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
 
           <TileNode.Footer>
             <TileNode.Title>{label}</TileNode.Title>
+            <SheetVoiceControl label={label} variantNumber={variantNumber} />
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {isExtra ? "Extra" : paddedNumber}
             </span>

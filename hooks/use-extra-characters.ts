@@ -20,6 +20,8 @@ import type { ExtraCharacter } from "@/lib/pipeline/types"
 import { persistDataUriAndApply } from "@/lib/runs"
 import { readFileAsDataUri } from "@/lib/utils"
 
+import { discardCharacterVoices } from "./use-character-voices"
+
 /**
  * Manages additional characters in Step 01 · Reference: uploading one or many
  * portraits, persisting them to `public/generated/<threadId>/01-uploads/`, and
@@ -103,15 +105,15 @@ export function useExtraCharacters() {
         (_, index) => FIRST_EXTRA_CHARACTER_SLOT + index
       ).filter((slot) => !takenSlots.has(slot))
 
-      const created = added.slice(0, freeSlots.length).map(
-        (item, index): ExtraCharacter => ({
+      const created = added
+        .slice(0, freeSlots.length)
+        .map((item, index): ExtraCharacter => ({
           fileName: item.fileName,
           id: item.id,
           imageUrl: item.dataUri,
           label: deriveLabelFromFileName(item.fileName),
           slot: freeSlots[index]!,
-        })
-      )
+        }))
 
       return [...prev, ...created].toSorted((a, b) => a.slot - b.slot)
     })
@@ -138,7 +140,7 @@ export function useExtraCharacters() {
     await persistPortrait(id, dataUri)
   }
 
-  /** Removes a character along with its sheet. */
+  /** Removes a character along with its sheet and voice. */
   async function removeExtraCharacter(id: string): Promise<void> {
     const target = extraCharacters.find((character) => character.id === id)
     if (!target) return
@@ -146,6 +148,7 @@ export function useExtraCharacters() {
     await cancelSheet(target.slot)
 
     discardSheet(target.slot)
+    discardCharacterVoices((slot) => slot === target.slot)
     setExtraCharacters((prev) =>
       prev.filter((character) => character.id !== id)
     )

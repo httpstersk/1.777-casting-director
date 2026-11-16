@@ -11,6 +11,7 @@ import type {
   BurstVideoResultItem,
   CastingRun,
   CharacterSheetResult,
+  CharacterVoice,
   DirectorChatMessage,
   DirectorRun,
   DirectorTake,
@@ -54,6 +55,7 @@ export interface LegacyOrV2ThreadRecord {
   castingRun?: CastingRun | null
   cameraLookLine?: string
   characterSheets?: Record<number, CharacterSheetResult>
+  characterVoices?: Record<number, CharacterVoice>
   createdAt?: number
   directorBrief?: string
   directorChat?: DirectorChatMessage[]
@@ -127,6 +129,25 @@ function sanitizeRestoredSheets(
       ...sheet,
       label: resolveCharacterLabel(variantNumber, sheet.label),
       variantNumber,
+    }
+  }
+  return restored
+}
+
+/** Keeps saved voices that name a real cast slot and a stored file; threads saved before voices existed have none. */
+function sanitizeRestoredVoices(
+  voices: Record<number, CharacterVoice> | undefined
+): Record<number, CharacterVoice> {
+  const restored: Record<number, CharacterVoice> = {}
+  for (const [key, voice] of Object.entries(voices ?? {})) {
+    const slot = Number(key)
+    if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE) continue
+    if (typeof voice?.audioUrl !== "string" || !voice.audioUrl) continue
+    restored[slot] = {
+      audioUrl: voice.audioUrl,
+      durationSeconds: Number(voice.durationSeconds) || 0,
+      fileName:
+        typeof voice.fileName === "string" ? voice.fileName : "voice.mp3",
     }
   }
   return restored
@@ -411,6 +432,7 @@ export function migrateThreadRecord(
     cameraLookLine: raw.cameraLookLine ?? "",
     castingRun,
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
+    characterVoices: sanitizeRestoredVoices(raw.characterVoices),
     createdAt: raw.createdAt ?? now,
     directorBrief: raw.directorBrief ?? "",
     directorChat: sanitizeRestoredDirectorChat(raw.directorChat, directorTakes),
