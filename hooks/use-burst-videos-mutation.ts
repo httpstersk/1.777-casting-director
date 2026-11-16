@@ -119,9 +119,8 @@ export function useBurstVideosMutation({
       })
     })
 
-    let result: BurstFrameSet
-    try {
-      result = await runSelectsRef.current(() =>
+    const result = await runSelectsRef
+      .current(() =>
         selectBurstFrames({
           burst: {
             burstId,
@@ -134,15 +133,13 @@ export function useBurstVideosMutation({
           videoUrl,
         })
       )
-    } catch (error) {
-      result = {
+      .catch((error): BurstFrameSet => ({
         burstId,
         error: getErrorMessage(error, "Frame selection failed."),
         frames: [],
         sourceVideoUrl: videoUrl,
         status: "error",
-      }
-    }
+      }))
 
     writeIfActiveThread(threadId, () => {
       setBurstRun((prev) => {
@@ -173,19 +170,13 @@ export function useBurstVideosMutation({
    * failed) to `onSceneStillUploaded`.
    */
   async function handleSceneStillUpload(file: File): Promise<void> {
-    const threadId = activeThreadId
-    let latestSceneStill = null as string | null
-
-    await uploadAndPersist(file, {
+    const sceneStill = await uploadAndPersist(file, {
       onFileName: setSceneStillFileName,
-      onImage: (value) => {
-        latestSceneStill = value
-        setSceneStillImage(value)
-      },
+      onImage: setSceneStillImage,
       prefix: "scene-still",
     })
 
-    if (latestSceneStill) onSceneStillUploaded?.(latestSceneStill, threadId)
+    if (sceneStill) onSceneStillUploaded?.(sceneStill, activeThreadId)
   }
 
   const isBurstLoading = isRunInFlight(burstRun)

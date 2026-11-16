@@ -231,14 +231,10 @@ async function renderSeedanceReferenceVideo(
     threadId,
   } = options
 
-  let lastError: unknown
-
-  for (
-    let modelIndex = 0;
-    modelIndex < candidateModelIds.length;
-    modelIndex += 1
-  ) {
-    const modelId = candidateModelIds[modelIndex]
+  async function tryModel(
+    index: number
+  ): Promise<RenderSeedanceReferenceVideoResult> {
+    const modelId = candidateModelIds[index]
     const fal = createRecordingFalClient()
     try {
       const { video } = await generateVideo({
@@ -282,15 +278,14 @@ async function renderSeedanceReferenceVideo(
       if (abortSignal?.aborted) {
         throw abortSignal.reason
       }
-      lastError = error
-      const hasFallback = modelIndex < candidateModelIds.length - 1
-      if (!hasFallback || !isNotFoundEndpointError(error)) {
-        break
-      }
+      const hasFallback = index + 1 < candidateModelIds.length
+      return hasFallback && isNotFoundEndpointError(error)
+        ? tryModel(index + 1)
+        : { error }
     }
   }
 
-  return { error: lastError }
+  return candidateModelIds.length > 0 ? tryModel(0) : { error: undefined }
 }
 
 /**
@@ -746,22 +741,18 @@ export function createSelectBurstFramesTool(
     description:
       "Submit every sharp, on-model, distinct still for this burst (at least 1) by their 1-based candidate frame number. Call this tool exactly once.",
     execute: async ({ selects }): Promise<BurstFrameSelect[]> => {
-      const seenIndexes = new Set<number>()
-      const picks = selects
-        .map((select) => ({
-          candidate: candidates[select.frameNumber - 1],
-          caption: select.caption.trim(),
-        }))
-        .filter(
-          (pick): pick is { candidate: ExtractedFrame; caption: string } => {
-            if (!pick.candidate || seenIndexes.has(pick.candidate.frameIndex)) {
-              return false
-            }
-            seenIndexes.add(pick.candidate.frameIndex)
-            return true
-          }
-        )
-        .sort((a, b) => a.candidate.frameIndex - b.candidate.frameIndex)
+      const valid = selects.flatMap((select) => {
+        const candidate = candidates[select.frameNumber - 1]
+        return candidate ? [{ candidate, caption: select.caption.trim() }] : []
+      })
+      const byIndex = new Map(
+        valid
+          .toReversed()
+          .map((pick) => [pick.candidate.frameIndex, pick] as const)
+      )
+      const picks = [...byIndex.values()].toSorted(
+        (a, b) => a.candidate.frameIndex - b.candidate.frameIndex
+      )
 
       return Promise.all(
         picks.map(async ({ candidate, caption }) => ({
@@ -854,21 +845,28 @@ export function createSubmitShotListTool(options: {
       // A model that miscounts is corrected here, not failed: the last shots
       // absorb the difference, never dropping below the minimum shot length.
       const durations = shots.map((shot) => shot.durationSeconds)
-      let remainder =
-        durationSeconds - durations.reduce((sum, value) => sum + value, 0)
-      for (let i = durations.length - 1; i >= 0 && remainder !== 0; i -= 1) {
-        const next = Math.max(
-          SHOT_MIN_DURATION_SECONDS,
-          durations[i]! + remainder
-        )
-        remainder -= next - durations[i]!
-        durations[i] = next
-      }
+      const { adjusted } = durations.reduceRight(
+        ({ adjusted, remainder }, duration) => {
+          const next =
+            remainder === 0
+              ? duration
+              : Math.max(SHOT_MIN_DURATION_SECONDS, duration + remainder)
+          return {
+            adjusted: [next, ...adjusted],
+            remainder: remainder - (next - duration),
+          }
+        },
+        {
+          adjusted: [] as number[],
+          remainder:
+            durationSeconds - durations.reduce((sum, value) => sum + value, 0),
+        }
+      )
 
       return {
         shots: shots.map((shot, index) => ({
           ...shot,
-          durationSeconds: durations[index]!,
+          durationSeconds: adjusted[index]!,
           id: crypto.randomUUID(),
         })),
       }
@@ -895,13 +893,18 @@ export function createProposeRevisionTool(
   options: CreateProposeRevisionToolOptions
 ) {
   const { emit } = options
-  let hasProposed = false
+  const reply: {
+    proposal?: Extract<
+      DirectorChatStreamEvent,
+      { type: "chat.proposal" }
+    >["proposal"]
+  } = {}
 
   return tool({
     description:
       "Show the user a proposed revision of one or both Epic Director drafts: complete new Seedance 2.5 prompts for only the slots that must change. This does not render anything; the user reads the proposal and presses Render. Call this tool at most once per reply, and only after the user asked for a change or agreed to one.",
     execute: async ({ summary, videos }): Promise<string> => {
-      if (hasProposed) {
+      if (reply.proposal) {
         throw new Error(
           "A proposal is already on screen for this reply. Do not propose again."
         )
@@ -914,18 +917,16 @@ export function createProposeRevisionTool(
         )
       }
 
-      hasProposed = true
-      emit?.({
-        proposal: {
-          id: crypto.randomUUID(),
-          summary,
-          videos: videos.map((video) => ({
-            ...video,
-            variationNumber: video.variationNumber as DirectorVariationNumber,
-          })),
-        },
-        type: "chat.proposal",
-      })
+      const proposal = {
+        id: crypto.randomUUID(),
+        summary,
+        videos: videos.map((video) => ({
+          ...video,
+          variationNumber: video.variationNumber as DirectorVariationNumber,
+        })),
+      }
+      reply.proposal = proposal
+      emit?.({ proposal, type: "chat.proposal" })
 
       return "The proposal is on screen. Do not repeat the prompt. In one or two sentences, say what you changed, and tell the user they can edit the prompt and then press Render."
     },
@@ -957,7 +958,7 @@ export function createGenerateFaceVariantsTool(
       { abortSignal }
     ): Promise<FaceVariantsBatchOutput> => {
       const labeledVariants: FaceVariantInputItem[] = [...variants]
-        .sort((a, b) => a.variantNumber - b.variantNumber)
+        .toSorted((a, b) => a.variantNumber - b.variantNumber)
         .map((variant) => ({
           label: formatCharacterLabel(variant.variantNumber),
           prompt: variant.prompt,

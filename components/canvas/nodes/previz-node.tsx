@@ -17,12 +17,8 @@ import {
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import { PREVIZ_VIEWPORT_HEIGHT } from "@/lib/canvas/layout"
-import {
-  CheckIcon,
-  ProceedIcon,
-  RegenerateIcon,
-  ResetIcon,
-} from "@/lib/icons"
+import { CheckIcon, ProceedIcon, RegenerateIcon, ResetIcon } from "@/lib/icons"
+import type { PrevizAsset } from "@/lib/pipeline/types"
 import { planPrevizAssets } from "@/lib/previz/layout"
 import { hasWorldChanges } from "@/lib/previz/objects"
 import { cn } from "@/lib/utils"
@@ -31,6 +27,22 @@ import { cn } from "@/lib/utils"
 const SNAPSHOT_DEBOUNCE_MS = 1500
 const SNAPSHOT_RETRY_MS = 500
 const SNAPSHOT_MAX_RETRIES = 30
+const EMPTY_ASSETS: readonly PrevizAsset[] = []
+
+/** Registers one cancellable timer for the snapshot attempt or its next retry. */
+function scheduleSnapshotAttempt(
+  signal: AbortSignal,
+  delay: number,
+  attempt: () => void
+): void {
+  if (signal.aborted) return
+  const timer = setTimeout(() => {
+    signal.removeEventListener("abort", cancel)
+    attempt()
+  }, delay)
+  const cancel = () => clearTimeout(timer)
+  signal.addEventListener("abort", cancel, { once: true })
+}
 
 /** Plural-aware "3 meshes". */
 function countLabel(count: number, noun: string): string {
@@ -67,11 +79,11 @@ export const PrevizNode = memo(function PrevizNode() {
 
   const isBuilding = previz?.status === "generating"
   const layout = previz?.layout ?? null
-  const assets = previz?.assets ?? []
+  const assets = previz?.assets ?? EMPTY_ASSETS
 
   const plan = useMemo(
-    () => planPrevizAssets(previz?.assets ?? [], subjects, 0, highFidelity),
-    [highFidelity, previz?.assets, subjects]
+    () => planPrevizAssets(assets, subjects, 0, highFidelity),
+    [assets, highFidelity, subjects]
   )
   const subjectsChanged =
     plan.assets.length !== assets.length ||
@@ -107,12 +119,14 @@ export const PrevizNode = memo(function PrevizNode() {
     if (!isDone || isDragging || !blockingCamera) return
     if (lastSnapshotKeyRef.current === snapshotKey && hasSnapshot) return
 
-    let timer: ReturnType<typeof setTimeout>
+    const schedule = new AbortController()
     function attempt(retries: number) {
       const viewport = viewportRef.current
       if (!viewport || !blockingCamera) return
       if (viewport.isLoading() && retries < SNAPSHOT_MAX_RETRIES) {
-        timer = setTimeout(() => attempt(retries + 1), SNAPSHOT_RETRY_MS)
+        scheduleSnapshotAttempt(schedule.signal, SNAPSHOT_RETRY_MS, () =>
+          attempt(retries + 1)
+        )
         return
       }
       const image = viewport.snapshot(blockingCamera)
@@ -120,8 +134,10 @@ export const PrevizNode = memo(function PrevizNode() {
       lastSnapshotKeyRef.current = snapshotKey
       void savePrevizSnapshot(image)
     }
-    timer = setTimeout(() => attempt(0), SNAPSHOT_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
+    scheduleSnapshotAttempt(schedule.signal, SNAPSHOT_DEBOUNCE_MS, () =>
+      attempt(0)
+    )
+    return () => schedule.abort()
   }, [
     blockingCamera,
     hasSnapshot,
@@ -149,12 +165,13 @@ export const PrevizNode = memo(function PrevizNode() {
   const hasChanges = hasWorldChanges(previz)
   const hiddenCount = previz?.hiddenIds.length ?? 0
 
-  let emptyHint: string | null = null
-  if (!sceneStill) emptyHint = "Upload a scene still in 04 first."
-  else if (subjects.length === 0 && missingSheets === 0)
-    emptyHint = "Select a cast member first."
-  else if (missingSheets > 0)
-    emptyHint = `Waiting for ${countLabel(missingSheets, "character sheet")}.`
+  const emptyHint = !sceneStill
+    ? "Upload a scene still in 04 first."
+    : missingSheets > 0
+      ? `Waiting for ${countLabel(missingSheets, "character sheet")}.`
+      : subjects.length === 0
+        ? "Select a cast member first."
+        : null
 
   return (
     <div className="nodrag nopan flex h-full w-full flex-col gap-2.5">
@@ -175,7 +192,7 @@ export const PrevizNode = memo(function PrevizNode() {
             {isBuilding ? (
               <>
                 <Spinner label="Blocking the scene" size="sm" />
-                <p className="text-xs text-shimmer">Blocking the scene…</p>
+                <p className="text-shimmer text-xs">Blocking the scene…</p>
               </>
             ) : (
               <>
@@ -290,7 +307,10 @@ export const PrevizNode = memo(function PrevizNode() {
       </div>
 
       {(previz?.error || failedAssets.length > 0) && (
-        <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto text-xs text-destructive" role="alert">
+        <div
+          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto text-xs text-destructive"
+          role="alert"
+        >
           {previz?.error && <p className="line-clamp-2">{previz.error}</p>}
           {failedAssets.map((asset) => (
             <p className="flex items-center gap-2" key={asset.id}>

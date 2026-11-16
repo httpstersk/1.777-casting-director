@@ -72,27 +72,31 @@ export function sanitizePrevizLayout(
   assetIds: readonly string[]
 ): PrevizLayout {
   const known = new Set(assetIds)
-  const placed = new Map<string, PrevizPlacement>()
-  for (const placement of input.placements) {
-    if (known.has(placement.assetId) && !placed.has(placement.assetId)) {
-      placed.set(placement.assetId, placement)
-    }
-  }
+  // Map keeps the last entry per key; reversing makes the first valid placement win.
+  const placed = new Map(
+    input.placements
+      .filter(({ assetId }) => known.has(assetId))
+      .toReversed()
+      .map((placement) => [placement.assetId, placement] as const)
+  )
 
   const missing = assetIds.filter((id) => !placed.has(id))
   const rowSpacing = 1.2
   const rowStart = (-(missing.length - 1) * rowSpacing) / 2
-  missing.forEach((assetId, index) => {
-    placed.set(assetId, {
+  const defaults = new Map(
+    missing.map((assetId, index): [string, PrevizPlacement] => [
       assetId,
-      height: assetId.startsWith("prop-")
-        ? DEFAULT_PROP_HEIGHT
-        : DEFAULT_CHARACTER_HEIGHT,
-      x: rowStart + index * rowSpacing,
-      yaw: 0,
-      z: 0,
-    })
-  })
+      {
+        assetId,
+        height: assetId.startsWith("prop-")
+          ? DEFAULT_PROP_HEIGHT
+          : DEFAULT_CHARACTER_HEIGHT,
+        x: rowStart + index * rowSpacing,
+        yaw: 0,
+        z: 0,
+      },
+    ])
+  )
 
   const setPieces: PrevizSetPiece[] = input.setPieces
     .slice(0, PREVIZ_MAX_SET_PIECES)
@@ -110,21 +114,20 @@ export function sanitizePrevizLayout(
     PREVIZ_MAX_EXTRAS - extras.length,
     input.peopleCount - castCount - extras.length
   )
-  if (shortfall > 0) {
-    const start = (-(shortfall - 1) * MANNEQUIN_SPACING) / 2
-    for (let i = 0; i < shortfall; i += 1) {
-      extras.push({
-        color: MANNEQUIN_COLOR,
-        height: MANNEQUIN_HEIGHT,
-        id: extraId(extras.length),
-        label: `Person ${extras.length + 1}`,
-        pose: "standing",
-        x: start + i * MANNEQUIN_SPACING,
-        yaw: 0,
-        z: input.floorDepth / 4,
-      })
-    }
-  }
+  const extrasStart = (-(shortfall - 1) * MANNEQUIN_SPACING) / 2
+  const mannequins = Array.from(
+    { length: shortfall },
+    (_, index): PrevizExtra => ({
+      color: MANNEQUIN_COLOR,
+      height: MANNEQUIN_HEIGHT,
+      id: extraId(extras.length + index),
+      label: `Person ${extras.length + index + 1}`,
+      pose: "standing",
+      x: extrasStart + index * MANNEQUIN_SPACING,
+      yaw: 0,
+      z: input.floorDepth / 4,
+    })
+  )
 
   const { camera } = input
   const isDegenerate =
@@ -136,10 +139,10 @@ export function sanitizePrevizLayout(
     camera: isDegenerate
       ? defaultPrevizCamera(input.floorWidth, input.floorDepth)
       : { ...camera, fov: clamp(camera.fov, MIN_FOV, MAX_FOV) },
-    extras,
+    extras: [...extras, ...mannequins],
     floorDepth: input.floorDepth,
     floorWidth: input.floorWidth,
-    placements: assetIds.map((id) => placed.get(id)!),
+    placements: assetIds.map((id) => placed.get(id) ?? defaults.get(id)!),
     setPieces,
   }
 }
@@ -158,7 +161,10 @@ export function normalizePrevizLayout(
     setPieces: layout.setPieces.map((piece) => {
       const legacy = piece as PrevizSetPiece & { shape?: string }
       const { shape, ...rest } = legacy
-      return { ...rest, kind: rest.kind ?? (shape === "cylinder" ? "cylinder" : "box") }
+      return {
+        ...rest,
+        kind: rest.kind ?? (shape === "cylinder" ? "cylinder" : "box"),
+      }
     }),
   }
 }
@@ -191,7 +197,6 @@ export function planPrevizAssets(
   buildMeshes: boolean
 ): PrevizAssetPlan {
   const byId = new Map(existing.map((asset) => [asset.id, asset]))
-  const toBuild: string[] = []
 
   const assets = subjects.map((subject): PrevizAsset => {
     const previous = byId.get(subject.id)
@@ -212,7 +217,6 @@ export function planPrevizAssets(
         status: "pending",
       }
     }
-    toBuild.push(subject.id)
     return {
       id: subject.id,
       kind: subject.kind,
@@ -223,5 +227,10 @@ export function planPrevizAssets(
     }
   })
 
-  return { assets, toBuild }
+  return {
+    assets,
+    toBuild: assets
+      .filter((asset) => asset.status === "generating")
+      .map((asset) => asset.id),
+  }
 }

@@ -66,27 +66,21 @@ export function reconcileShotSlots(
   const slotUrls = getSlotUrls(frameUrls, durationSeconds)
   const slotSet = new Set(slotUrls)
 
-  const result = shots.filter(
+  const retained = shots.filter(
     (shot) => !shot.frameUrl || slotSet.has(shot.frameUrl) || shot.isEdited
   )
+  const result = slotUrls.reduce((current, url, slotIndex) => {
+    if (current.some((shot) => shot.frameUrl === url)) return current
 
-  const present = new Set(result.map((shot) => shot.frameUrl))
-  slotUrls.forEach((url, slotIndex) => {
-    if (present.has(url)) return
     const predecessor = slotUrls
       .slice(0, slotIndex)
-      .reverse()
+      .toReversed()
       .map((earlier) =>
-        result.findLastIndex((shot) => shot.frameUrl === earlier)
+        current.findLastIndex((shot) => shot.frameUrl === earlier)
       )
       .find((position) => position >= 0)
-    result.splice(
-      predecessor === undefined ? 0 : predecessor + 1,
-      0,
-      createSlotShot(url)
-    )
-    present.add(url)
-  })
+    return current.toSpliced((predecessor ?? -1) + 1, 0, createSlotShot(url))
+  }, retained)
 
   const isFlexible = (shot: ShotListItem) =>
     !shot.isEdited && shot.frameUrl !== undefined && slotSet.has(shot.frameUrl)

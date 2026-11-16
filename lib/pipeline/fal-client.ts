@@ -194,12 +194,10 @@ async function omitNullFalImageSeed(response: Response): Promise<Response> {
   const contentType = response.headers.get("content-type") ?? ""
   if (!contentType.includes("json")) return response
 
-  let parsed: unknown
-  try {
-    parsed = await response.clone().json()
-  } catch {
-    return response
-  }
+  const parsed: unknown = await response
+    .clone()
+    .json()
+    .catch(() => null)
 
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
     return response
@@ -210,10 +208,12 @@ async function omitNullFalImageSeed(response: Response): Promise<Response> {
     return response
   }
 
-  delete record.seed
+  const withoutSeed = Object.fromEntries(
+    Object.entries(record).filter(([key]) => key !== "seed")
+  )
   const headers = new Headers(response.headers)
   headers.delete("content-length")
-  return new Response(JSON.stringify(record), {
+  return new Response(JSON.stringify(withoutSeed), {
     headers,
     status: response.status,
     statusText: response.statusText,
@@ -273,19 +273,19 @@ export interface RecordingFalClient {
  * the endpoint that produced it.
  */
 export function createRecordingFalClient(): RecordingFalClient {
-  let draftId: string | undefined
-  let requestPayload: unknown
+  // Each provider instance records observations from its own request lifecycle.
+  const observed: { draftId?: string; requestPayload?: unknown } = {}
 
   const capturingFetch: typeof fetch = async (input, init) => {
     const method =
       init?.method ?? (input instanceof Request ? input.method : "GET")
     if (
-      requestPayload === undefined &&
+      observed.requestPayload === undefined &&
       method.toUpperCase() === "POST" &&
       typeof init?.body === "string"
     ) {
       try {
-        requestPayload = JSON.parse(init.body)
+        observed.requestPayload = JSON.parse(init.body)
       } catch {
         // Not a JSON request body; nothing to record.
       }
@@ -296,7 +296,7 @@ export function createRecordingFalClient(): RecordingFalClient {
     )
 
     if (
-      draftId === undefined &&
+      observed.draftId === undefined &&
       response.ok &&
       rewriteFalQueueUrl(getRequestUrl(input)).startsWith(
         FAL_QUEUE_ORIGIN_PREFIX
@@ -305,7 +305,7 @@ export function createRecordingFalClient(): RecordingFalClient {
       try {
         const body = (await response.clone().json()) as { draft_id?: unknown }
         if (typeof body.draft_id === "string" && body.draft_id) {
-          draftId = body.draft_id
+          observed.draftId = body.draft_id
         }
       } catch {
         // Submit and status responses are not result payloads; nothing to capture.
@@ -317,8 +317,8 @@ export function createRecordingFalClient(): RecordingFalClient {
 
   return {
     client: createFal({ fetch: capturingFetch }),
-    getDraftId: () => draftId,
-    getRequestPayload: () => requestPayload,
+    getDraftId: () => observed.draftId,
+    getRequestPayload: () => observed.requestPayload,
   }
 }
 

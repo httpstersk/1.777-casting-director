@@ -1,5 +1,4 @@
 import { DIRECTOR_DEFAULT_DURATION_SECONDS } from "@/lib/pipeline/constants"
-import type { CharacterSheetResult, CharacterVoice } from "@/lib/pipeline/types"
 import { truncateText } from "@/lib/utils"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
@@ -40,7 +39,7 @@ function transactionDone(tx: IDBTransaction, message: string): Promise<void> {
   return promise
 }
 
-let dbPromise: Promise<IDBDatabase> | null = null
+const databaseByFactory = new WeakMap<IDBFactory, Promise<IDBDatabase>>()
 
 function openCastingDatabase(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") {
@@ -49,16 +48,20 @@ function openCastingDatabase(): Promise<IDBDatabase> {
     )
   }
 
-  dbPromise ??= openDatabase().catch((error: unknown) => {
-    dbPromise = null
+  const factory = indexedDB
+  const cached = databaseByFactory.get(factory)
+  if (cached) return cached
+
+  const opening = openDatabase(factory).catch((error: unknown) => {
+    databaseByFactory.delete(factory)
     throw error
   })
-
-  return dbPromise
+  databaseByFactory.set(factory, opening)
+  return opening
 }
 
-function openDatabase(): Promise<IDBDatabase> {
-  const request = indexedDB.open(DB_NAME, DB_VERSION)
+function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+  const request = factory.open(DB_NAME, DB_VERSION)
 
   request.onupgradeneeded = () => {
     const db = request.result
@@ -78,79 +81,35 @@ function openDatabase(): Promise<IDBDatabase> {
  * Collects all `/generated/...` local filesystem paths referenced by a thread.
  */
 export function collectThreadMediaUrls(thread: CastingThread): string[] {
-  const urls: string[] = []
-
-  if (thread.selfieImage?.startsWith("/generated/")) {
-    urls.push(thread.selfieImage)
-  }
-  if (thread.sceneStillImage?.startsWith("/generated/")) {
-    urls.push(thread.sceneStillImage)
-  }
-  for (const prop of thread.propSheets) {
-    if (prop.imageUrl.startsWith("/generated/")) {
-      urls.push(prop.imageUrl)
-    }
-  }
-  if (thread.previz?.snapshotUrl?.startsWith("/generated/")) {
-    urls.push(thread.previz.snapshotUrl)
-  }
-  for (const asset of thread.previz?.assets ?? []) {
-    if (asset.modelUrl?.startsWith("/generated/")) {
-      urls.push(asset.modelUrl)
-    }
-  }
-  for (const character of thread.extraCharacters) {
-    if (character.imageUrl.startsWith("/generated/")) {
-      urls.push(character.imageUrl)
-    }
-  }
-
-  if (thread.castingRun) {
-    for (const variant of thread.castingRun.variants) {
-      if (variant.imageUrl?.startsWith("/generated/")) {
-        urls.push(variant.imageUrl)
-      }
-    }
-  }
-
-  for (const sheet of Object.values(thread.characterSheets)) {
-    if (sheet?.sheetImageUrl?.startsWith("/generated/")) {
-      urls.push(sheet.sheetImageUrl)
-    }
-  }
-
-  for (const voice of Object.values(thread.characterVoices)) {
-    if (voice.audioUrl.startsWith("/generated/")) urls.push(voice.audioUrl)
-  }
-
-  if (thread.burstRun) {
-    for (const burst of thread.burstRun.bursts) {
-      if (burst.videoUrl?.startsWith("/generated/")) {
-        urls.push(burst.videoUrl)
-      }
-    }
-    for (const set of Object.values(thread.burstRun.selects ?? {})) {
-      for (const frame of set?.frames ?? []) {
-        if (frame.imageUrl.startsWith("/generated/")) {
-          urls.push(frame.imageUrl)
-        }
-      }
-    }
-  }
-
-  for (const video of [
+  const videos = [
     ...(thread.directorRun?.videos ?? []),
     ...thread.directorTakes.flatMap((take) => take.videos),
-  ]) {
-    if (video.videoUrl?.startsWith("/generated/")) {
-      urls.push(video.videoUrl)
-    }
-    if (video.upscaledVideoUrl?.startsWith("/generated/")) {
-      urls.push(video.upscaledVideoUrl)
-    }
-  }
-
-  return [...new Set(urls)]
+  ]
+  const urls = [
+    thread.selfieImage,
+    thread.sceneStillImage,
+    ...thread.propSheets.map((prop) => prop.imageUrl),
+    thread.previz?.snapshotUrl,
+    ...(thread.previz?.assets ?? []).map((asset) => asset.modelUrl),
+    ...thread.extraCharacters.map((character) => character.imageUrl),
+    ...(thread.castingRun?.variants ?? []).map((variant) => variant.imageUrl),
+    ...Object.values(thread.characterSheets).map(
+      (sheet) => sheet?.sheetImageUrl
+    ),
+    ...Object.values(thread.characterVoices).map((voice) => voice.audioUrl),
+    ...(thread.burstRun?.bursts ?? []).map((burst) => burst.videoUrl),
+    ...Object.values(thread.burstRun?.selects ?? {}).flatMap((set) =>
+      (set?.frames ?? []).map((frame) => frame.imageUrl)
+    ),
+    ...videos.flatMap((video) => [video.videoUrl, video.upscaledVideoUrl]),
+  ]
+  return [
+    ...new Set(
+      urls.filter(
+        (url): url is string => url?.startsWith("/generated/") === true
+      )
+    ),
+  ]
 }
 
 /** Formats `date` in local time as `YYYY-MM-DD-HHmmss`. */
@@ -161,8 +120,8 @@ function formatThreadTimestamp(date: Date): string {
   return `${day}-${time}`
 }
 
-let lastTimestampPrefix = ""
-let lastSequence = 0
+// Only ID issuance retains state; formatting and collision checks take explicit inputs.
+const threadIdIssuer = { last: { base: "", sequence: 0 } }
 
 /**
  * Generates a human-readable thread identifier in the format `YYYY-MM-DD-HHmmss`
@@ -175,14 +134,10 @@ export function createReadableThreadId(
   dateInput: Date | number = new Date()
 ): string {
   const base = formatThreadTimestamp(new Date(dateInput))
-  if (base === lastTimestampPrefix) {
-    lastSequence += 1
-    return `${base}-${lastSequence}`
-  }
-
-  lastTimestampPrefix = base
-  lastSequence = 0
-  return base
+  const sequence =
+    base === threadIdIssuer.last.base ? threadIdIssuer.last.sequence + 1 : 0
+  threadIdIssuer.last = { base, sequence }
+  return sequence === 0 ? base : `${base}-${sequence}`
 }
 
 const READABLE_THREAD_ID_PATTERN = /^\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?$/
@@ -206,9 +161,11 @@ export function createUniqueReadableThreadId(
 
   if (!takenIds.has(base)) return base
 
-  let sequence = 1
-  while (takenIds.has(`${base}-${sequence}`)) sequence += 1
-  return `${base}-${sequence}`
+  const candidates = Array.from(
+    { length: takenIds.size },
+    (_, index) => `${base}-${index + 1}`
+  )
+  return candidates.find((id) => !takenIds.has(id))!
 }
 
 /**
@@ -236,21 +193,19 @@ export function rebaseThreadMediaUrls(
       sheetImageUrl: rebase(sheet.sheetImageUrl),
     }))
 
-  const characterSheets: Record<number, CharacterSheetResult> = {}
-  for (const [key, sheet] of Object.entries(thread.characterSheets)) {
-    characterSheets[Number(key)] = {
-      ...sheet,
-      sheetImageUrl: rebase(sheet.sheetImageUrl),
-    }
-  }
+  const characterSheets = Object.fromEntries(
+    Object.entries(thread.characterSheets).map(([key, sheet]) => [
+      Number(key),
+      { ...sheet, sheetImageUrl: rebase(sheet.sheetImageUrl) },
+    ])
+  )
 
-  const characterVoices: Record<number, CharacterVoice> = {}
-  for (const [key, voice] of Object.entries(thread.characterVoices)) {
-    characterVoices[Number(key)] = {
-      ...voice,
-      audioUrl: rebase(voice.audioUrl),
-    }
-  }
+  const characterVoices = Object.fromEntries(
+    Object.entries(thread.characterVoices).map(([key, voice]) => [
+      Number(key),
+      { ...voice, audioUrl: rebase(voice.audioUrl) },
+    ])
+  )
 
   return {
     ...thread,

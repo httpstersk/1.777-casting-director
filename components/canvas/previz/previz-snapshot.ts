@@ -72,9 +72,12 @@ export function renderPrevizSnapshot(
     // Pixels come back bottom row first.
     const image = context.createImageData(width, height)
     const rowBytes = width * 4
-    for (let row = 0; row < height; row += 1) {
+    for (const row of Array.from({ length: height }, (_, row) => row)) {
       image.data.set(
-        pixels.subarray((height - 1 - row) * rowBytes, (height - row) * rowBytes),
+        pixels.subarray(
+          (height - 1 - row) * rowBytes,
+          (height - row) * rowBytes
+        ),
         row * rowBytes
       )
     }

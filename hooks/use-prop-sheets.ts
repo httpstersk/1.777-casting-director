@@ -28,8 +28,8 @@ export function usePropSheets() {
     )
   }
 
-  function persistPropImage(id: string, dataUri: string): Promise<void> {
-    return persistDataUriAndApply({
+  async function persistPropImage(id: string, dataUri: string): Promise<void> {
+    await persistDataUriAndApply({
       activeThreadId,
       dataUri,
       isThreadsHydrated,

@@ -15,10 +15,9 @@ export function getCodeShimmerDelayMs(code: string): number {
       return alphaIndex * -360
     }
   }
-  let hash = 0
-  for (let i = 0; i < code.length; i++) {
-    hash = (hash * 31 + code.charCodeAt(i)) | 0
-  }
+  const hash = code
+    .split("")
+    .reduce((value, unit) => (value * 31 + unit.charCodeAt(0)) | 0, 0)
   return (Math.abs(hash) % 8) * -280
 }
 

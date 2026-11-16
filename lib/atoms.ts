@@ -418,34 +418,36 @@ export interface PrevizSubjectsSnapshot {
 
 export const previzSubjectsAtom = atom((get): PrevizSubjectsSnapshot => {
   const sheets = get(characterSheetsStateMapAtom)
-  const subjects: PrevizSubject[] = []
-  let missingSheets = 0
-
-  for (const variantNumber of get(castVariantNumbersAtom)) {
+  const cast = get(castVariantNumbersAtom)
+  const characters = cast.flatMap((variantNumber): PrevizSubject[] => {
     const entry = sheets[variantNumber]
-    if (entry?.status === "ready" && entry.sheetImageUrl) {
-      subjects.push({
+    if (entry?.status !== "ready" || !entry.sheetImageUrl) return []
+    return [
+      {
         id: characterAssetId(variantNumber),
         kind: "character",
         label: resolveCharacterLabel(variantNumber, entry.label),
         sourceImageUrl: entry.sheetImageUrl,
-      })
-    } else {
-      missingSheets += 1
-    }
-  }
+      },
+    ]
+  })
+  const props = get(propSheetsAtom).flatMap((prop): PrevizSubject[] =>
+    prop.isIncluded
+      ? [
+          {
+            id: propAssetId(prop.id),
+            kind: "prop",
+            label: prop.label.trim() || "Prop",
+            sourceImageUrl: prop.imageUrl,
+          },
+        ]
+      : []
+  )
 
-  for (const prop of get(propSheetsAtom)) {
-    if (!prop.isIncluded) continue
-    subjects.push({
-      id: propAssetId(prop.id),
-      kind: "prop",
-      label: prop.label.trim() || "Prop",
-      sourceImageUrl: prop.imageUrl,
-    })
+  return {
+    missingSheets: cast.length - characters.length,
+    subjects: [...characters, ...props],
   }
-
-  return { missingSheets, subjects }
 })
 
 /** Optional user-provided scene description / dramatic brief for Step 4. */
@@ -536,83 +538,72 @@ export const requestCanvasFocusAtom = atom(
 // Per-tile selector atoms (prevent cross-tile re-renders during streaming)
 // ---------------------------------------------------------------------------
 
-const variantItemAtoms = new Map<number, Atom<FaceVariantResultItem | null>>()
-const variantSelectedAtoms = new Map<number, Atom<boolean>>()
-const sheetStateEntryAtoms = new Map<
-  number,
-  Atom<CharacterSheetStateEntry | undefined>
->()
-const characterVoiceAtoms = new Map<number, Atom<CharacterVoice | undefined>>()
-const characterVoiceUploadAtoms = new Map<
-  number,
-  Atom<CharacterVoiceUploadState | undefined>
->()
-const burstItemAtoms = new Map<BurstId, Atom<BurstVideoResultItem | null>>()
-const burstSelectsAtoms = new Map<BurstId, Atom<BurstFrameSet | null>>()
-const directorItemAtoms = new Map<
-  DirectorVariationNumber,
-  Atom<DirectorVideoResultItem | null>
->()
+function indexAtoms<K, V>(
+  keys: readonly K[],
+  create: (key: K) => Atom<V>
+): ReadonlyMap<K, Atom<V>> {
+  return new Map(keys.map((key) => [key, create(key)]))
+}
+
+function numberedSlots(count: number): number[] {
+  return Array.from({ length: count }, (_, index) => index + 1)
+}
+
+const castSlots = numberedSlots(MAX_CAST_SIZE)
+const variantItemAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(
+    castingRunAtom,
+    (run) => run?.variants.find((item) => item.variantNumber === n) ?? null
+  )
+)
+const variantSelectedAtoms = indexAtoms(
+  numberedSlots(FACE_VARIANT_COUNT),
+  (n) => selectAtom(selectedVariantNumbersAtom, (nums) => nums.includes(n))
+)
+const sheetStateEntryAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(characterSheetsStateMapAtom, (map) => map[n])
+)
+const characterVoiceAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(characterVoicesAtom, (voices) => voices[n])
+)
+const characterVoiceUploadAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(characterVoiceUploadsAtom, (uploads) => uploads[n])
+)
+const burstIds = BURST_DEFINITIONS.map(({ burstId }) => burstId)
+const burstItemAtoms = indexAtoms(burstIds, (burstId) =>
+  selectAtom(
+    burstRunAtom,
+    (run) => run?.bursts.find((item) => item.burstId === burstId) ?? null
+  )
+)
+const burstSelectsAtoms = indexAtoms(burstIds, (burstId) =>
+  selectAtom(burstRunAtom, (run) => run?.selects?.[burstId] ?? null)
+)
+const directorItemAtoms = indexAtoms([1, 2] as const, (n) =>
+  selectAtom(
+    directorRunAtom,
+    (run) => run?.videos.find((item) => item.variationNumber === n) ?? null
+  )
+)
+
 const directorTakeItemAtoms = new Map<
   string,
   Atom<DirectorVideoResultItem | null>
 >()
 const directorFrameOrderAtoms = new Map<string, Atom<number>>()
 
-for (let n = 1; n <= MAX_CAST_SIZE; n += 1) {
-  variantItemAtoms.set(
-    n,
-    selectAtom(
-      castingRunAtom,
-      (run) => run?.variants.find((item) => item.variantNumber === n) ?? null
-    )
-  )
+/** Keep a stable atom identity for each dynamic key. */
+function getOrCreateAtom<K, V>(
+  cache: Map<K, Atom<V>>,
+  key: K,
+  create: () => Atom<V>
+): Atom<V> {
+  const cached = cache.get(key)
+  if (cached) return cached
 
-  if (n <= FACE_VARIANT_COUNT) {
-    variantSelectedAtoms.set(
-      n,
-      selectAtom(selectedVariantNumbersAtom, (nums) => nums.includes(n))
-    )
-  }
-
-  sheetStateEntryAtoms.set(
-    n,
-    selectAtom(characterSheetsStateMapAtom, (map) => map[n])
-  )
-
-  characterVoiceAtoms.set(
-    n,
-    selectAtom(characterVoicesAtom, (voices) => voices[n])
-  )
-  characterVoiceUploadAtoms.set(
-    n,
-    selectAtom(characterVoiceUploadsAtom, (uploads) => uploads[n])
-  )
-}
-
-for (const def of BURST_DEFINITIONS) {
-  burstItemAtoms.set(
-    def.burstId,
-    selectAtom(
-      burstRunAtom,
-      (run) => run?.bursts.find((item) => item.burstId === def.burstId) ?? null
-    )
-  )
-
-  burstSelectsAtoms.set(
-    def.burstId,
-    selectAtom(burstRunAtom, (run) => run?.selects?.[def.burstId] ?? null)
-  )
-}
-
-for (const n of [1, 2] as const) {
-  directorItemAtoms.set(
-    n,
-    selectAtom(
-      directorRunAtom,
-      (run) => run?.videos.find((item) => item.variationNumber === n) ?? null
-    )
-  )
+  const entry = create()
+  cache.set(key, entry)
+  return entry
 }
 
 /** Returns a stable atom selecting a single variant (`1..10`) from `castingRunAtom`. */
@@ -657,30 +648,24 @@ const extraCharacterIndexAtoms = new Map<string, Atom<number>>()
 
 /** Returns a stable atom selecting one additional character by `id`. */
 export function getExtraCharacterAtom(id: string): Atom<ExtraCharacter | null> {
-  let cached = extraCharacterAtoms.get(id)
-  if (!cached) {
-    cached = selectAtom(
+  return getOrCreateAtom(extraCharacterAtoms, id, () =>
+    selectAtom(
       extraCharactersAtom,
       (characters) => characters.find((item) => item.id === id) ?? null
     )
-    extraCharacterAtoms.set(id, cached)
-  }
-  return cached
+  )
 }
 
 /** Returns a stable atom selecting the additional character that holds cast `slot`, if any. */
 export function getExtraCharacterBySlotAtom(
   slot: number
 ): Atom<ExtraCharacter | null> {
-  let cached = extraCharacterBySlotAtoms.get(slot)
-  if (!cached) {
-    cached = selectAtom(
+  return getOrCreateAtom(extraCharacterBySlotAtoms, slot, () =>
+    selectAtom(
       extraCharactersAtom,
       (characters) => characters.find((item) => item.slot === slot) ?? null
     )
-    extraCharacterBySlotAtoms.set(slot, cached)
-  }
-  return cached
+  )
 }
 
 /**
@@ -689,30 +674,24 @@ export function getExtraCharacterBySlotAtom(
  * selected variants), or `-1` when it no longer exists.
  */
 export function getExtraCharacterCastIndexAtom(id: string): Atom<number> {
-  let cached = extraCharacterIndexAtoms.get(id)
-  if (!cached) {
-    cached = atom((get) => {
+  return getOrCreateAtom(extraCharacterIndexAtoms, id, () =>
+    atom((get) => {
       const slot = get(extraCharactersAtom).find((item) => item.id === id)?.slot
       return slot === undefined ? -1 : get(castVariantNumbersAtom).indexOf(slot)
     })
-    extraCharacterIndexAtoms.set(id, cached)
-  }
-  return cached
+  )
 }
 
 const propSheetAtoms = new Map<string, Atom<PropSheet | null>>()
 
 /** Returns a stable atom selecting a single prop sheet by `id` from `propSheetsAtom`. */
 export function getPropSheetAtom(id: string): Atom<PropSheet | null> {
-  let cached = propSheetAtoms.get(id)
-  if (!cached) {
-    cached = selectAtom(
+  return getOrCreateAtom(propSheetAtoms, id, () =>
+    selectAtom(
       propSheetsAtom,
       (sheets) => sheets.find((sheet) => sheet.id === id) ?? null
     )
-    propSheetAtoms.set(id, cached)
-  }
-  return cached
+  )
 }
 
 /** Returns a stable atom selecting a single burst clip (`A..F`) from `burstRunAtom`. */
@@ -742,9 +721,8 @@ export function getDirectorTakeItemAtom(
   variationNumber: DirectorVariationNumber
 ): Atom<DirectorVideoResultItem | null> {
   const key = `${takeId}:${variationNumber}`
-  let cached = directorTakeItemAtoms.get(key)
-  if (!cached) {
-    cached = selectAtom(
+  return getOrCreateAtom(directorTakeItemAtoms, key, () =>
+    selectAtom(
       directorTakesAtom,
       (takes) =>
         takes
@@ -752,9 +730,7 @@ export function getDirectorTakeItemAtom(
           ?.videos.find((item) => item.variationNumber === variationNumber) ??
         null
     )
-    directorTakeItemAtoms.set(key, cached)
-  }
-  return cached
+  )
 }
 
 /**
@@ -762,12 +738,9 @@ export function getDirectorTakeItemAtom(
  * still at `imageUrl` among the Director's selected stills, or `-1` when unselected.
  */
 export function getDirectorFrameOrderAtom(imageUrl: string): Atom<number> {
-  let cached = directorFrameOrderAtoms.get(imageUrl)
-  if (!cached) {
-    cached = selectAtom(directorFramesAtom, (frames) =>
+  return getOrCreateAtom(directorFrameOrderAtoms, imageUrl, () =>
+    selectAtom(directorFramesAtom, (frames) =>
       frames.findIndex((frame) => frame.imageUrl === imageUrl)
     )
-    directorFrameOrderAtoms.set(imageUrl, cached)
-  }
-  return cached
+  )
 }

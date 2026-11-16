@@ -106,22 +106,18 @@ export function groupThreadsByRecency(
     return date.getTime()
   }
 
-  const buckets: Array<ThreadGroup & { since: number }> = [
-    { label: "Today", since: startOfDay(0), threads: [] },
-    { label: "Yesterday", since: startOfDay(1), threads: [] },
-    { label: "Previous 7 days", since: startOfDay(7), threads: [] },
-    { label: "Earlier", since: Number.NEGATIVE_INFINITY, threads: [] },
+  const buckets = [
+    { label: "Today", since: startOfDay(0) },
+    { label: "Yesterday", since: startOfDay(1) },
+    { label: "Previous 7 days", since: startOfDay(7) },
+    { label: "Earlier", since: Number.NEGATIVE_INFINITY },
   ]
+  const grouped = Map.groupBy(threads, (thread) =>
+    buckets.find(({ since }) => thread.updatedAt >= since)
+  )
 
-  for (const thread of threads) {
-    const bucket = buckets.find((b) => thread.updatedAt >= b.since)
-    bucket?.threads.push(thread)
-  }
-
-  return buckets
-    .filter((b) => b.threads.length > 0)
-    .map(({ label, threads: bucketThreads }) => ({
-      label,
-      threads: bucketThreads,
-    }))
+  return buckets.flatMap((bucket) => {
+    const threads = grouped.get(bucket)
+    return threads ? [{ label: bucket.label, threads }] : []
+  })
 }

@@ -10,7 +10,6 @@ import {
   sceneCameraReportStatusAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
-import type { SceneCameraReport } from "@/lib/pipeline/types"
 import { useAbortableRun, writeIfActiveThread } from "@/lib/runs"
 
 /** Options for {@link UseSceneCameraReport.analyzeSceneStill}. */
@@ -50,23 +49,21 @@ export function useSceneCameraReport() {
     setStatus("analyzing")
     if (replaceExisting) setLookLine("")
 
-    let report: SceneCameraReport | null = null
-    try {
-      report = await fetchSceneCameraReport(
-        { sceneStillDataUri: sceneStill },
-        controller.signal
-      )
-    } catch (error) {
-      if (controller.signal.aborted) return
-      console.warn("Scene camera analysis failed.", error)
-    }
+    const report = await fetchSceneCameraReport(
+      { sceneStillDataUri: sceneStill },
+      controller.signal
+    ).catch((error) => {
+      if (!controller.signal.aborted) {
+        console.warn("Scene camera analysis failed.", error)
+      }
+      return null
+    })
 
     if (controller.signal.aborted) return
 
-    const result = report
     writeIfActiveThread(threadId, () => {
-      if (result) setLookLine(result.lookLine)
-      setStatus(result ? "idle" : "error")
+      if (report) setLookLine(report.lookLine)
+      setStatus(report ? "idle" : "error")
     })
   }
 

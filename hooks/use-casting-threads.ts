@@ -186,44 +186,46 @@ async function migrateLegacyThreadIds(
   activeId: string | null
 ): Promise<{ activeId: string | null; threads: CastingThread[] }> {
   const takenIds = new Set(threads.map((thread) => thread.id))
-  let nextActiveId = activeId
   const migrated: CastingThread[] = []
 
   for (const thread of threads) {
-    if (isReadableThreadId(thread.id)) {
-      migrated.push(thread)
-      continue
-    }
-
-    const oldId = thread.id
-    const newId = createUniqueReadableThreadId(thread.createdAt, takenIds)
-
-    let didRenameFolder = false
-    try {
-      const { renamed } = await renameThreadMediaFolder({
-        fromThreadId: oldId,
-        toThreadId: newId,
-      })
-      didRenameFolder = renamed
-      const nextThread = rebaseThreadMediaUrls(thread, oldId, newId)
-      await saveThreadToDb(nextThread)
-      await deleteThreadFromDb(oldId)
-
-      takenIds.add(newId)
-      if (nextActiveId === oldId) nextActiveId = newId
-      migrated.push(nextThread)
-    } catch {
-      if (didRenameFolder) {
-        await renameThreadMediaFolder({
-          fromThreadId: newId,
-          toThreadId: oldId,
-        }).catch(() => undefined)
-      }
-      migrated.push(thread)
-    }
+    const next = await migrateLegacyThread(thread, takenIds)
+    takenIds.add(next.id)
+    migrated.push(next)
   }
 
-  return { activeId: nextActiveId, threads: migrated }
+  const activeIndex = threads.findIndex((thread) => thread.id === activeId)
+  return { activeId: migrated[activeIndex]?.id ?? activeId, threads: migrated }
+}
+
+async function migrateLegacyThread(
+  thread: CastingThread,
+  takenIds: ReadonlySet<string>
+): Promise<CastingThread> {
+  if (isReadableThreadId(thread.id)) return thread
+  const oldId = thread.id
+  const newId = createUniqueReadableThreadId(thread.createdAt, takenIds)
+
+  const move = await renameThreadMediaFolder({
+    fromThreadId: oldId,
+    toThreadId: newId,
+  }).catch(() => null)
+  if (!move) return thread
+
+  try {
+    const next = rebaseThreadMediaUrls(thread, oldId, newId)
+    await saveThreadToDb(next)
+    await deleteThreadFromDb(oldId)
+    return next
+  } catch {
+    if (move.renamed) {
+      await renameThreadMediaFolder({
+        fromThreadId: newId,
+        toThreadId: oldId,
+      }).catch(() => undefined)
+    }
+    return thread
+  }
 }
 
 /** Loads every stored thread plus the saved active ID, migrating legacy thread IDs. */

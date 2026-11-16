@@ -13,23 +13,26 @@ export function allocateVoiceSeconds(
   durations: readonly number[],
   budgetSeconds: number = DIRECTOR_VOICE_BUDGET_SECONDS
 ): number[] {
-  const allocation = durations.map(() => 0)
-  let remainingBudget = budgetSeconds
-  let pending = durations
-    .map((duration, index) => ({ duration, index }))
-    .toSorted((a, b) => a.duration - b.duration)
+  const sorted = durations.toSorted((a, b) => a - b)
+  const { share } = sorted.reduce(
+    (state, duration, index) => {
+      if (state.settled) return state
+      if (duration > state.share) return { ...state, settled: true }
 
-  while (pending.length > 0) {
-    const share = remainingBudget / pending.length
-    const [shortest, ...rest] = pending
-    if (shortest.duration > share) {
-      for (const clip of pending) allocation[clip.index] = share
-      break
+      const budget = state.budget - duration
+      const remaining = sorted.length - index - 1
+      return {
+        ...state,
+        budget,
+        share: remaining > 0 ? budget / remaining : state.share,
+      }
+    },
+    {
+      budget: budgetSeconds,
+      settled: false,
+      share: budgetSeconds / sorted.length,
     }
-    allocation[shortest.index] = shortest.duration
-    remainingBudget -= shortest.duration
-    pending = rest
-  }
+  )
 
-  return allocation
+  return durations.map((duration) => Math.min(duration, share))
 }

@@ -372,19 +372,16 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
 ]
 
 /** Canonical layout for the step groups, ordered from left to right. */
-export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] = (() => {
-  let x = 0
-  return STEP_GROUP_SEEDS.map((seed) => {
-    const spec = {
-      ...seed,
-      defaultHeight: computeStepGroupHeight(seed.stepId),
-      x,
-      y: GROUP_BASELINE_Y,
-    }
-    x += seed.width + STEP_GROUP_GAP
-    return spec
-  })
-})()
+export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
+  STEP_GROUP_SEEDS.map((seed, index) => ({
+    ...seed,
+    defaultHeight: computeStepGroupHeight(seed.stepId),
+    x: STEP_GROUP_SEEDS.slice(0, index).reduce(
+      (x, previous) => x + previous.width + STEP_GROUP_GAP,
+      0
+    ),
+    y: GROUP_BASELINE_Y,
+  }))
 
 const SPEC_BY_STEP_ID = new Map<CanvasStepId, StepGroupLayoutSpec>(
   STEP_GROUP_SPECS.map((spec) => [spec.stepId, spec])

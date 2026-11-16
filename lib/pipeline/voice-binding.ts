@@ -19,15 +19,20 @@ function buildVoiceLine(voice: VoiceBinding): string {
   return `${label} voice: @Audio${audioNumber} — the speaking voice of ${label}: @Image${imageNumber}. Every line ${label} speaks uses this voice's timbre, pitch, and accent. Do not use its words, background noise, or music.`
 }
 
+function nextSectionIndex(lines: readonly string[], after: number): number {
+  const next = lines.findIndex(
+    (line, index) => index > after && SECTION_HEADING.test(line.trim())
+  )
+  return next === -1 ? lines.length : next
+}
+
 /** Drops an existing `VOICE REFERENCES` section so the block is never doubled. */
 function removeVoiceSection(lines: string[]): string[] {
   const start = lines.findIndex(
     (line) => line.trim() === VOICE_REFERENCES_HEADING
   )
   if (start === -1) return lines
-  let end = start + 1
-  while (end < lines.length && !SECTION_HEADING.test(lines[end].trim()))
-    end += 1
+  const end = nextSectionIndex(lines, start)
   return [...lines.slice(0, start), ...lines.slice(end)]
 }
 
@@ -51,13 +56,7 @@ export function applyVoiceBindings(
   const lines = removeVoiceSection(prompt.split("\n"))
 
   const active = lines.findIndex((line) => line.trim() === "ACTIVE REFERENCES")
-  if (active === -1) {
-    return `${lines.join("\n").trimEnd()}\n\n${block.join("\n").trimEnd()}`
-  }
-
-  let next = active + 1
-  while (next < lines.length && !SECTION_HEADING.test(lines[next].trim()))
-    next += 1
+  const next = active === -1 ? lines.length : nextSectionIndex(lines, active)
   if (next >= lines.length) {
     return `${lines.join("\n").trimEnd()}\n\n${block.join("\n").trimEnd()}`
   }

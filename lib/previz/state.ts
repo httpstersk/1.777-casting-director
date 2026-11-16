@@ -2,17 +2,18 @@ import type { PrevizEdit, PrevizState } from "@/lib/pipeline/types"
 import { normalizePrevizLayout } from "@/lib/previz/layout"
 import { upgradeEdit } from "@/lib/previz/transform"
 
-const INTERRUPTED_MESSAGE = "Interrupted before it finished. Build previz again."
+const INTERRUPTED_MESSAGE =
+  "Interrupted before it finished. Build previz again."
 
 function upgradeEdits(
   edits: PrevizState["edits"] | undefined
 ): Record<string, PrevizEdit> {
-  const upgraded: Record<string, PrevizEdit> = {}
-  for (const [id, raw] of Object.entries(edits ?? {})) {
-    const edit = upgradeEdit(raw)
-    if (edit) upgraded[id] = edit
-  }
-  return upgraded
+  return Object.fromEntries(
+    Object.entries(edits ?? {}).flatMap(([id, raw]): [string, PrevizEdit][] => {
+      const edit = upgradeEdit(raw)
+      return edit ? [[id, edit]] : []
+    })
+  )
 }
 
 /**

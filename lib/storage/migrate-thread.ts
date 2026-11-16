@@ -7,6 +7,8 @@ import {
   resolveCharacterLabel,
 } from "@/lib/pipeline/constants"
 import type {
+  BurstFrameSet,
+  BurstId,
   BurstRun,
   BurstVideoResultItem,
   CastingRun,
@@ -114,64 +116,80 @@ function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
 function sanitizeRestoredSheets(
   sheets: Record<number, CharacterSheetResult> | undefined
 ): Record<number, CharacterSheetResult> {
-  if (!sheets) return {}
-
-  const restored: Record<number, CharacterSheetResult> = {}
-  for (const [key, sheet] of Object.entries(sheets)) {
-    if (!sheet) continue
-    const variantNumber = sheet.variantNumber || Number(key)
-    restored[variantNumber] = {
-      ...sheet,
-      label: resolveCharacterLabel(variantNumber, sheet.label),
-      variantNumber,
-    }
-  }
-  return restored
+  return Object.fromEntries(
+    Object.entries(sheets ?? {}).flatMap(
+      ([key, sheet]): [number, CharacterSheetResult][] => {
+        if (!sheet) return []
+        const variantNumber = sheet.variantNumber || Number(key)
+        return [
+          [
+            variantNumber,
+            {
+              ...sheet,
+              label: resolveCharacterLabel(variantNumber, sheet.label),
+              variantNumber,
+            },
+          ],
+        ]
+      }
+    )
+  )
 }
 
 /** Keeps saved voices that name a real cast slot and a stored file; threads saved before voices existed have none. */
 function sanitizeRestoredVoices(
   voices: Record<number, CharacterVoice> | undefined
 ): Record<number, CharacterVoice> {
-  const restored: Record<number, CharacterVoice> = {}
-  for (const [key, voice] of Object.entries(voices ?? {})) {
-    const slot = Number(key)
-    if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE) continue
-    if (typeof voice?.audioUrl !== "string" || !voice.audioUrl) continue
-    restored[slot] = {
-      audioUrl: voice.audioUrl,
-      durationSeconds: Number(voice.durationSeconds) || 0,
-      fileName:
-        typeof voice.fileName === "string" ? voice.fileName : "voice.mp3",
-    }
-  }
-  return restored
+  return Object.fromEntries(
+    Object.entries(voices ?? {}).flatMap(
+      ([key, voice]): [number, CharacterVoice][] => {
+        const slot = Number(key)
+        if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE)
+          return []
+        if (typeof voice?.audioUrl !== "string" || !voice.audioUrl) return []
+        return [
+          [
+            slot,
+            {
+              audioUrl: voice.audioUrl,
+              durationSeconds: Number(voice.durationSeconds) || 0,
+              fileName:
+                typeof voice.fileName === "string"
+                  ? voice.fileName
+                  : "voice.mp3",
+            },
+          ],
+        ]
+      }
+    )
+  )
 }
 
 /** Drops malformed additional characters, keeping one per reserved cast slot in slot order. */
 function sanitizeRestoredExtraCharacters(
   characters: ExtraCharacter[] | undefined
 ): ExtraCharacter[] {
-  const bySlot = new Map<number, ExtraCharacter>()
-  for (const character of characters ?? []) {
-    if (
-      !character?.id ||
-      !character.imageUrl ||
-      !Number.isInteger(character.slot) ||
-      character.slot < FIRST_EXTRA_CHARACTER_SLOT ||
-      character.slot > MAX_CAST_SIZE ||
-      bySlot.has(character.slot)
-    ) {
-      continue
-    }
-    bySlot.set(character.slot, {
-      fileName: character.fileName ?? "",
-      id: character.id,
-      imageUrl: character.imageUrl,
-      label: resolveCharacterLabel(character.slot, character.label),
-      slot: character.slot,
-    })
-  }
+  const valid = (characters ?? []).filter(
+    (character) =>
+      character?.id &&
+      character.imageUrl &&
+      Number.isInteger(character.slot) &&
+      character.slot >= FIRST_EXTRA_CHARACTER_SLOT &&
+      character.slot <= MAX_CAST_SIZE
+  )
+  const bySlot = new Map(
+    valid.toReversed().map((character): [number, ExtraCharacter] => [
+      character.slot,
+      {
+        fileName: character.fileName ?? "",
+        id: character.id,
+        imageUrl: character.imageUrl,
+        label: resolveCharacterLabel(character.slot, character.label),
+        slot: character.slot,
+      },
+    ])
+  )
+
   return [...bySlot.values()].toSorted((a, b) => a.slot - b.slot)
 }
 
@@ -339,20 +357,79 @@ function sanitizeRestoredSelects(
 ): BurstRun["selects"] {
   if (!selects) return undefined
 
-  const restored: NonNullable<BurstRun["selects"]> = {}
-  for (const set of Object.values(selects)) {
-    if (!set) continue
-    restored[set.burstId] =
-      set.status === "generating"
-        ? {
-            ...set,
-            error: "Frame selection interrupted before completion.",
-            frames: [],
-            status: "error",
-          }
-        : { ...set, frames: set.frames ?? [] }
+  return Object.fromEntries(
+    Object.values(selects).flatMap((set): [BurstId, BurstFrameSet][] => {
+      if (!set) return []
+      const restored =
+        set.status === "generating"
+          ? {
+              ...set,
+              error: "Frame selection interrupted before completion.",
+              frames: [],
+              status: "error" as const,
+            }
+          : { ...set, frames: set.frames ?? [] }
+      return [[set.burstId, restored]]
+    })
+  )
+}
+
+function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
+  if (raw.castingRun) {
+    const variants = (raw.castingRun.variants ?? []).map((v) =>
+      sanitizeRestoredVariant(v)
+    )
+    const hasVariants = variants.length > 0
+    return {
+      coherenceNote: raw.castingRun.coherenceNote,
+      ...restoreRunOutcome(
+        raw.castingRun,
+        hasVariants,
+        "Casting run was interrupted."
+      ),
+      identityAnchor: raw.castingRun.identityAnchor,
+      referenceRead: raw.castingRun.referenceRead,
+      variants,
+    }
   }
-  return restored
+  if (raw.castingResult) {
+    return {
+      coherenceNote: raw.castingResult.coherenceNote,
+      identityAnchor: raw.castingResult.identityAnchor,
+      referenceRead: raw.castingResult.referenceRead,
+      status: "done",
+      variants: raw.castingResult.variants.map((v) =>
+        sanitizeRestoredVariant(v)
+      ),
+    }
+  }
+  return null
+}
+
+function restoreBurstRun(raw: LegacyOrV2ThreadRecord): BurstRun | null {
+  if (raw.burstRun) {
+    const bursts = (raw.burstRun.bursts ?? []).map((b) =>
+      sanitizeRestoredBurst(b)
+    )
+    const hasBursts = bursts.length > 0
+    return {
+      bursts,
+      ...restoreRunOutcome(
+        raw.burstRun,
+        hasBursts,
+        "Burst shooting run was interrupted."
+      ),
+      inputs: raw.burstRun.inputs,
+      selects: sanitizeRestoredSelects(raw.burstRun.selects),
+    }
+  }
+  if (raw.burstResult) {
+    return {
+      bursts: raw.burstResult.bursts.map((b) => sanitizeRestoredBurst(b)),
+      status: "done",
+    }
+  }
+  return null
 }
 
 /**
@@ -364,58 +441,6 @@ export function migrateThreadRecord(
 ): CastingThread {
   const now = Date.now()
 
-  let castingRun: CastingRun | null = null
-  if (raw.castingRun) {
-    const variants = (raw.castingRun.variants ?? []).map((v) =>
-      sanitizeRestoredVariant(v)
-    )
-    const hasVariants = variants.length > 0
-    castingRun = {
-      coherenceNote: raw.castingRun.coherenceNote,
-      ...restoreRunOutcome(
-        raw.castingRun,
-        hasVariants,
-        "Casting run was interrupted."
-      ),
-      identityAnchor: raw.castingRun.identityAnchor,
-      referenceRead: raw.castingRun.referenceRead,
-      variants,
-    }
-  } else if (raw.castingResult) {
-    castingRun = {
-      coherenceNote: raw.castingResult.coherenceNote,
-      identityAnchor: raw.castingResult.identityAnchor,
-      referenceRead: raw.castingResult.referenceRead,
-      status: "done",
-      variants: raw.castingResult.variants.map((v) =>
-        sanitizeRestoredVariant(v)
-      ),
-    }
-  }
-
-  let burstRun: BurstRun | null = null
-  if (raw.burstRun) {
-    const bursts = (raw.burstRun.bursts ?? []).map((b) =>
-      sanitizeRestoredBurst(b)
-    )
-    const hasBursts = bursts.length > 0
-    burstRun = {
-      bursts,
-      ...restoreRunOutcome(
-        raw.burstRun,
-        hasBursts,
-        "Burst shooting run was interrupted."
-      ),
-      inputs: raw.burstRun.inputs,
-      selects: sanitizeRestoredSelects(raw.burstRun.selects),
-    }
-  } else if (raw.burstResult) {
-    burstRun = {
-      bursts: raw.burstResult.bursts.map((b) => sanitizeRestoredBurst(b)),
-      status: "done",
-    }
-  }
-
   const directorTakes = sanitizeRestoredDirectorTakes(
     raw.directorTakes,
     raw.directorRun?.inputs?.durationSeconds ??
@@ -423,9 +448,9 @@ export function migrateThreadRecord(
   )
 
   return {
-    burstRun,
+    burstRun: restoreBurstRun(raw),
     cameraLookLine: raw.cameraLookLine ?? "",
-    castingRun,
+    castingRun: restoreCastingRun(raw),
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     characterVoices: sanitizeRestoredVoices(raw.characterVoices),
     createdAt: raw.createdAt ?? now,

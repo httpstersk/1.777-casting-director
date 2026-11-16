@@ -130,6 +130,37 @@ export interface BuildCanvasGraphInput {
   selectedVariantNumbers: readonly number[]
 }
 
+type ChildNodeInput = Pick<Node, "id"> & {
+  className?: string
+  data?: Node["data"]
+  height: number
+  parentId: string
+  position?: Node["position"]
+  type: string
+  width: number
+}
+
+function childNode({
+  className,
+  data = {},
+  height,
+  position = { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
+  width,
+  ...identity
+}: ChildNodeInput): Node {
+  return {
+    ...identity,
+    ...(className === undefined ? {} : { className }),
+    data,
+    draggable: false,
+    extent: "parent",
+    position,
+    selectable: false,
+    style: { height, pointerEvents: "all", width },
+    zIndex: 1,
+  }
+}
+
 /**
  * Pure function that builds the deterministic React Flow `{ nodes, edges }` graph.
  *
@@ -148,12 +179,10 @@ export function buildCanvasGraph({
   edges: Edge<PipelineEdgeData>[]
   nodes: Node[]
 } {
-  const nodes: Node[] = []
-  const edges: Edge<PipelineEdgeData>[] = []
   const castCount = selectedVariantNumbers.length + extraCharacters.length
 
   // 1. Group container nodes, each as tall as its own content
-  for (const spec of STEP_GROUP_SPECS) {
+  const groups = STEP_GROUP_SPECS.map((spec): Node => {
     const height = computeStepGroupHeight(
       spec.stepId,
       castCount,
@@ -162,7 +191,7 @@ export function buildCanvasGraph({
       directorTakes.length
     )
 
-    nodes.push({
+    return {
       className: "canvas-node-glide",
       data: {
         code: spec.code,
@@ -183,434 +212,335 @@ export function buildCanvasGraph({
       },
       type: "stepGroup",
       zIndex: 0,
-    })
-  }
+    }
+  })
 
   // 2. Step 01 · Selfie input node inside group-reference
-  nodes.push({
-    data: {},
-    draggable: false,
-    extent: "parent",
+  const selfie: Node = childNode({
     id: "node-selfie-input",
     parentId: "group-reference",
-    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
-    selectable: false,
-    style: {
-      height: SELFIE_INPUT_HEIGHT,
-      pointerEvents: "all",
-      width: SELFIE_INPUT_WIDTH,
-    },
+    height: SELFIE_INPUT_HEIGHT,
+    width: SELFIE_INPUT_WIDTH,
     type: "selfieInput",
-    zIndex: 1,
   })
 
   // 2b. Step 01 · Additional characters stacked under the selfie, then the add tile
-  extraCharacters.forEach(({ id }, index) => {
-    nodes.push({
+  const extraNodes = extraCharacters.map(({ id }, index): Node =>
+    childNode({
       data: { characterId: id } satisfies ExtraCharacterNodeData,
-      draggable: false,
-      extent: "parent",
       id: `node-extra-${id}`,
       parentId: "group-reference",
       position: getExtraCharacterPosition(index),
-      selectable: false,
-      style: {
-        height: EXTRA_CHARACTER_HEIGHT,
-        pointerEvents: "all",
-        width: EXTRA_CHARACTER_WIDTH,
-      },
+      height: EXTRA_CHARACTER_HEIGHT,
+      width: EXTRA_CHARACTER_WIDTH,
       type: "extraCharacter",
-      zIndex: 1,
     })
-  })
+  )
 
-  if (extraCharacters.length < MAX_EXTRA_CHARACTERS) {
-    nodes.push({
-      className: "canvas-node-glide",
-      data: {},
-      draggable: false,
-      extent: "parent",
-      id: "node-extra-add",
-      parentId: "group-reference",
-      position: getExtraCharacterPosition(extraCharacters.length),
-      selectable: false,
-      style: {
-        height: EXTRA_CHARACTER_ADD_HEIGHT,
-        pointerEvents: "all",
-        width: EXTRA_CHARACTER_WIDTH,
-      },
-      type: "extraCharacterAdd",
-      zIndex: 1,
-    })
-  }
+  const addExtra: Node[] =
+    extraCharacters.length < MAX_EXTRA_CHARACTERS
+      ? [
+          childNode({
+            className: "canvas-node-glide",
+            id: "node-extra-add",
+            parentId: "group-reference",
+            position: getExtraCharacterPosition(extraCharacters.length),
+            height: EXTRA_CHARACTER_ADD_HEIGHT,
+            width: EXTRA_CHARACTER_WIDTH,
+            type: "extraCharacterAdd",
+          }),
+        ]
+      : []
 
   // 3. Step 02 · 10 Variant tile nodes (5×2) inside group-casting
-  for (let n = 1; n <= FACE_VARIANT_COUNT; n += 1) {
-    nodes.push({
-      data: { variantNumber: n } satisfies VariantTileNodeData,
-      draggable: false,
-      extent: "parent",
-      id: `node-variant-${n}`,
-      parentId: "group-casting",
-      position: getVariantTilePosition(n),
-      selectable: false,
-      style: {
+  const variants = Array.from(
+    { length: FACE_VARIANT_COUNT },
+    (_, index): Node => {
+      const n = index + 1
+      return childNode({
+        data: { variantNumber: n } satisfies VariantTileNodeData,
+        id: `node-variant-${n}`,
+        parentId: "group-casting",
+        position: getVariantTilePosition(n),
         height: VARIANT_TILE_HEIGHT,
-        pointerEvents: "all",
         width: VARIANT_TILE_WIDTH,
-      },
-      type: "variantTile",
-      zIndex: 1,
-    })
-  }
+        type: "variantTile",
+      })
+    }
+  )
 
   // 4. Step 03 · Character Sheet tile nodes inside group-sheets (or empty placeholder).
   // The main character's selected variants come first, then each additional character.
-  if (castCount === 0) {
-    nodes.push({
-      data: {},
-      draggable: false,
-      extent: "parent",
-      id: "node-sheets-empty",
-      parentId: "group-sheets",
-      position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
-      selectable: false,
-      style: {
-        height: SHEET_TILE_HEIGHT,
-        pointerEvents: "all",
-        width: SHEET_TILE_WIDTH,
-      },
-      type: "sheetsEmpty",
-      zIndex: 1,
-    })
-  } else {
-    const castVariantNumbers = [
-      ...selectedVariantNumbers,
-      ...extraCharacters.map(({ slot }) => slot),
-    ]
-    castVariantNumbers.forEach((variantNumber, castIndex) => {
-      nodes.push({
-        data: {
-          castIndex,
-          variantNumber,
-        } satisfies SheetTileNodeData,
-        draggable: false,
-        extent: "parent",
-        id: `node-sheet-${variantNumber}`,
-        parentId: "group-sheets",
-        position: getSheetTilePosition(castIndex),
-        selectable: false,
-        style: {
-          height: SHEET_TILE_HEIGHT,
-          pointerEvents: "all",
-          width: SHEET_TILE_WIDTH,
-        },
-        type: "sheetTile",
-        zIndex: 1,
-      })
-    })
-  }
+  const castVariantNumbers = [
+    ...selectedVariantNumbers,
+    ...extraCharacters.map(({ slot }) => slot),
+  ]
+  const sheets: Node[] =
+    castCount === 0
+      ? [
+          childNode({
+            id: "node-sheets-empty",
+            parentId: "group-sheets",
+            height: SHEET_TILE_HEIGHT,
+            width: SHEET_TILE_WIDTH,
+            type: "sheetsEmpty",
+          }),
+        ]
+      : castVariantNumbers.map((variantNumber, castIndex) =>
+          childNode({
+            data: {
+              castIndex,
+              variantNumber,
+            } satisfies SheetTileNodeData,
+            id: `node-sheet-${variantNumber}`,
+            parentId: "group-sheets",
+            position: getSheetTilePosition(castIndex),
+            height: SHEET_TILE_HEIGHT,
+            width: SHEET_TILE_WIDTH,
+            type: "sheetTile",
+          })
+        )
 
   // 5. Step 04 · Scene input node inside group-scene
-  nodes.push({
-    data: {},
-    draggable: false,
-    extent: "parent",
+  const scene: Node = childNode({
     id: "node-scene-input",
     parentId: "group-scene",
-    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
-    selectable: false,
-    style: {
-      height: SCENE_INPUT_HEIGHT,
-      pointerEvents: "all",
-      width: SCENE_INPUT_WIDTH,
-    },
+    height: SCENE_INPUT_HEIGHT,
+    width: SCENE_INPUT_WIDTH,
     type: "sceneInput",
-    zIndex: 1,
   })
 
   // 6. Step 05 · Prop sheet nodes + trailing "Add props" tile inside group-props
-  propSheetIds.forEach((propId, index) => {
-    nodes.push({
+  const propNodes = propSheetIds.map((propId, index): Node =>
+    childNode({
       data: { propId } satisfies PropTileNodeData,
-      draggable: false,
-      extent: "parent",
       id: `node-prop-${propId}`,
       parentId: "group-props",
       position: getPropTilePosition(index),
-      selectable: false,
-      style: {
-        height: PROP_TILE_HEIGHT,
-        pointerEvents: "all",
-        width: PROP_TILE_WIDTH,
-      },
+      height: PROP_TILE_HEIGHT,
+      width: PROP_TILE_WIDTH,
       type: "propTile",
-      zIndex: 1,
     })
-  })
+  )
 
-  if (propSheetIds.length < MAX_PROP_SHEETS) {
-    nodes.push({
-      data: {},
-      draggable: false,
-      extent: "parent",
-      id: "node-prop-add",
-      parentId: "group-props",
-      position: getPropTilePosition(propSheetIds.length),
-      selectable: false,
-      style: {
-        height: PROP_TILE_HEIGHT,
-        pointerEvents: "all",
-        width: PROP_TILE_WIDTH,
-      },
-      type: "propAdd",
-      zIndex: 1,
-    })
-  }
+  const addProp: Node[] =
+    propSheetIds.length < MAX_PROP_SHEETS
+      ? [
+          childNode({
+            id: "node-prop-add",
+            parentId: "group-props",
+            position: getPropTilePosition(propSheetIds.length),
+            height: PROP_TILE_HEIGHT,
+            width: PROP_TILE_WIDTH,
+            type: "propAdd",
+          }),
+        ]
+      : []
 
   // 6b. Step 06 · Previz world inside group-previz
-  nodes.push({
-    data: {},
-    draggable: false,
-    extent: "parent",
+  const previz: Node = childNode({
     id: "node-previz",
     parentId: "group-previz",
-    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
-    selectable: false,
-    style: {
-      height: PREVIZ_NODE_HEIGHT,
-      pointerEvents: "all",
-      width: PREVIZ_NODE_WIDTH,
-    },
+    height: PREVIZ_NODE_HEIGHT,
+    width: PREVIZ_NODE_WIDTH,
     type: "previzNode",
-    zIndex: 1,
   })
 
   // 7. Step 07 · 3 Burst video monitor tile nodes (3×1) inside group-bursts
-  BURST_DEFINITIONS.forEach((def, index) => {
-    nodes.push({
+  const bursts = BURST_DEFINITIONS.map((def, index): Node =>
+    childNode({
       data: {
         burstId: def.burstId,
         defaultGrammar: def.grammar,
         defaultSubtitle: def.subtitle,
         defaultTitle: def.title,
       } satisfies BurstTileNodeData,
-      draggable: false,
-      extent: "parent",
       id: `node-burst-${def.burstId}`,
       parentId: "group-bursts",
       position: getBurstTilePosition(index),
-      selectable: false,
-      style: {
-        height: BURST_TILE_HEIGHT,
-        pointerEvents: "all",
-        width: BURST_TILE_WIDTH,
-      },
+      height: BURST_TILE_HEIGHT,
+      width: BURST_TILE_WIDTH,
       type: "burstTile",
-      zIndex: 1,
     })
-  })
+  )
 
   // 8. Step 08 · One selects row per burst. Its frames scroll inside the row node.
-  BURST_DEFINITIONS.forEach((def, burstIndex) => {
-    nodes.push({
+  const selectRows = BURST_DEFINITIONS.map((def, burstIndex): Node =>
+    childNode({
       data: {
         burstId: def.burstId,
         defaultGrammar: def.grammar,
         defaultTitle: def.title,
       } satisfies SelectRowNodeData,
-      draggable: false,
-      extent: "parent",
       id: `node-select-row-${def.burstId}`,
       parentId: "group-selects",
       position: getSelectRowPosition(burstIndex),
-      selectable: false,
-      style: {
-        height: SELECT_ROW_HEIGHT,
-        pointerEvents: "all",
-        width: SELECT_ROW_WIDTH,
-      },
+      height: SELECT_ROW_HEIGHT,
+      width: SELECT_ROW_WIDTH,
       type: "selectRow",
-      zIndex: 1,
     })
-  })
+  )
 
   // 9a. Step 09 · Shot list editor inside group-shotlist
-  nodes.push({
-    data: {},
-    draggable: false,
-    extent: "parent",
+  const shotList: Node = childNode({
     id: "node-shot-list",
     parentId: "group-shotlist",
-    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
-    selectable: false,
-    style: {
-      height: SHOT_LIST_HEIGHT,
-      pointerEvents: "all",
-      width: SHOT_LIST_WIDTH,
-    },
+    height: SHOT_LIST_HEIGHT,
+    width: SHOT_LIST_WIDTH,
     type: "shotListEditor",
-    zIndex: 1,
   })
 
   // 9b. Step 10 · Epic Director input node, 2 draft tiles, and one row per chat take inside group-director
-  nodes.push({
-    data: {},
-    draggable: false,
-    extent: "parent",
+  const directorInput: Node = childNode({
     id: "node-director-input",
     parentId: "group-director",
-    position: { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
-    selectable: false,
-    style: {
-      height: DIRECTOR_INPUT_HEIGHT,
-      pointerEvents: "all",
-      width: DIRECTOR_INPUT_WIDTH,
-    },
+    height: DIRECTOR_INPUT_HEIGHT,
+    width: DIRECTOR_INPUT_WIDTH,
     type: "directorInput",
-    zIndex: 1,
   })
 
-  for (let index = 0; index < DIRECTOR_VIDEO_COUNT; index += 1) {
-    const variationNumber = (index + 1) as DirectorVariationNumber
-    nodes.push({
-      data: { variationNumber } satisfies DirectorTileNodeData,
-      draggable: false,
-      extent: "parent",
-      id: `node-director-${variationNumber}`,
-      parentId: "group-director",
-      position: getDirectorTilePosition(index),
-      selectable: false,
-      style: {
+  const drafts = Array.from(
+    { length: DIRECTOR_VIDEO_COUNT },
+    (_, index): Node => {
+      const variationNumber = (index + 1) as DirectorVariationNumber
+      return childNode({
+        data: { variationNumber } satisfies DirectorTileNodeData,
+        id: `node-director-${variationNumber}`,
+        parentId: "group-director",
+        position: getDirectorTilePosition(index),
         height: DIRECTOR_TILE_HEIGHT,
-        pointerEvents: "all",
         width: DIRECTOR_TILE_WIDTH,
-      },
-      type: "directorTile",
-      zIndex: 1,
-    })
-  }
+        type: "directorTile",
+      })
+    }
+  )
 
-  directorTakes.forEach((take, takeRow) => {
-    for (const variationNumber of take.slots) {
-      nodes.push({
+  const takes = directorTakes.flatMap((take, takeRow) =>
+    take.slots.map((variationNumber): Node =>
+      childNode({
         data: {
           takeId: take.id,
           takeNumber: take.takeNumber,
           variationNumber,
         } satisfies DirectorTileNodeData,
-        draggable: false,
-        extent: "parent",
         id: `node-director-take-${take.id}-${variationNumber}`,
         parentId: "group-director",
         position: getDirectorTakeTilePosition(takeRow, variationNumber - 1),
-        selectable: false,
-        style: {
-          height: DIRECTOR_TILE_HEIGHT,
-          pointerEvents: "all",
-          width: DIRECTOR_TILE_WIDTH,
-        },
+        height: DIRECTOR_TILE_HEIGHT,
+        width: DIRECTOR_TILE_WIDTH,
         type: "directorTile",
-        zIndex: 1,
       })
-    }
-  })
+    )
+  )
 
-  // 10. Pipeline edges between groups (and per selected variant -> sheet)
-  edges.push({
-    data: { fromStep: "reference", toStep: "casting" },
-    id: "edge-reference-to-casting",
-    source: "group-reference",
-    target: "group-casting",
-    type: "pipelineEdge",
-  })
-
-  if (isDirectCast || castCount === 0) {
-    edges.push({
-      data: { fromStep: "casting", toStep: "sheets" },
-      id: "edge-casting-to-sheets",
-      source: "group-casting",
-      target: "group-sheets",
-      type: "pipelineEdge",
-    })
-  } else {
-    for (const variantNumber of selectedVariantNumbers) {
-      edges.push({
-        data: { fromStep: "casting", toStep: "sheets" },
-        id: `edge-variant-${variantNumber}-to-sheet`,
-        source: `node-variant-${variantNumber}`,
-        target: `node-sheet-${variantNumber}`,
-        type: "pipelineEdge",
-      })
-    }
-  }
+  const castEdges: Edge<PipelineEdgeData>[] =
+    isDirectCast || castCount === 0
+      ? [
+          {
+            data: { fromStep: "casting", toStep: "sheets" },
+            id: "edge-casting-to-sheets",
+            source: "group-casting",
+            target: "group-sheets",
+            type: "pipelineEdge",
+          },
+        ]
+      : selectedVariantNumbers.map((variantNumber) => ({
+          data: { fromStep: "casting", toStep: "sheets" },
+          id: `edge-variant-${variantNumber}-to-sheet`,
+          source: `node-variant-${variantNumber}`,
+          target: `node-sheet-${variantNumber}`,
+          type: "pipelineEdge",
+        }))
 
   // Additional characters skip casting, so each feeds its sheet directly.
-  for (const { id, slot } of extraCharacters) {
-    edges.push({
+  const extraEdges = extraCharacters.map(
+    ({ id, slot }): Edge<PipelineEdgeData> => ({
       data: { fromStep: "reference", toStep: "sheets" },
       id: `edge-extra-${id}-to-sheet`,
       source: `node-extra-${id}`,
       target: `node-sheet-${slot}`,
       type: "pipelineEdge",
     })
-  }
+  )
 
-  edges.push({
-    data: { fromStep: "sheets", toStep: "scene" },
-    id: "edge-sheets-to-scene",
-    source: "group-sheets",
-    target: "group-scene",
-    type: "pipelineEdge",
-  })
+  const edges: Edge<PipelineEdgeData>[] = [
+    {
+      data: { fromStep: "reference", toStep: "casting" },
+      id: "edge-reference-to-casting",
+      source: "group-reference",
+      target: "group-casting",
+      type: "pipelineEdge",
+    },
+    ...castEdges,
+    ...extraEdges,
+    {
+      data: { fromStep: "sheets", toStep: "scene" },
+      id: "edge-sheets-to-scene",
+      source: "group-sheets",
+      target: "group-scene",
+      type: "pipelineEdge",
+    },
+    {
+      data: { fromStep: "scene", toStep: "props" },
+      id: "edge-scene-to-props",
+      source: "group-scene",
+      target: "group-props",
+      type: "pipelineEdge",
+    },
+    {
+      data: { fromStep: "props", toStep: "previz" },
+      id: "edge-props-to-previz",
+      source: "group-props",
+      target: "group-previz",
+      type: "pipelineEdge",
+    },
+    {
+      data: { fromStep: "previz", toStep: "bursts" },
+      id: "edge-previz-to-bursts",
+      source: "group-previz",
+      target: "group-bursts",
+      type: "pipelineEdge",
+    },
+    {
+      data: { fromStep: "bursts", toStep: "selects" },
+      id: "edge-bursts-to-selects",
+      source: "group-bursts",
+      target: "group-selects",
+      type: "pipelineEdge",
+    },
+    {
+      data: { fromStep: "selects", toStep: "shotList" },
+      id: "edge-selects-to-shot-list",
+      source: "group-selects",
+      target: "group-shotlist",
+      type: "pipelineEdge",
+    },
+    {
+      data: { fromStep: "shotList", toStep: "director" },
+      id: "edge-shot-list-to-director",
+      source: "group-shotlist",
+      target: "group-director",
+      type: "pipelineEdge",
+    },
+  ]
 
-  edges.push({
-    data: { fromStep: "scene", toStep: "props" },
-    id: "edge-scene-to-props",
-    source: "group-scene",
-    target: "group-props",
-    type: "pipelineEdge",
-  })
-
-  edges.push({
-    data: { fromStep: "props", toStep: "previz" },
-    id: "edge-props-to-previz",
-    source: "group-props",
-    target: "group-previz",
-    type: "pipelineEdge",
-  })
-
-  edges.push({
-    data: { fromStep: "previz", toStep: "bursts" },
-    id: "edge-previz-to-bursts",
-    source: "group-previz",
-    target: "group-bursts",
-    type: "pipelineEdge",
-  })
-
-  edges.push({
-    data: { fromStep: "bursts", toStep: "selects" },
-    id: "edge-bursts-to-selects",
-    source: "group-bursts",
-    target: "group-selects",
-    type: "pipelineEdge",
-  })
-
-  edges.push({
-    data: { fromStep: "selects", toStep: "shotList" },
-    id: "edge-selects-to-shot-list",
-    source: "group-selects",
-    target: "group-shotlist",
-    type: "pipelineEdge",
-  })
-
-  edges.push({
-    data: { fromStep: "shotList", toStep: "director" },
-    id: "edge-shot-list-to-director",
-    source: "group-shotlist",
-    target: "group-director",
-    type: "pipelineEdge",
-  })
-
+  const nodes = [
+    ...groups,
+    selfie,
+    ...extraNodes,
+    ...addExtra,
+    ...variants,
+    ...sheets,
+    scene,
+    ...propNodes,
+    ...addProp,
+    previz,
+    ...bursts,
+    ...selectRows,
+    shotList,
+    directorInput,
+    ...drafts,
+    ...takes,
+  ]
   return { edges, nodes }
 }

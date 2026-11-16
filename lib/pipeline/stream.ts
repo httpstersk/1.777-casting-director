@@ -9,7 +9,7 @@ const HEARTBEAT_INTERVAL_MS = 15_000
 /** Maximum NDJSON agent runs in flight at once, capping concurrent paid provider usage. */
 const MAX_CONCURRENT_RUNS = 4
 
-let activeRuns = 0
+const activeRuns = new Set<AbortController>()
 
 /**
  * Creates a streaming `application/x-ndjson` response. Each emitted event is
@@ -31,34 +31,28 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
     signal: AbortSignal
   ) => Promise<void>
 ): Response {
-  if (activeRuns >= MAX_CONCURRENT_RUNS) {
+  if (activeRuns.size >= MAX_CONCURRENT_RUNS) {
     return jsonError(
       429,
       "Too many generation runs in progress. Try again shortly."
     )
   }
-  activeRuns += 1
-  let slotReleased = false
-  const releaseSlot = () => {
-    if (slotReleased) return
-    slotReleased = true
-    activeRuns -= 1
-  }
-
   const encoder = new TextEncoder()
   const streamController = new AbortController()
+  activeRuns.add(streamController)
+  const releaseSlot = () => activeRuns.delete(streamController)
   const signal = AbortSignal.any([requestSignal, streamController.signal])
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      let closed = false
+      const output = { closed: false }
 
       const emit: EmitEvent<TEvent | PipelineCommonEvent> = (event) => {
-        if (closed || signal.aborted) return
+        if (output.closed || signal.aborted) return
         try {
           controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
         } catch {
-          closed = true
+          output.closed = true
         }
       }
 
@@ -79,7 +73,7 @@ export function createNdjsonResponse<TEvent extends { type: string }>(
       } finally {
         clearInterval(heartbeat)
         releaseSlot()
-        closed = true
+        output.closed = true
         if (!streamController.signal.aborted) {
           try {
             controller.close()

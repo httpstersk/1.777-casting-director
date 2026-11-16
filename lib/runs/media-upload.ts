@@ -33,10 +33,11 @@ export interface PersistDataUriAndApplyOptions {
  * flow: the selfie, the scene still, and each prop sheet image.
  *
  * @param options - Thread scoping, category, the data URI, and the success callback.
+ * @returns The applied URL, or `undefined` when the in-memory image stays in use.
  */
 export async function persistDataUriAndApply(
   options: PersistDataUriAndApplyOptions
-): Promise<void> {
+): Promise<string | undefined> {
   const {
     activeThreadId,
     category = MediaCategory.Uploads,
@@ -46,8 +47,7 @@ export async function persistDataUriAndApply(
     prefix,
   } = options
 
-  // Before hydration the thread ID is a placeholder; keep the data URI in memory.
-  if (!isThreadsHydrated) return
+  if (!isThreadsHydrated) return undefined
 
   try {
     const { url } = await persistUploadedMedia({
@@ -57,8 +57,10 @@ export async function persistDataUriAndApply(
       threadId: activeThreadId,
     })
     onPersisted(url)
+    return url
   } catch {
     // Retain the in-memory data URI if local filesystem persistence fails.
+    return undefined
   }
 }
 
@@ -78,7 +80,7 @@ export interface UploadAndPersistOptions {
  * Builds a reusable `uploadAndPersist(file, options)` function scoped to the
  * active thread: reads `file` as a data URI, applies it immediately via
  * `onImage`, then persists it to the local filesystem and calls `onImage`
- * again with the final `/generated/...` URL.
+ * again with the final `/generated/...` URL. Returns the final image value.
  *
  * Shared by the selfie and scene-still upload handlers, which previously
  * duplicated this read-then-persist sequence.
@@ -94,18 +96,18 @@ export function useMediaUploadPersistence(
   uploadAndPersist: (
     file: File,
     options: UploadAndPersistOptions
-  ) => Promise<void>
+  ) => Promise<string>
 } {
   async function uploadAndPersist(
     file: File,
     options: UploadAndPersistOptions
-  ): Promise<void> {
+  ): Promise<string> {
     const { category, onFileName, onImage, prefix } = options
     const dataUri = await readFileAsDataUri(file)
     onFileName?.(file.name)
     onImage(dataUri)
 
-    await persistDataUriAndApply({
+    const url = await persistDataUriAndApply({
       activeThreadId,
       category,
       dataUri,
@@ -113,6 +115,7 @@ export function useMediaUploadPersistence(
       onPersisted: onImage,
       prefix,
     })
+    return url ?? dataUri
   }
 
   return { uploadAndPersist }

@@ -57,6 +57,14 @@ function hostnameOf(hostHeader: string): string | null {
   }
 }
 
+function originHostOf(origin: string): string | null {
+  try {
+    return new URL(origin).host.toLowerCase()
+  } catch {
+    return null
+  }
+}
+
 /**
  * Returns a 4xx `Response` when the request could be a cross-site or
  * DNS-rebinding attempt against this unauthenticated local API, else `null`.
@@ -83,16 +91,8 @@ function rejectUntrustedRequest(request: Request): Response | null {
   }
 
   const origin = request.headers.get("origin")
-  if (origin) {
-    let originHost: string | null = null
-    try {
-      originHost = new URL(origin).host.toLowerCase()
-    } catch {
-      // Malformed or opaque ("null") origin is rejected below.
-    }
-    if (originHost !== host.toLowerCase()) {
-      return jsonError(403, "Cross-origin requests are not allowed.")
-    }
+  if (origin && originHostOf(origin) !== host.toLowerCase()) {
+    return jsonError(403, "Cross-origin requests are not allowed.")
   }
 
   return null
@@ -123,10 +123,9 @@ export async function parseJsonBody<TSchema extends z.ZodTypeAny>(
   const rejection = rejectUntrustedRequest(request)
   if (rejection) return { response: rejection }
 
-  let rawBody: unknown
-  try {
-    rawBody = await request.json()
-  } catch {
+  const invalidJson = Symbol("invalid JSON")
+  const rawBody: unknown = await request.json().catch(() => invalidJson)
+  if (rawBody === invalidJson) {
     return { response: jsonError(400, "Request body must be valid JSON.") }
   }
 

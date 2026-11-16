@@ -4,6 +4,7 @@ import { Dialog } from "@base-ui/react/dialog"
 import { useAtomValue, useSetAtom } from "jotai"
 import dynamic from "next/dynamic"
 import {
+  type ComponentProps,
   type KeyboardEvent,
   type RefObject,
   useMemo,
@@ -119,7 +120,9 @@ export function PrevizEditor({
 
   function toggleFocus() {
     setIsFocus((current) => !current)
-    requestAnimationFrame(() => surfaceRef.current?.focus({ preventScroll: true }))
+    requestAnimationFrame(() =>
+      surfaceRef.current?.focus({ preventScroll: true })
+    )
   }
 
   /** Stores where `object` stands now. The camera object is the blocking camera, so it goes there. */
@@ -153,13 +156,17 @@ export function PrevizEditor({
   function nudgeSelected(dx: number, dz: number) {
     if (!selected) return
     const { position } = selected.transform
-    patchSelected({ position: vec3(position.x + dx, position.y, position.z + dz) })
+    patchSelected({
+      position: vec3(position.x + dx, position.y, position.z + dz),
+    })
   }
 
   function turnSelected(degrees: number) {
     if (!selected) return
     const { rotation } = selected.transform
-    patchSelected({ rotation: vec3(rotation.x, rotation.y + degrees, rotation.z) })
+    patchSelected({
+      rotation: vec3(rotation.x, rotation.y + degrees, rotation.z),
+    })
   }
 
   function frameSelected() {
@@ -206,19 +213,20 @@ export function PrevizEditor({
 
     const key = event.key.toLowerCase()
     const hasModifier = event.metaKey || event.ctrlKey
-    let handled = true
-
-    if (hasModifier && key === "z") {
-      if (event.shiftKey) actions.redoPreviz()
-      else actions.undoPreviz()
-    } else if (hasModifier && key === "y") actions.redoPreviz()
-    else if (hasModifier && key === "d") duplicateSelected()
-    else if (hasModifier || event.altKey) handled = false
+    if (hasModifier) {
+      if (key === "z") {
+        if (event.shiftKey) actions.redoPreviz()
+        else actions.undoPreviz()
+      } else if (key === "y") actions.redoPreviz()
+      else if (key === "d") duplicateSelected()
+      else return
+    } else if (event.altKey) return
     else if (key === "w") setTool("move")
     else if (key === "e") setTool("rotate")
     else if (key === "r") {
       if (selected?.scaleMode !== "none") setTool("scale")
-    } else if (key === "x") setSpace((current) => (current === "world" ? "local" : "world"))
+    } else if (key === "x")
+      setSpace((current) => (current === "world" ? "local" : "world"))
     else if (key === "f") frameSelected()
     else if (key === "m") toggleFocus()
     else if (key === "h") {
@@ -237,14 +245,11 @@ export function PrevizEditor({
       else if (key === "arrowright") nudgeSelected(step, 0)
       else if (key === "arrowup") nudgeSelected(0, -step)
       else nudgeSelected(0, step)
-    } else if (/^[0-9]$/.test(key)) {
-      // Digits would otherwise focus a canvas step while the viewport has focus.
-    } else handled = false
+    } else if (!/^[0-9]$/.test(key)) return
 
-    if (handled) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
+    // Digits would otherwise focus a canvas step while the viewport has focus.
+    event.preventDefault()
+    event.stopPropagation()
   }
 
   const hint = isZoomActive
@@ -255,7 +260,10 @@ export function PrevizEditor({
 
   const surface = (
     <div
-      className={cn("relative h-full w-full outline-none", isZoomEnabled && "nowheel")}
+      className={cn(
+        "relative h-full w-full outline-none",
+        isZoomEnabled && "nowheel"
+      )}
       onBlur={() => setIsShiftHeld(false)}
       onKeyDown={handleKeyDown}
       onKeyUp={(event) => {
@@ -314,7 +322,9 @@ export function PrevizEditor({
           object={selected}
           onDelete={deleteSelected}
           onDropToFloor={() =>
-            patchSelected({ position: dropToFloor(selected.transform).position })
+            patchSelected({
+              position: dropToFloor(selected.transform).position,
+            })
           }
           onDuplicate={duplicateSelected}
           onFovChange={changeFov}
@@ -342,30 +352,65 @@ export function PrevizEditor({
 
   return (
     <>
-      <div className="absolute inset-0" ref={isFocus ? undefined : attachHost} />
+      <div
+        className="absolute inset-0"
+        ref={isFocus ? undefined : attachHost}
+      />
       {createPortal(surface, host)}
 
-      <Dialog.Root onOpenChange={setIsFocus} open={isFocus}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-          <Dialog.Popup
-            className="fixed inset-4 z-50 flex gap-2 rounded-group bg-card p-2 outline-none transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
-            initialFocus={surfaceRef}
-          >
-            <Dialog.Title className="sr-only">Previz focus mode</Dialog.Title>
-            <PrevizOutliner
-              objects={objects}
-              onHiddenChange={actions.setPrevizObjectHidden}
-              onSelect={setSelectedId}
-              selectedId={selectedId}
-            />
-            <div
-              className="studio-tile relative min-w-0 flex-1 overflow-hidden bg-secondary"
-              ref={attachHost}
-            />
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <PrevizFocusDialog
+        attachHost={attachHost}
+        initialFocus={surfaceRef}
+        isOpen={isFocus}
+        objects={objects}
+        onHiddenChange={actions.setPrevizObjectHidden}
+        onOpenChange={setIsFocus}
+        onSelect={setSelectedId}
+        selectedId={selectedId}
+      />
     </>
+  )
+}
+
+type PrevizFocusDialogProps = ComponentProps<typeof PrevizOutliner> & {
+  attachHost: (slot: HTMLDivElement | null) => void
+  initialFocus: RefObject<HTMLDivElement | null>
+  isOpen: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/** The focus view hosts the same live viewport next to the object list. */
+function PrevizFocusDialog({
+  attachHost,
+  initialFocus,
+  isOpen,
+  objects,
+  onHiddenChange,
+  onOpenChange,
+  onSelect,
+  selectedId,
+}: PrevizFocusDialogProps) {
+  return (
+    <Dialog.Root onOpenChange={onOpenChange} open={isOpen}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Popup
+          className="fixed inset-4 z-50 flex gap-2 rounded-group bg-card p-2 transition-opacity duration-150 outline-none data-ending-style:opacity-0 data-starting-style:opacity-0"
+          initialFocus={initialFocus}
+        >
+          <Dialog.Title className="sr-only">Previz focus mode</Dialog.Title>
+          <PrevizOutliner
+            objects={objects}
+            onHiddenChange={onHiddenChange}
+            onSelect={onSelect}
+            selectedId={selectedId}
+          />
+          <div
+            className="studio-tile relative min-w-0 flex-1 overflow-hidden bg-secondary"
+            ref={attachHost}
+          />
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

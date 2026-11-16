@@ -1,19 +1,17 @@
 import { experimental_createSkillTool as createSkillTool } from "bash-tool"
 
-/** Cached promise for the singleton skill discovery result. */
-let cached: ReturnType<typeof createSkillTool> | null = null
+// Keep discovery lazy so importing the agent never touches the skill files.
+const discovery = new Map<string, ReturnType<typeof createSkillTool>>()
+const SKILLS_DIRECTORY = ".skills"
 
-/**
- * Discovers skills in `.skills/` once and caches the result for the
- * lifetime of the process. Subsequent calls return the same promise.
- *
- * @returns The discovered `skill` tool, file map, and system instructions.
- */
+/** Discovers the skill index once, then shares the same promise across agents. */
 export function getSkillTool() {
-  if (!cached) {
-    cached = createSkillTool({ skillsDirectory: ".skills" })
-  }
-  return cached
+  const cached = discovery.get(SKILLS_DIRECTORY)
+  if (cached) return cached
+
+  const pending = createSkillTool({ skillsDirectory: SKILLS_DIRECTORY })
+  discovery.set(SKILLS_DIRECTORY, pending)
+  return pending
 }
 
 /** Concrete type of the `skill` tool returned by {@link getSkillTool}. */

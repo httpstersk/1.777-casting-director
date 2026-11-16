@@ -34,6 +34,7 @@ import type {
   DirectorVideoResultItem,
 } from "@/lib/pipeline/types"
 import {
+  createPendingProposal,
   dismissProposal as dismissProposalState,
   finishProposalRender,
   startProposalRender,
@@ -134,7 +135,7 @@ export function useDirectorChat() {
 
     const threadId = store.get(activeThreadIdAtom)
     const controller = chatRun.start()
-    let reply: DirectorChatMessage = {
+    const reply: DirectorChatMessage = {
       createdAt: Date.now(),
       id: crypto.randomUUID(),
       role: "assistant",
@@ -142,8 +143,11 @@ export function useDirectorChat() {
     }
     setReply(reply)
 
-    const finish = (final: DirectorChatMessage) =>
+    const finish = (error?: string) =>
       writeIfActiveThread(threadId, () => {
+        const current = store.get(directorChatReplyAtom)
+        if (current?.id !== reply.id) return
+        const final = error === undefined ? current : { ...current, error }
         setChat((prev) => [...prev, final])
         setReply(null)
         if (!store.get(directorChatOpenAtom)) setUnread(true)
@@ -167,35 +171,29 @@ export function useDirectorChat() {
         (event) => {
           if (controller.signal.aborted) return
 
-          if (event.type === "chat.delta") {
-            reply = { ...reply, text: reply.text + event.text }
-          } else if (event.type === "chat.proposal") {
-            reply = {
-              ...reply,
-              proposal: {
-                id: event.proposal.id,
-                state: "pending",
-                summary: event.proposal.summary,
-                videos: event.proposal.videos,
-              },
-            }
-          } else {
-            return
-          }
-
-          const snapshot = reply
-          writeIfActiveThread(threadId, () => setReply(snapshot))
+          writeIfActiveThread(threadId, () => {
+            setReply((current) => {
+              if (current?.id !== reply.id) return current
+              if (event.type === "chat.delta") {
+                return { ...current, text: current.text + event.text }
+              }
+              if (event.type === "chat.proposal") {
+                return {
+                  ...current,
+                  proposal: createPendingProposal(event.proposal),
+                }
+              }
+              return current
+            })
+          })
         },
         controller.signal
       )
       if (controller.signal.aborted) return
-      finish(reply)
+      finish()
     } catch (error) {
       if (controller.signal.aborted) return
-      finish({
-        ...reply,
-        error: getErrorMessage(error, "The director could not reply."),
-      })
+      finish(getErrorMessage(error, "The director could not reply."))
     }
   }
 

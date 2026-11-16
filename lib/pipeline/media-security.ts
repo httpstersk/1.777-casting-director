@@ -131,18 +131,17 @@ export function detectAudioContainer(bytes: Uint8Array): AudioContainer | null {
  * @returns True when the URL may be fetched or forwarded to a provider.
  */
 export function isAllowedRemoteMediaUrl(url: string): boolean {
-  let parsed: URL
   try {
-    parsed = new URL(url)
+    const parsed = new URL(url)
+    if (parsed.protocol !== "https:") return false
+
+    const hostname = parsed.hostname.toLowerCase()
+    return ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES.some(
+      (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`)
+    )
   } catch {
     return false
   }
-  if (parsed.protocol !== "https:") return false
-
-  const hostname = parsed.hostname.toLowerCase()
-  return ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES.some(
-    (suffix) => hostname === suffix || hostname.endsWith(`.${suffix}`)
-  )
 }
 
 function readAscii(bytes: Uint8Array, offset: number, length: number): string {

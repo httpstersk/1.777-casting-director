@@ -29,20 +29,13 @@ export function extractToolResultFromSteps<TOutput>(
   }>,
   targetToolName: string
 ): TOutput | null {
-  for (let i = steps.length - 1; i >= 0; i -= 1) {
-    const step = steps[i]
-    if (!step.toolResults) continue
-    for (const toolResult of step.toolResults) {
-      if (
-        toolResult.toolName === targetToolName &&
-        toolResult.output !== undefined &&
-        toolResult.output !== null
-      ) {
-        return toolResult.output as TOutput
-      }
-    }
-  }
-  return null
+  const findResult = (step: (typeof steps)[number]) =>
+    step.toolResults?.find(
+      ({ toolName, output }) => toolName === targetToolName && output != null
+    )
+
+  const step = steps.findLast((step) => findResult(step) !== undefined)
+  return step ? (findResult(step)?.output as TOutput) : null
 }
 
 /**

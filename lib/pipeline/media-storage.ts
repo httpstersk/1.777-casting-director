@@ -144,23 +144,24 @@ export function resolveSafeGeneratedFilePath(publicUrl: string): string {
   return resolvedPath
 }
 
+function getRealPath(filePath: string): string | null {
+  try {
+    return realpathSync(filePath)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Rejects a path whose real location (after following symlinks) leaves
  * `public/generated/`. A path that does not exist yet has nothing to follow.
  */
 function assertRealPathInsideGeneratedRoot(resolvedPath: string): void {
-  let realPath: string
-  try {
-    realPath = realpathSync(resolvedPath)
-  } catch {
-    return
-  }
-  let realRoot: string
-  try {
-    realRoot = realpathSync(PUBLIC_GENERATED_ROOT)
-  } catch {
-    return
-  }
+  const realPath = getRealPath(resolvedPath)
+  if (realPath === null) return
+  const realRoot = getRealPath(PUBLIC_GENERATED_ROOT)
+  if (realRoot === null) return
+
   const relative = path.relative(realRoot, realPath)
   if (
     relative === ".." ||
@@ -208,6 +209,39 @@ function inferExtensionFromMimeType(mimeType: string): GeneratedMediaExtension {
   return match ? match[0] : "jpg"
 }
 
+async function removeEmptyParents(directory: string): Promise<void> {
+  if (
+    directory === PUBLIC_GENERATED_ROOT ||
+    !directory.startsWith(PUBLIC_GENERATED_ROOT)
+  )
+    return
+
+  try {
+    await rmdir(directory)
+  } catch {
+    return
+  }
+  await removeEmptyParents(path.dirname(directory))
+}
+
+async function deleteGeneratedMediaFile(url: string): Promise<boolean> {
+  try {
+    const resolvedPath = resolveSafeGeneratedFilePath(url)
+    await unlink(resolvedPath)
+
+    await Promise.allSettled(
+      FAL_REQUEST_SIDECAR_EXTENSIONS.map((extension) =>
+        unlink(replaceExtension(resolvedPath, extension))
+      )
+    )
+    await removeEmptyParents(path.dirname(resolvedPath))
+    return true
+  } catch {
+    // Missing files or already-cleaned paths do not count as deletions.
+    return false
+  }
+}
+
 /**
  * Deletes one or more persisted `/generated/...` media files from the local filesystem.
  * Ignores files that have already been removed.
@@ -223,43 +257,10 @@ export async function deleteGeneratedMediaFiles(
       (url) => typeof url === "string" && url.startsWith("/generated/")
     )
   )
-  let deletedCount = 0
-
-  await Promise.all(
-    Array.from(uniqueUrls).map(async (url) => {
-      try {
-        const resolvedPath = resolveSafeGeneratedFilePath(url)
-        await unlink(resolvedPath)
-        deletedCount += 1
-
-        await Promise.all(
-          FAL_REQUEST_SIDECAR_EXTENSIONS.map((extension) =>
-            unlink(replaceExtension(resolvedPath, extension)).catch(() => {
-              // Media generated without a fal request record
-            })
-          )
-        )
-
-        // Attempt to clean up empty parent directories up to PUBLIC_GENERATED_ROOT
-        try {
-          let parentDir = path.dirname(resolvedPath)
-          while (
-            parentDir !== PUBLIC_GENERATED_ROOT &&
-            parentDir.startsWith(PUBLIC_GENERATED_ROOT)
-          ) {
-            await rmdir(parentDir)
-            parentDir = path.dirname(parentDir)
-          }
-        } catch {
-          // Parent dir is not empty or cannot be removed
-        }
-      } catch {
-        // Ignore missing files or already-cleaned paths
-      }
-    })
+  const deleted = await Promise.all(
+    Array.from(uniqueUrls, deleteGeneratedMediaFile)
   )
-
-  return deletedCount
+  return deleted.filter(Boolean).length
 }
 
 /**

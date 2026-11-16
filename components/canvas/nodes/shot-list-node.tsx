@@ -18,7 +18,6 @@ import {
 } from "@/lib/atoms"
 import { AddIcon, RegenerateIcon } from "@/lib/icons"
 import {
-  DIRECTOR_MAX_DURATION_SECONDS,
   SHOT_LIST_MAX_SHOTS,
   SHOT_MIN_DURATION_SECONDS,
 } from "@/lib/pipeline/constants"
@@ -60,7 +59,7 @@ function DurationBar({ duration, shots, total }: DurationBarProps) {
           <button
             aria-label={`Go to shot ${index + 1}, ${shot.durationSeconds} seconds`}
             className={cn(
-              "h-full min-w-1 cursor-pointer transition-opacity hover:opacity-70 focus-ring",
+              "h-full min-w-1 cursor-pointer focus-ring transition-opacity hover:opacity-70",
               isOnTarget ? "bg-primary" : "bg-destructive",
               index % 2 === 1 && "opacity-60"
             )}
@@ -140,9 +139,11 @@ const ShotListEditor = memo(function ShotListEditor() {
       const from = prev.findIndex((shot) => shot.id === id)
       const to = from + direction
       if (from < 0 || to < 0 || to >= prev.length) return prev
-      const next = [...prev]
-      next.splice(to, 0, next.splice(from, 1)[0]!)
-      return next
+      return prev.map((shot, index) => {
+        if (index === to) return prev[from]
+        if (index === from) return prev[to]
+        return shot
+      })
     })
   }
 

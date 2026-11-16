@@ -258,22 +258,24 @@ function buildDirectorShotListSection(
 ): string {
   if (!shotList || shotList.length === 0) return ""
 
-  let elapsed = 0
-  const lines = shotList.map((shot, index) => {
-    const start = elapsed
-    elapsed += shot.durationSeconds
-    return [
-      `Shot ${index + 1} (${start}s to ${elapsed}s, ${shot.durationSeconds}s)`,
-      `  Action: ${shot.action}`,
-      `  Dialogue: ${shot.dialogue.trim() || "none"}`,
-      `  Camera: ${shot.camera}`,
-      ...(shot.referenceImage
-        ? [
-            `  Storyboard still: @Image ${shot.referenceImage} (the intended look of this shot's opening frame)`,
-          ]
-        : []),
-    ].join("\n")
-  })
+  const { elapsed, lines } = shotList.reduce(
+    ({ elapsed: start, lines }, shot, index) => {
+      const elapsed = start + shot.durationSeconds
+      const line = [
+        `Shot ${index + 1} (${start}s to ${elapsed}s, ${shot.durationSeconds}s)`,
+        `  Action: ${shot.action}`,
+        `  Dialogue: ${shot.dialogue.trim() || "none"}`,
+        `  Camera: ${shot.camera}`,
+        ...(shot.referenceImage
+          ? [
+              `  Storyboard still: @Image ${shot.referenceImage} (the intended look of this shot's opening frame)`,
+            ]
+          : []),
+      ].join("\n")
+      return { elapsed, lines: [...lines, line] }
+    },
+    { elapsed: 0, lines: [] as string[] }
+  )
 
   return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Follow "Shot List (Optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${
     elapsed === durationSeconds
@@ -371,18 +373,19 @@ ${skillInstructions}`
 function buildDirectorChatTakesSection(
   takes: readonly DirectorChatTakeContext[]
 ): string {
-  const latestTakeBySlot = new Map<number, number>()
-  for (const take of takes) {
-    for (const video of take.videos) {
-      latestTakeBySlot.set(
-        video.variationNumber,
-        Math.max(
-          latestTakeBySlot.get(video.variationNumber) ?? 0,
-          take.takeNumber
-        )
-      )
-    }
-  }
+  const versions = takes.flatMap(({ takeNumber, videos }) =>
+    videos.map(({ variationNumber }) => ({ takeNumber, variationNumber }))
+  )
+  const bySlot = Map.groupBy(versions, ({ variationNumber }) => variationNumber)
+  const latestTakeBySlot = new Map(
+    Array.from(bySlot, ([slot, versions]) => [
+      slot,
+      versions.reduce(
+        (latest, { takeNumber }) => Math.max(latest, takeNumber),
+        0
+      ),
+    ])
+  )
 
   return takes
     .map((take) =>

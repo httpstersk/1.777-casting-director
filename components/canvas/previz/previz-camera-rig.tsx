@@ -30,11 +30,14 @@ export function PrevizCameraRig({ camera }: { camera: PrevizCamera }) {
       [halfWidth, -halfHeight, z],
       [-halfWidth, -halfHeight, z],
     ]
-    const points: number[] = []
-    for (const [index, corner] of corners.entries()) {
-      const next = corners[(index + 1) % corners.length]!
-      points.push(0, 0, 0, ...corner, ...corner, ...next)
-    }
+    const points = corners.flatMap((corner, index) => [
+      0,
+      0,
+      0,
+      ...corner,
+      ...corner,
+      ...corners[(index + 1) % corners.length],
+    ])
     return new Float32Array(points)
   }, [camera.fov])
 

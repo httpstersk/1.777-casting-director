@@ -20,14 +20,26 @@ export const PROPOSAL_TRANSITIONS = {
   pending: ["rendering", "dismissed"],
   rendered: [],
   rendering: ["rendered"],
-} as const satisfies Record<DirectorProposalState, readonly DirectorProposalState[]>
+} as const satisfies Record<
+  DirectorProposalState,
+  readonly DirectorProposalState[]
+>
 
 /** True when a proposal may move from `from` to `to`. */
 export function canProposalTransition(
   from: DirectorProposalState,
   to: DirectorProposalState
 ): boolean {
-  return (PROPOSAL_TRANSITIONS[from] as readonly DirectorProposalState[]).includes(to)
+  return (
+    PROPOSAL_TRANSITIONS[from] as readonly DirectorProposalState[]
+  ).includes(to)
+}
+
+/** Starts a newly received proposal in its initial state. */
+export function createPendingProposal(
+  proposal: Pick<Proposal, "id" | "summary" | "videos">
+): Proposal {
+  return { ...proposal, state: "pending" }
 }
 
 /** The user approved it; a take is rendering. Only a pending proposal can start. */

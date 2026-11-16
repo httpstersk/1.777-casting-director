@@ -13,13 +13,13 @@ export async function runWithConcurrency<TInput, TOutput>(
   worker: (item: TInput, index: number) => Promise<TOutput>
 ): Promise<TOutput[]> {
   const results = new Array<TOutput>(items.length)
-  let nextIndex = 0
+  const queue = items.entries()
 
   async function runWorker(): Promise<void> {
-    while (nextIndex < items.length) {
-      const currentIndex = nextIndex
-      nextIndex += 1
-      results[currentIndex] = await worker(items[currentIndex], currentIndex)
+    // Every worker pulls from the same iterator, claiming the next item before
+    // awaiting it. Results are written only by the worker that owns the index.
+    for (const [index, item] of queue) {
+      results[index] = await worker(item, index)
     }
   }
 
@@ -36,21 +36,33 @@ export async function runWithConcurrency<TInput, TOutput>(
  * @returns A `run(task)` function resolving with each task's result.
  */
 export function createConcurrencyLimiter(concurrency: number) {
-  let activeCount = 0
-  const waiting: (() => void)[] = []
+  const active = new Set<symbol>()
+  const waiting: ((slot: symbol) => void)[] = []
+
+  function claimSlot(): symbol {
+    const slot = Symbol()
+    active.add(slot)
+    return slot
+  }
+
+  function releaseSlot(slot: symbol): void {
+    const next = waiting.shift()
+    // Hand off the same slot before another submission can claim it.
+    if (next) next(slot)
+    else active.delete(slot)
+  }
 
   return async function run<TOutput>(
     task: () => Promise<TOutput>
   ): Promise<TOutput> {
-    if (activeCount >= concurrency) {
-      await new Promise<void>((resolve) => waiting.push(resolve))
-    }
-    activeCount += 1
+    const slot =
+      active.size >= concurrency
+        ? await new Promise<symbol>((resolve) => waiting.push(resolve))
+        : claimSlot()
     try {
       return await task()
     } finally {
-      activeCount -= 1
-      waiting.shift()?.()
+      releaseSlot(slot)
     }
   }
 }

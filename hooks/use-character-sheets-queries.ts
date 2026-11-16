@@ -35,21 +35,18 @@ function areSheetMapsEqual(
   const bKeys = Object.keys(b)
   if (aKeys.length !== bKeys.length) return false
 
-  for (const key of aKeys) {
-    const num = Number(key)
-    const itemA = a[num]
-    const itemB = b[num]
-    if (!itemA || !itemB) return false
-    if (
-      itemA.status !== itemB.status ||
-      itemA.sheetImageUrl !== itemB.sheetImageUrl ||
-      itemA.error !== itemB.error ||
-      itemA.label !== itemB.label
-    ) {
-      return false
-    }
-  }
-  return true
+  return aKeys.every((key) => {
+    const itemA = a[Number(key)]
+    const itemB = b[Number(key)]
+    return Boolean(
+      itemA &&
+      itemB &&
+      itemA.status === itemB.status &&
+      itemA.sheetImageUrl === itemB.sheetImageUrl &&
+      itemA.error === itemB.error &&
+      itemA.label === itemB.label
+    )
+  })
 }
 
 /**
@@ -108,24 +105,30 @@ export function useCharacterSheetsQueries() {
     })),
   })
 
-  const characterSheetsMap: Record<number, CharacterSheetStateEntry> = {}
+  const characterSheetsMap = Object.fromEntries(
+    allVariants.flatMap(
+      (variant, index): [number, CharacterSheetStateEntry][] => {
+        const queryResult = sheetQueries[index]
+        if (!queryResult) return []
 
-  for (let index = 0; index < allVariants.length; index += 1) {
-    const variant = allVariants[index]
-    const queryResult = sheetQueries[index]
-    if (!variant || !queryResult) continue
-
-    characterSheetsMap[variant.variantNumber] = buildCharacterSheetStateEntry({
-      cachedSheet: characterSheetsRecord[variant.variantNumber],
-      error: queryResult.error,
-      isError: queryResult.isError,
-      isFetching: queryResult.isFetching,
-      isSelected: selectedNumbersSet.has(variant.variantNumber),
-      queryData: queryResult.data,
-      status: queryResult.status,
-      variant,
-    })
-  }
+        return [
+          [
+            variant.variantNumber,
+            buildCharacterSheetStateEntry({
+              cachedSheet: characterSheetsRecord[variant.variantNumber],
+              error: queryResult.error,
+              isError: queryResult.isError,
+              isFetching: queryResult.isFetching,
+              isSelected: selectedNumbersSet.has(variant.variantNumber),
+              queryData: queryResult.data,
+              status: queryResult.status,
+              variant,
+            }),
+          ],
+        ]
+      }
+    )
+  )
 
   // Sync with the jotai store (an external system outside this render tree) so
   // canvas tiles can subscribe per variantNumber without re-rendering this whole

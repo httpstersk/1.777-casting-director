@@ -116,25 +116,25 @@ export function withCastVoices(
 export function computeCharacterSheetsProgress(
   entries: readonly CharacterSheetStateEntry[]
 ): CharacterSheetsProgress {
-  let completed = 0
-  let errored = 0
-  let pending = 0
-
-  for (const entry of entries) {
-    if (entry.status === "ready" && entry.sheetImageUrl) {
-      completed += 1
-    } else if (entry.status === "error") {
-      errored += 1
-    } else if (entry.status === "pending") {
-      pending += 1
-    }
-  }
+  const counts = entries.reduce(
+    (counts, entry) => {
+      if (entry.status === "ready" && entry.sheetImageUrl) {
+        return { ...counts, completed: counts.completed + 1 }
+      }
+      if (entry.status === "error") {
+        return { ...counts, errored: counts.errored + 1 }
+      }
+      if (entry.status === "pending") {
+        return { ...counts, pending: counts.pending + 1 }
+      }
+      return counts
+    },
+    { completed: 0, errored: 0, pending: 0 }
+  )
 
   return {
-    completed,
-    errored,
-    isAllReady: entries.length > 0 && completed === entries.length,
-    pending,
+    ...counts,
+    isAllReady: entries.length > 0 && counts.completed === entries.length,
     total: entries.length,
   }
 }

@@ -1,5 +1,11 @@
 import { openai } from "@ai-sdk/openai"
-import { type ModelMessage, stepCountIs, ToolLoopAgent } from "ai"
+import {
+  type ModelMessage,
+  stepCountIs,
+  type TextStreamPart,
+  ToolLoopAgent,
+  type ToolSet,
+} from "ai"
 
 import { getSkillTool } from "@/lib/skill-cache"
 
@@ -114,6 +120,44 @@ function buildModelMessages(
   })
 }
 
+type ReplyProgress = {
+  hasText: boolean
+  hasProposal: boolean
+  separateNextText: boolean
+}
+
+function advanceReply(
+  state: ReplyProgress,
+  part: TextStreamPart<ToolSet>
+): { state: ReplyProgress; event?: DirectorChatStreamEvent } {
+  switch (part.type) {
+    case "text-delta":
+      if (!part.text) return { state }
+      return {
+        state: { ...state, hasText: true, separateNextText: false },
+        event: {
+          text: state.separateNextText ? `\n\n${part.text}` : part.text,
+          type: "chat.delta",
+        },
+      }
+    case "finish-step":
+      return { state: { ...state, separateNextText: state.hasText } }
+    case "tool-result":
+      return {
+        state:
+          part.toolName === ToolName.ProposeRevision
+            ? { ...state, hasProposal: true }
+            : state,
+      }
+    case "error":
+      throw part.error instanceof Error
+        ? part.error
+        : new Error("The director could not reply.")
+    default:
+      return { state }
+  }
+}
+
 /**
  * Runs one Epic Director chat reply. The director reads the drafts' prompts and
  * the user's messages, streams plain-text `chat.delta` events, and may call
@@ -168,31 +212,16 @@ export async function runDirectorChat(
     messages: buildModelMessages(messages, orderedReferenceImages),
   })
 
-  let spokeThisReply = false
-  let separateNextText = false
-  let proposed = false
-
+  const reply = {
+    progress: { hasText: false, hasProposal: false, separateNextText: false },
+  }
   for await (const part of result.fullStream) {
-    if (part.type === "text-delta") {
-      if (!part.text) continue
-      emit({
-        text: separateNextText ? `\n\n${part.text}` : part.text,
-        type: "chat.delta",
-      })
-      spokeThisReply = true
-      separateNextText = false
-    } else if (part.type === "finish-step") {
-      separateNextText = spokeThisReply
-    } else if (part.type === "tool-result") {
-      if (part.toolName === ToolName.ProposeRevision) proposed = true
-    } else if (part.type === "error") {
-      throw part.error instanceof Error
-        ? part.error
-        : new Error("The director could not reply.")
-    }
+    const { state, event } = advanceReply(reply.progress, part)
+    reply.progress = state
+    if (event) emit(event)
   }
 
-  if (!spokeThisReply && !proposed) {
+  if (!reply.progress.hasText && !reply.progress.hasProposal) {
     throw new Error("The director did not reply. Try sending it again.")
   }
 }

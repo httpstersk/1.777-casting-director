@@ -28,19 +28,21 @@ export function runFfmpeg(
 
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { signal: abortSignal })
-    let stderr = ""
+    const stderr = { text: "" }
     child.stderr.on("data", (chunk: Buffer) => {
-      if (stderr.length < FFMPEG_STDERR_MAX_LENGTH) stderr += chunk.toString()
+      if (stderr.text.length < FFMPEG_STDERR_MAX_LENGTH) {
+        stderr.text += chunk.toString()
+      }
     })
     child.on("error", reject)
     child.on("close", (code) => {
       if (code === 0) {
-        resolve(stderr)
+        resolve(stderr.text)
         return
       }
       reject(
         new Error(
-          `ffmpeg exited with code ${code}: ${stderr.slice(-FFMPEG_STDERR_TAIL_LENGTH).trim()}`
+          `ffmpeg exited with code ${code}: ${stderr.text.slice(-FFMPEG_STDERR_TAIL_LENGTH).trim()}`
         )
       )
     })

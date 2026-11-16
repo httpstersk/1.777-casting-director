@@ -131,15 +131,12 @@ async function detectCuts(
  */
 function buildSegments(cutTimes: number[], durationSeconds: number): Segment[] {
   const boundaries = [0, ...cutTimes, durationSeconds]
-  const segments: Segment[] = []
-
-  for (let index = 0; index < boundaries.length - 1; index += 1) {
+  const segments = boundaries.slice(1).flatMap((endSeconds, index) => {
     const startSeconds = boundaries[index]
-    const endSeconds = boundaries[index + 1]
-    if (endSeconds - startSeconds >= MIN_SEGMENT_SECONDS) {
-      segments.push({ endSeconds, startSeconds })
-    }
-  }
+    return endSeconds - startSeconds >= MIN_SEGMENT_SECONDS
+      ? [{ endSeconds, startSeconds }]
+      : []
+  })
 
   if (segments.length <= FRAME_CANDIDATE_MAX) return segments
 
@@ -217,7 +214,7 @@ async function sampleEvenFrames(
 
   const files = (await readdir(workDir))
     .filter((file) => file.endsWith(".jpg"))
-    .sort()
+    .toSorted()
 
   return Promise.all(
     files.map(async (file, frameIndex) => ({

@@ -50,8 +50,8 @@ export function useExtraCharacters() {
     )
   }
 
-  function persistPortrait(id: string, dataUri: string): Promise<void> {
-    return persistDataUriAndApply({
+  async function persistPortrait(id: string, dataUri: string): Promise<void> {
+    await persistDataUriAndApply({
       activeThreadId,
       dataUri,
       isThreadsHydrated,

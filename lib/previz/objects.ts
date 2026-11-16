@@ -8,11 +8,7 @@ import type {
   PrevizVec3,
 } from "@/lib/pipeline/types"
 
-import {
-  cameraToTransform,
-  type PrevizScaleMode,
-  vec3,
-} from "./transform"
+import { cameraToTransform, type PrevizScaleMode, vec3 } from "./transform"
 
 export const PREVIZ_CAMERA_ID = "camera"
 export const SET_COPY_PREFIX = "set-copy-"
@@ -71,41 +67,43 @@ export function listPrevizObjects(previz: PrevizState): PrevizObject[] {
 
   const hidden = new Set(previz.hiddenIds)
   const removed = new Set(previz.removedIds)
-  const objects: PrevizObject[] = []
-
-  function add(
+  function withEdits(
     object: Omit<PrevizObject, "isEdited" | "isHidden" | "transform">
-  ) {
+  ): PrevizObject {
     const edit = previz.edits[object.id]
-    objects.push({
+    return {
       ...object,
       isEdited: Boolean(edit),
       isHidden: hidden.has(object.id),
       transform: edit ?? object.base,
-    })
+    }
   }
 
-  for (const asset of previz.assets) {
-    const placement = layout.placements.find((item) => item.assetId === asset.id)
-    if (!placement) continue
-    add({
-      base: placed(placement.x, 0, placement.z, placement.yaw),
-      id: asset.id,
-      isAdded: false,
-      kind: asset.kind,
-      label: asset.label,
-      pivot: "base",
-      scaleMode: "uniform",
-      size:
-        asset.kind === "character"
-          ? personSize(placement.height)
-          : vec3(placement.height, placement.height, placement.height),
-      source: { asset, type: "asset" },
-    })
-  }
+  const assets = previz.assets.flatMap((asset) => {
+    const placement = layout.placements.find(
+      (item) => item.assetId === asset.id
+    )
+    if (!placement) return []
+    return [
+      withEdits({
+        base: placed(placement.x, 0, placement.z, placement.yaw),
+        id: asset.id,
+        isAdded: false,
+        kind: asset.kind,
+        label: asset.label,
+        pivot: "base",
+        scaleMode: "uniform",
+        size:
+          asset.kind === "character"
+            ? personSize(placement.height)
+            : vec3(placement.height, placement.height, placement.height),
+        source: { asset, type: "asset" },
+      }),
+    ]
+  })
 
-  for (const extra of layout.extras ?? []) {
-    add({
+  const extras = (layout.extras ?? []).map((extra) =>
+    withEdits({
       base: placed(extra.x, 0, extra.z, extra.yaw),
       id: extra.id,
       isAdded: false,
@@ -116,14 +114,13 @@ export function listPrevizObjects(previz: PrevizState): PrevizObject[] {
       size: personSize(extra.height),
       source: { extra, type: "extra" },
     })
-  }
+  )
 
   const pieces = [
     ...layout.setPieces.filter((piece) => !removed.has(piece.id)),
     ...previz.addedSetPieces,
-  ]
-  for (const piece of pieces) {
-    add({
+  ].map((piece) =>
+    withEdits({
       base: placed(piece.x, piece.elevation ?? 0, piece.z, piece.yaw),
       id: piece.id,
       isAdded: piece.id.startsWith(SET_COPY_PREFIX),
@@ -134,10 +131,10 @@ export function listPrevizObjects(previz: PrevizState): PrevizObject[] {
       size: vec3(piece.width, piece.height, piece.depth),
       source: { piece, type: "set" },
     })
-  }
+  )
 
   const camera = previz.blockingCamera ?? layout.camera
-  objects.push({
+  const cameraObject: PrevizObject = {
     base: cameraToTransform(layout.camera),
     id: PREVIZ_CAMERA_ID,
     isAdded: false,
@@ -150,9 +147,9 @@ export function listPrevizObjects(previz: PrevizState): PrevizObject[] {
     size: CAMERA_SIZE,
     source: { camera, type: "camera" },
     transform: cameraToTransform(camera),
-  })
+  }
 
-  return objects
+  return [...assets, ...extras, ...pieces, cameraObject]
 }
 
 /** Size in metres as drawn: the laid-out size times the transform's scale. */
@@ -174,9 +171,12 @@ export function boundingRadius(object: PrevizObject): number {
 /** Id for a new set piece copy that no piece uses yet. */
 export function nextSetCopyId(previz: PrevizState): string {
   const taken = new Set(previz.addedSetPieces.map((piece) => piece.id))
-  let n = 1
-  while (taken.has(`${SET_COPY_PREFIX}${n}`)) n += 1
-  return `${SET_COPY_PREFIX}${n}`
+  // With N existing IDs, one of the first N + 1 candidates must be free.
+  const candidates = Array.from(
+    { length: taken.size + 1 },
+    (_, index) => `${SET_COPY_PREFIX}${index + 1}`
+  )
+  return candidates.find((id) => !taken.has(id))!
 }
 
 /** True when any object differs from the agent's layout (the camera has its own reset). */

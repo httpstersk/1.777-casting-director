@@ -2,13 +2,7 @@
 
 import { type ThreeEvent, useThree } from "@react-three/fiber"
 import { type ReactNode, useMemo, useRef, useState } from "react"
-import {
-  BoxGeometry,
-  EdgesGeometry,
-  type Group,
-  Plane,
-  Vector3,
-} from "three"
+import { BoxGeometry, EdgesGeometry, type Group, Plane, Vector3 } from "three"
 
 import type { PrevizTransform, PrevizVec3 } from "@/lib/pipeline/types"
 import type { PrevizObject } from "@/lib/previz/objects"
@@ -165,10 +159,15 @@ export function PrevizObjectView({
 
   /** Sends the group's pose out as the object's new transform, after fixing it up the way storage will. */
   function commitFromGroup(group: Group) {
-    let next = sanitizeTransform(readTransform(group), object.scaleMode, transform)
-    if (object.source.type === "camera") {
-      next = cameraToTransform(transformToCamera(next, object.source.camera))
-    }
+    const sanitized = sanitizeTransform(
+      readTransform(group),
+      object.scaleMode,
+      transform
+    )
+    const next =
+      object.source.type === "camera"
+        ? cameraToTransform(transformToCamera(sanitized, object.source.camera))
+        : sanitized
     applyTransform(group, next)
     onTransform(id, next)
   }
@@ -232,14 +231,13 @@ export function PrevizObjectView({
 
     const point = floorPoint(event, group.position.y)
     if (!point) return
-    let x = point.x + drag.dx
-    let z = point.z + drag.dz
-    if (snap) {
-      x = snapTo(x, SNAP_METRES)
-      z = snapTo(z, SNAP_METRES)
-    }
-    group.position.x = Math.max(-floorWidth / 2, Math.min(floorWidth / 2, x))
-    group.position.z = Math.max(-floorDepth / 2, Math.min(floorDepth / 2, z))
+    const constrain = (value: number, size: number) =>
+      Math.max(
+        -size / 2,
+        Math.min(size / 2, snap ? snapTo(value, SNAP_METRES) : value)
+      )
+    group.position.x = constrain(point.x + drag.dx, floorWidth)
+    group.position.z = constrain(point.z + drag.dz, floorDepth)
     invalidate()
     onLiveTransform(id, readTransform(group))
   }
@@ -311,7 +309,9 @@ export function PrevizObjectView({
       )}
 
       {!isMoving && (
-        <group position={[position.x, position.y + topOffset + 0.25, position.z]}>
+        <group
+          position={[position.x, position.y + topOffset + 0.25, position.z]}
+        >
           <PrevizLabel
             hideInSnapshot={kind !== "set"}
             size={Math.max(0.18, Math.min(0.5, labelHeight * 0.11))}

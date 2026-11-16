@@ -109,8 +109,8 @@ export function useCastingVariantsMutation() {
    * Step 1: Reads the uploaded user selfie file and persists it to the local
    * filesystem under `public/generated/<threadId>/01-uploads/`.
    */
-  function handleSelfieUpload(file: File): Promise<void> {
-    return uploadAndPersist(file, {
+  async function handleSelfieUpload(file: File): Promise<void> {
+    await uploadAndPersist(file, {
       onFileName: setSelfieFileName,
       onImage: setSelfieImage,
       prefix: "selfie",

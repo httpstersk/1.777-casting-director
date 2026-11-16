@@ -21,7 +21,11 @@ export function vec3(x: number, y: number, z: number): PrevizVec3 {
 }
 
 export function identityTransform(): PrevizTransform {
-  return { position: vec3(0, 0, 0), rotation: vec3(0, 0, 0), scale: vec3(1, 1, 1) }
+  return {
+    position: vec3(0, 0, 0),
+    rotation: vec3(0, 0, 0),
+    scale: vec3(1, 1, 1),
+  }
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -44,9 +48,25 @@ function toUniformScale(next: PrevizVec3, previous: PrevizVec3): PrevizVec3 {
     ["y", Math.abs(next.y - previous.y)],
     ["z", Math.abs(next.z - previous.z)],
   ] as const
-  const [axis] = deltas.reduce((best, item) => (item[1] > best[1] ? item : best))
+  const [axis] = deltas.reduce((best, item) =>
+    item[1] > best[1] ? item : best
+  )
   const value = clamp(next[axis], MIN_SCALE, MAX_SCALE)
   return vec3(value, value, value)
+}
+
+function sanitizeScale(
+  next: PrevizVec3,
+  mode: PrevizScaleMode,
+  previous: PrevizVec3
+): PrevizVec3 {
+  if (mode === "none") return vec3(1, 1, 1)
+  if (mode === "uniform") return toUniformScale(next, previous)
+  return vec3(
+    clamp(next.x, MIN_SCALE, MAX_SCALE),
+    clamp(next.y, MIN_SCALE, MAX_SCALE),
+    clamp(next.z, MIN_SCALE, MAX_SCALE)
+  )
 }
 
 /**
@@ -63,16 +83,7 @@ export function sanitizeTransform(
   const minY = isCamera ? -MAX_POSITION : 0
   const maxY = isCamera ? MAX_POSITION : MAX_ELEVATION
 
-  let scale: PrevizVec3
-  if (mode === "none") scale = vec3(1, 1, 1)
-  else if (mode === "uniform") scale = toUniformScale(next.scale, previous.scale)
-  else {
-    scale = vec3(
-      clamp(next.scale.x, MIN_SCALE, MAX_SCALE),
-      clamp(next.scale.y, MIN_SCALE, MAX_SCALE),
-      clamp(next.scale.z, MIN_SCALE, MAX_SCALE)
-    )
-  }
+  const scale = sanitizeScale(next.scale, mode, previous.scale)
 
   return {
     position: vec3(
@@ -148,7 +159,8 @@ export function cameraToTransform(camera: PrevizCamera): PrevizTransform {
   const dz = camera.target.z - camera.position.z
   const length = Math.hypot(dx, dy, dz)
   const yaw = length > 0 ? Math.atan2(-dx, -dz) * RAD_TO_DEG : 0
-  const pitch = length > 0 ? Math.asin(clamp(dy / length, -1, 1)) * RAD_TO_DEG : 0
+  const pitch =
+    length > 0 ? Math.asin(clamp(dy / length, -1, 1)) * RAD_TO_DEG : 0
   return {
     position: { ...camera.position },
     rotation: vec3(pitch, yaw, 0),

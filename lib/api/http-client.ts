@@ -98,16 +98,17 @@ export async function postJson<TRequest, TResponse>(
  * partial line until more text arrives (or the stream ends).
  */
 function createLineSplitter(): TransformStream<string, string> {
-  let buffer = ""
+  // A transform instance owns the unfinished line between chunks.
+  const pending = { line: "" }
 
   return new TransformStream({
     transform(chunk, controller) {
-      const lines = (buffer + chunk).split("\n")
-      buffer = lines.pop() ?? ""
-      for (const line of lines) controller.enqueue(line)
+      const lines = (pending.line + chunk).split("\n")
+      pending.line = lines.at(-1) ?? ""
+      for (const line of lines.slice(0, -1)) controller.enqueue(line)
     },
     flush(controller) {
-      if (buffer) controller.enqueue(buffer)
+      if (pending.line) controller.enqueue(pending.line)
     },
   })
 }
