@@ -8,19 +8,17 @@ Run `bun run check` (typecheck and unit tests) after any change here.
 |---|---|---|
 | Agent run (casting, bursts, director) | `lib/runs/run-machine.ts` | `waiting, directing, generating, done, error` |
 | Generated asset (portrait, clip, draft, frame set) | `lib/runs/asset-machine.ts` | `generating, ready, error` |
-| World | `lib/world/machine.ts`, view model in `lib/world/view.ts` | `idle, captioning, posing, viewing, review, building, meshing, done, error` |
 | Previz build | `lib/previz/machine.ts` | `idle, generating, done, error` |
 | Director proposal | `lib/director/proposal-machine.ts` | `pending, rendering, rendered, dismissed` |
 | Tile view state | `lib/canvas/tile-status.ts` | `idle, directing, generating, ready, error` |
 | Pipeline step (header, dock, edges) | `lib/canvas/step-status.ts` | busy, unlocked, dimmed, pill, badge |
-| Restore after reload | `lib/storage/migrate-thread.ts`, `interruptWorld`, `interruptPreviz` | every in-flight state becomes a retryable one |
+| Restore after reload | `lib/storage/migrate-thread.ts`, `interruptPreviz` | every in-flight state becomes a retryable one |
 
 ## Rules
 
 - A status list is an `as const` array and each transition table is `satisfies Record<Status, readonly Status[]>`. Add a status and the compiler points to every table that needs it.
 - A transition function takes the state and the data it needs (including `now` and any idempotency key) and returns the next state. If the move is not allowed it returns the same object, or `null` where the caller must know.
-- Nothing outside a machine writes a World stage status. `lib/state-machines.guard.test.ts` fails if it does.
-- Saved shape does not change. No field is renamed or made required, and `schemaVersion` stays 2. A new optional field is fine.
+- Keep saved threads readable. No field is renamed or made required, and `schemaVersion` stays 2. A new optional field is fine.
 
 ## Run
 
@@ -39,33 +37,6 @@ stateDiagram-v2
 A run that stops without `done` or `error` (the stream closed, or the page reloaded) is settled by `settleRun` and `restoreRunOutcome`: tiles still generating become retryable errors. The run is `done` if it holds any tile, otherwise `error`.
 
 A tile retry is stamped with `startedAt`. `resolveAttempt` applies the result only if the tile is still that attempt, so a late result cannot overwrite a newer run.
-
-## World
-
-```mermaid
-stateDiagram-v2
-  [*] --> idle
-  idle --> captioning
-  captioning --> posing
-  posing --> viewing
-  viewing --> review
-  review --> building
-  building --> done
-  done --> meshing
-  meshing --> done
-  captioning --> error
-  posing --> error
-  viewing --> error
-  building --> error
-  meshing --> error
-  error --> captioning: start over
-  error --> done: dismiss mesh failure
-  error --> posing: retry
-  review --> captioning: regenerate
-  done --> captioning: rebuild
-```
-
-Retry of a failed stage goes back to the status in `failedStatus`. `errorKind: "operation"` means Atlas rejected the task, so retry gets a new idempotency key and clears that stage's operation id. `errorKind: "request"` means the call broke, so retry resumes the saved operation and never submits again. The key is saved before each submission and the operation id after it.
 
 ## Add a state
 

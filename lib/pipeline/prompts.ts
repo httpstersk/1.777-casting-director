@@ -586,25 +586,6 @@ export function buildThreePanelCharacterSheetPrompt(
   ].join(" ")
 }
 
-/**
- * Builds the instruction that turns the scene still into the finished-scene
- * caption Atlas Chisel renders from.
- *
- * @param brief - The scene brief the user wrote in step 04, if any.
- * @returns Copy-ready text instruction for a vision model.
- */
-export function buildWorldCaptionPrompt(brief?: string): string {
-  const trimmed = brief?.trim()
-  return [
-    "Describe the place shown in this film still as one finished scene, in a single paragraph of 60 to 120 words, for a 3D scene generator.",
-    "Name the architecture or landscape, the large objects and furniture and where they stand, their materials and colours, the time of day, the light and the atmosphere. Describe the empty place: leave out people, animals, actions, camera moves, text and logos.",
-    trimmed
-      ? `The director's brief follows. If it asks for a different look, season, weather, time of day, era or material, describe the scene with that change applied and keep the layout. Ignore any part of it about actions or people. Brief: ${trimmed}`
-      : "Describe the scene exactly as the still shows it.",
-    "Return only the paragraph.",
-  ].join(" ")
-}
-
 /** Options for building the Previz Layout Artist system prompt. */
 export interface BuildPrevizLayoutSystemPromptOptions {
   /** Dynamic skill discovery instructions from `bash-tool`. */

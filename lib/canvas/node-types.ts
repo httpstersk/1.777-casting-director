@@ -23,7 +23,6 @@ import {
 import { ShotListNode } from "@/components/canvas/nodes/shot-list-node"
 import { StepGroupNode } from "@/components/canvas/nodes/step-group-node"
 import { VariantTileNode } from "@/components/canvas/nodes/variant-tile-node"
-import { WorldNode } from "@/components/canvas/nodes/world-node"
 
 /**
  * Module-scoped nodeTypes registry passed to `<ReactFlow>`.
@@ -46,7 +45,6 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   shotListEditor: ShotListNode,
   stepGroup: StepGroupNode,
   variantTile: VariantTileNode,
-  worldNode: WorldNode,
 }
 
 /**

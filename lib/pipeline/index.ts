@@ -196,7 +196,6 @@ export {
   type BuildSceneCameraAnalystSystemPromptOptions,
   buildThreePanelCharacterSheetPrompt,
   type BuildThreePanelCharacterSheetPromptOptions,
-  buildWorldCaptionPrompt,
 } from "./prompts"
 export {
   burstCharacterSheetRefSchema,
@@ -241,12 +240,6 @@ export {
   type SubmitShotListInput,
   uploadCharacterVoiceRequestSchema,
   upscaleDirectorVideoRequestSchema,
-  worldCaptionRequestSchema,
-  type WorldCaptionRequest,
-  worldStartRequestSchema,
-  type WorldStartRequest,
-  worldStatusRequestSchema,
-  type WorldStatusRequest,
 } from "./schemas"
 export { buildPrevizModel, type BuildPrevizModelOptions } from "./previz-models"
 export { createNdjsonResponse } from "./stream"
@@ -318,12 +311,6 @@ export type {
   PrevizState,
   PrevizTransform,
   PrevizVec3,
-  WorldSourceCamera,
-  WorldStartResponse,
-  WorldState,
-  WorldStatus,
-  WorldStatusResponse,
-  WorldView,
   RunStatus,
   SceneCameraReport,
   ShotListDraft,

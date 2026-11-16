@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import type { CastingRun, DirectorRun, WorldState } from "@/lib/pipeline/types"
+import type { CastingRun, DirectorRun } from "@/lib/pipeline/types"
 
-import { interruptWorld } from "@/lib/world/state"
 
 import { migrateThreadRecord } from "./migrate-thread"
 
@@ -83,27 +82,19 @@ describe("migrateThreadRecord", () => {
     expect(thread.directorChat[0].proposal?.state).toBe("pending")
   })
 
-  test("a captioning world is kept as saved (interruptWorld handles it on load); schemaVersion stays 2", () => {
-    const world = {
-      buildRefined: false,
-      idempotencyKey: null,
-      matchStill: true,
-      meshOperationId: null,
-      poseOperationId: null,
-      sceneStillUrl: "/generated/a.png",
-      sourceCamera: null,
-      splatOperationId: null,
-      status: "captioning",
-      views: [],
-      viewsOperationId: null,
-    } as WorldState
-    const thread = migrateThreadRecord({ id: "t", world })
+  test("a thread from the retired World step still restores its scene", () => {
+    const saved = {
+      id: "t",
+      sceneStillImage: "/generated/t/scene.png",
+      schemaVersion: 2,
+      world: { status: "viewing", viewsOperationId: "saved-atlas-operation" },
+      worldMatchStill: true,
+      worldRefined: false,
+    }
+    const thread = migrateThreadRecord(saved)
     expect(thread.schemaVersion).toBe(2)
-    expect(thread.world?.status).toBe("captioning")
-    const interrupted = interruptWorld(thread.world)
-    expect(interrupted?.status).toBe("error")
-    expect(interrupted?.failedStatus).toBe("captioning")
-    expect(interrupted?.errorKind).toBe("operation")
+    expect(thread.sceneStillImage).toBe(saved.sceneStillImage)
+    expect("world" in thread).toBe(false)
   })
 
   test("generating previz becomes an error and keeps built assets", () => {

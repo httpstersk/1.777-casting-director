@@ -21,13 +21,11 @@ import type {
   PrevizState,
   PropSheet,
   ShotListItem,
-  WorldState,
 } from "@/lib/pipeline/types"
 
 import { restoreProposal } from "@/lib/director/proposal-machine"
 import { interruptPreviz } from "@/lib/previz/state"
 import { restoreRunOutcome } from "@/lib/runs/run-machine"
-import { upgradeWorld } from "@/lib/world/state"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
 
@@ -80,9 +78,6 @@ export interface LegacyOrV2ThreadRecord {
   title?: string
   titleManuallyEdited?: boolean
   updatedAt?: number
-  world?: WorldState | null
-  worldMatchStill?: boolean
-  worldRefined?: boolean
 }
 
 function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
@@ -463,8 +458,5 @@ export function migrateThreadRecord(
     title: raw.title ?? DEFAULT_THREAD_TITLE,
     titleManuallyEdited: raw.titleManuallyEdited ?? false,
     updatedAt: raw.updatedAt ?? now,
-    world: upgradeWorld(raw.world),
-    worldMatchStill: raw.worldMatchStill ?? true,
-    worldRefined: raw.worldRefined ?? false,
   }
 }

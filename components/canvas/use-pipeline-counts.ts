@@ -20,11 +20,9 @@ import {
   selfieImageAtom,
   shotListAtom,
   shotListStatusAtom,
-  worldAtom,
 } from "@/lib/atoms"
 import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 import { isRunInFlight } from "@/lib/runs"
-import { isWorldRunning, isWorldStale } from "@/lib/world/state"
 
 const propCountsAtom = selectAtom(
   propSheetsAtom,
@@ -49,7 +47,6 @@ export function usePipelineCounts(): PipelineCounts {
   const propCounts = useAtomValue(propCountsAtom)
   const previzState = useAtomValue(previzAtom)
   const previzHighFidelity = useAtomValue(previzHighFidelityAtom)
-  const worldState = useAtomValue(worldAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
@@ -103,11 +100,6 @@ export function usePipelineCounts(): PipelineCounts {
       total: previzState?.assets.length ?? 0,
     },
     previzState,
-    worldIsBusy: isWorldRunning(worldState),
-    worldIsStale: isWorldStale(worldState, sceneStillImage),
-    worldKeptViews:
-      worldState?.views.filter((view) => !view.isExcluded).length ?? 0,
-    worldState,
     isStoryboardDisabled,
     shotCount,
     shotListIsBusy: shotListStatus === "drafting" && !isStoryboardDisabled,

@@ -4,7 +4,6 @@ import type {
   CastingRun,
   DirectorRun,
   PrevizState,
-  WorldState,
 } from "@/lib/pipeline/types"
 
 /**
@@ -33,13 +32,6 @@ export interface PipelineCounts {
   /** Meshes built so far, and how many the last build called for. */
   previzMeshes: { ready: number; total: number }
   previzState: PrevizState | null
-  /** True while an Atlas stage (pose, views, or splat) is in flight. */
-  worldIsBusy: boolean
-  /** True when the world was made from a scene still that has since been replaced. */
-  worldIsStale: boolean
-  /** Views the user has not dropped from the splat. */
-  worldKeptViews: number
-  worldState: WorldState | null
   /** True while a written Director brief turns the Shot List step off. */
   isStoryboardDisabled: boolean
   /** Shots currently in the Step 09 shot list. */

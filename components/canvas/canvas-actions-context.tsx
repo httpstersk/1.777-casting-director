@@ -20,10 +20,6 @@ export interface CanvasActionsContextValue {
   addPropSheets: (files: readonly File[]) => Promise<void>
   /** Lays out the scene and builds a mesh for each character and prop that has none yet. */
   buildPreviz: () => Promise<void>
-  /** Builds the world splat from the views the user kept (06B). */
-  buildWorld: () => void
-  /** Turns the built world splat into a textured mesh (06B). */
-  buildWorldMesh: () => void
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
   confirmCastAndProceedToScene: () => void
   /** Copies a previz set piece beside the original and returns the copy's id. */
@@ -41,8 +37,6 @@ export interface CanvasActionsContextValue {
   setDirectorBrief: (value: string) => void
   /** Smoothly pans & zooms the canvas viewport to a step group. */
   focusStep: (stepId: CanvasStepId) => void
-  /** Captions the scene still and has Atlas Chisel render views of it to review (06B). */
-  generateWorldViews: () => void
   /** Uploads and persists the 16:9 Scene Visual Still (`@Image 1`). */
   handleSceneStillUpload: (file: File) => Promise<void>
   /** Uploads and persists the 3:4 reference portrait (`Image 1`). */
@@ -77,16 +71,6 @@ export interface CanvasActionsContextValue {
   resetPrevizWorld: () => void
   /** Builds the mesh of one failed previz character or prop again. */
   retryPrevizAsset: (assetId: string) => Promise<void>
-  /** Clears a failed mesh and shows the finished splat again. */
-  dismissWorldMeshFailure: () => void
-  /** Retries the World stage that failed. */
-  retryWorld: () => void
-  /** Turns sending the scene still to Chisel as a style reference on or off for the next run. */
-  setWorldMatchStill: (match: boolean) => void
-  /** Chooses the Refined splat (true) or the Draft (false) for the next build. */
-  setWorldRefined: (refined: boolean) => void
-  /** Drops a generated view from the splat, or brings it back. */
-  setWorldViewExcluded: (viewId: string, isExcluded: boolean) => void
   /** Uploads a rendered previz blocking frame, replacing the previous one. */
   savePrevizSnapshot: (dataUri: string) => Promise<void>
   /** Hides or shows a previz set piece. */

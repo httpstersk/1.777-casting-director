@@ -99,15 +99,6 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
       urls.push(asset.modelUrl)
     }
   }
-  for (const view of thread.world?.views ?? []) {
-    if (view.url.startsWith("/generated/")) urls.push(view.url)
-  }
-  if (thread.world?.splatUrl?.startsWith("/generated/")) {
-    urls.push(thread.world.splatUrl)
-  }
-  if (thread.world?.meshUrl?.startsWith("/generated/")) {
-    urls.push(thread.world.meshUrl)
-  }
   for (const character of thread.extraCharacters) {
     if (character.imageUrl.startsWith("/generated/")) {
       urls.push(character.imageUrl)
@@ -347,16 +338,6 @@ export function rebaseThreadMediaUrls(
     })),
     sceneStillImage: rebase(thread.sceneStillImage),
     selfieImage: rebase(thread.selfieImage),
-    world: thread.world && {
-      ...thread.world,
-      meshUrl: rebase(thread.world.meshUrl),
-      sceneStillUrl: rebase(thread.world.sceneStillUrl),
-      splatUrl: rebase(thread.world.splatUrl),
-      views: thread.world.views.map((view) => ({
-        ...view,
-        url: rebase(view.url),
-      })),
-    },
   }
 }
 
@@ -397,9 +378,6 @@ export function createEmptyThread(id?: string): CastingThread {
     title: DEFAULT_THREAD_TITLE,
     titleManuallyEdited: false,
     updatedAt: now,
-    world: null,
-    worldMatchStill: true,
-    worldRefined: false,
   }
 }
 
@@ -471,7 +449,6 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.cameraLookLine.trim() &&
     thread.propSheets.length === 0 &&
     !thread.previz &&
-    !thread.world &&
     thread.extraCharacters.length === 0 &&
     !thread.burstRun &&
     !thread.directorRun &&

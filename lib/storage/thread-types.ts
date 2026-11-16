@@ -10,7 +10,6 @@ import type {
   PrevizState,
   PropSheet,
   ShotListItem,
-  WorldState,
 } from "@/lib/pipeline/types"
 
 /** Default title assigned to a newly created casting thread. */
@@ -50,12 +49,6 @@ export interface CastingThread {
   previz: PrevizState | null
   /** True when previz builds fal meshes; false draws basic shapes and skips fal. */
   previzHighFidelity: boolean
-  /** The `06B · World` run: Atlas operations, reviewed views, the splat, and the mesh. */
-  world: WorldState | null
-  /** True when the scene still is sent to Chisel as a style reference. */
-  worldMatchStill: boolean
-  /** True when the world is built as a refined splat instead of the Draft. */
-  worldRefined: boolean
   /** Prop sheets uploaded into the `05 · Props` group. */
   propSheets: PropSheet[]
   /** Schema version (`2` for canvas-based normalized run records). */

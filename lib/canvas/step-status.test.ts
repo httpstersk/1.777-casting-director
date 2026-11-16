@@ -19,7 +19,6 @@ const STEPS: CanvasStepId[] = [
   "scene",
   "props",
   "previz",
-  "world",
   "bursts",
   "selects",
   "shotList",
@@ -57,10 +56,6 @@ const idle: PipelineCounts = {
   shotCount: 0,
   shotListIsBusy: false,
   sheetsIsBusy: false,
-  worldIsBusy: false,
-  worldIsStale: false,
-  worldKeptViews: 0,
-  worldState: null,
 }
 
 describe("step status", () => {
@@ -74,16 +69,6 @@ describe("step status", () => {
       expect(resolveEdgeUnlocked(id, idle)).toBe(false)
     }
     expect(resolveActiveStepId(idle, undefined)).toBe("reference")
-  })
-
-  test("a failed world shows Failed on the header", () => {
-    const counts = {
-      ...idle,
-      sceneStillImage: "/s.png",
-      worldState: { status: "error" } as never,
-    }
-    expect(resolveStepPill("world", counts)).toBe("Failed")
-    expect(resolveActiveStepId(counts, undefined)).toBe("world")
   })
 
   test("storyboard off dims and skips the shot list, and its edge stays locked", () => {

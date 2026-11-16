@@ -21,7 +21,6 @@ const MEDIA_CATEGORY_VALUES = {
   Sheets: "03-sheets",
   Uploads: "01-uploads",
   Variants: "02-variants",
-  World: "08-world",
 } as const
 
 /** Maximum number of tool-loop steps permitted per agent invocation. */
@@ -118,7 +117,6 @@ export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   sheets: MEDIA_CATEGORY_VALUES.Sheets,
   uploads: MEDIA_CATEGORY_VALUES.Uploads,
   variants: MEDIA_CATEGORY_VALUES.Variants,
-  world: MEDIA_CATEGORY_VALUES.World,
 }
 
 /** Pixel height for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
@@ -388,7 +386,6 @@ export const GENERATED_MEDIA_CATEGORIES = [
   MEDIA_CATEGORY_VALUES.Director,
   MEDIA_CATEGORY_VALUES.Selects,
   MEDIA_CATEGORY_VALUES.Previz,
-  MEDIA_CATEGORY_VALUES.World,
   ...(Object.keys(
     CATEGORY_SUBDIRECTORY_MAP
   ) as (keyof typeof CATEGORY_SUBDIRECTORY_MAP)[]),
@@ -399,7 +396,7 @@ export type GeneratedMediaCategory = (typeof GENERATED_MEDIA_CATEGORIES)[number]
 
 /** Supported binary file extensions for local media persistence. */
 export type GeneratedMediaExtension =
-  "glb" | "jpg" | "mp3" | "mp4" | "png" | "spz" | "webp"
+  "glb" | "jpg" | "mp3" | "mp4" | "png" | "webp"
 
 /** Minimum character length required for the agent-authored Identity Anchor. */
 export const IDENTITY_ANCHOR_MIN_LENGTH = 20
@@ -456,7 +453,6 @@ export const MEDIA_MIME_BY_EXTENSION: Readonly<
   mp3: "audio/mpeg",
   mp4: "video/mp4",
   png: "image/png",
-  spz: "application/octet-stream",
   webp: "image/webp",
 }
 
@@ -568,62 +564,6 @@ export const SkillName = {
 
 /** Union of valid skill name literals. */
 export type SkillNameValue = (typeof SkillName)[keyof typeof SkillName]
-
-/** Pixel size every Atlas pose, view, and splat frame shares (all frames must sit on one grid). */
-export const WORLD_FRAME_WIDTH = 1280
-export const WORLD_FRAME_HEIGHT = 720
-
-/** New views Atlas Chisel renders around the scene: some step into the room, the rest look back. */
-export const WORLD_STEP_IN_VIEW_COUNT = 4
-export const WORLD_LOOK_BACK_VIEW_COUNT = 3
-
-/** Evenly spaced bands across the horizontal field of view whose free distance the camera rig measures. */
-export const WORLD_RIG_BAND_COUNT = 5
-
-/** Share of the free distance a round-one camera walks along its band (0.5 stays well clear of the first surface). */
-export const WORLD_STEP_IN_DISTANCE_FRACTION = 0.5
-
-/** Share of the free distance a round-two camera walks along its band before turning back. */
-export const WORLD_LOOK_BACK_DISTANCE_FRACTION = 0.65
-
-/** Share of the centre band's free distance round-one cameras aim at, along the scene's centre line. */
-export const WORLD_AIM_DISTANCE_FRACTION = 0.8
-
-/** Fallback free distance (depth units) for a band with no measurable surface. */
-export const WORLD_RIG_FALLBACK_FREE_DISTANCE = 3
-
-/** Rows of the depth map (top and bottom share trimmed) read for free distance, so floor and ceiling do not shorten it. */
-export const WORLD_RIG_ROW_TRIM = 0.3
-
-/** Low percentile of a band's horizontal ranges taken as its free distance, so a few stray pixels do not set it. */
-export const WORLD_RIG_RANGE_PERCENTILE = 0.1
-
-/** A scene whose middle band starts closer than this share of its background distance is a close-up of a subject, not a room. */
-export const WORLD_CLOSE_UP_RATIO = 0.55
-
-/** Angles in degrees from the still's camera on the circle round a close-up subject. */
-export const WORLD_CIRCLE_STEP_IN_ANGLES = [-40, -20, 20, 40] as const
-export const WORLD_CIRCLE_LOOK_BACK_ANGLES = [-65, 65] as const
-
-/** How far the extra close-up round-two camera backs away from the still's camera, as a share of the subject distance. */
-export const WORLD_CIRCLE_PULL_BACK_FRACTION = 0.8
-
-/** Polling interval in milliseconds the World node waits between Atlas status checks. */
-export const WORLD_POLL_INTERVAL_MS = 4_000
-
-/** Polling interval in milliseconds while a refined splat builds (15 to 25 minutes). */
-export const WORLD_REFINED_POLL_INTERVAL_MS = 15_000
-
-/** Polling interval in milliseconds while the splat is turned into a mesh. */
-export const WORLD_MESH_POLL_INTERVAL_MS = 8_000
-
-/** The mesh is decimated to at most this many faces and textured on one atlas of this size (pixels). */
-export const WORLD_MESH_TARGET_FACES = 200_000
-export const WORLD_MESH_TEXTURE_SIZE = 2048
-
-/** Dollar cost shown on the Draft and Refined world buttons (Atlas docs, per splat task). */
-export const WORLD_DRAFT_COST_USD = 0.5
-export const WORLD_REFINED_COST_USD = 5
 
 /** Maximum character length permitted for the optional steering note. */
 export const STEERING_NOTES_MAX_LENGTH = 500

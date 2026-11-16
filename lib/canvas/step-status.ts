@@ -26,8 +26,6 @@ export function resolveStepBusy(
       return counts.sheetsIsBusy
     case "previz":
       return counts.previzIsBusy
-    case "world":
-      return counts.worldIsBusy
     case "bursts":
       return counts.burstsIsBusy
     case "selects":
@@ -68,8 +66,6 @@ export function resolveStepUnlocked(
         (counts.selectedCount > 0 && counts.sceneStillImage) ||
         counts.previzState
       )
-    case "world":
-      return Boolean(counts.sceneStillImage || counts.worldState)
     case "bursts":
       return Boolean(
         (counts.selectedCount > 0 && counts.sceneStillImage) || counts.burstRun
@@ -108,33 +104,6 @@ export function resolveEdgeUnlocked(
       )
     default:
       return resolveStepUnlocked(toStep, counts)
-  }
-}
-
-/** Status pill text of the World step: the stage in flight, or what the run holds. */
-function resolveWorldStatusPill(counts: PipelineCounts): string | null {
-  const world = counts.worldState
-  if (!world) return null
-  if (counts.worldIsStale) return "Still changed"
-  switch (world.status) {
-    case "captioning":
-      return "Captioning"
-    case "posing":
-      return "Posing"
-    case "viewing":
-      return "Views"
-    case "meshing":
-      return "Meshing"
-    case "review":
-      return `${counts.worldKeptViews} views`
-    case "building":
-      return world.buildRefined ? "Refining" : "Building"
-    case "done":
-      return world.buildRefined ? "Refined" : "Draft"
-    case "error":
-      return "Failed"
-    case "idle":
-      return null
   }
 }
 
@@ -177,8 +146,6 @@ export function resolveStepPill(
       return counts.previzState?.status === "done"
         ? `${counts.previzMeshes.ready} meshes`
         : null
-    case "world":
-      return resolveWorldStatusPill(counts)
     case "bursts":
       if (
         counts.burstRun?.status === "waiting" ||
@@ -236,10 +203,6 @@ export function resolveStepBadge(
     case "previz":
       return counts.previzIsBusy && counts.previzHighFidelity
         ? `${counts.previzMeshes.ready}/${counts.previzMeshes.total}`
-        : undefined
-    case "world":
-      return counts.worldState?.status === "review"
-        ? `${counts.worldKeptViews}`
         : undefined
     case "selects":
       return counts.selectedFramesCount > 0
@@ -306,7 +269,6 @@ export function resolveActiveStepId(
   if (counts.directorRun) return "director"
   if (counts.shotCount > 0 && !counts.isStoryboardDisabled) return "shotList"
   if (counts.burstRun) return "bursts"
-  if (counts.worldState) return "world"
   if (counts.previzState) return "previz"
   if (counts.sceneStillImage) return "scene"
   if (counts.selectedCount > 0) return "sheets"

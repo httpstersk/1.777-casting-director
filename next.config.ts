@@ -5,8 +5,7 @@ const isDev = process.env.NODE_ENV !== "production"
 /** Next injects inline bootstrap scripts, and dev tooling needs `eval`, so script-src cannot be strict. */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
-  "worker-src 'self' blob:",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.fal.media https://*.fal.ai",
   "media-src 'self' data: blob: https://*.fal.media https://*.fal.ai",
