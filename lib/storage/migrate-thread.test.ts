@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import type { CastingRun, DirectorRun } from "@/lib/pipeline/types"
 
 
-import { migrateThreadRecord } from "./migrate-thread"
+import { migrateThreadRecord, restoreInterruptedThreadRuns } from "./migrate-thread"
 
 const variant = (n: number, status: string, imageUrl?: string) =>
   ({
@@ -137,6 +137,48 @@ describe("migrateThreadRecord", () => {
     const video = thread.directorRun?.videos[0]
     expect(video?.upscaleStatus).toBe("error")
     expect(video?.upscaleError).toBe("Upscale interrupted before completion.")
+  })
+
+  test("keeps direct cast and both prompt download links on reload", () => {
+    const video = {
+      durationSeconds: 15,
+      prompt: "p",
+      promptJsonUrl: "/generated/t/director/request.json",
+      promptTxtUrl: "/generated/t/director/request.txt",
+      stageArchitecture: "stages",
+      status: "ready",
+      styleLabel: "continuous",
+      variationNumber: 1,
+    } as const
+    const thread = migrateThreadRecord({
+      castingRun: {
+        isDirectCast: true,
+        status: "done",
+        variants: [variant(1, "ready", "/portrait.png")],
+      },
+      directorRun: { promptsOnly: true, status: "done", videos: [video] },
+      id: "t",
+    })
+    expect(thread.castingRun?.isDirectCast).toBe(true)
+    expect(thread.directorRun?.promptsOnly).toBe(true)
+    expect(thread.directorRun?.videos[0]).toMatchObject(video)
+  })
+
+  test("reopening a thread settles detached runs and keeps completed output", () => {
+    const thread = migrateThreadRecord({ id: "t" })
+    const restored = restoreInterruptedThreadRuns({
+      ...thread,
+      castingRun: {
+        status: "generating",
+        variants: [variant(1, "ready", "/a.png"), variant(2, "generating")],
+      },
+      directorRun: { status: "directing", videos: [] },
+    })
+    expect(restored.castingRun?.status).toBe("done")
+    expect(restored.castingRun?.variants[0].imageUrl).toBe("/a.png")
+    expect(restored.castingRun?.variants[1].status).toBe("error")
+    expect(restored.directorRun?.status).toBe("error")
+    expect(restoreInterruptedThreadRuns(restored)).toBe(restored)
   })
 
   test("a thread saved before voices existed gets none", () => {

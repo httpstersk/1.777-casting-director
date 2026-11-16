@@ -32,7 +32,12 @@ export function getSlotSignature(slotUrls: readonly string[]): string {
 }
 
 /** True when the planner should write this shot: it is untouched, or it is empty, and its draft is out of date. */
-export function shotNeedsDraft(shot: ShotListItem, signature: string): boolean {
+export function shotNeedsDraft(
+  shot: ShotListItem,
+  signature: string,
+  force = false
+): boolean {
+  if (force && !shot.isEdited) return true
   if (shot.autoFor === signature) return false
   return !shot.isEdited || shot.action.trim() === ""
 }
@@ -70,6 +75,7 @@ export function reconcileShotSlots(
     (shot) => !shot.frameUrl || slotSet.has(shot.frameUrl) || shot.isEdited
   )
   const result = slotUrls.reduce((current, url, slotIndex) => {
+    if (current.length >= SHOT_LIST_MAX_SHOTS) return current
     if (current.some((shot) => shot.frameUrl === url)) return current
 
     const predecessor = slotUrls

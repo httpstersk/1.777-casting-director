@@ -81,6 +81,7 @@ export async function PUT(request: Request): Promise<Response> {
     const result = await generateDirectorClip({
       abortSignal: request.signal,
       durationSeconds: parsed.data.durationSeconds,
+      promptsOnly: parsed.data.promptsOnly,
       references,
       threadId: parsed.data.threadId,
       video: parsed.data.video,

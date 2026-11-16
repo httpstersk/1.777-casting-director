@@ -17,7 +17,6 @@ import {
   MAX_CHARACTER_VOICES,
   MAX_UPLOAD_BYTES,
 } from "@/lib/pipeline/constants"
-import { writeIfActiveThread } from "@/lib/runs"
 import { getErrorMessage, readFileAsDataUri } from "@/lib/utils"
 
 /** Voice file types the picker offers; the server still checks the real bytes. */
@@ -63,6 +62,11 @@ export function discardCharacterVoices(
   const voices = store.get(characterVoicesAtom)
   const discarded = Object.entries(voices).filter(([slot]) =>
     shouldDiscard(Number(slot))
+  )
+  store.set(characterVoiceUploadsAtom, (prev) =>
+    Object.fromEntries(
+      Object.entries(prev).filter(([slot]) => !shouldDiscard(Number(slot)))
+    )
   )
   if (discarded.length === 0) return
 
@@ -112,7 +116,11 @@ export function useCharacterVoices() {
     }
 
     const threadId = activeThreadId
-    setUploadState(slot, { uploading: true })
+    const attempt = { uploading: true }
+    setUploadState(slot, attempt)
+    const isCurrentUpload = () =>
+      store.get(activeThreadIdAtom) === threadId &&
+      store.get(characterVoiceUploadsAtom)[slot] === attempt
 
     try {
       const { audioUrl, durationSeconds } = await uploadCharacterVoice({
@@ -122,29 +130,31 @@ export function useCharacterVoices() {
         threadId,
       })
 
-      writeIfActiveThread(threadId, () => {
-        const replaced = store.get(characterVoicesAtom)[slot]
-        store.set(characterVoicesAtom, (prev) => ({
-          ...prev,
-          [slot]: { audioUrl, durationSeconds, fileName: file.name },
-        }))
-        if (replaced) deleteVoiceFiles([replaced.audioUrl])
-        setUploadState(slot, null)
-      })
+      if (!isCurrentUpload()) {
+        deleteVoiceFiles([audioUrl])
+        return
+      }
+
+      const replaced = store.get(characterVoicesAtom)[slot]
+      store.set(characterVoicesAtom, (prev) => ({
+        ...prev,
+        [slot]: { audioUrl, durationSeconds, fileName: file.name },
+      }))
+      if (replaced) deleteVoiceFiles([replaced.audioUrl])
+      setUploadState(slot, null)
     } catch (error) {
-      writeIfActiveThread(threadId, () =>
+      if (isCurrentUpload()) {
         setUploadState(slot, {
           error: getErrorMessage(error, "Failed to store the voice."),
           uploading: false,
         })
-      )
+      }
     }
   }
 
   /** Removes the voice for `slot` and its file. */
   function removeVoice(slot: number): void {
     discardCharacterVoices((candidate) => candidate === slot)
-    setUploadState(slot, null)
   }
 
   return { removeVoice, uploadVoice }

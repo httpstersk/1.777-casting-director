@@ -90,6 +90,7 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     thread.sceneStillImage,
     ...thread.propSheets.map((prop) => prop.imageUrl),
     thread.previz?.snapshotUrl,
+    thread.burstRun?.inputs?.previzImage,
     ...(thread.previz?.assets ?? []).map((asset) => asset.modelUrl),
     ...thread.extraCharacters.map((character) => character.imageUrl),
     ...(thread.castingRun?.variants ?? []).map((variant) => variant.imageUrl),
@@ -101,7 +102,12 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     ...Object.values(thread.burstRun?.selects ?? {}).flatMap((set) =>
       (set?.frames ?? []).map((frame) => frame.imageUrl)
     ),
-    ...videos.flatMap((video) => [video.videoUrl, video.upscaledVideoUrl]),
+    ...videos.flatMap((video) => [
+      video.videoUrl,
+      video.upscaledVideoUrl,
+      video.promptJsonUrl,
+      video.promptTxtUrl,
+    ]),
   ]
   return [
     ...new Set(
@@ -216,6 +222,18 @@ export function rebaseThreadMediaUrls(
             ...burst,
             videoUrl: rebase(burst.videoUrl),
           })),
+          inputs: thread.burstRun.inputs && {
+            ...thread.burstRun.inputs,
+            characterSheets: rebaseCharacterSheets(
+              thread.burstRun.inputs.characterSheets
+            ),
+            previzImage: rebase(thread.burstRun.inputs.previzImage),
+            propSheets: thread.burstRun.inputs.propSheets?.map((prop) => ({
+              ...prop,
+              imageUrl: rebase(prop.imageUrl),
+            })),
+            sceneStillImage: rebase(thread.burstRun.inputs.sceneStillImage),
+          },
           selects: thread.burstRun.selects
             ? Object.fromEntries(
                 Object.entries(thread.burstRun.selects).map(([id, set]) => [
@@ -268,6 +286,8 @@ export function rebaseThreadMediaUrls(
           },
           videos: thread.directorRun.videos.map((video) => ({
             ...video,
+            promptJsonUrl: rebase(video.promptJsonUrl),
+            promptTxtUrl: rebase(video.promptTxtUrl),
             upscaledVideoUrl: rebase(video.upscaledVideoUrl),
             videoUrl: rebase(video.videoUrl),
           })),

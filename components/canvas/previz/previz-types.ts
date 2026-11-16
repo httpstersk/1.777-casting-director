@@ -1,5 +1,3 @@
-import type { RefObject } from "react"
-
 import type { PrevizCamera, PrevizTransform, PrevizVec3 } from "@/lib/pipeline/types"
 import type { PrevizObject } from "@/lib/previz/objects"
 
@@ -64,4 +62,8 @@ export interface PrevizViewportProps {
   zoomEnabled: boolean
 }
 
-export type PrevizGizmoStatusRef = RefObject<PrevizGizmoStatus>
+export interface PrevizGizmoStatusRef {
+  readonly current: Readonly<PrevizGizmoStatus>
+  setBusy: (busy: boolean) => void
+  setControls: (controls: PrevizGizmoControls | null) => void
+}

@@ -150,6 +150,8 @@ export interface GenerateDirectorClipOptions {
   abortSignal?: AbortSignal
   /** Setpiece duration in seconds. */
   durationSeconds: number
+  /** Save prompt files without rendering a draft. */
+  promptsOnly?: boolean
   /** Sheets, stills, and voices: character sheets first, then the selected stills. */
   references: DirectorReferenceSet
   /** Optional thread identifier for folder scoping. */
@@ -398,6 +400,10 @@ export async function generateDirectorClip(
   options: GenerateDirectorClipOptions
 ): Promise<DirectorVideoResultItem> {
   const { abortSignal, durationSeconds, references, video } = options
+  if (options.promptsOnly) {
+    abortSignal?.throwIfAborted()
+    return saveDirectorPromptRecord(options)
+  }
   const request = buildDirectorDraftRequest({
     durationSeconds,
     references,
@@ -688,20 +694,14 @@ export function createGenerateDirectorVideosTool(
         plan,
         DIRECTOR_VIDEO_CONCURRENCY,
         async (video) => {
-          const result = promptsOnly
-            ? await saveDirectorPromptRecord({
-                durationSeconds,
-                references,
-                threadId: options.threadId,
-                video,
-              })
-            : await generateDirectorClip({
-                abortSignal,
-                durationSeconds,
-                references,
-                threadId: options.threadId,
-                video,
-              })
+          const result = await generateDirectorClip({
+            abortSignal,
+            durationSeconds,
+            promptsOnly,
+            references,
+            threadId: options.threadId,
+            video,
+          })
           emit?.({ type: "director.video", video: result })
           return result
         }

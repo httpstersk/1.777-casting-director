@@ -1,7 +1,7 @@
 "use client"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useMemo, useRef } from "react"
 
 import {
@@ -18,6 +18,7 @@ import {
   castingRunAtom,
   characterSheetsRecordAtom,
   characterVoicesAtom,
+  characterVoiceUploadsAtom,
   directCastModeAtom,
   directorBriefAtom,
   directorChatAtom,
@@ -41,6 +42,7 @@ import {
   steeringNotesAtom,
   threadsListAtom,
 } from "@/lib/atoms"
+import { isPrevizBuilding } from "@/lib/previz/machine"
 import { interruptPreviz } from "@/lib/previz/state"
 import { briefDisablesStoryboard } from "@/lib/pipeline/shot-slots"
 import {
@@ -56,6 +58,7 @@ import {
   isThreadEmpty,
   listThreadsFromDb,
   rebaseThreadMediaUrls,
+  restoreInterruptedThreadRuns,
   saveThreadToDb,
   setActiveThreadIdInDb,
 } from "@/lib/storage"
@@ -288,6 +291,7 @@ export function useCastingThreads({
     characterSheetsRecordAtom
   )
   const [characterVoices, setCharacterVoices] = useAtom(characterVoicesAtom)
+  const clearVoiceUploads = useSetAtom(characterVoiceUploadsAtom)
   const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
   const [sceneStillFileName, setSceneStillFileName] = useAtom(
     sceneStillFileNameAtom
@@ -333,10 +337,17 @@ export function useCastingThreads({
   }, [threadsList])
 
   function applyThreadToStudio(
-    thread: CastingThread,
-    stepId: CanvasStepId = getFurthestThreadStep(thread)
+    savedThread: CastingThread,
+    stepId: CanvasStepId = getFurthestThreadStep(savedThread)
   ) {
-    lastSyncedThreadRef.current = thread
+    lastSyncedThreadRef.current = savedThread
+    const thread = restoreInterruptedThreadRuns(savedThread)
+    const outgoingThreadId = getDefaultStore().get(activeThreadIdAtom)
+    if (outgoingThreadId !== thread.id) {
+      void queryClient.cancelQueries({
+        queryKey: castingQueryKeys.characterSheets(outgoingThreadId),
+      })
+    }
 
     for (const sheet of Object.values(thread.characterSheets)) {
       if (sheet) {
@@ -354,6 +365,7 @@ export function useCastingThreads({
     cancelCameraReport()
     cancelPreviz()
     cancelShotList()
+    clearVoiceUploads({})
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)
     setSelfieFileName(thread.selfieFileName)
@@ -366,7 +378,11 @@ export function useCastingThreads({
     setSceneStillFileName(thread.sceneStillFileName)
     setSceneBrief(thread.sceneBrief)
     setPropSheets(thread.propSheets)
-    setPrevizState(interruptPreviz(thread.previz))
+    setPrevizState(
+      isPrevizBuilding(thread.previz)
+        ? interruptPreviz(thread.previz)
+        : thread.previz
+    )
     setPrevizHighFidelity(thread.previzHighFidelity)
     setBurstRun(thread.burstRun)
     setDirectorRun(thread.directorRun)

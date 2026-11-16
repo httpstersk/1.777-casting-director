@@ -67,7 +67,7 @@ export function PrevizGizmo({
       mode={tool === "move" ? "translate" : tool}
       object={group as RefObject<Group>}
       onMouseDown={() => {
-        status.current.busy = true
+        status.setBusy(true)
         onDraggingChange(true)
       }}
       onMouseUp={() => {
@@ -75,14 +75,14 @@ export function PrevizGizmo({
         onDraggingChange(false)
         // The click that follows the release must still see the gizmo as busy.
         setTimeout(() => {
-          status.current.busy = false
+          status.setBusy(false)
         }, 0)
       }}
       onObjectChange={handleChange}
       ref={(controls) => {
-        status.current.controls = controls as PrevizGizmoControls | null
+        status.setControls(controls as PrevizGizmoControls | null)
         return () => {
-          status.current.controls = null
+          status.setControls(null)
         }
       }}
       rotationSnap={snap ? SNAP_DEGREES * DEG_TO_RAD : null}

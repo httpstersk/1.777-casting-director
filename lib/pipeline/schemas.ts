@@ -622,6 +622,7 @@ export const regenerateDirectorVideoRequestSchema = z.object({
   characterSheets: directorCastFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
+  promptsOnly: z.boolean().optional(),
   threadId: threadIdFieldSchema,
   video: directorVideoItemSchema.extend({
     variationNumber: z

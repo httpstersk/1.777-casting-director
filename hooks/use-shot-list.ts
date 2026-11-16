@@ -54,7 +54,7 @@ export function useShotList() {
   }, [])
 
   /** Drafts every slot that needs content, from the current store state. */
-  async function draftSlots(): Promise<void> {
+  async function draftSlots(force = false): Promise<void> {
     const store = getDefaultStore()
     if (store.get(isStoryboardDisabledAtom)) {
       setStatus("idle")
@@ -69,21 +69,20 @@ export function useShotList() {
     }
 
     const duration = store.get(directorDurationAtom)
-    const slotFrames = getSlotUrls(
+    const shots = store.get(shotListAtom)
+    const urls = getSlotUrls(
       frames.map((frame) => frame.imageUrl),
       duration
-    ).map((url) => frames.find((frame) => frame.imageUrl === url)!)
-    const signature = getSlotSignature(
-      slotFrames.map((frame) => frame.imageUrl)
     )
-
-    const shots = store.get(shotListAtom)
-    const slotShots = slotFrames.map((frame) =>
-      shots.find((shot) => shot.frameUrl === frame.imageUrl)
-    )
-    const targets = slotShots.filter(
-      (shot) => shot !== undefined && shotNeedsDraft(shot, signature)
-    )
+    const signature = getSlotSignature(urls)
+    const slots = urls.flatMap((url) => {
+      const frame = frames.find((item) => item.imageUrl === url)
+      const shot = shots.find((item) => item.frameUrl === url)
+      return frame && shot ? [{ frame, shot }] : []
+    })
+    const targets = slots
+      .map(({ shot }) => shot)
+      .filter((shot) => shotNeedsDraft(shot, signature, force))
     if (targets.length === 0) {
       setStatus("idle")
       return
@@ -91,8 +90,8 @@ export function useShotList() {
 
     const snapshot = new Map(
       targets.map((shot) => [
-        shot!.id,
-        `${shot!.action}\n${shot!.dialogue}\n${shot!.camera}`,
+        shot.id,
+        `${shot.action}\n${shot.dialogue}\n${shot.camera}`,
       ])
     )
 
@@ -106,11 +105,11 @@ export function useShotList() {
         {
           characterSheets: [...characterSheets],
           durationSeconds: duration,
-          frames: slotFrames,
-          slots: slotShots.map((shot) => ({
-            durationSeconds: shot!.durationSeconds,
+          frames: slots.map(({ frame }) => frame),
+          slots: slots.map(({ shot }) => ({
+            durationSeconds: shot.durationSeconds,
             locked:
-              shot && !snapshot.has(shot.id) && shot.action.trim()
+              !snapshot.has(shot.id) && shot.action.trim()
                 ? {
                     action: shot.action.trim(),
                     camera: shot.camera.trim(),
@@ -129,8 +128,8 @@ export function useShotList() {
           return
         }
         const drafted = new Map(
-          slotShots.flatMap((shot, index) =>
-            shot && snapshot.has(shot.id) && draft.shots[index]
+          slots.flatMap(({ shot }, index) =>
+            snapshot.has(shot.id) && draft.shots[index]
               ? [[shot.id, draft.shots[index]] as const]
               : []
           )
@@ -186,7 +185,7 @@ export function useShotList() {
     )
 
     if (options.immediate) {
-      void draftSlots()
+      void draftSlots(true)
       return
     }
 

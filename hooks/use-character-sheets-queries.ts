@@ -20,6 +20,7 @@ import type {
   CharacterSheetStateEntry,
   FaceVariantResultItem,
 } from "@/lib/pipeline/types"
+import { writeIfActiveThread } from "@/lib/runs/active-thread-guard"
 import {
   buildCharacterSheetStateEntry,
   buildExtraCharacterVariant,
@@ -73,10 +74,12 @@ export function useCharacterSheetsQueries() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   function handleSheetResolved(sheet: CharacterSheetResult) {
-    setCharacterSheetsRecord((prev) => ({
-      ...prev,
-      [sheet.variantNumber]: sheet,
-    }))
+    writeIfActiveThread(activeThreadId, () =>
+      setCharacterSheetsRecord((prev) => ({
+        ...prev,
+        [sheet.variantNumber]: sheet,
+      }))
+    )
   }
 
   const extraVariants = extraCharacters.map(buildExtraCharacterVariant)

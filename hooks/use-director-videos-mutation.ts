@@ -298,6 +298,7 @@ export function useDirectorVideosMutation() {
         setDirectorRun((prev) => ({
           error: message,
           inputs: prev?.inputs ?? inputs,
+          promptsOnly,
           status: "error",
           videos: failPendingItems(prev?.videos ?? [], message),
         }))
@@ -368,6 +369,7 @@ export function useDirectorVideosMutation() {
         ),
         durationSeconds: inputs.durationSeconds,
         frames: inputs.frames,
+        promptsOnly: takeId === null && directorRun?.promptsOnly,
         threadId,
         video: {
           prompt: target.prompt,
@@ -425,9 +427,9 @@ export function useDirectorVideosMutation() {
       upscaleStatus: "generating",
     }))
 
-    // A regenerated draft gets a new `draftId`; ignore a result for the old one.
+    // A draft or upscale retry can supersede this attempt.
     const isStillSameDraft = (item: DirectorVideoResultItem) =>
-      item.draftId === draftId
+      item.draftId === draftId && item.upscaleStartedAt === startedAt
 
     try {
       const { videoUrl } = await fetchDirectorVideoUpscale({

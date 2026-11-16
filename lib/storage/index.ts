@@ -15,3 +15,4 @@ export {
   saveThreadToDb,
   setActiveThreadIdInDb,
 } from "./threads-db"
+export { restoreInterruptedThreadRuns } from "./migrate-thread"

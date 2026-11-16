@@ -1,7 +1,7 @@
 "use client"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
 
 import { castingQueryKeys } from "@/lib/api"
 import {
@@ -38,6 +38,8 @@ export function useExtraCharacters() {
   const [extraCharacters, setExtraCharacters] = useAtom(extraCharactersAtom)
   const setCharacterSheetsRecord = useSetAtom(characterSheetsRecordAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
+  const isCurrentThread = () =>
+    getDefaultStore().get(activeThreadIdAtom) === activeThreadId
 
   function updateExtraCharacter(
     id: string,
@@ -97,6 +99,7 @@ export function useExtraCharacters() {
         id: crypto.randomUUID(),
       }))
     )
+    if (!isCurrentThread()) return
 
     setExtraCharacters((prev) => {
       const takenSlots = new Set(prev.map((character) => character.slot))
@@ -133,6 +136,7 @@ export function useExtraCharacters() {
 
     const dataUri = await readFileAsDataUri(file)
     await cancelSheet(target.slot)
+    if (!isCurrentThread()) return
 
     discardSheet(target.slot)
     updateExtraCharacter(id, { fileName: file.name, imageUrl: dataUri })
@@ -146,6 +150,7 @@ export function useExtraCharacters() {
     if (!target) return
 
     await cancelSheet(target.slot)
+    if (!isCurrentThread()) return
 
     discardSheet(target.slot)
     discardCharacterVoices((slot) => slot === target.slot)

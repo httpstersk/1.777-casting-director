@@ -1,11 +1,17 @@
 "use client"
 
+import { getDefaultStore } from "jotai"
+import { useRef } from "react"
+
 import { persistUploadedMedia } from "@/lib/api"
+import { activeThreadIdAtom } from "@/lib/atoms"
 import {
   MediaCategory,
   type MediaCategoryValue,
 } from "@/lib/pipeline/constants"
 import { readFileAsDataUri } from "@/lib/utils"
+
+import { writeIfActiveThread } from "./active-thread-guard"
 
 /** Options for {@link persistDataUriAndApply}. */
 export interface PersistDataUriAndApplyOptions {
@@ -56,7 +62,7 @@ export async function persistDataUriAndApply(
       prefix,
       threadId: activeThreadId,
     })
-    onPersisted(url)
+    writeIfActiveThread(activeThreadId, () => onPersisted(url))
     return url
   } catch {
     // Retain the in-memory data URI if local filesystem persistence fails.
@@ -96,14 +102,22 @@ export function useMediaUploadPersistence(
   uploadAndPersist: (
     file: File,
     options: UploadAndPersistOptions
-  ) => Promise<string>
+  ) => Promise<string | undefined>
 } {
+  const latestUpload = useRef<symbol | null>(null)
+
   async function uploadAndPersist(
     file: File,
     options: UploadAndPersistOptions
-  ): Promise<string> {
+  ): Promise<string | undefined> {
     const { category, onFileName, onImage, prefix } = options
+    const attempt = Symbol()
+    latestUpload.current = attempt
+    const isCurrent = () =>
+      latestUpload.current === attempt &&
+      getDefaultStore().get(activeThreadIdAtom) === activeThreadId
     const dataUri = await readFileAsDataUri(file)
+    if (!isCurrent()) return
     onFileName?.(file.name)
     onImage(dataUri)
 
@@ -112,10 +126,12 @@ export function useMediaUploadPersistence(
       category,
       dataUri,
       isThreadsHydrated,
-      onPersisted: onImage,
+      onPersisted: (url) => {
+        if (isCurrent()) onImage(url)
+      },
       prefix,
     })
-    return url ?? dataUri
+    return isCurrent() ? (url ?? dataUri) : undefined
   }
 
   return { uploadAndPersist }

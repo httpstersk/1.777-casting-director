@@ -27,7 +27,7 @@ import type {
 
 import { restoreProposal } from "@/lib/director/proposal-machine"
 import { interruptPreviz } from "@/lib/previz/state"
-import { restoreRunOutcome } from "@/lib/runs/run-machine"
+import { isRunInFlight, restoreRunOutcome } from "@/lib/runs/run-machine"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
 
@@ -268,11 +268,13 @@ function sanitizeRestoredDirectorVideo(
     variationNumber: item.variationNumber,
   }
 
-  if (item.status === "ready" && item.videoUrl) {
+  if (item.status === "ready" && (item.videoUrl || item.promptJsonUrl)) {
     return {
       ...base,
       draftId: item.draftId,
       draftModelId: item.draftModelId,
+      promptJsonUrl: item.promptJsonUrl,
+      promptTxtUrl: item.promptTxtUrl,
       ...sanitizeRestoredDirectorUpscale(item),
       status: "ready",
       videoUrl: item.videoUrl,
@@ -305,6 +307,7 @@ function sanitizeRestoredDirectorRun(
   return {
     ...restoreRunOutcome(run, hasVideos, "Epic Director run was interrupted."),
     inputs: run.inputs,
+    promptsOnly: run.promptsOnly,
     videos,
   }
 }
@@ -388,6 +391,7 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
         "Casting run was interrupted."
       ),
       identityAnchor: raw.castingRun.identityAnchor,
+      isDirectCast: raw.castingRun.isDirectCast,
       referenceRead: raw.castingRun.referenceRead,
       variants,
     }
@@ -404,6 +408,62 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
     }
   }
   return null
+}
+
+/** Makes detached generation work retryable when reopening a thread in the studio. */
+export function restoreInterruptedThreadRuns(
+  thread: CastingThread
+): CastingThread {
+  const { burstRun, castingRun, directorRun, directorTakes } = thread
+  const recoverCasting =
+    isRunInFlight(castingRun) ||
+    castingRun?.variants.some((variant) => variant.status === "generating")
+  const recoverBursts =
+    isRunInFlight(burstRun) ||
+    burstRun?.bursts.some((burst) => burst.status === "generating") ||
+    Object.values(burstRun?.selects ?? {}).some(
+      (set) => set?.status === "generating"
+    )
+  const isDraftInFlight = (video: DirectorVideoResultItem) =>
+    video.status === "generating" || video.upscaleStatus === "generating"
+  const recoverDirector =
+    isRunInFlight(directorRun) || directorRun?.videos.some(isDraftInFlight)
+  const recoverTakes = directorTakes.some((take) =>
+    take.videos.some(isDraftInFlight)
+  )
+  const recoverProposals = thread.directorChat.some(
+    (message) => message.proposal?.state === "rendering"
+  )
+
+  if (
+    !recoverCasting &&
+    !recoverBursts &&
+    !recoverDirector &&
+    !recoverTakes &&
+    !recoverProposals
+  ) {
+    return thread
+  }
+
+  const takes = recoverTakes
+    ? sanitizeRestoredDirectorTakes(
+        directorTakes,
+        directorRun?.inputs?.durationSeconds ?? DIRECTOR_DEFAULT_DURATION_SECONDS
+      )
+    : directorTakes
+
+  return {
+    ...thread,
+    burstRun: recoverBursts ? restoreBurstRun(thread) : burstRun,
+    castingRun: recoverCasting ? restoreCastingRun(thread) : castingRun,
+    directorChat: recoverProposals
+      ? sanitizeRestoredDirectorChat(thread.directorChat, takes)
+      : thread.directorChat,
+    directorRun: recoverDirector
+      ? sanitizeRestoredDirectorRun(directorRun)
+      : directorRun,
+    directorTakes: takes,
+  }
 }
 
 function restoreBurstRun(raw: LegacyOrV2ThreadRecord): BurstRun | null {

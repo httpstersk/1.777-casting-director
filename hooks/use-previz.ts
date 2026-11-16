@@ -11,6 +11,7 @@ import {
 } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  burstRunAtom,
   previzAtom,
   previzHighFidelityAtom,
   previzSubjectsAtom,
@@ -96,6 +97,7 @@ export function usePreviz() {
   const setPreviz = useSetAtom(previzAtom)
   const setHighFidelity = useSetAtom(previzHighFidelityAtom)
   const buildRun = useAbortableRun()
+  const snapshotRun = useAbortableRun()
 
   /** Applies `update` to the active thread's previz, if it still belongs to `threadId`. */
   function patchPreviz(
@@ -442,7 +444,9 @@ export function usePreviz() {
 
   /** Uploads a rendered blocking frame and swaps it in for the previous one, which is deleted. */
   async function savePrevizSnapshot(dataUri: string): Promise<void> {
-    const threadId = getDefaultStore().get(activeThreadIdAtom)
+    const store = getDefaultStore()
+    const threadId = store.get(activeThreadIdAtom)
+    const snapshot = snapshotRun.start()
     try {
       const { url } = await persistUploadedMedia({
         category: MediaCategory.Previz,
@@ -450,9 +454,24 @@ export function usePreviz() {
         prefix: "previz-frame",
         threadId,
       })
-      const previous = getDefaultStore().get(previzAtom)?.snapshotUrl
-      patchPreviz(threadId, (previz) => ({ ...previz, snapshotUrl: url }))
-      if (previous && previous !== url) {
+      const previz = store.get(previzAtom)
+      if (
+        snapshot.signal.aborted ||
+        store.get(activeThreadIdAtom) !== threadId ||
+        !previz
+      ) {
+        void deleteUploadedAndGeneratedMedia([url]).catch(() => undefined)
+        return
+      }
+
+      const previous = previz.snapshotUrl
+      const burst = store.get(burstRunAtom)
+      setPreviz({ ...previz, snapshotUrl: url })
+      if (
+        previous &&
+        previous !== burst?.inputs?.previzImage &&
+        burst?.status !== "waiting"
+      ) {
         void deleteUploadedAndGeneratedMedia([previous]).catch(() => undefined)
       }
     } catch {
@@ -461,7 +480,10 @@ export function usePreviz() {
   }
 
   /** Aborts any build in flight (thread switch or reset). */
-  const cancelPreviz = useCallback(() => buildRun.reset(), [buildRun])
+  const cancelPreviz = useCallback(() => {
+    buildRun.reset()
+    snapshotRun.reset()
+  }, [buildRun, snapshotRun])
 
   return {
     buildPreviz,

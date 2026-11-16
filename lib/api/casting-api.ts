@@ -158,6 +158,8 @@ export interface RegenerateDirectorVideoInput {
   durationSeconds: number
   /** Ordered selected stills used by the original run. */
   frames: readonly DirectorFrameRef[]
+  /** Save a replacement prompt export without rendering a video. */
+  promptsOnly?: boolean
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Stored variation specification to re-run on Seedance 2.5. */
@@ -286,6 +288,7 @@ export function characterSheetQueryOptions(
         },
         signal
       )
+      signal.throwIfAborted()
       onSheetResolved?.(result)
       return result
     },

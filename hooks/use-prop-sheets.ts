@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtom, useAtomValue } from "jotai"
+import { getDefaultStore, useAtom, useAtomValue } from "jotai"
 
 import {
   activeThreadIdAtom,
@@ -21,6 +21,8 @@ export function usePropSheets() {
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
   const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
+  const isCurrentThread = () =>
+    getDefaultStore().get(activeThreadIdAtom) === activeThreadId
 
   function updatePropSheet(id: string, patch: Partial<Omit<PropSheet, "id">>) {
     setPropSheets((prev) =>
@@ -57,6 +59,7 @@ export function usePropSheets() {
         },
       }))
     )
+    if (!isCurrentThread()) return
 
     setPropSheets((prev) =>
       [
@@ -77,6 +80,7 @@ export function usePropSheets() {
   async function replacePropSheet(id: string, file: File): Promise<void> {
     if (!file.type.startsWith("image/")) return
     const dataUri = await readFileAsDataUri(file)
+    if (!isCurrentThread()) return
     updatePropSheet(id, { fileName: file.name, imageUrl: dataUri })
     await persistPropImage(id, dataUri)
   }

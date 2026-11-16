@@ -1,8 +1,8 @@
 "use client"
 
-import { Canvas, useThree } from "@react-three/fiber"
+import { Canvas, type RootState, useThree } from "@react-three/fiber"
 import { OrbitControls, useProgress } from "@react-three/drei"
-import { useEffect, useImperativeHandle, useRef } from "react"
+import { useEffect, useImperativeHandle, useState } from "react"
 import type { Vector3 } from "three"
 
 import type { PrevizCamera, PrevizVec3 } from "@/lib/pipeline/types"
@@ -11,7 +11,7 @@ import { renderPrevizSnapshot } from "./previz-snapshot"
 import { PrevizScene } from "./previz-scene"
 import type {
   PrevizGizmoStatus,
-  PrevizViewportHandle,
+  PrevizGizmoStatusRef,
   PrevizViewportProps,
 } from "./previz-types"
 
@@ -22,6 +22,37 @@ interface OrbitControlsLike {
 
 function toVec3(vector: Vector3) {
   return { x: vector.x, y: vector.y, z: vector.z }
+}
+
+function setOrbitView(
+  camera: RootState["camera"],
+  controls: OrbitControlsLike | null,
+  view: PrevizCamera
+) {
+  camera.position.set(view.position.x, view.position.y, view.position.z)
+  if ("fov" in camera) {
+    camera.fov = view.fov
+    camera.updateProjectionMatrix()
+  }
+  if (controls) {
+    controls.target.set(view.target.x, view.target.y, view.target.z)
+    controls.update()
+  } else {
+    camera.lookAt(view.target.x, view.target.y, view.target.z)
+  }
+}
+
+function createGizmoStatus(): PrevizGizmoStatusRef {
+  const current: PrevizGizmoStatus = { busy: false, controls: null }
+  return {
+    current,
+    setBusy: (busy) => {
+      current.busy = busy
+    },
+    setControls: (controls) => {
+      current.controls = controls
+    },
+  }
 }
 
 /** Exposes the orbit camera and the snapshot renderer, and snaps to the layout's camera when it changes. */
@@ -39,17 +70,7 @@ function ViewBridge({
   const controls = useThree((state) => state.controls) as OrbitControlsLike | null
 
   function setView(view: PrevizCamera) {
-    camera.position.set(view.position.x, view.position.y, view.position.z)
-    if ("fov" in camera) {
-      ;(camera as { fov: number }).fov = view.fov
-      ;(camera as { updateProjectionMatrix: () => void }).updateProjectionMatrix()
-    }
-    if (controls) {
-      controls.target.set(view.target.x, view.target.y, view.target.z)
-      controls.update()
-    } else {
-      camera.lookAt(view.target.x, view.target.y, view.target.z)
-    }
+    setOrbitView(camera, controls, view)
     invalidate()
   }
 
@@ -94,8 +115,10 @@ function ViewBridge({
 
   // Controls mount after the first render, so the first fit waits for them.
   useEffect(() => {
-    if (controls) setView(layoutCamera)
-  }, [controls, layoutCamera])
+    if (!controls) return
+    setOrbitView(camera, controls, layoutCamera)
+    invalidate()
+  }, [camera, controls, invalidate, layoutCamera])
 
   return null
 }
@@ -107,7 +130,7 @@ function ViewBridge({
  */
 export default function PrevizViewport(props: PrevizViewportProps) {
   const { handleRef, layoutCamera, onSelect, zoomEnabled } = props
-  const status = useRef<PrevizGizmoStatus>({ busy: false, controls: null })
+  const [status] = useState(createGizmoStatus)
 
   return (
     <Canvas

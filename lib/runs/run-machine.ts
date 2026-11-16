@@ -51,22 +51,19 @@ export function canRunTransition(from: RunStatus, to: RunStatus): boolean {
 }
 
 /**
- * How a saved run comes back after a reload. A run cannot outlive its page, so
- * it is `done` if it holds any tile and `error` otherwise. A saved error keeps
- * its message; a run that never produced a tile gets `interruptedMessage`.
+ * Settled runs keep their outcome. An interrupted run is `done` if it holds
+ * any tile and `error` otherwise.
  */
 export function restoreRunOutcome(
   saved: { error?: string; status: RunStatus },
   hasItems: boolean,
   interruptedMessage: string
 ): { error: string | undefined; status: "done" | "error" } {
+  if (saved.status === "done" || saved.status === "error") {
+    return { error: saved.error, status: saved.status }
+  }
   return {
-    error:
-      saved.status === "error"
-        ? saved.error
-        : !hasItems && saved.status !== "done"
-          ? interruptedMessage
-          : undefined,
+    error: hasItems ? undefined : interruptedMessage,
     status: hasItems ? "done" : "error",
   }
 }
