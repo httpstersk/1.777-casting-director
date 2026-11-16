@@ -117,7 +117,7 @@ export function ProposalCard({
     <section
       aria-label={`Proposed revision, take ${takeNumber}`}
       className={cn(
-        "flex flex-col gap-2.5 rounded-field bg-raised p-3",
+        "flex flex-col gap-2.5 rounded-tile bg-raised p-2.5",
         proposal.state === "dismissed" && "opacity-60"
       )}
     >
@@ -137,7 +137,7 @@ export function ProposalCard({
       </header>
 
       {proposal.summary && (
-        <p className="leading-relaxed text-pretty text-muted-foreground">
+        <p className="leading-5 text-pretty text-muted-foreground">
           {proposal.summary}
         </p>
       )}
@@ -157,7 +157,7 @@ export function ProposalCard({
             return (
               <li
                 className={cn(
-                  "flex flex-col gap-1.5 rounded-field bg-secondary p-2.5",
+                  "flex flex-col gap-1.5 rounded-inset bg-secondary p-2.5",
                   isGeneratingDraft && "generating-border"
                 )}
                 key={video.variationNumber}
@@ -183,7 +183,7 @@ export function ProposalCard({
                 </div>
 
                 {video.changeNote && (
-                  <p className="leading-relaxed text-pretty text-foreground">
+                  <p className="leading-5 text-pretty text-foreground">
                     {video.changeNote}
                   </p>
                 )}
@@ -191,7 +191,7 @@ export function ProposalCard({
                 {isGeneratingDraft && (
                   <div
                     aria-hidden="true"
-                    className="dot-matrix-grid relative aspect-video w-full overflow-hidden rounded-field bg-card"
+                    className="dot-matrix-grid relative aspect-video w-full overflow-hidden rounded-inset bg-card"
                   >
                     <div className="canvas-shimmer-sweep" />
                   </div>
@@ -200,7 +200,7 @@ export function ProposalCard({
                 {rendered?.status === "ready" && videoUrl && (
                   <button
                     aria-label={`Show take ${takeNumber}, V${video.variationNumber} on the canvas`}
-                    className="overflow-hidden rounded-field focus-ring"
+                    className="overflow-hidden rounded-inset focus-ring"
                     onClick={focusTake}
                     type="button"
                   >

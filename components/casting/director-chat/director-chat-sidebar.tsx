@@ -92,7 +92,7 @@ function DirectorChatPanel({
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-5 pt-1 pb-4">
         <div className="flex flex-col gap-4">
           {!hasConversation && (
-            <div className="flex flex-col gap-2 leading-relaxed text-muted-foreground text-pretty">
+            <div className="flex flex-col gap-2 leading-5 text-muted-foreground text-pretty">
               {hasDrafts ? (
                 <>
                   <p>

@@ -6,6 +6,7 @@ import { memo } from "react"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
+import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
   type CanvasStepId,
@@ -66,7 +67,12 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   return (
     <header className="pointer-events-none absolute inset-0 z-20">
       {/* Top-left: wordmark + active thread title, directly on the frame */}
-      <div className="absolute top-4 left-4 flex max-w-[60vw] items-baseline gap-2 text-xs">
+      <div
+        className={cn(
+          "absolute top-4 left-[calc(var(--chrome-left,0px)+1rem)] hidden h-9 sm:flex max-w-[60vw] items-center gap-2 text-xs",
+          STUDIO_CHROME_MOTION
+        )}
+      >
         <span className="shrink-0 font-medium text-frame-foreground">
           Casting Director
         </span>
@@ -74,7 +80,12 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       </div>
 
       {/* Top-right: global image model switch (portraits + character sheets) */}
-      <div className="pointer-events-auto absolute top-4 right-4">
+      <div
+        className={cn(
+          "pointer-events-auto absolute top-4 right-[calc(var(--chrome-right,0px)+1rem)]",
+          STUDIO_CHROME_MOTION
+        )}
+      >
         <SegmentedControl
           aria-label="AI image model"
           onValueChange={setImageModel}
@@ -88,19 +99,21 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       </div>
 
       {/* Bottom center: the dock */}
-      <div className="absolute inset-x-0 bottom-4 flex justify-center px-4">
+      <div
+        className={cn(
+          "@container absolute inset-x-0 bottom-4 flex justify-center px-4 md:pr-[calc(var(--chrome-right,0px)+9.5rem)] md:pl-[calc(var(--chrome-left,0px)+9.5rem)]",
+          STUDIO_CHROME_MOTION
+        )}
+      >
         <div className="pointer-events-auto no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-hud p-1">
           <SidebarTrigger
             className="shrink-0"
-            size="icon"
+            size="icon-sm"
             title="Toggle thread history (⌘B)"
             variant="hud-active"
           />
 
-          <span
-            aria-hidden="true"
-            className="mx-0.5 h-4 w-px shrink-0 bg-white/12"
-          />
+          <span aria-hidden="true" className="hud-divider" />
 
           <nav
             aria-label="Canvas pipeline step groups"
@@ -136,7 +149,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
                   </span>
                   <span
                     className={cn(
-                      isActive ? "inline" : "hidden xl:inline",
+                      isActive ? "inline" : "hidden @min-[1100px]:inline",
                       isBusy && "text-shimmer"
                     )}
                   >
@@ -153,16 +166,13 @@ export const CanvasTopBar = memo(function CanvasTopBar({
             })}
           </nav>
 
-          <span
-            aria-hidden="true"
-            className="mx-0.5 h-4 w-px shrink-0 bg-white/12"
-          />
+          <span aria-hidden="true" className="hud-divider" />
 
           <Button
             aria-label="Reset current thread"
             className="hover:text-destructive"
             onClick={onReset}
-            size="icon"
+            size="icon-sm"
             title="Reset current thread"
             variant="hud"
           >
@@ -172,24 +182,21 @@ export const CanvasTopBar = memo(function CanvasTopBar({
           <Button
             aria-label="New thread"
             onClick={onCreateThread}
-            size="icon"
+            size="icon-sm"
             title="New thread"
             variant="hud"
           >
             <AddIcon aria-hidden="true" />
           </Button>
 
-          <span
-            aria-hidden="true"
-            className="mx-0.5 h-4 w-px shrink-0 bg-white/12"
-          />
+          <span aria-hidden="true" className="hud-divider" />
 
           <Button
             aria-label="Director chat"
             aria-pressed={isChatOpen}
             className="relative"
             onClick={() => toggleChat()}
-            size="icon"
+            size="icon-sm"
             title="Director chat (⌘J)"
             variant={isChatOpen ? "hud-active" : "hud"}
           >
@@ -198,7 +205,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
               <>
                 <span
                   aria-hidden="true"
-                  className="absolute top-1 right-1 size-1.5 rounded-full bg-signal"
+                  className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-signal"
                 />
                 <span className="sr-only">(new reply)</span>
               </>

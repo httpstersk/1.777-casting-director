@@ -103,7 +103,7 @@ export function PrevizInspector({
   return (
     <aside
       aria-label={`${object.label} transform`}
-      className="nowheel absolute top-12 right-2 bottom-8 z-10 flex w-60 flex-col gap-2.5 overflow-y-auto rounded-3xl bg-hud p-3 text-xs text-hud-foreground"
+      className="nowheel absolute top-14 right-2.5 bottom-10 z-10 flex w-60 flex-col gap-2.5 overflow-y-auto rounded-group bg-hud p-3 text-xs text-hud-foreground"
     >
       <header className="flex items-center gap-1.5 px-1">
         <h2 className="min-w-0 flex-1 truncate font-medium">{object.label}</h2>
@@ -195,7 +195,7 @@ export function PrevizInspector({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             alt="The blocking frame sent to Bursts"
-            className="aspect-video w-full rounded-2xl object-cover"
+            className="aspect-video w-full rounded-field object-cover"
             src={blockingFrameUrl}
           />
         </figure>

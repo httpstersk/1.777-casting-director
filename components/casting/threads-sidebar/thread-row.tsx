@@ -118,7 +118,7 @@ export function ThreadRowSkeleton({ titleWidth }: { titleWidth: string }) {
       aria-hidden="true"
       className="relative flex items-center gap-2.5 overflow-hidden rounded-field p-2.5"
     >
-      <span className="h-9 w-7 shrink-0 rounded-md bg-secondary" />
+      <span className="h-9 w-7 shrink-0 rounded-inset bg-secondary" />
       <span className="flex-1 space-y-2">
         <span
           className="block h-3 rounded-full bg-secondary"
@@ -205,7 +205,7 @@ function ThreadThumbnail({ thread }: { thread: CastingThread }) {
   const thumbnail = getThreadPreviewThumbnail(thread)
 
   return (
-    <span className="relative flex h-9 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary text-xs text-muted-foreground">
+    <span className="relative flex h-9 w-7 shrink-0 items-center justify-center overflow-hidden rounded-inset bg-secondary text-xs text-muted-foreground">
       {thumbnail ? (
         <Image
           alt=""

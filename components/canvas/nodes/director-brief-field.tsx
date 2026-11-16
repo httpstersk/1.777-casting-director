@@ -27,7 +27,7 @@ export const DirectorBriefField = memo(function DirectorBriefField({
         Brief (optional)
       </label>
       <textarea
-        className="nowheel min-h-0 w-full flex-1 resize-none bg-transparent px-4 pt-3.5 text-xs leading-relaxed text-foreground outline-none placeholder:text-muted-foreground disabled:pointer-events-none disabled:opacity-40"
+        className="nowheel min-h-0 w-full flex-1 resize-none bg-transparent px-3.5 pt-2 text-xs leading-5 text-foreground outline-none placeholder:text-muted-foreground disabled:pointer-events-none disabled:opacity-40"
         disabled={disabled}
         id={briefId}
         maxLength={DIRECTOR_BRIEF_MAX_LENGTH}

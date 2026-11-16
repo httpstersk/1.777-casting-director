@@ -333,7 +333,7 @@ export function PrevizEditor({
 
       <p
         aria-live="polite"
-        className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80"
+        className="pointer-events-none absolute bottom-2.5 left-2.5 z-10 inline-flex h-6 items-center rounded-full bg-media/60 px-2.5 text-xs text-hud-foreground backdrop-blur-xs"
       >
         {hint}
       </p>

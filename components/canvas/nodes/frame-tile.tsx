@@ -77,7 +77,7 @@ export const FrameTile = memo(function FrameTile({
             width={854}
           />
           <Badge
-            className="pointer-events-none absolute top-1.5 left-1.5"
+            className="pointer-events-none absolute top-2.5 left-2.5"
             variant="solid"
           >
             {timestampLabel}
@@ -86,7 +86,7 @@ export const FrameTile = memo(function FrameTile({
         {/* Fixed 56px caption bar, reserved even when zoomed out so the media keeps its 16:9 frame. */}
         <div className="h-14 shrink-0 overflow-hidden px-2.5 py-1.5">
           {isDetailVisible && (
-            <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+            <p className="line-clamp-2 text-xs text-muted-foreground">
               {frame.caption}
             </p>
           )}
@@ -102,7 +102,7 @@ export const FrameTile = memo(function FrameTile({
           }
           aria-pressed={isDirectorSelected}
           className={cn(
-            "absolute top-1.5 right-1.5 transition-[opacity,background-color,color,scale]",
+            "absolute top-2.5 right-2.5 transition-[opacity,background-color,color,scale]",
             !isDirectorSelected &&
               "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40"
           )}

@@ -32,7 +32,7 @@ interface PrevizToolbarProps {
 }
 
 function Divider() {
-  return <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-white/15" />
+  return <span aria-hidden="true" className="hud-divider" />
 }
 
 /** The pill at the top of the viewport: tool, gizmo axes, snapping, undo and redo, and focus mode. */
@@ -54,7 +54,7 @@ export function PrevizToolbar({
   return (
     <div
       className={cn(
-        "absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-hud p-1"
+        "absolute top-2.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-hud p-1"
       )}
       role="toolbar"
     >

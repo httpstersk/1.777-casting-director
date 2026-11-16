@@ -131,7 +131,7 @@ export function ChatComposer({
           Message the director
         </label>
         <Textarea
-          className="field-sizing-content max-h-48 min-h-20 pr-12"
+          className="field-sizing-content max-h-48 min-h-19 pr-12"
           disabled={isDisabled}
           id="director-chat-message"
           maxLength={DIRECTOR_CHAT_MESSAGE_MAX_LENGTH}

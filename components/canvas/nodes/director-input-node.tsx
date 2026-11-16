@@ -17,6 +17,7 @@ import {
   isStoryboardDisabledAtom,
   shotListAtom,
 } from "@/lib/atoms"
+import { Button } from "@/components/ui/button"
 import { CheckIcon, ProceedIcon } from "@/lib/icons"
 import { DIRECTOR_DURATION_OPTIONS } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
@@ -101,7 +102,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
             </span>
           ))}
         </div>
-        <p className="px-1 text-xs text-muted-foreground">{hint}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
 
       <DirectorCameraField disabled={isLoading} />
@@ -142,24 +143,19 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
             ))}
           </fieldset>
 
-          <button
+          <Button
             aria-pressed={promptsOnly}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium focus-ring transition-[background-color,color,scale] duration-150 select-none active:scale-97 disabled:pointer-events-none disabled:opacity-40",
-              promptsOnly
-                ? "bg-primary text-primary-foreground"
-                : "bg-secondary text-muted-foreground hover:text-foreground"
-            )}
+            className={cn(!promptsOnly && "text-muted-foreground hover:text-foreground")}
             disabled={isLoading}
             onClick={() => setPromptsOnly(!promptsOnly)}
+            size="sm"
             title="Save JSON + TXT prompts, skip video generation"
             type="button"
+            variant={promptsOnly ? "default" : "secondary"}
           >
-            {promptsOnly && (
-              <CheckIcon aria-hidden="true" className="size-3.5" />
-            )}
+            {promptsOnly && <CheckIcon aria-hidden="true" />}
             Prompts only
-          </button>
+          </Button>
         </div>
       </div>
 

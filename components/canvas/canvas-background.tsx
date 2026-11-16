@@ -24,7 +24,7 @@ interface CanvasBackgroundProps {
 }
 
 function whiteMix(percent: number): string {
-  return `color-mix(in oklab, white ${percent}%, transparent)`
+  return `color-mix(in oklab, var(--grid-ink) ${percent}%, transparent)`
 }
 
 function lines(

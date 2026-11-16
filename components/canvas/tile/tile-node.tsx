@@ -294,7 +294,7 @@ function TileNodeSlot({
       <div className="relative min-h-0 w-full flex-1 p-2.5 pb-0">
         <div
           className={cn(
-            "flex h-full w-full items-center justify-center rounded-field bg-card transition-colors",
+            "flex h-full w-full items-center justify-center rounded-inset bg-card transition-colors",
             isInteractive &&
               "group-hover:bg-accent group-disabled:group-hover:bg-card",
             isActive && "bg-accent"

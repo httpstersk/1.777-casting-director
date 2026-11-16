@@ -35,6 +35,13 @@ export const STUDIO_SIDEBAR_WIDTH = "22rem"
 export const STUDIO_SIDEBAR_MOTION =
   "transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
 
+/** Slide motion for chrome that makes room for an open sidebar, matching {@link STUDIO_SIDEBAR_MOTION}. */
+export const STUDIO_CHROME_MOTION =
+  "transition-[left,right,padding] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+
+/** Edge of an open overlay sidebar panel: its width minus the 8px float margin. */
+const SIDEBAR_PANEL_EDGE = `calc(${STUDIO_SIDEBAR_WIDTH} - 0.5rem)`
+
 const SIDEBAR_STYLE: CSSProperties = {
   "--sidebar-width": STUDIO_SIDEBAR_WIDTH,
 }
@@ -68,6 +75,32 @@ function SidebarsShortcut() {
 }
 
 /**
+ * The main landmark. Publishes `--chrome-left` and `--chrome-right`, the room
+ * the open sidebars take, so the floating chrome slides clear of them.
+ */
+function StudioInset({ children }: { children: ReactNode }) {
+  const { isMobile, open } = useSidebar()
+  const isChatOpen = useAtomValue(directorChatOpenAtom)
+  const style: CSSProperties = {
+    "--chrome-left": !isMobile && open ? SIDEBAR_PANEL_EDGE : "0px",
+    "--chrome-right": !isMobile && isChatOpen ? SIDEBAR_PANEL_EDGE : "0px",
+  }
+
+  return (
+    <SidebarInset
+      className="relative flex h-dvh w-full flex-col overflow-hidden"
+      id={STUDIO_MAIN_CONTENT_ID}
+      role="main"
+      style={style}
+      tabIndex={-1}
+    >
+      <h1 className="sr-only">Casting Director studio</h1>
+      {children}
+    </SidebarInset>
+  )
+}
+
+/**
  * Root full-viewport studio shell wrapping the shadcn `SidebarProvider`
  * (collapsed by default so the React Flow canvas has full-screen breathing room)
  * and `SidebarInset` workspace. `SidebarInset` is exposed as the page's `main`
@@ -87,15 +120,7 @@ export function StudioShellRoot({
     >
       <SidebarsShortcut />
       {sidebar}
-      <SidebarInset
-        className="relative flex h-dvh w-full flex-col overflow-hidden"
-        id={STUDIO_MAIN_CONTENT_ID}
-        role="main"
-        tabIndex={-1}
-      >
-        <h1 className="sr-only">Casting Director studio</h1>
-        {children}
-      </SidebarInset>
+      <StudioInset>{children}</StudioInset>
       {rightSidebar}
     </SidebarProvider>
   )

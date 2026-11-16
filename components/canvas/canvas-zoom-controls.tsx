@@ -3,8 +3,10 @@
 import { useReactFlow, useStore } from "@xyflow/react"
 import { memo } from "react"
 
+import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
 import { Button } from "@/components/ui/button"
 import { ZoomInIcon, ZoomOutIcon } from "@/lib/icons"
+import { cn } from "@/lib/utils"
 
 const selectZoomPercent = (state: { transform: [number, number, number] }) =>
   Math.round(state.transform[2] * 100)
@@ -18,7 +20,12 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
   const zoomPercent = useStore(selectZoomPercent)
 
   return (
-    <div className="pointer-events-auto absolute right-4 bottom-4 z-20 flex items-center gap-0.5 rounded-full bg-hud p-1">
+    <div
+      className={cn(
+        "pointer-events-auto absolute right-[calc(var(--chrome-right,0px)+1rem)] bottom-16 z-20 flex items-center gap-0.5 rounded-full bg-hud p-1 md:bottom-4",
+        STUDIO_CHROME_MOTION
+      )}
+    >
       <Button
         aria-label="Zoom out"
         onClick={() => void zoomOut({ duration: 200 })}

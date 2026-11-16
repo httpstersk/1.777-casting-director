@@ -60,7 +60,7 @@ function DurationBar({ duration, shots, total }: DurationBarProps) {
           <button
             aria-label={`Go to shot ${index + 1}, ${shot.durationSeconds} seconds`}
             className={cn(
-              "h-full min-w-1 cursor-pointer transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+              "h-full min-w-1 cursor-pointer transition-opacity hover:opacity-70 focus-ring",
               isOnTarget ? "bg-primary" : "bg-destructive",
               index % 2 === 1 && "opacity-60"
             )}
@@ -212,7 +212,7 @@ const ShotListEditor = memo(function ShotListEditor() {
           ))}
         </div>
       ) : shots.length === 0 ? (
-        <p className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-secondary px-6 text-center text-xs leading-snug text-muted-foreground">
+        <p className="flex min-h-0 flex-1 items-center justify-center rounded-field bg-secondary px-6 text-center text-xs text-muted-foreground">
           {canDraft
             ? "Each selected still gets a shot, drafted for you in the background. Edited shots are never overwritten."
             : "Pick stills in 08 · Selects to draft a storyboard, or add shots by hand."}
@@ -269,7 +269,7 @@ export const ShotListNode = memo(function ShotListNode() {
   if (isDisabled) {
     return (
       <p
-        className="nodrag nopan flex h-full w-full items-center justify-center rounded-field bg-secondary px-6 text-center text-xs leading-snug text-muted-foreground"
+        className="nodrag nopan flex h-full w-full items-center justify-center rounded-field bg-secondary px-6 text-center text-xs text-muted-foreground"
         role="status"
       >
         The Director brief is in use, so the storyboard is skipped. Your shots

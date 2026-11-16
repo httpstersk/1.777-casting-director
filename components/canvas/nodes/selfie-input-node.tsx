@@ -125,10 +125,10 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
                 aria-hidden="true"
                 className="size-3.5 shrink-0"
               />
-              <span className="truncate">Facial Wireframe</span>
+              <span className="truncate">Facial wireframe</span>
             </span>
             <Switch
-              aria-label="Facial Wireframe"
+              aria-label="Facial wireframe"
               checked={facialWireframe}
               onCheckedChange={setFacialWireframe}
             />

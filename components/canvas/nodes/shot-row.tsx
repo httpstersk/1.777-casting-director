@@ -88,7 +88,7 @@ export const ShotRow = memo(function ShotRow({
       {!isLast && (
         <span
           aria-hidden="true"
-          className="bg-border absolute top-8 -bottom-2 left-[11px] w-px"
+          className="absolute top-8 -bottom-2 left-3 w-px -translate-x-1/2 bg-accent"
         />
       )}
       <span
@@ -112,15 +112,15 @@ export const ShotRow = memo(function ShotRow({
             {formatTimecode(start)}–{formatTimecode(end)}
           </span>
           {isPending && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-xs text-foreground">
+            <Badge className="bg-card" variant="flat">
               <Spinner size="xs" />
               <span className="text-shimmer">Writing…</span>
-            </span>
+            </Badge>
           )}
           {shot.autoFor && !shot.isEdited && !isPending && (
-            <span className="rounded-full bg-card px-1.5 text-xs text-muted-foreground">
+            <Badge className="bg-card" variant="quiet">
               Auto
-            </span>
+            </Badge>
           )}
 
           <div
@@ -194,7 +194,7 @@ export const ShotRow = memo(function ShotRow({
             className="shrink-0 space-y-1.5"
             style={{ width: FRAME_TILE_WIDTH }}
           >
-            <div className="relative aspect-video overflow-hidden rounded-field bg-card">
+            <div className="relative aspect-video overflow-hidden rounded-inset bg-card">
               {still && (
                 <ProgressiveImage
                   alt={`${label} storyboard still: ${still.caption}`}
@@ -207,13 +207,13 @@ export const ShotRow = memo(function ShotRow({
               {still && (
                 <>
                   <Badge
-                    className="pointer-events-none absolute top-1.5 left-1.5"
+                    className="pointer-events-none absolute top-2.5 left-2.5"
                     variant="solid"
                   >
                     {stillIndex + 1}
                   </Badge>
                   <Badge
-                    className="pointer-events-none absolute top-1.5 right-1.5"
+                    className="pointer-events-none absolute top-2.5 right-2.5"
                     variant="solid"
                   >
                     {`${still.timestampSeconds.toFixed(2)}s`}
@@ -221,7 +221,7 @@ export const ShotRow = memo(function ShotRow({
                 </>
               )}
               {!still && (
-                <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs leading-tight text-muted-foreground">
+                <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-muted-foreground">
                   {frames.length > 0 ? "No still" : "Select stills"}
                 </span>
               )}
@@ -239,7 +239,7 @@ export const ShotRow = memo(function ShotRow({
                       aria-checked={isPicked}
                       aria-label={`Use still ${frameIndex + 1} for ${label}`}
                       className={cn(
-                        "inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums transition-[background-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40",
+                        "inline-flex size-5 cursor-pointer items-center justify-center rounded-full text-xs tabular-nums transition-[background-color,color] duration-150 focus-ring disabled:cursor-not-allowed disabled:opacity-40",
                         isPicked
                           ? "bg-primary text-primary-foreground"
                           : "bg-card text-muted-foreground hover:text-foreground"
@@ -281,7 +281,7 @@ export const ShotRow = memo(function ShotRow({
 
             <button
               aria-expanded={isExpanded}
-              className="flex w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-ring"
               onClick={() => setIsExpanded((prev) => !prev)}
               type="button"
             >

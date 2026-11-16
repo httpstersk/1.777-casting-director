@@ -7,6 +7,9 @@ import { memo, useEffect, useRef, useState } from "react"
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import type { WorldViewportHandle } from "@/components/canvas/world/world-viewport"
+import { Badge } from "@/components/ui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -146,73 +149,75 @@ export const WorldNode = memo(function WorldNode() {
           zoomEnabled={isZoomActive}
         />
         {world.meshUrl && (
-          <div className="absolute top-2 left-2 flex overflow-hidden rounded-full bg-black/55 text-xs text-white/85">
-            {(["splat", "mesh"] as const).map((mode) => (
-              <button
-                aria-pressed={viewMode === mode}
-                className={cn(
-                  "px-2.5 py-1 capitalize hover:bg-black/70",
-                  viewMode === mode && "bg-white/20"
-                )}
-                key={mode}
-                onClick={() => setViewMode(mode)}
-                type="button"
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            aria-label="World view"
+            className="absolute top-2.5 left-2.5"
+            onValueChange={setViewMode}
+            options={[
+              { label: "Splat", value: "splat" },
+              { label: "Mesh", value: "mesh" },
+            ]}
+            value={viewMode}
+          />
         )}
         {view.meshProgressLabel && (
-          <p className="pointer-events-none absolute right-2 bottom-2 left-2 flex items-center justify-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80">
+          <Badge
+            className="pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 justify-center"
+            variant="overlay"
+          >
             <Spinner size="xs" />
             {view.meshProgressLabel}…
-          </p>
+          </Badge>
         )}
         {view.canDismissMeshFailure && (
           <div
-            className="absolute right-2 bottom-2 left-2 flex items-center gap-2 rounded-md bg-black/70 px-2 py-1 text-xs text-white"
+            className="absolute right-2.5 bottom-2.5 left-2.5 flex items-center gap-2 rounded-field bg-media/80 py-1.5 pr-1.5 pl-3 text-hud-foreground"
             role="alert"
           >
             <span className="line-clamp-2 min-w-0 flex-1">
               Mesh failed: {world.error ?? "Something went wrong."}
             </span>
-            <button
-              className="shrink-0 underline"
+            <Button
+              className="shrink-0"
               onClick={dismissWorldMeshFailure}
-              type="button"
+              size="xs"
+              variant="raised"
             >
               Dismiss
-            </button>
+            </Button>
           </div>
         )}
-        <button
-          className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white/85 hover:bg-black/70"
+        <Button
+          className="absolute top-2.5 right-2.5"
           onClick={() => viewportRef.current?.reset()}
-          type="button"
+          size="sm"
+          variant="raised"
         >
-          <ResetIcon aria-hidden="true" className="size-3" />
+          <ResetIcon aria-hidden="true" />
           Match still
-        </button>
-        <p className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80">
+        </Button>
+        <Badge
+          className="pointer-events-none absolute bottom-2.5 left-2.5"
+          variant="overlay"
+        >
           {isZoomActive
             ? "Scroll to zoom · Esc to release"
             : "Drag to orbit · click, then scroll to zoom"}
-        </p>
+        </Badge>
       </div>
     )
   } else if (view.stage === "review" && world) {
     stage = (
-      <div className="flex h-full flex-col gap-2 p-2">
+      <div className="flex h-full flex-col gap-2.5 p-2.5">
         <p className="shrink-0 text-xs text-muted-foreground">
           Drop any view that looks wrong. {keptViews} of {world.views.length}{" "}
           will build the world.
         </p>
-        <div className="grid min-h-0 flex-1 grid-cols-4 gap-1.5 overflow-y-auto">
+        <div className="grid min-h-0 flex-1 grid-cols-4 gap-2.5 overflow-y-auto">
           {world.views.map((view) => (
             <button
               aria-pressed={view.isExcluded}
-              className="relative aspect-video overflow-hidden rounded-md bg-black"
+              className="relative aspect-video overflow-hidden rounded-inset bg-black"
               key={view.id}
               onClick={() => setWorldViewExcluded(view.id, !view.isExcluded)}
               title={view.isExcluded ? "Bring back" : "Drop this view"}
@@ -282,14 +287,14 @@ export const WorldNode = memo(function WorldNode() {
   }
 
   return (
-    <div className="nodrag nopan flex h-full w-full flex-col gap-2">
+    <div className="nodrag nopan flex h-full w-full flex-col gap-2.5">
       <div
         className="studio-tile relative w-full shrink-0 overflow-hidden bg-secondary"
         style={{ height: WORLD_VIEWPORT_HEIGHT }}
       >
         {stage}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2.5">
         {view.showToggles && (
           <label
             className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
@@ -325,7 +330,7 @@ export const WorldNode = memo(function WorldNode() {
             </StepAction>
             {world?.meshUrl && (
               <a
-                className="shrink-0 text-xs text-muted-foreground underline"
+                className={cn(buttonVariants({ size: "sm", variant: "secondary" }), "shrink-0")}
                 download
                 href={world.meshUrl}
               >

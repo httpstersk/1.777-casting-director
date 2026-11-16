@@ -160,7 +160,7 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
           width={306}
         />
         {castIndex >= 0 && (
-          <div className="pointer-events-none absolute top-2 left-2">
+          <div className="pointer-events-none absolute top-2.5 left-2.5">
             <TileNode.Badge variant="solid">{`@Image ${castIndex + 2}`}</TileNode.Badge>
           </div>
         )}
@@ -274,7 +274,7 @@ export const ExtraCharacterAddNode = memo(function ExtraCharacterAddNode() {
           <span className="block text-xs font-medium text-foreground">
             Add character
           </span>
-          <span className="block text-xs leading-relaxed text-muted-foreground">
+          <span className="block text-xs leading-5 text-muted-foreground">
             {`Skips casting and goes straight to a sheet. ${remainingSlots} of ${MAX_EXTRA_CHARACTERS} slots left.`}
           </span>
         </span>

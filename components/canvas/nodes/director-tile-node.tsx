@@ -12,6 +12,7 @@ import {
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { buttonVariants } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import {
   directorRunAtom,
@@ -181,9 +182,9 @@ function DirectorTilePromptsBody({
             <span className="opacity-45">·</span>
             <span>Prompts only</span>
           </TileNode.Badge>
-          <div className="flex gap-3 text-xs">
+          <div className="flex gap-2">
             <a
-              className="underline underline-offset-2 hover:text-foreground"
+              className={buttonVariants({ size: "xs", variant: "secondary" })}
               download
               href={video.promptTxtUrl}
               rel="noreferrer"
@@ -192,7 +193,7 @@ function DirectorTilePromptsBody({
               Prompt .txt
             </a>
             <a
-              className="underline underline-offset-2 hover:text-foreground"
+              className={buttonVariants({ size: "xs", variant: "secondary" })}
               download
               href={video.promptJsonUrl}
               rel="noreferrer"
@@ -346,13 +347,13 @@ function DirectorNotesCard({
 
   return (
     <div className="studio-tile flex h-full w-full flex-col gap-1.5 overflow-hidden p-2.5">
-      <p className="flex h-6 shrink-0 items-center px-2.5 text-xs font-medium text-muted-foreground">
+      <p className="flex h-6 shrink-0 items-center text-xs font-medium text-muted-foreground">
         Stage notes
       </p>
 
       {isDetailVisible && upscaleError && (
         <p
-          className="line-clamp-3 shrink-0 rounded-field bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
+          className="line-clamp-3 shrink-0 rounded-inset bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
           role="alert"
         >
           {DIRECTOR_UPSCALE_RESOLUTION} upscale failed: {upscaleError}
@@ -361,12 +362,12 @@ function DirectorNotesCard({
 
       {stageArchitecture ? (
         isDetailVisible && (
-          <p className="nowheel min-h-0 flex-1 overflow-y-auto px-2.5 text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
+          <p className="nowheel min-h-0 flex-1 overflow-y-auto text-xs leading-5 whitespace-pre-line text-muted-foreground">
             {stageArchitecture}
           </p>
         )
       ) : (
-        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-field bg-card px-4 text-center">
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-inset bg-card px-4 text-center">
           {isDirecting && (
             <div aria-hidden="true" className="canvas-shimmer-sweep" />
           )}
@@ -374,8 +375,8 @@ function DirectorNotesCard({
             <p
               className={
                 isDirecting
-                  ? "text-shimmer relative z-10 text-xs leading-snug text-foreground"
-                  : "text-xs leading-snug text-muted-foreground"
+                  ? "text-shimmer relative z-10 text-xs text-foreground"
+                  : "text-xs text-muted-foreground"
               }
             >
               {isDirecting

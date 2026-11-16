@@ -7,6 +7,7 @@ import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { PrevizEditor } from "@/components/canvas/previz/previz-editor"
 import type { PrevizViewportHandle } from "@/components/canvas/previz/previz-types"
 import { StepAction } from "@/components/canvas/step-action/step-action"
+import { Badge } from "@/components/ui/badge"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
@@ -156,7 +157,7 @@ export const PrevizNode = memo(function PrevizNode() {
     emptyHint = `Waiting for ${countLabel(missingSheets, "character sheet")}.`
 
   return (
-    <div className="nodrag nopan flex h-full w-full flex-col gap-2">
+    <div className="nodrag nopan flex h-full w-full flex-col gap-2.5">
       <div
         className="studio-tile relative w-full shrink-0 overflow-hidden bg-secondary"
         style={{ height: PREVIZ_VIEWPORT_HEIGHT }}
@@ -191,10 +192,13 @@ export const PrevizNode = memo(function PrevizNode() {
         )}
 
         {isBuilding && layout && highFidelity && (
-          <p className="pointer-events-none absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white/80">
+          <Badge
+            className="pointer-events-none absolute top-2.5 right-2.5"
+            variant="overlay"
+          >
             <Spinner size="xs" />
             Building meshes…
-          </p>
+          </Badge>
         )}
       </div>
 
@@ -308,6 +312,7 @@ export const PrevizNode = memo(function PrevizNode() {
       )}
 
       <StepAction
+        className="mt-auto"
         disabled={!canBuild}
         icon={<ProceedIcon aria-hidden="true" />}
         isLoading={isBuilding}

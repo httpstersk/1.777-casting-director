@@ -114,7 +114,8 @@ export const PROP_TILE_HEIGHT = MODULE_HEIGHT
  */
 export const PREVIZ_NODE_WIDTH = 2 * MODULE_WIDTH + TILE_GAP
 export const PREVIZ_VIEWPORT_HEIGHT = (PREVIZ_NODE_WIDTH * 9) / 16
-export const PREVIZ_NODE_HEIGHT = 572 + 46
+/** Viewport, three 10px gaps, two 28px control rows and the 36px build button, with the rest left as room for notes and errors. */
+export const PREVIZ_NODE_HEIGHT = 618
 
 /**
  * The world panel sits under Previz at its width: a 16:9 stage (the still and
@@ -122,7 +123,7 @@ export const PREVIZ_NODE_HEIGHT = 572 + 46
  */
 export const WORLD_NODE_WIDTH = PREVIZ_NODE_WIDTH
 export const WORLD_VIEWPORT_HEIGHT = PREVIZ_VIEWPORT_HEIGHT
-export const WORLD_TOOLBAR_HEIGHT = 52
+export const WORLD_TOOLBAR_HEIGHT = TILE_GAP + STEP_FOOTER_ACTION_HEIGHT
 export const WORLD_NODE_HEIGHT = WORLD_VIEWPORT_HEIGHT + WORLD_TOOLBAR_HEIGHT
 
 export const BURST_TILE_WIDTH = MODULE_WIDTH

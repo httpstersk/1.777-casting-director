@@ -50,7 +50,7 @@ export function ChatMessage({
             ))}
           </div>
         )}
-        <p className="rounded-field bg-secondary px-3 py-2 leading-relaxed break-words whitespace-pre-wrap text-foreground">
+        <p className="rounded-field bg-secondary px-3 py-2 leading-5 break-words whitespace-pre-wrap text-foreground">
           <span className="sr-only">You: </span>
           {message.text}
         </p>
@@ -73,7 +73,7 @@ export function ChatMessage({
         )}
       </span>
       {message.text && (
-        <p className="leading-relaxed break-words whitespace-pre-wrap text-foreground">
+        <p className="leading-5 break-words whitespace-pre-wrap text-foreground">
           {message.text}
         </p>
       )}

@@ -13,6 +13,7 @@ const badgeVariants = cva(
         flat: "h-6 rounded-full bg-raised px-2.5 text-foreground",
         quiet: "h-6 rounded-full bg-secondary px-2.5 text-muted-foreground",
         plain: "text-muted-foreground",
+        overlay: "h-6 rounded-full bg-media/60 px-2.5 text-hud-foreground backdrop-blur-xs",
       },
     },
     defaultVariants: { variant: "flat" },
