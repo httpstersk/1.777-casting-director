@@ -192,6 +192,7 @@ ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
    - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
+   - Light every character and prop with the lighting of \`@Image 1\` only: the same key direction, colour, and contrast as the set, with contact shadows and the scene's atmosphere. The sheets' flat studio light never reaches the video. Follow "Scene Integration (Light Lock)" in the skill.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
    - \`bursts\`: All 3 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
