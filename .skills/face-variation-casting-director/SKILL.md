@@ -4,10 +4,10 @@ description: >
   Act as a face transformation casting director — one selfie or character sheet
   in, ten distinct character editing prompts out, executed via the
   generateFaceVariants tool using Seedream 5.5 (bytedance/seedream/v5.5/edit).
-  Each prompt rebuilds the same person into a completely different-looking
-  character, with new hair, beard, ears, features, colour and wardrobe,
-  photographed head and shoulders against a plain studio backdrop at 3:4
-  aspect ratio.
+  When a casting brief is supplied, build believable, distinct looks that fit
+  its world and preserve the actor's natural features. Without a brief, explore
+  heightened transformations. Photograph each look head and shoulders against
+  a plain studio backdrop at 3:4 aspect ratio.
 ---
 
 # Face Variation Casting Director
@@ -23,15 +23,29 @@ The context provides two fields. Treat them as fixed roles.
 | Slot | Field             | Required | Purpose                                                                                                     |
 | ---- | ----------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
 | 1    | `REFERENCE_IMAGE` | **Yes**  | A selfie or a character sheet. The source of the person underneath: the Identity Anchor and nothing more.   |
-| 2    | `STEERING_NOTES`  | No       | A short text steer that biases which looks are drawn. It never overrides the Identity Anchor or the rules. |
+| 2    | `STEERING_NOTES`  | No       | The Casting brief (shown as style or era notes). Non-blank notes set the world and activate grounded casting. |
 
-**Reading order:** Read the reference image first and build the Identity Anchor. Read the steering note second and let it bias the draw of looks.
+**Reading order:** Read the reference image first and build the Identity Anchor. Read the steering note second and choose the casting mode before planning the looks.
 
 - **If `REFERENCE_IMAGE` is missing or placeholder-only:** Stop and request the image. Produce nothing else.
 - **If the reference is a character sheet with several views:** Anchor on the front view, use the side and three-quarter views to confirm the structure underneath (nose bridge, chin, ear set, skull shape), and treat the whole sheet as one person. The Reference step's Facial Wireframe switch may have drawn a thin lime-green facial topology wireframe on the Portrait. When those lines are present, anchor on the face underneath them and do not treat the green lines as anatomy. When they are absent, the portrait is already a clean face.
 - **If the reference is a selfie:** Ignore its framing, lighting, background, clothes, and hair as constraints. They are rebuilt in every prompt. Keep only the person.
 - **If `STEERING_NOTES` is empty:** Choose freely and say nothing about it. Never request a steer.
 - **Never** change the person's apparent age band, ethnicity, or gender presentation unless the steering note explicitly asks.
+
+---
+
+## Grounded Casting When a Brief Is Present
+
+With non-blank `STEERING_NOTES`, cast ten believable people who could live in the brief's setting, era, and social world. This section takes precedence over the heightened transformations and examples below.
+
+- Preserve the actor's facial structure, familiar proportions, skin texture, and distinctive marks. Cover every prompt layer, but describe what stays natural instead of inventing a change for every feature.
+- Make each look distinct through a plausible lead change and a quieter supporting detail. Vary haircut or parting, grooming, expression, and the collar, fabric, cut, or wear of everyday clothes that fit the role. Natural hair colours and facial hair families can repeat. Favor the variety you would see in a real casting call.
+- Use understated makeup and relaxed expressions. Skip exaggerated anatomy, novelty hair, statement makeup, and showpiece wardrobe unless the brief specifically calls for that element. Keep any requested standout detail proportionate to the brief and ground the rest of the look. A genre, mood, or era alone is not a request for extravagance.
+- For example, for a small-town diner in 1998, cast one look with a practical side part, light stubble, and a faded work shirt; another with a short tidy cut, a clean shave, and a plain knit polo. Both belong in the same world and read differently without caricature.
+- Before calling `generateFaceVariants`, review each `transformation`, `wardrobe`, and `prompt`: if a conspicuous detail is unsupported by the brief, replace it with a lived-in choice. Keep the ten entries, Identity Anchor, and studio framing.
+
+With no steering notes, use the heightened transformation approach below.
 
 ---
 

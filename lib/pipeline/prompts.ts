@@ -539,10 +539,17 @@ export function buildFaceVariationSystemPrompt(
   options: BuildFaceVariationSystemPromptOptions
 ): string {
   const { skillInstructions, steeringNotes } = options
+  const brief = steeringNotes?.trim()
 
-  const steeringBlock = steeringNotes?.trim()
-    ? `\nUSER STEERING DIRECTION:\n"${steeringNotes.trim()}"\nLock all 10 character variants into this shared world, era, and aesthetic while varying their grooming and looks. Do not give them names.`
+  const steeringBlock = brief
+    ? `\nCASTING BRIEF:\n"${brief}"\nApply the skill's grounded casting rules. Keep all 10 looks believable in the brief's world and era. Preserve facial proportions and vary everyday grooming, expression, and wardrobe. Use conspicuous styling only where the brief specifically calls for it.`
     : "\nUSER STEERING DIRECTION:\nNone specified — infer the strongest shared cinematic world, era, and 35mm film look from the uploaded selfie and lock all 10 variants to that world."
+  const lookDirection = brief
+    ? "Design 10 distinct, grounded character variants"
+    : "Design 10 radically distinct yet world-coherent character variants"
+  const variationDirection = brief
+    ? "Vary plausible hairstyles, facial hair, grooming, expressions, and everyday wardrobe. Leave natural anatomy and skin texture intact."
+    : "Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, accessories, and collar/wardrobe across the 10 variants."
 
   return `You are the 1.777 Studio Face Variation Casting Director agent.
 
@@ -550,10 +557,10 @@ MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.FaceVariationCastingDirector}"\` to load your full Face Variation Casting Director instructions.
 2. Perform a forensic anatomical read of the uploaded selfie (\`Image 1\`):
    - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 2–3 sentence \`identityAnchor\`.
-3. Design 10 radically distinct yet world-coherent character variants (\`variantNumber\` 1 through 10).
+3. ${lookDirection} (\`variantNumber\` 1 through 10).
    - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe, and studio.
    - Every single variant's \`prompt\` MUST embed the \`identityAnchor\` word-for-word, specify \`3:4 portrait aspect ratio\`, \`head-and-shoulders framing\`, and end with the shared film stock and grain treatment.
-   - Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, accessories, and collar/wardrobe across the 10 variants.
+   - ${variationDirection}
 ${steeringBlock}
 4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
 
