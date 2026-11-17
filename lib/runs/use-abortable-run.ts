@@ -37,3 +37,40 @@ export function useAbortableRun(): AbortableRun {
   // `useCallback`/`useMemo` dependency arrays without invalidating on every render.
   return useMemo(() => ({ reset, start }), [reset, start])
 }
+
+/** Imperative handle returned by {@link useThreadedRuns}. */
+export interface ThreadedRuns {
+  /** Aborts the run in flight for `threadId`, if there is one. */
+  reset: (threadId: string) => void
+  /** Aborts `threadId`'s previous run and returns a fresh controller for the next one. */
+  start: (threadId: string) => AbortController
+}
+
+/**
+ * Like {@link useAbortableRun}, but scoped per thread: a run started on one
+ * thread never aborts another thread's run, so media generation keeps going
+ * when the user switches threads. One run of each kind is still the limit
+ * *within* a thread. Deleting or resetting a thread aborts its run through
+ * `reset(threadId)`.
+ */
+export function useThreadedRuns(): ThreadedRuns {
+  const controllersRef = useRef(new Map<string, AbortController>())
+
+  const reset = useCallback((threadId: string) => {
+    const controller = controllersRef.current.get(threadId)
+    if (!controller) return
+    controller.abort()
+    controllersRef.current.delete(threadId)
+  }, [])
+
+  const start = useCallback((threadId: string): AbortController => {
+    controllersRef.current.get(threadId)?.abort()
+    const controller = new AbortController()
+    controllersRef.current.set(threadId, controller)
+    return controller
+  }, [])
+
+  // Memoized so callers can depend on the returned object in their own
+  // `useCallback`/`useMemo` dependency arrays without invalidating on every render.
+  return useMemo(() => ({ reset, start }), [reset, start])
+}

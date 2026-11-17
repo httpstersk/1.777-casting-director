@@ -34,6 +34,7 @@ import type {
   PropSheet,
 } from "@/lib/pipeline/types"
 import {
+  beginThreadJob,
   failPendingItems,
   isRunInFlight,
   markError,
@@ -43,9 +44,9 @@ import {
   UNFINISHED_ITEM_MESSAGE,
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
-  useAbortableRun,
   useMediaUploadPersistence,
-  writeIfActiveThread,
+  useThreadedRuns,
+  writeThreadField,
 } from "@/lib/runs"
 import { createConcurrencyLimiter, getErrorMessage } from "@/lib/utils"
 
@@ -82,7 +83,7 @@ export function useBurstVideosMutation({
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
-  const burstShootingRun = useAbortableRun()
+  const burstShootingRun = useThreadedRuns()
   const { uploadAndPersist } = useMediaUploadPersistence(
     activeThreadId,
     isThreadsHydrated
@@ -93,9 +94,9 @@ export function useBurstVideosMutation({
 
   /**
    * Runs the Frame Selects Editor (`POST /api/burst-frames`) on a ready burst
-   * clip and writes every distinct select into `burstRun.selects`. Results are dropped
-   * if the burst's `videoUrl` changed, or the active thread changed, while the
-   * request was in flight.
+   * clip and writes every distinct select into the owning thread's
+   * `burstRun.selects`. Results are dropped if the burst's `videoUrl` changed
+   * while the request was in flight; a thread switch does not stop them.
    */
   async function pickBurstFrames(
     threadId: string,
@@ -104,51 +105,52 @@ export function useBurstVideosMutation({
   ): Promise<void> {
     const { burstId, videoUrl } = burst
     if (burst.status !== "ready" || !videoUrl) return
+    const endJob = beginThreadJob(threadId)
 
-    writeIfActiveThread(threadId, () => {
-      setBurstRun((prev) => {
-        if (!prev) return prev
-        const current = prev.bursts.find((item) => item.burstId === burstId)
-        if (current?.videoUrl !== videoUrl) return prev
-        return withBurstSelects(prev, {
-          burstId,
-          frames: [],
-          sourceVideoUrl: videoUrl,
-          status: "generating",
-        })
+    writeThreadField(threadId, "burstRun", (prev) => {
+      if (!prev) return prev
+      const current = prev.bursts.find((item) => item.burstId === burstId)
+      if (current?.videoUrl !== videoUrl) return prev
+      return withBurstSelects(prev, {
+        burstId,
+        frames: [],
+        sourceVideoUrl: videoUrl,
+        status: "generating",
       })
     })
 
-    const result = await runSelectsRef
-      .current(() =>
-        selectBurstFrames({
-          burst: {
-            burstId,
-            grammar: burst.grammar,
-            prompt: burst.prompt,
-            title: burst.title,
-          },
-          characterSheets,
-          threadId,
-          videoUrl,
-        })
-      )
-      .catch((error): BurstFrameSet => ({
-        burstId,
-        error: getErrorMessage(error, "Frame selection failed."),
-        frames: [],
-        sourceVideoUrl: videoUrl,
-        status: "error",
-      }))
+    try {
+      const result = await runSelectsRef
+        .current(() =>
+          selectBurstFrames({
+            burst: {
+              burstId,
+              grammar: burst.grammar,
+              prompt: burst.prompt,
+              title: burst.title,
+            },
+            characterSheets,
+            threadId,
+            videoUrl,
+          })
+        )
+        .catch((error): BurstFrameSet => ({
+          burstId,
+          error: getErrorMessage(error, "Frame selection failed."),
+          frames: [],
+          sourceVideoUrl: videoUrl,
+          status: "error",
+        }))
 
-    writeIfActiveThread(threadId, () => {
-      setBurstRun((prev) => {
+      writeThreadField(threadId, "burstRun", (prev) => {
         if (!prev) return prev
         const current = prev.bursts.find((item) => item.burstId === burstId)
         if (current?.videoUrl !== videoUrl) return prev
         return withBurstSelects(prev, result)
       })
-    })
+    } finally {
+      endJob()
+    }
   }
 
   /** Re-runs the Frame Selects Editor for a single ready burst clip. */
@@ -192,7 +194,8 @@ export function useBurstVideosMutation({
     }
 
     const threadId = activeThreadId
-    const controller = burstShootingRun.start()
+    const controller = burstShootingRun.start(threadId)
+    const endJob = beginThreadJob(threadId)
 
     const startedAt = Date.now()
     setBurstRun({
@@ -237,18 +240,16 @@ export function useBurstVideosMutation({
         sceneStillImage,
       }
 
-      writeIfActiveThread(threadId, () => {
-        setBurstRun({
-          bursts: [],
-          inputs,
-          message:
-            includedPropSheets.length > 0
-              ? "Burst Shooting Director is reading scene still, character sheets & props…"
-              : "Burst Shooting Director is reading scene still & character sheets…",
-          startedAt,
-          status: "directing",
-        })
-      })
+      writeThreadField(threadId, "burstRun", () => ({
+        bursts: [],
+        inputs,
+        message:
+          includedPropSheets.length > 0
+            ? "Burst Shooting Director is reading scene still, character sheets & props…"
+            : "Burst Shooting Director is reading scene still & character sheets…",
+        startedAt,
+        status: "directing",
+      }))
 
       await streamBurstVideos(
         {
@@ -263,69 +264,61 @@ export function useBurstVideosMutation({
           if (controller.signal.aborted) return
 
           if (event.type === "status") {
-            writeIfActiveThread(threadId, () => {
-              setBurstRun((prev) =>
-                prev ? { ...prev, message: event.message } : prev
-              )
-            })
+            writeThreadField(threadId, "burstRun", (prev) =>
+              prev ? { ...prev, message: event.message } : prev
+            )
             return
           }
 
           if (event.type === "burst.plan") {
             const clipStart = Date.now()
-            writeIfActiveThread(threadId, () => {
-              setBurstRun((prev) => ({
-                bursts: event.bursts.map((spec) => ({
-                  ...spec,
-                  durationSeconds: 5,
-                  startedAt: clipStart,
-                  status: "generating",
-                })),
-                inputs: prev?.inputs ?? inputs,
-                message:
-                  "Rendering 3 × 5s Seedance 2.5 Draft bursts in parallel…",
-                startedAt: prev?.startedAt ?? startedAt,
+            writeThreadField(threadId, "burstRun", (prev) => ({
+              bursts: event.bursts.map((spec) => ({
+                ...spec,
+                durationSeconds: 5,
+                startedAt: clipStart,
                 status: "generating",
-              }))
-            })
+              })),
+              inputs: prev?.inputs ?? inputs,
+              message:
+                "Rendering 3 × 5s Seedance 2.5 Draft bursts in parallel…",
+              startedAt: prev?.startedAt ?? startedAt,
+              status: "generating",
+            }))
             return
           }
 
           if (event.type === "burst.video") {
-            writeIfActiveThread(threadId, () => {
-              setBurstRun((prev) => {
-                if (!prev) return prev
-                return {
-                  ...prev,
-                  bursts: updateItemBy(
-                    prev.bursts,
-                    (item) => item.burstId,
-                    event.burst.burstId,
-                    () => event.burst
-                  ),
-                }
-              })
+            writeThreadField(threadId, "burstRun", (prev) => {
+              if (!prev) return prev
+              return {
+                ...prev,
+                bursts: updateItemBy(
+                  prev.bursts,
+                  (item) => item.burstId,
+                  event.burst.burstId,
+                  () => event.burst
+                ),
+              }
             })
             void pickBurstFrames(threadId, event.burst, characterSheets)
             return
           }
 
           if (event.type === "done") {
-            writeIfActiveThread(threadId, () => {
-              setBurstRun((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      bursts: failPendingItems(
-                        prev.bursts,
-                        UNFINISHED_ITEM_MESSAGE
-                      ),
-                      message: undefined,
-                      status: "done",
-                    }
-                  : prev
-              )
-            })
+            writeThreadField(threadId, "burstRun", (prev) =>
+              prev
+                ? {
+                    ...prev,
+                    bursts: failPendingItems(
+                      prev.bursts,
+                      UNFINISHED_ITEM_MESSAGE
+                    ),
+                    message: undefined,
+                    status: "done",
+                  }
+                : prev
+            )
           }
         },
         controller.signal
@@ -333,28 +326,26 @@ export function useBurstVideosMutation({
       if (controller.signal.aborted) return
 
       // A stream that closes without `done` or `error` must not leave the run spinning.
-      writeIfActiveThread(threadId, () => {
-        setBurstRun((prev) => {
-          if (!prev || !isRunInFlight(prev)) return prev
-          const { error, items, status } = settleRun(
-            prev.bursts,
-            UNFINISHED_RUN_MESSAGE
-          )
-          return { ...prev, bursts: items, error, message: undefined, status }
-        })
+      writeThreadField(threadId, "burstRun", (prev) => {
+        if (!prev || !isRunInFlight(prev)) return prev
+        const { error, items, status } = settleRun(
+          prev.bursts,
+          UNFINISHED_RUN_MESSAGE
+        )
+        return { ...prev, bursts: items, error, message: undefined, status }
       })
     } catch (error) {
       if (controller.signal.aborted) return
       const message = getErrorMessage(error, "Burst Shooting Director failed.")
 
-      writeIfActiveThread(threadId, () => {
-        setBurstRun((prev) => ({
-          bursts: failPendingItems(prev?.bursts ?? [], message),
-          error: message,
-          inputs: prev?.inputs,
-          status: "error",
-        }))
-      })
+      writeThreadField(threadId, "burstRun", (prev) => ({
+        bursts: failPendingItems(prev?.bursts ?? [], message),
+        error: message,
+        inputs: prev?.inputs,
+        status: "error",
+      }))
+    } finally {
+      endJob()
     }
   }
 
@@ -374,6 +365,7 @@ export function useBurstVideosMutation({
     if (!resolvedSceneStill || resolvedSheets.length === 0) return
 
     const threadId = activeThreadId
+    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     setBurstRun((prev) => {
       if (!prev) return prev
@@ -403,39 +395,37 @@ export function useBurstVideosMutation({
         threadId,
       })
 
-      writeIfActiveThread(threadId, () => {
-        setBurstRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            bursts: updateItemBy(
-              prev.bursts,
-              (item) => item.burstId,
-              burstId,
-              (item) => resolveAttempt(item, startedAt, () => refreshed)
-            ),
-          }
-        })
+      writeThreadField(threadId, "burstRun", (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          bursts: updateItemBy(
+            prev.bursts,
+            (item) => item.burstId,
+            burstId,
+            (item) => resolveAttempt(item, startedAt, () => refreshed)
+          ),
+        }
       })
       void pickBurstFrames(threadId, refreshed, resolvedSheets)
     } catch (error) {
       const message = getErrorMessage(error, "Burst regeneration failed.")
 
-      writeIfActiveThread(threadId, () => {
-        setBurstRun((prev) => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            bursts: updateItemBy(
-              prev.bursts,
-              (item) => item.burstId,
-              burstId,
-              (item) =>
-                resolveAttempt(item, startedAt, () => markError(item, message))
-            ),
-          }
-        })
+      writeThreadField(threadId, "burstRun", (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          bursts: updateItemBy(
+            prev.bursts,
+            (item) => item.burstId,
+            burstId,
+            (item) =>
+              resolveAttempt(item, startedAt, () => markError(item, message))
+          ),
+        }
       })
+    } finally {
+      endJob()
     }
   }
 

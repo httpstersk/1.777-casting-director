@@ -1,3 +1,5 @@
+import { isPrevizBuilding } from "@/lib/previz/machine"
+import { isRunInFlight } from "@/lib/runs/run-machine"
 import type { CastingThread } from "@/lib/storage"
 
 /** Formats a millisecond timestamp as a compact relative age (e.g. `"5m"`, `"3d"`). */
@@ -36,6 +38,19 @@ export function getThreadPreviewThumbnail(
   if (firstReadyVariant?.imageUrl) return firstReadyVariant.imageUrl
 
   return thread.selfieImage ?? thread.sceneStillImage ?? null
+}
+
+/** True while any media generation for this thread is still in flight, including in the background. */
+export function threadHasActiveWork(thread: CastingThread): boolean {
+  return (
+    isRunInFlight(thread.castingRun) ||
+    isRunInFlight(thread.burstRun) ||
+    isRunInFlight(thread.directorRun) ||
+    isPrevizBuilding(thread.previz) ||
+    thread.directorTakes.some((take) =>
+      take.videos.some((video) => video.status === "generating")
+    )
+  )
 }
 
 /** One-line description of how far a thread has progressed through the pipeline. */

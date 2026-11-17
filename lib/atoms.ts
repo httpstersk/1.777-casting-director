@@ -322,36 +322,6 @@ export const directorChatAttachmentsAtom = atom<DirectorChatAttachment[]>([])
 /** Counts requests to put the cursor in the chat composer, such as pressing Discuss on a tile. */
 export const directorChatFocusSeqAtom = atom<number>(0)
 
-/** Write-only helper atom that replaces one draft of a chat take, leaving every other draft untouched. */
-export const patchDirectorTakeVideoAtom = atom(
-  null,
-  (
-    get,
-    set,
-    payload: {
-      takeId: string
-      updater: (item: DirectorVideoResultItem) => DirectorVideoResultItem
-      variationNumber: DirectorVariationNumber
-    }
-  ) => {
-    set(
-      directorTakesAtom,
-      get(directorTakesAtom).map((take) =>
-        take.id === payload.takeId
-          ? {
-              ...take,
-              videos: take.videos.map((video) =>
-                video.variationNumber === payload.variationNumber
-                  ? payload.updater(video)
-                  : video
-              ),
-            }
-          : take
-      )
-    )
-  }
-)
-
 /** Progressive state of the Face Variation Casting Director run (10 variants). */
 export const castingRunAtom = atom<CastingRun | null>(null)
 

@@ -62,13 +62,15 @@ export function useCastingWorkflow() {
   const directorVideos = useDirectorVideosMutation()
   const directorChat = useDirectorChat()
   const threadHistory = useCastingThreads({
+    abortThreadRuns: (threadId) => {
+      castingVariants.resetCastingMutation(threadId)
+      burstVideos.resetBurstMutation(threadId)
+      directorVideos.resetDirectorMutation(threadId)
+      previz.abortPrevizRuns(threadId)
+    },
     cancelCameraReport: cameraReport.cancelCameraReport,
-    cancelPreviz: previz.cancelPreviz,
     cancelShotList: shotList.cancelShotList,
-    resetBurstMutation: burstVideos.resetBurstMutation,
-    resetCastingMutation: castingVariants.resetCastingMutation,
     resetDirectorChat: directorChat.resetDirectorChat,
-    resetDirectorMutation: directorVideos.resetDirectorMutation,
   })
 
   /** Writes the Director brief; a written brief turns the storyboard off and clearing it turns it back on. */

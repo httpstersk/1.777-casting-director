@@ -48,7 +48,12 @@ import {
 } from "@/lib/previz/machine"
 import { listPrevizObjects, nextSetCopyId } from "@/lib/previz/objects"
 import { transformsEqual } from "@/lib/previz/transform"
-import { useAbortableRun, writeIfActiveThread } from "@/lib/runs"
+import {
+  beginThreadJob,
+  useAbortableRun,
+  useThreadedRuns,
+  writeThreadField,
+} from "@/lib/runs"
 import { getErrorMessage, runWithConcurrency } from "@/lib/utils"
 
 const EMPTY_PREVIZ: PrevizState = {
@@ -90,22 +95,22 @@ function layoutCoversSubjects(
  * mesh per character and prop (reusing every mesh whose source image did not
  * change), and keeps the user's edits and the blocking frame in `previzAtom`.
  *
- * Writes go through `writeIfActiveThread` so a build that finishes after a
- * thread switch is dropped.
+ * Writes go through `writeThreadField`, so a build keeps landing in its own
+ * thread when the user switches away and back while meshes are generating.
  */
 export function usePreviz() {
   const setPreviz = useSetAtom(previzAtom)
   const setHighFidelity = useSetAtom(previzHighFidelityAtom)
-  const buildRun = useAbortableRun()
+  const buildRun = useThreadedRuns()
   const snapshotRun = useAbortableRun()
 
-  /** Applies `update` to the active thread's previz, if it still belongs to `threadId`. */
+  /** Applies `update` to `threadId`'s previz, active or generating in the background. */
   function patchPreviz(
     threadId: string,
     update: (previz: PrevizState) => PrevizState
   ) {
-    writeIfActiveThread(threadId, () =>
-      setPreviz((prev) => (prev ? update(prev) : prev))
+    writeThreadField(threadId, "previz", (prev) =>
+      prev ? update(prev) : prev
     )
   }
 
@@ -211,7 +216,8 @@ export function usePreviz() {
       return
     }
 
-    const controller = buildRun.start()
+    const controller = buildRun.start(threadId)
+    const endJob = beginThreadJob(threadId)
     const { assets, toBuild } = planPrevizAssets(
       existing?.assets ?? [],
       subjects,
@@ -230,17 +236,21 @@ export function usePreviz() {
       status: "generating",
     })
 
-    const [layoutError] = await Promise.all([
-      needsLayout
-        ? requestLayout(threadId, controller.signal)
-        : Promise.resolve(null),
-      runWithConcurrency(toBuild, PREVIZ_MODEL_CONCURRENCY, (assetId) =>
-        buildAsset(threadId, assetId, controller.signal)
-      ),
-    ])
-    if (controller.signal.aborted) return
+    try {
+      const [layoutError] = await Promise.all([
+        needsLayout
+          ? requestLayout(threadId, controller.signal)
+          : Promise.resolve(null),
+        runWithConcurrency(toBuild, PREVIZ_MODEL_CONCURRENCY, (assetId) =>
+          buildAsset(threadId, assetId, controller.signal)
+        ),
+      ])
+      if (controller.signal.aborted) return
 
-    patchPreviz(threadId, (previz) => finishPrevizBuild(previz, layoutError))
+      patchPreviz(threadId, (previz) => finishPrevizBuild(previz, layoutError))
+    } finally {
+      endJob()
+    }
   }
 
   /** Has the layout agent place everything again, keeping every built mesh. */
@@ -250,15 +260,20 @@ export function usePreviz() {
     const existing = store.get(previzAtom)
     if (!existing || existing.status === "generating") return
 
-    const controller = buildRun.start()
+    const controller = buildRun.start(threadId)
+    const endJob = beginThreadJob(threadId)
     setPreviz({ ...existing, error: undefined, status: "generating" })
 
-    const layoutError = await requestLayout(threadId, controller.signal)
-    if (controller.signal.aborted) return
+    try {
+      const layoutError = await requestLayout(threadId, controller.signal)
+      if (controller.signal.aborted) return
 
-    patchPreviz(threadId, (previz) =>
-      finishPrevizLayoutOnly(previz, layoutError)
-    )
+      patchPreviz(threadId, (previz) =>
+        finishPrevizLayoutOnly(previz, layoutError)
+      )
+    } finally {
+      endJob()
+    }
   }
 
   /** Builds the mesh of one failed character or prop again. */
@@ -271,7 +286,8 @@ export function usePreviz() {
     if (isPrevizBuilding(previz)) return
     if (!store.get(previzHighFidelityAtom)) return
 
-    const controller = buildRun.start()
+    const controller = buildRun.start(threadId)
+    const endJob = beginThreadJob(threadId)
     patchAsset(threadId, assetId, {
       error: undefined,
       startedAt: Date.now(),
@@ -279,9 +295,13 @@ export function usePreviz() {
     })
     patchPreviz(threadId, (current) => ({ ...current, status: "generating" }))
 
-    await buildAsset(threadId, assetId, controller.signal)
-    if (controller.signal.aborted) return
-    patchPreviz(threadId, (current) => finishPrevizLayoutOnly(current, null))
+    try {
+      await buildAsset(threadId, assetId, controller.signal)
+      if (controller.signal.aborted) return
+      patchPreviz(threadId, (current) => finishPrevizLayoutOnly(current, null))
+    } finally {
+      endJob()
+    }
   }
 
   /**
@@ -479,15 +499,18 @@ export function usePreviz() {
     }
   }
 
-  /** Aborts any build in flight (thread switch or reset). */
-  const cancelPreviz = useCallback(() => {
-    buildRun.reset()
-    snapshotRun.reset()
-  }, [buildRun, snapshotRun])
+  /** Aborts any build in flight for `threadId` (thread reset or delete). */
+  const abortPrevizRuns = useCallback(
+    (threadId: string) => {
+      buildRun.reset(threadId)
+      snapshotRun.reset()
+    },
+    [buildRun, snapshotRun]
+  )
 
   return {
+    abortPrevizRuns,
     buildPreviz,
-    cancelPreviz,
     duplicatePrevizSetPiece,
     reblockPreviz,
     redoPreviz,

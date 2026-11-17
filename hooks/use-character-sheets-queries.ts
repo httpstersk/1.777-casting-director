@@ -20,7 +20,7 @@ import type {
   CharacterSheetStateEntry,
   FaceVariantResultItem,
 } from "@/lib/pipeline/types"
-import { writeIfActiveThread } from "@/lib/runs/active-thread-guard"
+import { writeThreadField } from "@/lib/runs"
 import {
   buildCharacterSheetStateEntry,
   buildExtraCharacterVariant,
@@ -63,9 +63,7 @@ export function useCharacterSheetsQueries() {
   const queryClient = useQueryClient()
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const castingRun = useAtomValue(castingRunAtom)
-  const [characterSheetsRecord, setCharacterSheetsRecord] = useAtom(
-    characterSheetsRecordAtom
-  )
+  const characterSheetsRecord = useAtomValue(characterSheetsRecordAtom)
   const setCharacterSheetsStateMap = useSetAtom(characterSheetsStateMapAtom)
   const extraCharacters = useAtomValue(extraCharactersAtom)
   const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
@@ -74,12 +72,20 @@ export function useCharacterSheetsQueries() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   function handleSheetResolved(sheet: CharacterSheetResult) {
-    writeIfActiveThread(activeThreadId, () =>
-      setCharacterSheetsRecord((prev) => ({
-        ...prev,
-        [sheet.variantNumber]: sheet,
-      }))
-    )
+    // A removed query means the sheet was discarded while it generated
+    // (thread reset or deleted, portrait swapped, cast replaced): since the
+    // fetch no longer aborts on thread switch, drop its late result here.
+    if (
+      !queryClient.getQueryState(
+        castingQueryKeys.characterSheet(activeThreadId, sheet.variantNumber)
+      )
+    ) {
+      return
+    }
+    writeThreadField(activeThreadId, "characterSheets", (prev) => ({
+      ...prev,
+      [sheet.variantNumber]: sheet,
+    }))
   }
 
   const extraVariants = extraCharacters.map(buildExtraCharacterVariant)

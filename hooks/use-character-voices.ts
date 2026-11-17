@@ -17,6 +17,7 @@ import {
   MAX_CHARACTER_VOICES,
   MAX_UPLOAD_BYTES,
 } from "@/lib/pipeline/constants"
+import { readThreadField, writeThreadField } from "@/lib/runs"
 import { getErrorMessage, readFileAsDataUri } from "@/lib/utils"
 
 /** Voice file types the picker offers; the server still checks the real bytes. */
@@ -119,7 +120,6 @@ export function useCharacterVoices() {
     const attempt = { uploading: true }
     setUploadState(slot, attempt)
     const isCurrentUpload = () =>
-      store.get(activeThreadIdAtom) === threadId &&
       store.get(characterVoiceUploadsAtom)[slot] === attempt
 
     try {
@@ -135,8 +135,10 @@ export function useCharacterVoices() {
         return
       }
 
-      const replaced = store.get(characterVoicesAtom)[slot]
-      store.set(characterVoicesAtom, (prev) => ({
+      // The upload belongs to the thread that started it, so it still lands
+      // when the user switched to another thread while it converted.
+      const replaced = readThreadField(threadId, "characterVoices")?.[slot]
+      writeThreadField(threadId, "characterVoices", (prev) => ({
         ...prev,
         [slot]: { audioUrl, durationSeconds, fileName: file.name },
       }))

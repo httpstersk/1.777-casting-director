@@ -1,7 +1,7 @@
 "use client"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect, useEffectEvent, useMemo, useRef } from "react"
 
 import {
@@ -43,6 +43,7 @@ import {
   threadsListAtom,
 } from "@/lib/atoms"
 import { isPrevizBuilding } from "@/lib/previz/machine"
+import { hasLiveThreadJobs } from "@/lib/runs"
 import { interruptPreviz } from "@/lib/previz/state"
 import { briefDisablesStoryboard } from "@/lib/pipeline/shot-slots"
 import {
@@ -65,20 +66,14 @@ import {
 
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
-  /** Aborts any in-flight previz build. */
-  cancelPreviz: () => void
-  /** Aborts any in-flight Step 9 shot list draft. */
-  cancelShotList: () => void
+  /** Aborts every in-flight media run and build belonging to a thread (thread reset or delete). */
+  abortThreadRuns: (threadId: string) => void
   /** Aborts any in-flight scene still camera analysis. */
   cancelCameraReport: () => void
-  /** Aborts any in-flight Step 5 Burst Shooting Director stream. */
-  resetBurstMutation: () => void
-  /** Aborts any in-flight Step 2 Face Variation Casting Director stream. */
-  resetCastingMutation: () => void
+  /** Aborts any in-flight Step 9 shot list draft. */
+  cancelShotList: () => void
   /** Stops the Epic Director's reply and clears the unsent chat state of the previous thread. */
   resetDirectorChat: () => void
-  /** Aborts any in-flight Step 10 Epic Director stream. */
-  resetDirectorMutation: () => void
 }
 
 /**
@@ -265,13 +260,10 @@ function collectOrphanedMediaUrls(
  * and cleans up local filesystem media (`public/generated/`) when threads are deleted or reset.
  */
 export function useCastingThreads({
+  abortThreadRuns,
   cancelCameraReport,
-  cancelPreviz,
   cancelShotList,
-  resetBurstMutation,
-  resetCastingMutation,
   resetDirectorChat,
-  resetDirectorMutation,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
   const [activeThreadId, setActiveThreadId] = useAtom(activeThreadIdAtom)
@@ -341,13 +333,11 @@ export function useCastingThreads({
     stepId: CanvasStepId = getFurthestThreadStep(savedThread)
   ) {
     lastSyncedThreadRef.current = savedThread
-    const thread = restoreInterruptedThreadRuns(savedThread)
-    const outgoingThreadId = getDefaultStore().get(activeThreadIdAtom)
-    if (outgoingThreadId !== thread.id) {
-      void queryClient.cancelQueries({
-        queryKey: castingQueryKeys.characterSheets(outgoingThreadId),
-      })
-    }
+    // A thread whose media jobs are still running in this session keeps its
+    // live in-flight states; only detached work (after a page reload, or a
+    // job that ended without settling) restores as retryable.
+    const live = hasLiveThreadJobs(savedThread.id)
+    const thread = live ? savedThread : restoreInterruptedThreadRuns(savedThread)
 
     for (const sheet of Object.values(thread.characterSheets)) {
       if (sheet) {
@@ -358,12 +348,11 @@ export function useCastingThreads({
       }
     }
 
-    resetCastingMutation()
-    resetBurstMutation()
-    resetDirectorMutation()
+    // Media generation keeps running for the thread being left; only the
+    // cheap advisory agents (chat reply, camera analysis, shot list draft)
+    // are interrupted by the switch.
     resetDirectorChat()
     cancelCameraReport()
-    cancelPreviz()
     cancelShotList()
     clearVoiceUploads({})
     setActiveThreadId(thread.id)
@@ -379,7 +368,7 @@ export function useCastingThreads({
     setSceneBrief(thread.sceneBrief)
     setPropSheets(thread.propSheets)
     setPrevizState(
-      isPrevizBuilding(thread.previz)
+      !live && isPrevizBuilding(thread.previz)
         ? interruptPreviz(thread.previz)
         : thread.previz
     )
@@ -596,6 +585,7 @@ export function useCastingThreads({
    * Deletes a thread from IndexedDB and removes its orphaned `/generated/...` media files from disk.
    */
   function deleteThread(threadId: string) {
+    abortThreadRuns(threadId)
     const target = threadsListRef.current.find((item) => item.id === threadId)
     const remaining = threadsListRef.current.filter(
       (item) => item.id !== threadId
@@ -635,6 +625,7 @@ export function useCastingThreads({
    * Resets the currently active thread back to a blank Step 1 state and cleans up its local media files.
    */
   function resetActiveThread() {
+    abortThreadRuns(activeThreadId)
     const current = threadsListRef.current.find(
       (item) => item.id === activeThreadId
     )

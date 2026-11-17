@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { getDefaultStore } from "jotai"
 
 import { facialWireframeAtom, imageModelAtom } from "@/lib/atoms"
+import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
   CATEGORY_SUBDIRECTORY_MAP,
   DirectorDraftModelId,
@@ -276,21 +277,26 @@ export function characterSheetQueryOptions(
     enabled: Boolean(variant.status === "ready" && variant.imageUrl),
     gcTime: Infinity,
     initialData: initialSheet,
-    queryFn: async ({ signal }) => {
-      const result = await fetchCharacterSheet(
-        {
+    // The abort signal is deliberately not consumed: TanStack cancels a
+    // consumed fetch when its last observer unmounts, which would kill sheet
+    // generation on every thread switch. Explicit cancels (portrait swapped,
+    // thread deleted or reset) still revert the cached result.
+    queryFn: async () => {
+      const endJob = beginThreadJob(threadId)
+      try {
+        const result = await fetchCharacterSheet({
           label: variant.label,
           threadId,
           transformation: variant.transformation,
           variantImageUrl: variant.imageUrl ?? "",
           variantNumber: variant.variantNumber,
           wardrobe: variant.wardrobe,
-        },
-        signal
-      )
-      signal.throwIfAborted()
-      onSheetResolved?.(result)
-      return result
+        })
+        onSheetResolved?.(result)
+        return result
+      } finally {
+        endJob()
+      }
     },
     queryKey: castingQueryKeys.characterSheet(threadId, variant.variantNumber),
     retry: false,

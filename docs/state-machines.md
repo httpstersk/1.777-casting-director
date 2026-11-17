@@ -12,13 +12,20 @@ Run `bun run check` (typecheck and unit tests) after any change here.
 | Director proposal | `lib/director/proposal-machine.ts` | `pending, rendering, rendered, dismissed` |
 | Tile view state | `lib/canvas/tile-status.ts` | `idle, directing, generating, ready, error` |
 | Pipeline step (header, dock, edges) | `lib/canvas/step-status.ts` | busy, unlocked, dimmed, pill, badge |
-| Restore after reload | `lib/storage/migrate-thread.ts`, `interruptPreviz` | every in-flight state becomes a retryable one |
+| Restore detached work | `lib/storage/migrate-thread.ts`, `interruptPreviz` | in-flight states with no live session job become retryable ones |
 
 ## Rules
 
 - A status list is an `as const` array and each transition table is `satisfies Record<Status, readonly Status[]>`. Add a status and the compiler points to every table that needs it.
 - A transition function takes the state and the data it needs (including `now` and any idempotency key) and returns the next state. If the move is not allowed it returns the same object, or `null` where the caller must know.
 - Keep saved threads readable. No field is renamed or made required, and `schemaVersion` stays 2. A new optional field is fine.
+
+## Thread switches
+
+- Media runs (casting, sheets, bursts, selects, director, takes, upscales, previz) survive a thread switch. Their abort controllers are scoped per thread (`useThreadedRuns`), and every result routes through `writeThreadField`: the studio atoms while the thread is active, or its `threadsListAtom` record plus IndexedDB while it generates in the background.
+- The cheap advisory agents (director chat reply, shot list draft, scene camera analysis) still abort on switch.
+- `hasLiveThreadJobs` tells restore whether an in-flight state has a live session job behind it. After a page reload the registry is empty, so every in-flight state restores as retryable, exactly as before.
+- Resetting or deleting a thread aborts its runs via `abortThreadRuns(threadId)`.
 
 ## Run
 

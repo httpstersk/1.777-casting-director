@@ -21,7 +21,6 @@ import {
   directorRunAtom,
   directorTakesAtom,
   isStoryboardDisabledAtom,
-  patchDirectorTakeVideoAtom,
   requestCanvasFocusAtom,
   shotListAtom,
   toggleDirectorFrameAtom,
@@ -39,7 +38,9 @@ import type {
 } from "@/lib/pipeline/types"
 import { dismissPendingProposal } from "@/lib/director/proposal-machine"
 import {
+  beginThreadJob,
   failPendingItems,
+  isActiveThread,
   isRunInFlight,
   markError,
   markGenerating,
@@ -48,8 +49,8 @@ import {
   UNFINISHED_ITEM_MESSAGE,
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
-  useAbortableRun,
-  writeIfActiveThread,
+  useThreadedRuns,
+  writeThreadField,
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
 import { withCastVoices } from "@/lib/utils/cast-selectors"
@@ -117,9 +118,8 @@ export function useDirectorVideosMutation() {
   const [directorTakes, setDirectorTakes] = useAtom(directorTakesAtom)
   const [directorChat, setDirectorChat] = useAtom(directorChatAtom)
   const setDirectorChatOpen = useSetAtom(directorChatOpenAtom)
-  const patchTakeVideo = useSetAtom(patchDirectorTakeVideoAtom)
 
-  const directorRunControl = useAbortableRun()
+  const directorRunControl = useThreadedRuns()
 
   const characterSheets =
     burstRun?.inputs?.characterSheets ?? NO_CHARACTER_SHEETS
@@ -160,7 +160,8 @@ export function useDirectorVideosMutation() {
     if (!canRunDirector) return
 
     const threadId = activeThreadId
-    const controller = directorRunControl.start()
+    const controller = directorRunControl.start(threadId)
+    const endJob = beginThreadJob(threadId)
 
     const startedAt = Date.now()
     const isFirstRun = directorChat.length === 0
@@ -208,71 +209,65 @@ export function useDirectorVideosMutation() {
           if (controller.signal.aborted) return
 
           if (event.type === "status") {
-            writeIfActiveThread(threadId, () => {
-              setDirectorRun((prev) =>
-                prev ? { ...prev, message: event.message } : prev
-              )
-            })
+            writeThreadField(threadId, "directorRun", (prev) =>
+              prev ? { ...prev, message: event.message } : prev
+            )
             return
           }
 
           if (event.type === "director.plan") {
             const clipStart = Date.now()
-            writeIfActiveThread(threadId, () => {
-              setDirectorRun((prev) => ({
-                inputs: prev?.inputs ?? inputs,
-                message: promptsOnly
-                  ? "Saving prompt files…"
-                  : `Rendering 2 × ${inputs.durationSeconds}s Seedance 2.5 drafts (480p) in parallel…`,
-                promptsOnly,
-                startedAt: prev?.startedAt ?? startedAt,
+            writeThreadField(threadId, "directorRun", (prev) => ({
+              inputs: prev?.inputs ?? inputs,
+              message: promptsOnly
+                ? "Saving prompt files…"
+                : `Rendering 2 × ${inputs.durationSeconds}s Seedance 2.5 drafts (480p) in parallel…`,
+              promptsOnly,
+              startedAt: prev?.startedAt ?? startedAt,
+              status: "generating",
+              videos: event.videos.map((spec) => ({
+                ...spec,
+                durationSeconds: inputs.durationSeconds,
+                startedAt: clipStart,
                 status: "generating",
-                videos: event.videos.map((spec) => ({
-                  ...spec,
-                  durationSeconds: inputs.durationSeconds,
-                  startedAt: clipStart,
-                  status: "generating",
-                })),
-              }))
-            })
+              })),
+            }))
             return
           }
 
           if (event.type === "director.video") {
-            writeIfActiveThread(threadId, () => {
-              setDirectorRun((prev) => {
-                if (!prev) return prev
-                return {
-                  ...prev,
-                  videos: updateItemBy(
-                    prev.videos,
-                    (item) => item.variationNumber,
-                    event.video.variationNumber,
-                    () => event.video
-                  ),
-                }
-              })
+            writeThreadField(threadId, "directorRun", (prev) => {
+              if (!prev) return prev
+              return {
+                ...prev,
+                videos: updateItemBy(
+                  prev.videos,
+                  (item) => item.variationNumber,
+                  event.video.variationNumber,
+                  () => event.video
+                ),
+              }
             })
             return
           }
 
           if (event.type === "done") {
-            writeIfActiveThread(threadId, () => {
-              setDirectorRun((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      message: undefined,
-                      status: "done",
-                      videos: failPendingItems(
-                        prev.videos,
-                        UNFINISHED_ITEM_MESSAGE
-                      ),
-                    }
-                  : prev
-              )
-              if (isFirstRun && !promptsOnly) setDirectorChatOpen(true)
-            })
+            writeThreadField(threadId, "directorRun", (prev) =>
+              prev
+                ? {
+                    ...prev,
+                    message: undefined,
+                    status: "done",
+                    videos: failPendingItems(
+                      prev.videos,
+                      UNFINISHED_ITEM_MESSAGE
+                    ),
+                  }
+                : prev
+            )
+            if (isFirstRun && !promptsOnly && isActiveThread(threadId)) {
+              setDirectorChatOpen(true)
+            }
           }
         },
         controller.signal
@@ -280,29 +275,27 @@ export function useDirectorVideosMutation() {
       if (controller.signal.aborted) return
 
       // A stream that closes without `done` or `error` must not leave the run spinning.
-      writeIfActiveThread(threadId, () => {
-        setDirectorRun((prev) => {
-          if (!prev || !isRunInFlight(prev)) return prev
-          const { error, items, status } = settleRun(
-            prev.videos,
-            UNFINISHED_RUN_MESSAGE
-          )
-          return { ...prev, error, message: undefined, status, videos: items }
-        })
+      writeThreadField(threadId, "directorRun", (prev) => {
+        if (!prev || !isRunInFlight(prev)) return prev
+        const { error, items, status } = settleRun(
+          prev.videos,
+          UNFINISHED_RUN_MESSAGE
+        )
+        return { ...prev, error, message: undefined, status, videos: items }
       })
     } catch (error) {
       if (controller.signal.aborted) return
       const message = getErrorMessage(error, "Epic Director failed.")
 
-      writeIfActiveThread(threadId, () => {
-        setDirectorRun((prev) => ({
-          error: message,
-          inputs: prev?.inputs ?? inputs,
-          promptsOnly,
-          status: "error",
-          videos: failPendingItems(prev?.videos ?? [], message),
-        }))
-      })
+      writeThreadField(threadId, "directorRun", (prev) => ({
+        error: message,
+        inputs: prev?.inputs ?? inputs,
+        promptsOnly,
+        status: "error",
+        videos: failPendingItems(prev?.videos ?? [], message),
+      }))
+    } finally {
+      endJob()
     }
   }
 
@@ -318,14 +311,19 @@ export function useDirectorVideosMutation() {
     return drafts?.find((item) => item.variationNumber === variationNumber)
   }
 
-  /** Applies `updater` to one draft in the shared Director run, or in a chat take. */
+  /**
+   * Applies `updater` to one draft in the owning thread's Director run, or
+   * in a chat take. Routed through {@link writeThreadField} so retries and
+   * upscales keep landing when the thread is generating in the background.
+   */
   function patchDraft(
+    threadId: string,
     takeId: string | null,
     variationNumber: DirectorVariationNumber,
     updater: (item: DirectorVideoResultItem) => DirectorVideoResultItem
   ): void {
     if (takeId === null) {
-      setDirectorRun((prev) =>
+      writeThreadField(threadId, "directorRun", (prev) =>
         prev
           ? {
               ...prev,
@@ -340,7 +338,20 @@ export function useDirectorVideosMutation() {
       )
       return
     }
-    patchTakeVideo({ takeId, updater, variationNumber })
+    writeThreadField(threadId, "directorTakes", (prev) =>
+      prev.map((take) =>
+        take.id === takeId
+          ? {
+              ...take,
+              videos: take.videos.map((video) =>
+                video.variationNumber === variationNumber
+                  ? updater(video)
+                  : video
+              ),
+            }
+          : take
+      )
+    )
   }
 
   /**
@@ -356,8 +367,9 @@ export function useDirectorVideosMutation() {
     if (!inputs || !target || target.status === "generating") return
 
     const threadId = activeThreadId
+    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
-    patchDraft(takeId, variationNumber, (item) =>
+    patchDraft(threadId, takeId, variationNumber, (item) =>
       markGenerating(item, startedAt)
     )
 
@@ -379,19 +391,17 @@ export function useDirectorVideosMutation() {
         },
       })
 
-      writeIfActiveThread(threadId, () => {
-        patchDraft(takeId, variationNumber, (item) =>
-          resolveAttempt(item, startedAt, () => refreshed)
-        )
-      })
+      patchDraft(threadId, takeId, variationNumber, (item) =>
+        resolveAttempt(item, startedAt, () => refreshed)
+      )
     } catch (error) {
       const message = getErrorMessage(error, "Director regeneration failed.")
 
-      writeIfActiveThread(threadId, () => {
-        patchDraft(takeId, variationNumber, (item) =>
-          resolveAttempt(item, startedAt, () => markError(item, message))
-        )
-      })
+      patchDraft(threadId, takeId, variationNumber, (item) =>
+        resolveAttempt(item, startedAt, () => markError(item, message))
+      )
+    } finally {
+      endJob()
     }
   }
 
@@ -417,10 +427,11 @@ export function useDirectorVideosMutation() {
     }
 
     const threadId = activeThreadId
+    const endJob = beginThreadJob(threadId)
     const { draftId, draftModelId } = target
     const startedAt = Date.now()
 
-    patchDraft(takeId, variationNumber, (item) => ({
+    patchDraft(threadId, takeId, variationNumber, (item) => ({
       ...item,
       upscaleError: undefined,
       upscaleStartedAt: startedAt,
@@ -439,28 +450,26 @@ export function useDirectorVideosMutation() {
         variationNumber,
       })
 
-      writeIfActiveThread(threadId, () => {
-        patchDraft(takeId, variationNumber, (item) =>
-          isStillSameDraft(item)
-            ? {
-                ...item,
-                upscaledVideoUrl: videoUrl,
-                upscaleError: undefined,
-                upscaleStatus: "ready",
-              }
-            : item
-        )
-      })
+      patchDraft(threadId, takeId, variationNumber, (item) =>
+        isStillSameDraft(item)
+          ? {
+              ...item,
+              upscaledVideoUrl: videoUrl,
+              upscaleError: undefined,
+              upscaleStatus: "ready",
+            }
+          : item
+      )
     } catch (error) {
       const message = getErrorMessage(error, "Director 1080p upscale failed.")
 
-      writeIfActiveThread(threadId, () => {
-        patchDraft(takeId, variationNumber, (item) =>
-          isStillSameDraft(item)
-            ? { ...item, upscaleError: message, upscaleStatus: "error" }
-            : item
-        )
-      })
+      patchDraft(threadId, takeId, variationNumber, (item) =>
+        isStillSameDraft(item)
+          ? { ...item, upscaleError: message, upscaleStatus: "error" }
+          : item
+      )
+    } finally {
+      endJob()
     }
   }
 

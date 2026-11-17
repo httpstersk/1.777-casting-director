@@ -5,6 +5,7 @@ import type { FocusEvent, KeyboardEvent } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { CheckIcon, CloseIcon, DeleteIcon, RenameIcon } from "@/lib/icons"
 import type { CastingThread } from "@/lib/storage"
 import { cn } from "@/lib/utils"
@@ -13,6 +14,7 @@ import {
   formatRelativeTime,
   getThreadPreviewThumbnail,
   getThreadStageLabel,
+  threadHasActiveWork,
 } from "./thread-summary"
 
 /**
@@ -55,6 +57,8 @@ export function ThreadRow({
   rename,
   thread,
 }: ThreadRowProps) {
+  const hasActiveWork = threadHasActiveWork(thread)
+
   return (
     <li
       className={cn(
@@ -77,8 +81,9 @@ export function ThreadRow({
               <span className="block truncate text-xs font-medium text-sidebar-foreground">
                 {thread.title}
               </span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {getThreadStageLabel(thread)}
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                {hasActiveWork ? <Spinner size="xs" /> : null}
+                <span className="truncate">{getThreadStageLabel(thread)}</span>
               </span>
             </span>
             <span className="mt-0.5 shrink-0 self-start text-xs text-muted-foreground tabular-nums group-focus-within/thread:invisible group-hover/thread:invisible pointer-coarse:invisible">

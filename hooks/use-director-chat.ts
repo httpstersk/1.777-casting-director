@@ -16,7 +16,6 @@ import {
   directorChatUnreadAtom,
   directorRunAtom,
   directorTakesAtom,
-  patchDirectorTakeVideoAtom,
   requestCanvasFocusAtom,
 } from "@/lib/atoms"
 import {
@@ -39,7 +38,13 @@ import {
   finishProposalRender,
   startProposalRender,
 } from "@/lib/director/proposal-machine"
-import { markError, useAbortableRun, writeIfActiveThread } from "@/lib/runs"
+import {
+  beginThreadJob,
+  markError,
+  useAbortableRun,
+  writeIfActiveThread,
+  writeThreadField,
+} from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
 import { withCastVoices } from "@/lib/utils/cast-selectors"
 
@@ -124,7 +129,6 @@ export function useDirectorChat() {
   const setAttachments = useSetAtom(directorChatAttachmentsAtom)
   const setFocusSeq = useSetAtom(directorChatFocusSeqAtom)
   const setTakes = useSetAtom(directorTakesAtom)
-  const patchTakeVideo = useSetAtom(patchDirectorTakeVideoAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   /** Asks the director to answer the conversation as it stands, streaming the reply into the chat. */
@@ -339,6 +343,7 @@ export function useDirectorChat() {
     }
 
     const threadId = store.get(activeThreadIdAtom)
+    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     const videos = [...(editedVideos ?? proposal.videos)]
     const take: DirectorTake = {
@@ -368,48 +373,70 @@ export function useDirectorChat() {
       stepId: "director",
     })
 
-    await Promise.all(
-      videos.map(async (video) => {
-        const { variationNumber } = video
-        try {
-          const rendered = await regenerateDirectorVideo({
-            characterSheets: withCastVoices(
-              inputs.characterSheets,
-              store.get(characterVoicesAtom)
-            ),
-            durationSeconds: inputs.durationSeconds,
-            frames: inputs.frames,
-            threadId,
-            video: {
-              prompt: video.prompt,
-              stageArchitecture: video.stageArchitecture,
-              styleLabel: video.styleLabel,
-              variationNumber,
-            },
-          })
-          writeIfActiveThread(threadId, () =>
-            patchTakeVideo({
-              takeId: take.id,
-              updater: () => rendered,
-              variationNumber,
+    try {
+      await Promise.all(
+        videos.map(async (video) => {
+          const { variationNumber } = video
+          try {
+            const rendered = await regenerateDirectorVideo({
+              characterSheets: withCastVoices(
+                inputs.characterSheets,
+                store.get(characterVoicesAtom)
+              ),
+              durationSeconds: inputs.durationSeconds,
+              frames: inputs.frames,
+              threadId,
+              video: {
+                prompt: video.prompt,
+                stageArchitecture: video.stageArchitecture,
+                styleLabel: video.styleLabel,
+                variationNumber,
+              },
             })
-          )
-        } catch (error) {
-          const message = getErrorMessage(error, "Director draft failed.")
-          writeIfActiveThread(threadId, () =>
-            patchTakeVideo({
-              takeId: take.id,
-              updater: (item) => markError(item, message),
-              variationNumber,
-            })
-          )
-        }
-      })
-    )
+            writeThreadField(threadId, "directorTakes", (prev) =>
+              prev.map((item) =>
+                item.id === take.id
+                  ? {
+                      ...item,
+                      videos: item.videos.map((current) =>
+                        current.variationNumber === variationNumber
+                          ? rendered
+                          : current
+                      ),
+                    }
+                  : item
+              )
+            )
+          } catch (error) {
+            const message = getErrorMessage(error, "Director draft failed.")
+            writeThreadField(threadId, "directorTakes", (prev) =>
+              prev.map((item) =>
+                item.id === take.id
+                  ? {
+                      ...item,
+                      videos: item.videos.map((current) =>
+                        current.variationNumber === variationNumber
+                          ? markError(current, message)
+                          : current
+                      ),
+                    }
+                  : item
+              )
+            )
+          }
+        })
+      )
 
-    writeIfActiveThread(threadId, () =>
-      patchProposal(messageId, finishProposalRender)
-    )
+      writeThreadField(threadId, "directorChat", (prev) =>
+        prev.map((message) =>
+          message.id === messageId && message.proposal
+            ? { ...message, proposal: finishProposalRender(message.proposal) }
+            : message
+        )
+      )
+    } finally {
+      endJob()
+    }
   }
 
   /** Dismisses a proposal the user does not want to render. */

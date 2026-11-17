@@ -1,4 +1,11 @@
 export { writeIfActiveThread } from "./active-thread-guard"
+export { beginThreadJob, hasLiveThreadJobs } from "./live-runs"
+export {
+  isActiveThread,
+  readThreadField,
+  type ThreadField,
+  writeThreadField,
+} from "./thread-fields"
 export {
   type AssetLike,
   failPendingItems,
@@ -32,4 +39,9 @@ export {
   UNFINISHED_ITEM_MESSAGE,
   UNFINISHED_RUN_MESSAGE,
 } from "./run-machine"
-export { type AbortableRun, useAbortableRun } from "./use-abortable-run"
+export {
+  type AbortableRun,
+  type ThreadedRuns,
+  useAbortableRun,
+  useThreadedRuns,
+} from "./use-abortable-run"

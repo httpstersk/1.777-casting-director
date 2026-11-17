@@ -28,6 +28,7 @@ import {
 } from "@/lib/pipeline/constants"
 import type { CharacterSheetResult } from "@/lib/pipeline/types"
 import {
+  beginThreadJob,
   failPendingItems,
   isRunInFlight,
   markError,
@@ -37,9 +38,9 @@ import {
   UNFINISHED_ITEM_MESSAGE,
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
-  useAbortableRun,
   useMediaUploadPersistence,
-  writeIfActiveThread,
+  useThreadedRuns,
+  writeThreadField,
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
 
@@ -99,7 +100,7 @@ export function useCastingVariantsMutation() {
   const setBurstRun = useSetAtom(burstRunAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
-  const castingDirectorRun = useAbortableRun()
+  const castingDirectorRun = useThreadedRuns()
   const { uploadAndPersist } = useMediaUploadPersistence(
     activeThreadId,
     isThreadsHydrated
@@ -127,7 +128,8 @@ export function useCastingVariantsMutation() {
     if (!selfieImage || isCastingLoading) return
 
     const threadId = activeThreadId
-    const controller = castingDirectorRun.start()
+    const controller = castingDirectorRun.start(threadId)
+    const endJob = beginThreadJob(threadId)
 
     clearMainCastSheets(queryClient, threadId, setCharacterSheetsRecord)
     setSelectedVariantNumbers([])
@@ -158,69 +160,61 @@ export function useCastingVariantsMutation() {
           if (controller.signal.aborted) return
 
           if (event.type === "status") {
-            writeIfActiveThread(threadId, () => {
-              setCastingRun((prev) =>
-                prev ? { ...prev, message: event.message } : prev
-              )
-            })
+            writeThreadField(threadId, "castingRun", (prev) =>
+              prev ? { ...prev, message: event.message } : prev
+            )
             return
           }
 
           if (event.type === "casting.plan") {
             const tileStart = Date.now()
-            writeIfActiveThread(threadId, () => {
-              setCastingRun((prev) => ({
-                coherenceNote: event.coherenceNote,
-                identityAnchor: event.identityAnchor,
-                message: `Rendering 10 portraits with ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} (2K)…`,
-                referenceRead: event.referenceRead,
-                startedAt: prev?.startedAt ?? startedAt,
+            writeThreadField(threadId, "castingRun", (prev) => ({
+              coherenceNote: event.coherenceNote,
+              identityAnchor: event.identityAnchor,
+              message: `Rendering 10 portraits with ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} (2K)…`,
+              referenceRead: event.referenceRead,
+              startedAt: prev?.startedAt ?? startedAt,
+              status: "generating",
+              variants: event.variants.map((spec) => ({
+                ...spec,
+                startedAt: tileStart,
                 status: "generating",
-                variants: event.variants.map((spec) => ({
-                  ...spec,
-                  startedAt: tileStart,
-                  status: "generating",
-                })),
-              }))
-            })
+              })),
+            }))
             return
           }
 
           if (event.type === "casting.variant") {
-            writeIfActiveThread(threadId, () => {
-              setCastingRun((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      variants: updateItemBy(
-                        prev.variants,
-                        (item) => item.variantNumber,
-                        event.variant.variantNumber,
-                        () => event.variant
-                      ),
-                    }
-                  : prev
-              )
-            })
+            writeThreadField(threadId, "castingRun", (prev) =>
+              prev
+                ? {
+                    ...prev,
+                    variants: updateItemBy(
+                      prev.variants,
+                      (item) => item.variantNumber,
+                      event.variant.variantNumber,
+                      () => event.variant
+                    ),
+                  }
+                : prev
+            )
             return
           }
 
           if (event.type === "done") {
-            writeIfActiveThread(threadId, () => {
-              setCastingRun((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      message: undefined,
-                      status: "done",
-                      variants: failPendingItems(
-                        prev.variants,
-                        UNFINISHED_ITEM_MESSAGE
-                      ),
-                    }
-                  : prev
-              )
-            })
+            writeThreadField(threadId, "castingRun", (prev) =>
+              prev
+                ? {
+                    ...prev,
+                    message: undefined,
+                    status: "done",
+                    variants: failPendingItems(
+                      prev.variants,
+                      UNFINISHED_ITEM_MESSAGE
+                    ),
+                  }
+                : prev
+            )
           }
         },
         controller.signal
@@ -228,15 +222,13 @@ export function useCastingVariantsMutation() {
       if (controller.signal.aborted) return
 
       // A stream that closes without `done` or `error` must not leave the run spinning.
-      writeIfActiveThread(threadId, () => {
-        setCastingRun((prev) => {
-          if (!prev || !isRunInFlight(prev)) return prev
-          const { error, items, status } = settleRun(
-            prev.variants,
-            UNFINISHED_RUN_MESSAGE
-          )
-          return { ...prev, error, message: undefined, status, variants: items }
-        })
+      writeThreadField(threadId, "castingRun", (prev) => {
+        if (!prev || !isRunInFlight(prev)) return prev
+        const { error, items, status } = settleRun(
+          prev.variants,
+          UNFINISHED_RUN_MESSAGE
+        )
+        return { ...prev, error, message: undefined, status, variants: items }
       })
     } catch (error) {
       if (controller.signal.aborted) return
@@ -245,16 +237,16 @@ export function useCastingVariantsMutation() {
         "Face Variation Casting Director failed."
       )
 
-      writeIfActiveThread(threadId, () => {
-        setCastingRun((prev) => ({
-          coherenceNote: prev?.coherenceNote,
-          error: message,
-          identityAnchor: prev?.identityAnchor,
-          referenceRead: prev?.referenceRead,
-          status: "error",
-          variants: failPendingItems(prev?.variants ?? [], message),
-        }))
-      })
+      writeThreadField(threadId, "castingRun", (prev) => ({
+        coherenceNote: prev?.coherenceNote,
+        error: message,
+        identityAnchor: prev?.identityAnchor,
+        referenceRead: prev?.referenceRead,
+        status: "error",
+        variants: failPendingItems(prev?.variants ?? [], message),
+      }))
+    } finally {
+      endJob()
     }
   }
 
@@ -267,7 +259,7 @@ export function useCastingVariantsMutation() {
   function runDirectCast(): void {
     if (!selfieImage || isCastingLoading) return
 
-    castingDirectorRun.reset()
+    castingDirectorRun.reset(activeThreadId)
 
     clearMainCastSheets(queryClient, activeThreadId, setCharacterSheetsRecord)
     setBurstRun(null)
@@ -300,6 +292,7 @@ export function useCastingVariantsMutation() {
     if (!target || target.status === "generating") return
 
     const threadId = activeThreadId
+    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     setCastingRun((prev) =>
       prev
@@ -328,42 +321,40 @@ export function useCastingVariantsMutation() {
         },
       })
 
-      writeIfActiveThread(threadId, () => {
-        setCastingRun((prev) =>
-          prev
-            ? {
-                ...prev,
-                variants: updateItemBy(
-                  prev.variants,
-                  (item) => item.variantNumber,
-                  variantNumber,
-                  (item) => resolveAttempt(item, startedAt, () => refreshed)
-                ),
-              }
-            : prev
-        )
-      })
+      writeThreadField(threadId, "castingRun", (prev) =>
+        prev
+          ? {
+              ...prev,
+              variants: updateItemBy(
+                prev.variants,
+                (item) => item.variantNumber,
+                variantNumber,
+                (item) => resolveAttempt(item, startedAt, () => refreshed)
+              ),
+            }
+          : prev
+      )
     } catch (error) {
       const message = getErrorMessage(error, "Portrait regeneration failed.")
 
-      writeIfActiveThread(threadId, () => {
-        setCastingRun((prev) =>
-          prev
-            ? {
-                ...prev,
-                variants: updateItemBy(
-                  prev.variants,
-                  (item) => item.variantNumber,
-                  variantNumber,
-                  (item) =>
-                    resolveAttempt(item, startedAt, () =>
-                      markError(item, message)
-                    )
-                ),
-              }
-            : prev
-        )
-      })
+      writeThreadField(threadId, "castingRun", (prev) =>
+        prev
+          ? {
+              ...prev,
+              variants: updateItemBy(
+                prev.variants,
+                (item) => item.variantNumber,
+                variantNumber,
+                (item) =>
+                  resolveAttempt(item, startedAt, () =>
+                    markError(item, message)
+                  )
+              ),
+            }
+          : prev
+      )
+    } finally {
+      endJob()
     }
   }
 
