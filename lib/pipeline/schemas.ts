@@ -34,6 +34,7 @@ import {
   MAX_DATA_URI_LENGTH,
   MAX_DIRECTOR_FRAMES,
   MAX_PROP_SHEETS,
+  MAX_WARDROBE_IMAGES,
   MEDIA_PREFIX_DEFAULT,
   PREVIZ_MAX_EXTRAS,
   PREVIZ_MAX_SET_PIECES,
@@ -50,6 +51,7 @@ import {
   SHOT_MIN_DURATION_SECONDS,
   STEERING_NOTES_MAX_LENGTH,
   THREAD_ID_MAX_LENGTH,
+  WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 
 /** A base64 `data:` image/video URI, or an existing local `/generated/...` path. */
@@ -74,6 +76,24 @@ const imageModelFieldSchema = z
   .enum(IMAGE_MODEL_IDS)
   .optional()
   .describe("Image model for generation. Defaults to Seedream 5.5.")
+
+/** Optional reference images of clothing/wardrobe for a character to wear. */
+const wardrobeImagesFieldSchema = z
+  .array(mediaRefFieldSchema)
+  .max(MAX_WARDROBE_IMAGES)
+  .optional()
+  .describe(
+    "Optional reference images of clothing or wardrobe for the character to wear."
+  )
+
+/** Optional text note describing a character's clothing/wardrobe. */
+const wardrobeNotesFieldSchema = z
+  .string()
+  .max(WARDROBE_NOTES_MAX_LENGTH)
+  .optional()
+  .describe(
+    "Optional text description of the clothing or wardrobe for the character to wear."
+  )
 
 /** Schema for a single character sheet reference passed to `POST /api/burst-videos`. */
 export const burstCharacterSheetRefSchema = z.object({
@@ -206,6 +226,8 @@ export const castingVariantsRequestSchema = z.object({
     .optional()
     .describe("Optional 1-line creative direction or world/era steering note."),
   threadId: threadIdFieldSchema,
+  wardrobeImages: wardrobeImagesFieldSchema,
+  wardrobeNotes: wardrobeNotesFieldSchema,
 })
 
 /** Schema for `POST /api/character-sheets` request body. */
@@ -245,6 +267,7 @@ export const characterSheetRequestSchema = z.object({
     .string()
     .min(1)
     .describe("Wardrobe and collar notes from the selected variant."),
+  wardrobeImageUrls: wardrobeImagesFieldSchema,
 })
 
 /** Schema for `DELETE /api/media` request body (cleaning up local filesystem media for a deleted thread). */
@@ -639,6 +662,7 @@ export const regenerateVariantRequestSchema = z.object({
   ),
   threadId: threadIdFieldSchema,
   variant: faceVariantItemSchema,
+  wardrobeImages: wardrobeImagesFieldSchema,
 })
 
 /** Schema for `PATCH /api/media` request body (thread media folder rename). */

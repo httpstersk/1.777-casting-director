@@ -140,9 +140,29 @@ export function computeCharacterSheetsProgress(
 }
 
 /**
+ * Builds the wardrobe directive for direct-to-sheet characters (Skip casting
+ * and Additional characters), overriding the default "keep clothing from the
+ * portrait" wording whenever the user supplies wardrobe notes and/or images.
+ */
+export function resolveDirectWardrobeText(
+  wardrobeNotes?: string,
+  hasWardrobeImages = false
+): string {
+  const trimmed = wardrobeNotes?.trim()
+  if (trimmed && hasWardrobeImages) return trimmed
+  if (trimmed) {
+    return `Dress the character across all three panels (including the Portrait collar, overriding any clothing shown in the reference portrait) in: ${trimmed}, extended naturally to matching footwear.`
+  }
+  if (hasWardrobeImages) {
+    return "Match the exact clothing shown in the attached wardrobe reference image(s), extended naturally to matching footwear."
+  }
+  return DIRECT_CAST_VARIANT.wardrobe
+}
+
+/**
  * Presents an additional character as a ready variant, so it flows through the
  * same character sheet query, progress, and retry machinery as the main cast.
- * Like skip-casting, it uses the photo exactly as uploaded.
+ * Uses the photo as uploaded, dressed in any optional wardrobe attached to it.
  */
 export function buildExtraCharacterVariant(
   character: ExtraCharacter
@@ -154,7 +174,10 @@ export function buildExtraCharacterVariant(
     status: "ready",
     transformation: DIRECT_CAST_VARIANT.transformation,
     variantNumber: character.slot,
-    wardrobe: DIRECT_CAST_VARIANT.wardrobe,
+    wardrobe: resolveDirectWardrobeText(
+      character.wardrobeNotes,
+      (character.wardrobeImages?.length ?? 0) > 0
+    ),
   }
 }
 

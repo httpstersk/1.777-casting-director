@@ -4,7 +4,9 @@ import {
   FIRST_EXTRA_CHARACTER_SLOT,
   formatCharacterLabel,
   MAX_CAST_SIZE,
+  MAX_WARDROBE_IMAGES,
   resolveCharacterLabel,
+  WARDROBE_NOTES_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import type {
   BurstFrameSet,
@@ -80,6 +82,21 @@ export interface LegacyOrV2ThreadRecord {
   title?: string
   titleManuallyEdited?: boolean
   updatedAt?: number
+  wardrobeImages?: string[]
+  wardrobeNotes?: string
+}
+
+function sanitizeWardrobeImages(images: unknown): string[] {
+  if (!Array.isArray(images)) return []
+  return images
+    .filter((item): item is string => typeof item === "string" && item.length > 0)
+    .slice(0, MAX_WARDROBE_IMAGES)
+}
+
+function sanitizeWardrobeNotes(notes: unknown): string {
+  return typeof notes === "string"
+    ? notes.slice(0, WARDROBE_NOTES_MAX_LENGTH)
+    : ""
 }
 
 function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
@@ -178,16 +195,22 @@ function sanitizeRestoredExtraCharacters(
       character.slot <= MAX_CAST_SIZE
   )
   const bySlot = new Map(
-    valid.toReversed().map((character): [number, ExtraCharacter] => [
-      character.slot,
-      {
-        fileName: character.fileName ?? "",
-        id: character.id,
-        imageUrl: character.imageUrl,
-        label: resolveCharacterLabel(character.slot, character.label),
-        slot: character.slot,
-      },
-    ])
+    valid.toReversed().map((character): [number, ExtraCharacter] => {
+      const wardrobeImages = sanitizeWardrobeImages(character.wardrobeImages)
+      const wardrobeNotes = sanitizeWardrobeNotes(character.wardrobeNotes)
+      return [
+        character.slot,
+        {
+          fileName: character.fileName ?? "",
+          id: character.id,
+          imageUrl: character.imageUrl,
+          label: resolveCharacterLabel(character.slot, character.label),
+          slot: character.slot,
+          ...(wardrobeImages.length > 0 ? { wardrobeImages } : {}),
+          ...(wardrobeNotes ? { wardrobeNotes } : {}),
+        },
+      ]
+    })
   )
 
   return [...bySlot.values()].toSorted((a, b) => a.slot - b.slot)
@@ -383,6 +406,8 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
       sanitizeRestoredVariant(v)
     )
     const hasVariants = variants.length > 0
+    const wardrobeImages = sanitizeWardrobeImages(raw.castingRun.wardrobeImages)
+    const wardrobeNotes = sanitizeWardrobeNotes(raw.castingRun.wardrobeNotes)
     return {
       coherenceNote: raw.castingRun.coherenceNote,
       ...restoreRunOutcome(
@@ -394,6 +419,8 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
       isDirectCast: raw.castingRun.isDirectCast,
       referenceRead: raw.castingRun.referenceRead,
       variants,
+      ...(wardrobeImages.length > 0 ? { wardrobeImages } : {}),
+      ...(wardrobeNotes ? { wardrobeNotes } : {}),
     }
   }
   if (raw.castingResult) {
@@ -543,5 +570,7 @@ export function migrateThreadRecord(
     title: raw.title ?? DEFAULT_THREAD_TITLE,
     titleManuallyEdited: raw.titleManuallyEdited ?? false,
     updatedAt: raw.updatedAt ?? now,
+    wardrobeImages: sanitizeWardrobeImages(raw.wardrobeImages),
+    wardrobeNotes: sanitizeWardrobeNotes(raw.wardrobeNotes),
   }
 }

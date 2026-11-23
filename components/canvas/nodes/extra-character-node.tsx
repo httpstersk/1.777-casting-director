@@ -16,6 +16,7 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { WardrobeField } from "@/components/canvas/nodes/wardrobe-field"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -100,10 +101,14 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
 }: NodeProps) {
   const { characterId } = data as ExtraCharacterNodeData
   const {
+    addExtraCharacterWardrobeImages,
+    applyExtraCharacterWardrobe,
     removeExtraCharacter,
+    removeExtraCharacterWardrobeImage,
     renameExtraCharacter,
     replaceExtraCharacter,
     retryCharacterSheet,
+    setExtraCharacterWardrobeNotes,
   } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
@@ -166,7 +171,7 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
         )}
       </div>
 
-      <div className="nodrag nopan flex min-w-0 flex-1 flex-col justify-center gap-2.5 px-2.5">
+      <div className="nodrag nopan flex min-w-0 flex-1 flex-col justify-center gap-2 px-2.5">
         <div className="flex items-center gap-1.5">
           <label className="sr-only" htmlFor={nameInputId}>
             Character name
@@ -203,6 +208,25 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
             <DeleteIcon aria-hidden="true" />
           </Button>
         </div>
+
+        <WardrobeField
+          ariaLabelPrefix={displayName}
+          disabled={isLocked}
+          images={character.wardrobeImages ?? []}
+          notes={character.wardrobeNotes ?? ""}
+          onAddImages={(files) =>
+            addExtraCharacterWardrobeImages(characterId, files)
+          }
+          onCommitNotes={() => void applyExtraCharacterWardrobe(characterId)}
+          onNotesChange={(value) =>
+            setExtraCharacterWardrobeNotes(characterId, value)
+          }
+          onRemoveImage={(index) =>
+            removeExtraCharacterWardrobeImage(characterId, index)
+          }
+          placeholder="Wardrobe (optional)…"
+          size="compact"
+        />
 
         <SheetStatusLine
           entry={sheetEntry}

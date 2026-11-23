@@ -75,4 +75,8 @@ export interface CastingThread {
   titleManuallyEdited?: boolean
   /** Epoch milliseconds when this thread was last updated. */
   updatedAt: number
+  /** Optional clothing/wardrobe reference image URLs for the main character. */
+  wardrobeImages: string[]
+  /** Optional text notes describing the main character's wardrobe. */
+  wardrobeNotes: string
 }

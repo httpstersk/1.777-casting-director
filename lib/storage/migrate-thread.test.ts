@@ -202,4 +202,53 @@ describe("migrateThreadRecord", () => {
     expect(thread.characterVoices).toEqual({ 1: voice })
     expect(thread.schemaVersion).toBe(2)
   })
+
+  test("a thread saved before wardrobe fields existed defaults them cleanly", () => {
+    const thread = migrateThreadRecord({ id: "t" })
+    expect(thread.wardrobeImages).toEqual([])
+    expect(thread.wardrobeNotes).toBe("")
+    expect(thread.schemaVersion).toBe(2)
+  })
+
+  test("preserves and caps wardrobe fields on thread, castingRun, and extraCharacters", () => {
+    const thread = migrateThreadRecord({
+      castingRun: {
+        status: "done",
+        variants: [variant(1, "ready", "/a.png")],
+        wardrobeImages: [
+          "/generated/t/01-uploads/w1.png",
+          "/generated/t/01-uploads/w2.png",
+          "/generated/t/01-uploads/w3.png",
+          "/generated/t/01-uploads/w4.png",
+        ],
+        wardrobeNotes: "camel overcoat",
+      },
+      extraCharacters: [
+        {
+          fileName: "maya.png",
+          id: "ex-1",
+          imageUrl: "/generated/t/01-uploads/maya.png",
+          label: "Maya",
+          slot: 11,
+          wardrobeImages: ["/generated/t/01-uploads/dress.png"],
+          wardrobeNotes: "emerald silk dress",
+        },
+      ],
+      id: "t",
+      wardrobeImages: ["/generated/t/01-uploads/w1.png", ""],
+      wardrobeNotes: "camel overcoat",
+    })
+    expect(thread.wardrobeImages).toEqual(["/generated/t/01-uploads/w1.png"])
+    expect(thread.wardrobeNotes).toBe("camel overcoat")
+    expect(thread.castingRun?.wardrobeImages).toEqual([
+      "/generated/t/01-uploads/w1.png",
+      "/generated/t/01-uploads/w2.png",
+      "/generated/t/01-uploads/w3.png",
+    ])
+    expect(thread.castingRun?.wardrobeNotes).toBe("camel overcoat")
+    expect(thread.extraCharacters[0]?.wardrobeImages).toEqual([
+      "/generated/t/01-uploads/dress.png",
+    ])
+    expect(thread.extraCharacters[0]?.wardrobeNotes).toBe("emerald silk dress")
+  })
 })

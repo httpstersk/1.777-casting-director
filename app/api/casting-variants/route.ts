@@ -45,6 +45,8 @@ export async function POST(request: Request): Promise<Response> {
         selfieDataUri: parsed.data.selfieDataUri,
         steeringNotes: parsed.data.steeringNotes,
         threadId: parsed.data.threadId,
+        wardrobeImages: parsed.data.wardrobeImages,
+        wardrobeNotes: parsed.data.wardrobeNotes,
       })
       emit({ type: "done" })
     }
@@ -66,8 +68,15 @@ export async function PUT(request: Request): Promise<Response> {
   if (parsed.response) return parsed.response
 
   try {
-    const resolvedSelfieDataUri = await resolveMediaToDataUri(
-      parsed.data.selfieDataUri
+    const [resolvedSelfieDataUri, resolvedWardrobeDataUris] = await Promise.all(
+      [
+        resolveMediaToDataUri(parsed.data.selfieDataUri),
+        Promise.all(
+          (parsed.data.wardrobeImages ?? []).map((image) =>
+            resolveMediaToDataUri(image)
+          )
+        ),
+      ]
     )
     const result = await generateFaceVariantImage({
       abortSignal: request.signal,
@@ -78,6 +87,7 @@ export async function PUT(request: Request): Promise<Response> {
         ...parsed.data.variant,
         label: formatCharacterLabel(parsed.data.variant.variantNumber),
       },
+      wardrobeDataUris: resolvedWardrobeDataUris,
     })
 
     return settledResultResponse(result, "Variant portrait generation failed.")

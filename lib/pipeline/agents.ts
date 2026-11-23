@@ -159,6 +159,10 @@ export interface RunFaceVariationCastingAgentOptions {
   steeringNotes?: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Optional clothing/wardrobe reference image URLs or data URIs (`Image 2..K`). */
+  wardrobeImages?: readonly string[]
+  /** Optional text note describing the wardrobe all variants should wear. */
+  wardrobeNotes?: string
 }
 
 /**
@@ -655,22 +659,38 @@ export async function runFrameSelectsAgent(
 export async function runFaceVariationCastingAgent(
   options: RunFaceVariationCastingAgentOptions
 ): Promise<FaceVariantsBatchOutput> {
-  const { abortSignal, emit, selfieDataUri, steeringNotes } = options
+  const {
+    abortSignal,
+    emit,
+    selfieDataUri,
+    steeringNotes,
+    wardrobeImages = [],
+    wardrobeNotes,
+  } = options
 
   emit?.({
-    message: "Casting Director is reading facial anatomy & lighting…",
+    message:
+      wardrobeImages.length > 0
+        ? "Casting Director is reading facial anatomy & wardrobe references…"
+        : "Casting Director is reading facial anatomy & lighting…",
     type: "status",
   })
 
-  const [resolvedSelfieDataUri, { instructions, tools: skillTools }] =
-    await Promise.all([
-      resolveMediaToDataUri(selfieDataUri),
-      loadAgentSkillToolkit(),
-    ])
+  const [
+    resolvedSelfieDataUri,
+    resolvedWardrobeDataUris,
+    { instructions, tools: skillTools },
+  ] = await Promise.all([
+    resolveMediaToDataUri(selfieDataUri),
+    Promise.all(wardrobeImages.map((image) => resolveMediaToDataUri(image))),
+    loadAgentSkillToolkit(),
+  ])
 
   const systemPrompt = buildFaceVariationSystemPrompt({
     skillInstructions: instructions,
     steeringNotes,
+    wardrobeImageCount: resolvedWardrobeDataUris.length,
+    wardrobeNotes,
   })
 
   const generateFaceVariants = createGenerateFaceVariantsTool({
@@ -678,6 +698,7 @@ export async function runFaceVariationCastingAgent(
     imageModel: options.imageModel,
     selfieDataUri: resolvedSelfieDataUri,
     threadId: options.threadId,
+    wardrobeDataUris: resolvedWardrobeDataUris,
   })
 
   emit?.({
@@ -685,15 +706,26 @@ export async function runFaceVariationCastingAgent(
     type: "status",
   })
 
+  const wardrobeReferenceLine =
+    resolvedWardrobeDataUris.length === 1
+      ? "Image 2 is the wardrobe reference photo — dress all 10 variants in this exact outfit (ignoring any person/face/background in Image 2)."
+      : resolvedWardrobeDataUris.length > 1
+        ? `Image 2 through Image ${resolvedWardrobeDataUris.length + 1} are wardrobe reference photos — dress all 10 variants in these exact garments (ignoring any person/face/background in the clothing photos).`
+        : ""
+
   const userContent = [
-    ...toImageParts([resolvedSelfieDataUri]),
+    ...toImageParts([resolvedSelfieDataUri, ...resolvedWardrobeDataUris]),
     {
       text: [
-        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie), construct the verbatim Identity Anchor, and call generateFaceVariants with 10 distinct character variants.`,
+        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie)${resolvedWardrobeDataUris.length > 0 ? " and the attached wardrobe reference image(s)" : ""}, construct the verbatim Identity Anchor, and call generateFaceVariants with 10 distinct character variants.`,
+        wardrobeReferenceLine,
+        wardrobeNotes?.trim() ? `Wardrobe Note: ${wardrobeNotes.trim()}` : "",
         steeringNotes?.trim()
           ? `Creative Steering Note: ${steeringNotes.trim()}`
           : "No specific steering note provided — choose a cohesive, cinematic world and 35mm film look that flatters the subject.",
-      ].join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n"),
       type: "text" as const,
     },
   ]

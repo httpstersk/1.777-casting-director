@@ -43,6 +43,7 @@ export async function POST(request: Request): Promise<Response> {
       variantImageUrl: parsed.data.variantImageUrl,
       variantNumber: parsed.data.variantNumber,
       wardrobe: parsed.data.wardrobe,
+      wardrobeImageUrls: parsed.data.wardrobeImageUrls,
     })
 
     return NextResponse.json(result)

@@ -199,6 +199,10 @@ export interface FetchCastingVariantsInput {
   steeringNotes?: string
   /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
   threadId?: string
+  /** Optional clothing/wardrobe reference image URLs or data URIs (`Image 2..K`). */
+  wardrobeImages?: readonly string[]
+  /** Optional text notes describing the wardrobe all cast variants should wear. */
+  wardrobeNotes?: string
 }
 
 /** Request payload for regenerating a single face variant (`PUT /api/casting-variants`). */
@@ -211,6 +215,8 @@ export interface RegenerateCastingVariantInput {
   threadId?: string
   /** Stored variant specification to re-run on Seedream 5.5. */
   variant: FaceVariantInputItem
+  /** Optional clothing/wardrobe reference image URLs or data URIs used for this run. */
+  wardrobeImages?: readonly string[]
 }
 
 /** Request payload for regenerating a single burst clip (`PUT /api/burst-videos`). */
@@ -271,8 +277,13 @@ export function characterSheetQueryOptions(
   threadId: string,
   variant: FaceVariantResultItem,
   initialSheet?: CharacterSheetResult,
-  onSheetResolved?: (sheet: CharacterSheetResult) => void
+  onSheetResolved?: (sheet: CharacterSheetResult) => void,
+  wardrobeImageUrls?: readonly string[]
 ) {
+  const normalizedWardrobeImages =
+    wardrobeImageUrls && wardrobeImageUrls.length > 0
+      ? [...wardrobeImageUrls]
+      : undefined
   return queryOptions({
     enabled: Boolean(variant.status === "ready" && variant.imageUrl),
     gcTime: Infinity,
@@ -291,6 +302,7 @@ export function characterSheetQueryOptions(
           variantImageUrl: variant.imageUrl ?? "",
           variantNumber: variant.variantNumber,
           wardrobe: variant.wardrobe,
+          wardrobeImageUrls: normalizedWardrobeImages,
         })
         onSheetResolved?.(result)
         return result

@@ -15,6 +15,7 @@ export {
   padTwoDigits,
   readErrorMessageFromResponse,
   readFileAsDataUri,
+  resolveDirectWardrobeText,
   runWithConcurrency,
   selectActiveVariants,
   slugify,

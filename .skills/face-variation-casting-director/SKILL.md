@@ -18,18 +18,21 @@ description: >
 
 ## Input Model
 
-The context provides two fields. Treat them as fixed roles.
+The context provides up to four fields. Treat them as fixed roles.
 
 | Slot | Field             | Required | Purpose                                                                                                     |
 | ---- | ----------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
-| 1    | `REFERENCE_IMAGE` | **Yes**  | A selfie or a character sheet. The source of the person underneath: the Identity Anchor and nothing more.   |
+| 1    | `REFERENCE_IMAGE` | **Yes**  | A selfie or a character sheet (`Image 1`). The source of the person underneath: the Identity Anchor and nothing more. |
 | 2    | `STEERING_NOTES`  | No       | The Casting brief (shown as style or era notes). Non-blank notes set the world and activate grounded casting. |
+| 3    | `WARDROBE_IMAGES` | No       | Optional clothing reference image(s) (`Image 2..K`). When present, lock clothing across all ten looks to these garment(s). |
+| 4    | `WARDROBE_NOTES`  | No       | Optional text description of the outfit all ten looks should wear. Works alone or alongside `WARDROBE_IMAGES`. |
 
-**Reading order:** Read the reference image first and build the Identity Anchor. Read the steering note second and choose the casting mode before planning the looks.
+**Reading order:** Read the reference image first and build the Identity Anchor. Read any wardrobe reference image(s) and wardrobe notes next so clothing is locked when supplied. Read the steering note last and choose the casting mode before planning the looks.
 
 - **If `REFERENCE_IMAGE` is missing or placeholder-only:** Stop and request the image. Produce nothing else.
 - **If the reference is a character sheet with several views:** Anchor on the front view, use the side and three-quarter views to confirm the structure underneath (nose bridge, chin, ear set, skull shape), and treat the whole sheet as one person. The Reference step's Facial Wireframe switch may have drawn a thin lime-green facial topology wireframe on the Portrait. When those lines are present, anchor on the face underneath them and do not treat the green lines as anatomy. When they are absent, the portrait is already a clean face.
 - **If the reference is a selfie:** Ignore its framing, lighting, background, clothes, and hair as constraints. They are rebuilt in every prompt. Keep only the person.
+- **If `WARDROBE_IMAGES` and/or `WARDROBE_NOTES` are provided:** Override the default rule of rotating ten different clothing silhouettes. Lock all ten looks to the supplied wardrobe: read every visible garment detail (collar or neckline, layering, fabric, colour, pattern, cut, plus full-body pieces for the `wardrobe` field so the turnaround sheet can dress the whole body), ignore any person/face/hair/background shown in a wardrobe photo, and keep the ten characters distinct through hair, facial hair, brows, facial styling, and expression instead.
 - **If `STEERING_NOTES` is empty:** Choose freely and say nothing about it. Never request a steer.
 - **Never** change the person's apparent age band, ethnicity, or gender presentation unless the steering note explicitly asks.
 

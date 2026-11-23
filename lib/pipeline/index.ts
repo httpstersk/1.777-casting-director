@@ -95,6 +95,7 @@ export {
   MAX_PROP_SHEETS,
   MAX_UPLOAD_BYTES,
   MAX_VIDEO_DOWNLOAD_BYTES,
+  MAX_WARDROBE_IMAGES,
   MEDIA_MIME_BY_EXTENSION,
   MEDIA_PREFIX_DEFAULT,
   MEDIA_PREFIX_MAX_LENGTH,
@@ -130,6 +131,7 @@ export {
   THREAD_ID_MAX_LENGTH,
   ToolName,
   type ToolNameValue,
+  WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 export type {
   BurstStreamEvent,
@@ -178,6 +180,7 @@ export {
   resolveSafeGeneratedFilePath,
 } from "./media-storage"
 export {
+  applyFaceVariantWardrobeBinding,
   buildBurstShootingSystemPrompt,
   type BuildBurstShootingSystemPromptOptions,
   buildDirectorChatSystemPrompt,

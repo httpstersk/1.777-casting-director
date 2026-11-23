@@ -14,10 +14,19 @@ import type {
 
 /** Stable callbacks exposed to custom React Flow nodes via context. */
 export interface CanvasActionsContextValue {
+  /** Adds wardrobe reference images to an additional character and regenerates its sheet. */
+  addExtraCharacterWardrobeImages: (
+    id: string,
+    files: readonly File[]
+  ) => Promise<void>
   /** Adds one Step 01 additional character per uploaded portrait (up to the character cap). */
   addExtraCharacters: (files: readonly File[]) => Promise<void>
   /** Adds one Step 05 prop node per uploaded image file (up to the prop cap). */
   addPropSheets: (files: readonly File[]) => Promise<void>
+  /** Adds wardrobe reference images to the main character in Step 01. */
+  addWardrobeImages: (files: readonly File[]) => Promise<void>
+  /** Regenerates an additional character's sheet to apply updated wardrobe notes. */
+  applyExtraCharacterWardrobe: (id: string) => Promise<void>
   /** Lays out the scene and builds a mesh for each character and prop that has none yet. */
   buildPreviz: () => Promise<void>
   /** Confirms selected cast and glides viewport to Step 04 Scene. */
@@ -57,10 +66,19 @@ export interface CanvasActionsContextValue {
   removeCharacterVoice: (slot: number) => void
   /** Removes an additional character, its sheet, and its voice from the cast. */
   removeExtraCharacter: (id: string) => Promise<void>
+  /** Removes one wardrobe reference image from an additional character and regenerates its sheet. */
+  removeExtraCharacterWardrobeImage: (
+    id: string,
+    imageIndex: number
+  ) => Promise<void>
   /** Removes a prop node from Step 05. */
   removePropSheet: (id: string) => void
+  /** Removes one wardrobe reference image from the main character in Step 01. */
+  removeWardrobeImage: (index: number) => void
   /** Renames an additional character. */
   renameExtraCharacter: (id: string, label: string) => void
+  /** Updates an additional character's wardrobe text notes. */
+  setExtraCharacterWardrobeNotes: (id: string, notes: string) => void
   /** Updates the display label of a prop node. */
   renamePropSheet: (id: string, label: string) => void
   /** Swaps an additional character's portrait and regenerates its sheet. */

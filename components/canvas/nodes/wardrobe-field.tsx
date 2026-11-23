@@ -1,0 +1,200 @@
+"use client"
+
+import {
+  type ChangeEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  memo,
+  useId,
+  useRef,
+  useState,
+} from "react"
+
+import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { CloseIcon, WardrobeIcon } from "@/lib/icons"
+import {
+  MAX_WARDROBE_IMAGES,
+  WARDROBE_NOTES_MAX_LENGTH,
+} from "@/lib/pipeline/constants"
+import { cn } from "@/lib/utils"
+
+const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
+
+/** Props for {@link WardrobeField}. */
+export interface WardrobeFieldProps {
+  /** Prefix used in accessible labels (e.g. `"Main character"` or `"Alex"`). */
+  ariaLabelPrefix: string
+  /** Disables photo uploads, removals, and text edits while a run is active. */
+  disabled?: boolean
+  /** Uploaded wardrobe reference image URLs or data URIs (up to {@link MAX_WARDROBE_IMAGES}). */
+  images: readonly string[]
+  /** Current wardrobe text note. */
+  notes: string
+  /** Called with newly selected or dropped image files. */
+  onAddImages: (files: readonly File[]) => Promise<void> | void
+  /**
+   * Optional callback invoked on blur or Enter when the trimmed text note
+   * changed since focus (used by additional characters to regenerate their
+   * sheet once editing finishes).
+   */
+  onCommitNotes?: () => void
+  /** Called whenever the user types in the wardrobe text input. */
+  onNotesChange: (value: string) => void
+  /** Called when the user removes the wardrobe thumbnail at `index`. */
+  onRemoveImage: (index: number) => Promise<void> | void
+  /** Placeholder text for the wardrobe notes input. */
+  placeholder?: string
+  /** `"default"` matches `SelfieInputNode` (`h-9`); `"compact"` matches `ExtraCharacterNode` (`h-8`). */
+  size?: "compact" | "default"
+}
+
+/**
+ * Compact wardrobe strip shared by `SelfieInputNode` and `ExtraCharacterNode`:
+ * drag-and-drop / click-to-browse garment reference thumbnails (up to 3) paired
+ * with an inline optional wardrobe text note.
+ */
+export const WardrobeField = memo(function WardrobeField({
+  ariaLabelPrefix,
+  disabled = false,
+  images,
+  notes,
+  onAddImages,
+  onCommitNotes,
+  onNotesChange,
+  onRemoveImage,
+  placeholder = "Wardrobe photo or notes (optional)…",
+  size = "default",
+}: WardrobeFieldProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const valueOnFocusRef = useRef<string>(notes)
+  const [isDragActive, setIsDragActive] = useState(false)
+  const inputId = useId()
+
+  const isCompact = size === "compact"
+  const remaining = MAX_WARDROBE_IMAGES - images.length
+  const thumbSizeClass = isCompact ? "size-8" : "size-9"
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ""
+    if (files.length > 0) await onAddImages(files)
+  }
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (disabled || remaining <= 0) return
+    event.preventDefault()
+    setIsDragActive(true)
+  }
+
+  async function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setIsDragActive(false)
+    if (disabled || remaining <= 0) return
+    const files = Array.from(event.dataTransfer.files ?? []).filter((file) =>
+      file.type.startsWith("image/")
+    )
+    if (files.length > 0) await onAddImages(files)
+  }
+
+  function commitIfChanged() {
+    if (!onCommitNotes) return
+    if (notes.trim() !== valueOnFocusRef.current.trim()) {
+      valueOnFocusRef.current = notes
+      onCommitNotes()
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" && onCommitNotes) {
+      event.preventDefault()
+      commitIfChanged()
+      event.currentTarget.blur()
+    }
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1.5 rounded-full transition-colors",
+        isDragActive && "bg-accent"
+      )}
+      onDragLeave={() => setIsDragActive(false)}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      <input
+        accept={ACCEPTED_IMAGE_TYPES}
+        aria-label={`Upload wardrobe reference photos for ${ariaLabelPrefix}`}
+        className="sr-only"
+        disabled={disabled || remaining <= 0}
+        multiple
+        onChange={handleFileChange}
+        ref={fileInputRef}
+        type="file"
+      />
+
+      {images.map((imageUrl, index) => (
+        <div
+          className={cn(
+            "group/thumb relative shrink-0 overflow-hidden rounded-full bg-raised",
+            thumbSizeClass
+          )}
+          key={`${imageUrl}-${index}`}
+        >
+          <ProgressiveImage
+            alt={`${ariaLabelPrefix} wardrobe reference ${index + 1}`}
+            height={144}
+            sizes="36px"
+            src={imageUrl}
+            width={144}
+          />
+          <button
+            aria-label={`Remove wardrobe reference ${index + 1} for ${ariaLabelPrefix}`}
+            className="absolute inset-0 flex items-center justify-center bg-scrim/60 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-ring disabled:pointer-events-none"
+            disabled={disabled}
+            onClick={() => void onRemoveImage(index)}
+            title="Remove wardrobe photo"
+            type="button"
+          >
+            <CloseIcon aria-hidden="true" className="size-3.5" />
+          </button>
+        </div>
+      ))}
+
+      {remaining > 0 && (
+        <Button
+          aria-label={`Add wardrobe photo for ${ariaLabelPrefix} (${remaining} of ${MAX_WARDROBE_IMAGES} left)`}
+          disabled={disabled}
+          onClick={() => fileInputRef.current?.click()}
+          size={isCompact ? "icon" : "icon-lg"}
+          title={`Add wardrobe photo (${remaining} of ${MAX_WARDROBE_IMAGES} left)`}
+          type="button"
+          variant="raised"
+        >
+          <WardrobeIcon aria-hidden="true" />
+        </Button>
+      )}
+
+      <label className="sr-only" htmlFor={inputId}>
+        {`${ariaLabelPrefix} wardrobe notes (optional)`}
+      </label>
+      <Input
+        className={cn("nowheel min-w-0 flex-1", isCompact && "h-8")}
+        disabled={disabled}
+        id={inputId}
+        maxLength={WARDROBE_NOTES_MAX_LENGTH}
+        onBlur={commitIfChanged}
+        onChange={(event) => onNotesChange(event.target.value)}
+        onFocus={() => {
+          valueOnFocusRef.current = notes
+        }}
+        onKeyDown={handleKeyDown}
+        placeholder={placeholder}
+        type="text"
+        value={notes}
+      />
+    </div>
+  )
+})

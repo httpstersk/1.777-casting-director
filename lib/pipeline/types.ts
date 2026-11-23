@@ -127,6 +127,10 @@ export interface ExtraCharacter {
   label: string
   /** Reserved cast slot (`11`–`15`) keying this character's sheet record and query. */
   slot: number
+  /** Optional clothing/wardrobe reference image URLs or data URIs for this character. */
+  wardrobeImages?: string[]
+  /** Optional text notes describing the wardrobe this character should wear. */
+  wardrobeNotes?: string
 }
 
 /** A point or vector in the previz world, in metres. `x` is right, `y` is up, `z` is toward the viewer. */
@@ -553,6 +557,8 @@ export interface CharacterSheetInput {
   variantNumber: number
   /** Wardrobe and collar/garment notes from the casting variant. */
   wardrobe: string
+  /** Optional clothing/wardrobe reference image URLs or data URIs to dress the character in. */
+  wardrobeImageUrls?: string[]
 }
 
 /** Result returned when a Three-Panel Body Composite character sheet finishes. */
@@ -645,4 +651,8 @@ export interface CastingRun {
   status: RunStatus
   /** Ordered variants (empty until the agent submits its plan). */
   variants: FaceVariantResultItem[]
+  /** Optional wardrobe reference image URLs used for this casting run. */
+  wardrobeImages?: string[]
+  /** Optional wardrobe text notes used for this casting run. */
+  wardrobeNotes?: string
 }

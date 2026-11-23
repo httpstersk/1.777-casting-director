@@ -57,7 +57,10 @@ import type {
   DirectorStreamEvent,
   EmitEvent,
 } from "./events"
-import { buildThreePanelCharacterSheetPrompt } from "./prompts"
+import {
+  applyFaceVariantWardrobeBinding,
+  buildThreePanelCharacterSheetPrompt,
+} from "./prompts"
 import {
   generateBurstVideosInputSchema,
   generateDirectorVideosInputSchema,
@@ -130,6 +133,8 @@ export interface CreateGenerateFaceVariantsToolOptions {
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Optional resolved wardrobe reference image data URIs (`Image 2..K`). */
+  wardrobeDataUris?: readonly string[]
 }
 
 /** Options for generating a single Seedance 2.5 burst clip. */
@@ -172,6 +177,8 @@ export interface GenerateFaceVariantImageOptions {
   threadId?: string
   /** Variant specification designed by the Casting Director agent. */
   variant: FaceVariantInputItem
+  /** Optional resolved wardrobe reference image data URIs (`Image 2..K`). */
+  wardrobeDataUris?: readonly string[]
 }
 
 /** Options for generating a single Three-Panel Body Composite character sheet. */
@@ -550,7 +557,7 @@ export function buildReferenceImageRequest(options: {
 export async function generateFaceVariantImage(
   options: GenerateFaceVariantImageOptions
 ): Promise<FaceVariantResultItem> {
-  const { abortSignal, selfieDataUri } = options
+  const { abortSignal, selfieDataUri, wardrobeDataUris = [] } = options
   const variant: FaceVariantInputItem = {
     ...options.variant,
     label: formatCharacterLabel(options.variant.variantNumber),
@@ -563,13 +570,17 @@ export async function generateFaceVariantImage(
       imageWidth: FACE_VARIANT_IMAGE_WIDTH,
       outputFormat: "jpeg",
     })
+    const promptText = applyFaceVariantWardrobeBinding(
+      variant.prompt,
+      wardrobeDataUris.length
+    )
     const { image } = await generateImage({
       abortSignal,
       maxRetries: 0,
       model: fal.client.image(request.modelId),
       prompt: {
-        images: [selfieDataUri],
-        text: variant.prompt,
+        images: [selfieDataUri, ...wardrobeDataUris],
+        text: promptText,
       },
       providerOptions: request.providerOptions,
     })
@@ -946,13 +957,13 @@ export function createProposeRevisionTool(
 export function createGenerateFaceVariantsTool(
   options: CreateGenerateFaceVariantsToolOptions
 ) {
-  const { emit, selfieDataUri } = options
+  const { emit, selfieDataUri, wardrobeDataUris = [] } = options
   const modelOption = resolveImageModelOption(
     options.imageModel ?? DEFAULT_IMAGE_MODEL
   )
 
   return tool({
-    description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference. Call this tool exactly once with all 10 variants.`,
+    description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference${wardrobeDataUris.length > 0 ? " and wardrobe reference(s)" : ""}. Call this tool exactly once with all 10 variants.`,
     execute: async (
       { coherenceNote, identityAnchor, referenceRead, variants },
       { abortSignal }
@@ -985,6 +996,7 @@ export function createGenerateFaceVariantsTool(
             selfieDataUri,
             threadId: options.threadId,
             variant,
+            wardrobeDataUris,
           })
           emit?.({ type: "casting.variant", variant: result })
           return result
@@ -1008,7 +1020,7 @@ export function createGenerateFaceVariantsTool(
  * selected 3:4 portrait variant on the chosen image model (Seedream 5.5
  * or GPT Image 2.6 Sunburst) via fal.ai.
  *
- * @param options - Selected variant details, image model, and optional abort signal.
+ * @param options - Selected variant details, image model, optional wardrobe images, and optional abort signal.
  * @returns Generated character sheet URL, prompt, and variant metadata.
  */
 export async function generateCharacterSheet(
@@ -1020,15 +1032,20 @@ export async function generateCharacterSheet(
     variantImageUrl,
     variantNumber,
     wardrobe,
+    wardrobeImageUrls = [],
   } = options
   const label = resolveCharacterLabel(variantNumber, options.label)
 
-  const variantDataUri = await resolveMediaToDataUri(variantImageUrl)
+  const [variantDataUri, wardrobeDataUris] = await Promise.all([
+    resolveMediaToDataUri(variantImageUrl),
+    Promise.all(wardrobeImageUrls.map((url) => resolveMediaToDataUri(url))),
+  ])
   const prompt = buildThreePanelCharacterSheetPrompt({
     facialWireframe: options.facialWireframe,
     label,
     transformation,
     wardrobe,
+    wardrobeImageCount: wardrobeDataUris.length,
   })
 
   const fal = createRecordingFalClient()
@@ -1042,7 +1059,7 @@ export async function generateCharacterSheet(
     maxRetries: 0,
     model: fal.client.image(request.modelId),
     prompt: {
-      images: [variantDataUri],
+      images: [variantDataUri, ...wardrobeDataUris],
       text: prompt,
     },
     providerOptions: request.providerOptions,

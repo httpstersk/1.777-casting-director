@@ -116,6 +116,10 @@ export interface BuildFaceVariationSystemPromptOptions {
   skillInstructions: string
   /** Optional 1-line creative direction or world/era steering note from the user. */
   steeringNotes?: string
+  /** Number of wardrobe reference images attached after the selfie (`Image 2..K`). */
+  wardrobeImageCount?: number
+  /** Optional text description of the wardrobe all variants should wear. */
+  wardrobeNotes?: string
 }
 
 /** Options for building the Three-Panel Body Composite character sheet prompt. */
@@ -131,6 +135,8 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
   transformation: string
   /** Wardrobe and collar details from the selected variant. */
   wardrobe: string
+  /** Number of wardrobe reference images attached after the portrait (`Image 2..K`). */
+  wardrobeImageCount?: number
 }
 
 /**
@@ -533,24 +539,54 @@ ${skillInstructions}`
 /**
  * Builds the system instructions for the Face Variation Casting Director agent.
  *
- * @param options - Skill discovery instructions and optional user steering note.
+ * @param options - Skill discovery instructions, optional steering note, and optional wardrobe inputs.
  * @returns Complete system prompt string for `ToolLoopAgent`.
  */
 export function buildFaceVariationSystemPrompt(
   options: BuildFaceVariationSystemPromptOptions
 ): string {
-  const { skillInstructions, steeringNotes } = options
+  const {
+    skillInstructions,
+    steeringNotes,
+    wardrobeImageCount = 0,
+    wardrobeNotes,
+  } = options
   const brief = steeringNotes?.trim()
+  const wardrobeBrief = wardrobeNotes?.trim()
+  const hasWardrobeLock = wardrobeImageCount > 0 || Boolean(wardrobeBrief)
 
   const steeringBlock = brief
-    ? `\nCASTING BRIEF:\n"${brief}"\nApply the skill's grounded casting rules. Keep all 10 looks believable in the brief's world and era. Preserve facial proportions and vary everyday grooming, expression, and wardrobe. Use conspicuous styling only where the brief specifically calls for it.`
+    ? `\nCASTING BRIEF:\n"${brief}"\nApply the skill's grounded casting rules. Keep all 10 looks believable in the brief's world and era. Preserve facial proportions and vary everyday grooming and expression${hasWardrobeLock ? "" : ", and wardrobe"}. Use conspicuous styling only where the brief specifically calls for it.`
     : "\nUSER STEERING DIRECTION:\nNone specified — infer the strongest shared cinematic world, era, and 35mm film look from the uploaded selfie and lock all 10 variants to that world."
+
+  const wardrobeImageSummary =
+    wardrobeImageCount === 1
+      ? "`Image 2` is a user-uploaded wardrobe reference photo."
+      : wardrobeImageCount > 1
+        ? `\`Image 2\` through \`Image ${wardrobeImageCount + 1}\` are user-uploaded wardrobe reference photos.`
+        : ""
+
+  const wardrobeBlock = hasWardrobeLock
+    ? [
+        "\nWARDROBE LOCK (OVERRIDES VARIED CLOTHING):",
+        wardrobeImageSummary,
+        wardrobeBrief ? `User wardrobe note: "${wardrobeBrief}"` : "",
+        "Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's `prompt` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's `wardrobe` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 03's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from `Image 1`. Keep all 10 characters distinct from each other through hairstyle, facial hair, brows, grooming, facial styling, and expression.",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : ""
+
   const lookDirection = brief
     ? "Design 10 distinct, grounded character variants"
     : "Design 10 radically distinct yet world-coherent character variants"
-  const variationDirection = brief
-    ? "Vary plausible hairstyles, facial hair, grooming, expressions, and everyday wardrobe. Leave natural anatomy and skin texture intact."
-    : "Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, accessories, and collar/wardrobe across the 10 variants."
+  const variationDirection = hasWardrobeLock
+    ? brief
+      ? "Vary plausible hairstyles, facial hair, grooming, and expressions while keeping the locked wardrobe consistent across all 10 variants. Leave natural anatomy and skin texture intact."
+      : "Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, and expression across the 10 variants while keeping the locked wardrobe consistent."
+    : brief
+      ? "Vary plausible hairstyles, facial hair, grooming, expressions, and everyday wardrobe. Leave natural anatomy and skin texture intact."
+      : "Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, accessories, and collar/wardrobe across the 10 variants."
 
   return `You are the 1.777 Studio Face Variation Casting Director agent.
 
@@ -562,10 +598,31 @@ MANDATORY EXECUTION PROTOCOL:
    - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe, and studio.
    - Every single variant's \`prompt\` MUST embed the \`identityAnchor\` word-for-word, specify \`3:4 portrait aspect ratio\`, \`head-and-shoulders framing\`, and end with the shared film stock and grain treatment.
    - ${variationDirection}
-${steeringBlock}
+${steeringBlock}${wardrobeBlock}
 4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
 
 ${skillInstructions}`
+}
+
+/**
+ * Prepends explicit multi-image role binding to a face variant prompt when
+ * wardrobe reference image(s) are sent alongside the selfie, so the image
+ * model takes identity strictly from the first image and clothing strictly
+ * from the remaining wardrobe image(s).
+ */
+export function applyFaceVariantWardrobeBinding(
+  prompt: string,
+  wardrobeImageCount: number
+): string {
+  if (wardrobeImageCount <= 0) return prompt
+
+  const garmentRef =
+    wardrobeImageCount === 1
+      ? "the second reference image strictly as a clothing and wardrobe reference"
+      : `the remaining ${wardrobeImageCount} reference images strictly as clothing and wardrobe references`
+  const photoNoun = wardrobeImageCount === 1 ? "photo" : "photos"
+
+  return `Use only the first reference image for the person's identity. Use ${garmentRef}: dress the subject in that exact outfit's collar, neckline, cut, fabric, color, and pattern visible in head-and-shoulders framing, ignoring any person, face, hair, pose, or background in the clothing ${photoNoun}. ${prompt}`
 }
 
 /**
@@ -575,21 +632,45 @@ ${skillInstructions}`
  * panel carries a thin lime-green facial topology wireframe over the face.
  * Body Front and Rear stay clean either way.
  *
- * @param options - Canonical character label, transformation notes, wardrobe, and wireframe flag.
+ * @param options - Canonical character label, transformation notes, wardrobe, wireframe flag, and optional wardrobe image count.
  * @returns Copy-ready prompt for GPT Image 2.6 Sunburst.
  */
 export function buildThreePanelCharacterSheetPrompt(
   options: BuildThreePanelCharacterSheetPromptOptions
 ): string {
-  const { facialWireframe = true, label, transformation, wardrobe } = options
+  const {
+    facialWireframe = true,
+    label,
+    transformation,
+    wardrobe,
+    wardrobeImageCount = 0,
+  } = options
+  const hasWardrobeImages = wardrobeImageCount > 0
+  const portraitCollarRef = hasWardrobeImages
+    ? "hair matching the first reference portrait, and collar/upper garment matching the wardrobe reference"
+    : "hair, and collar matching the input reference"
   const portrait = facialWireframe
-    ? 'Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, hair, and collar matching the input reference. A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.'
-    : 'Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, hair, and collar matching the input reference. Clean photographic face with no green lines, wireframe, green mask, or topology cage.'
+    ? `Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, ${portraitCollarRef}. A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.`
+    : `Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, ${portraitCollarRef}. Clean photographic face with no green lines, wireframe, green mask, or topology cage.`
+
+  const identityLine = hasWardrobeImages
+    ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, and physical traits (${transformation}).`
+    : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, and physical traits (${transformation}).`
+
+  const wardrobeRefPhrase =
+    wardrobeImageCount === 1
+      ? "the second reference image"
+      : `the remaining ${wardrobeImageCount} wardrobe reference images`
+  const wardrobeRefNoun =
+    wardrobeImageCount === 1 ? "wardrobe reference" : "wardrobe references"
+  const wardrobeLine = hasWardrobeImages
+    ? `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Dress the character across all three panels in the exact clothing shown in ${wardrobeRefPhrase} (matching garment cut, silhouette, fabric texture, drape, pattern, color, and footwear if shown, extended naturally to matching footwear if cropped), overriding any clothing worn in the first portrait image and ignoring any person, face, hair, pose, or background in the ${wardrobeRefNoun}. Wardrobe notes: ${wardrobe}.`
+    : `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color.`
 
   return [
     "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a deep navy seamless backdrop under soft frontal technical fill: even plane-reading light across the face, not overhead, not split-key, not sculptural.",
-    `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, and physical traits (${transformation}).`,
-    `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color.`,
+    identityLine,
+    wardrobeLine,
     'Left panel — labeled "Body Front" in small clean sans-serif type at the bottom-left corner: full-body front view at the same camera distance and body scale as the center panel, full outfit and shoes visible, with the head, neck, and hair mass absent as a clean omission (empty navy backdrop above the collar, not a severed stump or gore). No wireframe.',
     'Center panel — labeled "Rear" in small clean sans-serif type at the bottom-left corner: full-body rear view from directly behind, crown to shoes, at the same camera distance and body scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, and heels of the footwear. The rear head stays a clean photographic head. No wireframe.',
     portrait,

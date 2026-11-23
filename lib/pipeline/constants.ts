@@ -438,6 +438,9 @@ export const MAX_PERSISTED_MEDIA_BYTES = 150 * 1024 * 1024
 /** Maximum number of prop sheets a thread can hold in the `Props` canvas group. */
 export const MAX_PROP_SHEETS = 6
 
+/** Maximum number of wardrobe reference images attached to a single character. */
+export const MAX_WARDROBE_IMAGES = 3
+
 /** Maximum byte size permitted for a single user-uploaded image, pre-base64 (25 MiB). */
 export const MAX_UPLOAD_BYTES = UPLOAD_BYTE_LIMIT
 
@@ -567,6 +570,9 @@ export type SkillNameValue = (typeof SkillName)[keyof typeof SkillName]
 
 /** Maximum character length permitted for the optional steering note. */
 export const STEERING_NOTES_MAX_LENGTH = 500
+
+/** Maximum character length permitted for an optional per-character wardrobe note. */
+export const WARDROBE_NOTES_MAX_LENGTH = 300
 
 /** Maximum character length permitted for a thread identifier. */
 export const THREAD_ID_MAX_LENGTH = 120

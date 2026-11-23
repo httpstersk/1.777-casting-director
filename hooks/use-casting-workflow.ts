@@ -86,8 +86,12 @@ export function useCastingWorkflow() {
 
   return {
     activeThreadId: threadHistory.activeThreadId,
+    addExtraCharacterWardrobeImages:
+      extraCharacters.addExtraCharacterWardrobeImages,
     addExtraCharacters: extraCharacters.addExtraCharacters,
     addPropSheets: propSheets.addPropSheets,
+    addWardrobeImages: castingVariants.addWardrobeImages,
+    applyExtraCharacterWardrobe: extraCharacters.applyExtraCharacterWardrobe,
     burstError: burstVideos.burstError,
     burstRun: burstVideos.burstRun,
     burstStatusMessage: burstVideos.burstStatusMessage,
@@ -117,7 +121,10 @@ export function useCastingWorkflow() {
     removeDirectorChatAttachment: directorChat.removeAttachment,
     removeCharacterVoice: characterVoices.removeVoice,
     removeExtraCharacter: extraCharacters.removeExtraCharacter,
+    removeExtraCharacterWardrobeImage:
+      extraCharacters.removeExtraCharacterWardrobeImage,
     removePropSheet: propSheets.removePropSheet,
+    removeWardrobeImage: castingVariants.removeWardrobeImage,
     renameExtraCharacter: extraCharacters.renameExtraCharacter,
     renamePropSheet: propSheets.renamePropSheet,
     renameThread: threadHistory.renameThread,
@@ -158,8 +165,11 @@ export function useCastingWorkflow() {
     undoPreviz: previz.undoPreviz,
     setPrevizUseInBursts: previz.setPrevizUseInBursts,
     setDirectorBrief,
+    setExtraCharacterWardrobeNotes:
+      extraCharacters.setExtraCharacterWardrobeNotes,
     setSceneBrief: burstVideos.setSceneBrief,
     setSteeringNotes: castingVariants.setSteeringNotes,
+    setWardrobeNotes: castingVariants.setWardrobeNotes,
     steeringNotes: castingVariants.steeringNotes,
     stopDirectorChatReply: directorChat.stopReply,
     threads: threadHistory.threads,

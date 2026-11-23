@@ -15,6 +15,8 @@ import {
   EXTRA_CHARACTER_LABEL_MAX_LENGTH,
   FIRST_EXTRA_CHARACTER_SLOT,
   MAX_EXTRA_CHARACTERS,
+  MAX_WARDROBE_IMAGES,
+  WARDROBE_NOTES_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import type { ExtraCharacter } from "@/lib/pipeline/types"
 import { persistDataUriAndApply } from "@/lib/runs"
@@ -166,12 +168,122 @@ export function useExtraCharacters() {
     })
   }
 
+  /** Adds up to {@link MAX_WARDROBE_IMAGES} wardrobe reference images and regenerates the character's sheet. */
+  async function addExtraCharacterWardrobeImages(
+    id: string,
+    files: readonly File[]
+  ): Promise<void> {
+    const target = extraCharacters.find((character) => character.id === id)
+    if (!target) return
+
+    const existingCount = target.wardrobeImages?.length ?? 0
+    const remaining = MAX_WARDROBE_IMAGES - existingCount
+    const imageFiles = files
+      .filter((file) => file.type.startsWith("image/"))
+      .slice(0, Math.max(0, remaining))
+    if (imageFiles.length === 0) return
+
+    const dataUris = await Promise.all(
+      imageFiles.map((file) => readFileAsDataUri(file))
+    )
+    await cancelSheet(target.slot)
+    if (!isCurrentThread()) return
+
+    discardSheet(target.slot)
+    setExtraCharacters((prev) =>
+      prev.map((character) =>
+        character.id === id
+          ? {
+              ...character,
+              wardrobeImages: [
+                ...(character.wardrobeImages ?? []),
+                ...dataUris,
+              ].slice(0, MAX_WARDROBE_IMAGES),
+            }
+          : character
+      )
+    )
+
+    await Promise.all(
+      dataUris.map((dataUri) =>
+        persistDataUriAndApply({
+          activeThreadId,
+          dataUri,
+          isThreadsHydrated,
+          onPersisted: (url) =>
+            setExtraCharacters((prev) =>
+              prev.map((character) => {
+                if (character.id !== id || !character.wardrobeImages) {
+                  return character
+                }
+                const index = character.wardrobeImages.indexOf(dataUri)
+                if (index === -1) return character
+                const nextImages = [...character.wardrobeImages]
+                nextImages[index] = url
+                return { ...character, wardrobeImages: nextImages }
+              })
+            ),
+          prefix: "extra-wardrobe",
+        })
+      )
+    )
+  }
+
+  /** Removes one wardrobe reference image from an additional character and regenerates its sheet. */
+  async function removeExtraCharacterWardrobeImage(
+    id: string,
+    imageIndex: number
+  ): Promise<void> {
+    const target = extraCharacters.find((character) => character.id === id)
+    if (!target) return
+
+    await cancelSheet(target.slot)
+    if (!isCurrentThread()) return
+
+    discardSheet(target.slot)
+    setExtraCharacters((prev) =>
+      prev.map((character) => {
+        if (character.id !== id) return character
+        const nextImages = (character.wardrobeImages ?? []).filter(
+          (_, index) => index !== imageIndex
+        )
+        return {
+          ...character,
+          wardrobeImages: nextImages.length > 0 ? nextImages : undefined,
+        }
+      })
+    )
+  }
+
+  /** Updates an additional character's wardrobe text note without regenerating on each keystroke. */
+  function setExtraCharacterWardrobeNotes(id: string, notes: string) {
+    const trimmedSlice = notes.slice(0, WARDROBE_NOTES_MAX_LENGTH)
+    updateExtraCharacter(id, {
+      wardrobeNotes: trimmedSlice || undefined,
+    })
+  }
+
+  /** Regenerates an additional character's sheet to apply updated wardrobe notes. */
+  async function applyExtraCharacterWardrobe(id: string): Promise<void> {
+    const target = extraCharacters.find((character) => character.id === id)
+    if (!target) return
+
+    await cancelSheet(target.slot)
+    if (!isCurrentThread()) return
+
+    discardSheet(target.slot)
+  }
+
   return {
+    addExtraCharacterWardrobeImages,
     addExtraCharacters,
+    applyExtraCharacterWardrobe,
     extraCharacters,
     removeExtraCharacter,
+    removeExtraCharacterWardrobeImage,
     renameExtraCharacter,
     replaceExtraCharacter,
+    setExtraCharacterWardrobeNotes,
   }
 }
 

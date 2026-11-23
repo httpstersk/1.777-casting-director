@@ -89,6 +89,19 @@ export function useCharacterSheetsQueries() {
   }
 
   const extraVariants = extraCharacters.map(buildExtraCharacterVariant)
+  const extraWardrobeBySlot = new Map(
+    extraCharacters.map((character) => [
+      character.slot,
+      character.wardrobeImages,
+    ])
+  )
+  function getWardrobeImageUrls(
+    variantNumber: number
+  ): readonly string[] | undefined {
+    return extraWardrobeBySlot.has(variantNumber)
+      ? extraWardrobeBySlot.get(variantNumber)
+      : castingRun?.wardrobeImages
+  }
   const selectedNumbersSet = new Set([
     ...selectedVariantNumbers,
     ...extraVariants.map((variant) => variant.variantNumber),
@@ -105,7 +118,8 @@ export function useCharacterSheetsQueries() {
         activeThreadId,
         variant,
         characterSheetsRecord[variant.variantNumber],
-        handleSheetResolved
+        handleSheetResolved,
+        getWardrobeImageUrls(variant.variantNumber)
       ),
       enabled:
         selectedNumbersSet.has(variant.variantNumber) &&
@@ -181,7 +195,8 @@ export function useCharacterSheetsQueries() {
         activeThreadId,
         variant,
         characterSheetsRecord[variant.variantNumber],
-        handleSheetResolved
+        handleSheetResolved,
+        getWardrobeImageUrls(variant.variantNumber)
       )
     )
   }
@@ -195,7 +210,8 @@ export function useCharacterSheetsQueries() {
           activeThreadId,
           variant,
           characterSheetsRecord[variant.variantNumber],
-          handleSheetResolved
+          handleSheetResolved,
+          getWardrobeImageUrls(variant.variantNumber)
         )
       )
     }
@@ -224,7 +240,8 @@ export function useCharacterSheetsQueries() {
             activeThreadId,
             variant,
             characterSheetsRecord[variant.variantNumber],
-            handleSheetResolved
+            handleSheetResolved,
+            getWardrobeImageUrls(variant.variantNumber)
           )
         )
         // An additional character may have been renamed since its sheet was made.

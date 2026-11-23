@@ -87,12 +87,17 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
   ]
   const urls = [
     thread.selfieImage,
+    ...thread.wardrobeImages,
+    ...(thread.castingRun?.wardrobeImages ?? []),
     thread.sceneStillImage,
     ...thread.propSheets.map((prop) => prop.imageUrl),
     thread.previz?.snapshotUrl,
     thread.burstRun?.inputs?.previzImage,
     ...(thread.previz?.assets ?? []).map((asset) => asset.modelUrl),
-    ...thread.extraCharacters.map((character) => character.imageUrl),
+    ...thread.extraCharacters.flatMap((character) => [
+      character.imageUrl,
+      ...(character.wardrobeImages ?? []),
+    ]),
     ...(thread.castingRun?.variants ?? []).map((variant) => variant.imageUrl),
     ...Object.values(thread.characterSheets).map(
       (sheet) => sheet?.sheetImageUrl
@@ -258,6 +263,9 @@ export function rebaseThreadMediaUrls(
             ...variant,
             imageUrl: rebase(variant.imageUrl),
           })),
+          wardrobeImages: thread.castingRun.wardrobeImages?.map((url) =>
+            rebase(url)
+          ),
         }
       : null,
     characterSheets,
@@ -296,6 +304,11 @@ export function rebaseThreadMediaUrls(
     extraCharacters: thread.extraCharacters.map((character) => ({
       ...character,
       imageUrl: rebase(character.imageUrl),
+      ...(character.wardrobeImages
+        ? {
+            wardrobeImages: character.wardrobeImages.map((url) => rebase(url)),
+          }
+        : {}),
     })),
     id: newId,
     previz: thread.previz && {
@@ -313,6 +326,7 @@ export function rebaseThreadMediaUrls(
     })),
     sceneStillImage: rebase(thread.sceneStillImage),
     selfieImage: rebase(thread.selfieImage),
+    wardrobeImages: thread.wardrobeImages.map((url) => rebase(url)),
   }
 }
 
@@ -353,6 +367,8 @@ export function createEmptyThread(id?: string): CastingThread {
     title: DEFAULT_THREAD_TITLE,
     titleManuallyEdited: false,
     updatedAt: now,
+    wardrobeImages: [],
+    wardrobeNotes: "",
   }
 }
 
@@ -417,6 +433,8 @@ export async function getActiveThreadIdFromDb(): Promise<string | null> {
 export function isThreadEmpty(thread: CastingThread): boolean {
   return (
     !thread.selfieImage &&
+    thread.wardrobeImages.length === 0 &&
+    !thread.wardrobeNotes.trim() &&
     !thread.steeringNotes.trim() &&
     !thread.castingRun &&
     !thread.sceneStillImage &&

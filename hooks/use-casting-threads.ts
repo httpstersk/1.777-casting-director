@@ -41,6 +41,8 @@ import {
   shotListAtom,
   steeringNotesAtom,
   threadsListAtom,
+  wardrobeImagesAtom,
+  wardrobeNotesAtom,
 } from "@/lib/atoms"
 import { isPrevizBuilding } from "@/lib/previz/machine"
 import { hasLiveThreadJobs } from "@/lib/runs"
@@ -108,6 +110,8 @@ type ThreadContentSignature = Pick<
   | "selfieImage"
   | "shotList"
   | "steeringNotes"
+  | "wardrobeImages"
+  | "wardrobeNotes"
 >
 
 /**
@@ -148,7 +152,9 @@ function isSameThreadContent(
     synced.selfieFileName === current.selfieFileName &&
     synced.selfieImage === current.selfieImage &&
     synced.shotList === current.shotList &&
-    synced.steeringNotes === current.steeringNotes
+    synced.steeringNotes === current.steeringNotes &&
+    synced.wardrobeImages === current.wardrobeImages &&
+    synced.wardrobeNotes === current.wardrobeNotes
   )
 }
 
@@ -275,6 +281,8 @@ export function useCastingThreads({
   const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
+  const [wardrobeImages, setWardrobeImages] = useAtom(wardrobeImagesAtom)
+  const [wardrobeNotes, setWardrobeNotes] = useAtom(wardrobeNotesAtom)
   const [castingRun, setCastingRun] = useAtom(castingRunAtom)
   const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
     selectedVariantNumbersAtom
@@ -359,6 +367,8 @@ export function useCastingThreads({
     setSelfieImage(thread.selfieImage)
     setSelfieFileName(thread.selfieFileName)
     setSteeringNotes(thread.steeringNotes)
+    setWardrobeImages(thread.wardrobeImages)
+    setWardrobeNotes(thread.wardrobeNotes)
     setCastingRun(thread.castingRun)
     setSelectedVariantNumbers(thread.selectedVariantNumbers)
     setCharacterSheetsRecord(thread.characterSheets)
@@ -460,6 +470,8 @@ export function useCastingThreads({
       selfieImage,
       shotList,
       steeringNotes,
+      wardrobeImages,
+      wardrobeNotes,
     }),
     [
       activeThreadId,
@@ -486,6 +498,8 @@ export function useCastingThreads({
       selfieImage,
       shotList,
       steeringNotes,
+      wardrobeImages,
+      wardrobeNotes,
     ]
   )
 

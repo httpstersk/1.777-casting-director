@@ -77,11 +77,11 @@ const TALL_MODULE_HEIGHT = span(2, MODULE_HEIGHT)
 export const SELFIE_INPUT_WIDTH = MODULE_WIDTH
 export const SELFIE_INPUT_HEIGHT = TALL_MODULE_HEIGHT
 /**
- * Portrait dropzone at the top of the Reference panel: one and a half modules
- * tall, so it ends level with the middle of Casting's second row and leaves
- * the panel's lower half-module for the skip toggle, notes, and submit button.
+ * Portrait dropzone at the top of the Reference panel: leaves room at the
+ * bottom of the tall module for the wardrobe strip, switches, steering notes,
+ * and submit button so `SelfieInputNode` stays flush with the shared grid.
  */
-export const SELFIE_DROPZONE_HEIGHT = MODULE_HEIGHT * 1.5 + TILE_GAP / 2
+export const SELFIE_DROPZONE_HEIGHT = MODULE_HEIGHT * 1.5 + TILE_GAP / 2 - 46
 
 /**
  * Additional characters stack under the selfie at its width. Each, and the

@@ -476,6 +476,12 @@ export const selfieImageAtom = atom<string | null>(null)
 /** Optional 1-line creative direction or world/era steering note for Step 1. */
 export const steeringNotesAtom = atom<string>("")
 
+/** Optional wardrobe reference image URLs or data URIs for the main character in Step 1. */
+export const wardrobeImagesAtom = atom<string[]>([])
+
+/** Optional text notes describing the main character's wardrobe in Step 1. */
+export const wardrobeNotesAtom = atom<string>("")
+
 /** Ordered list of all saved generation threads loaded from IndexedDB. */
 export const threadsListAtom = atom<CastingThread[]>([])
 

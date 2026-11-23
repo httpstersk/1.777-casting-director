@@ -3,6 +3,7 @@ export {
   buildCharacterSheetStateEntry,
   buildExtraCharacterVariant,
   computeCharacterSheetsProgress,
+  resolveDirectWardrobeText,
   selectActiveVariants,
 } from "./cast-selectors"
 export { cn } from "./cn"

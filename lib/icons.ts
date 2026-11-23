@@ -33,6 +33,7 @@ export {
   CaretDown as ExpandIcon,
   ChatCircleDots as DiscussIcon,
   Check as CheckIcon,
+  CoatHanger as WardrobeIcon,
   FastForward as SkipIcon,
   SmileyNervous as SmileyNervousIcon,
   HighDefinition as UpscaleIcon,
