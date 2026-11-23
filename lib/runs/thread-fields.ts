@@ -11,6 +11,7 @@ import {
   directorTakesAtom,
   previzAtom,
   threadsListAtom,
+  uploadedCharacterSheetsAtom,
 } from "@/lib/atoms"
 import { type CastingThread, saveThreadToDb } from "@/lib/storage"
 
@@ -30,6 +31,7 @@ const FIELD_ATOMS: {
   directorRun: directorRunAtom,
   directorTakes: directorTakesAtom,
   previz: previzAtom,
+  uploadedCharacterSheets: uploadedCharacterSheetsAtom,
 }
 
 /** Thread fields a job can route through {@link writeThreadField}. */
@@ -42,6 +44,7 @@ export type ThreadField =
   | "directorRun"
   | "directorTakes"
   | "previz"
+  | "uploadedCharacterSheets"
 
 /** True while `threadId` is the thread on screen. */
 export function isActiveThread(threadId: string): boolean {

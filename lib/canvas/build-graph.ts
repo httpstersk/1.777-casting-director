@@ -4,6 +4,7 @@ import type {
   CanvasStepId,
   DirectorTakeSlotRef,
   ExtraCharacterSlotRef,
+  UploadedCharacterSheetSlotRef,
 } from "@/lib/atoms"
 import {
   BURST_DEFINITIONS,
@@ -11,6 +12,7 @@ import {
   FACE_VARIANT_COUNT,
   MAX_EXTRA_CHARACTERS,
   MAX_PROP_SHEETS,
+  MAX_UPLOADED_SHEETS,
 } from "@/lib/pipeline/constants"
 import type { BurstId, DirectorVariationNumber } from "@/lib/pipeline/types"
 
@@ -131,6 +133,8 @@ export interface BuildCanvasGraphInput {
   selectBurstIds: readonly BurstId[]
   /** Ordered 1-based variant numbers currently selected by the user. */
   selectedVariantNumbers: readonly number[]
+  /** User-uploaded character sheets added directly in `03 · Sheets`, in slot order. */
+  uploadedCharacterSheets: readonly UploadedCharacterSheetSlotRef[]
 }
 
 type ChildNodeInput = Pick<Node, "id"> & {
@@ -179,11 +183,15 @@ export function buildCanvasGraph({
   propSheetIds,
   selectBurstIds,
   selectedVariantNumbers,
+  uploadedCharacterSheets,
 }: BuildCanvasGraphInput): {
   edges: Edge<PipelineEdgeData>[]
   nodes: Node[]
 } {
-  const castCount = selectedVariantNumbers.length + extraCharacters.length
+  const castCount =
+    selectedVariantNumbers.length +
+    extraCharacters.length +
+    uploadedCharacterSheets.length
 
   // 1. Group container nodes, each as tall as its own content
   const groups = STEP_GROUP_SPECS.map((spec): Node => {
@@ -193,7 +201,8 @@ export function buildCanvasGraph({
       propSheetIds.length,
       extraCharacters.length,
       directorTakes.length,
-      selectBurstIds.length
+      selectBurstIds.length,
+      uploadedCharacterSheets.length
     )
 
     return {
@@ -275,37 +284,42 @@ export function buildCanvasGraph({
     }
   )
 
-  // 4. Step 03 · Character Sheet tile nodes inside group-sheets (or empty placeholder).
-  // The main character's selected variants come first, then each additional character.
+  // 4. Step 03 · Character Sheet tile nodes inside group-sheets + trailing upload slot.
+  // Order: main character's selected variants, additional characters, then user-uploaded sheets.
   const castVariantNumbers = [
     ...selectedVariantNumbers,
     ...extraCharacters.map(({ slot }) => slot),
+    ...uploadedCharacterSheets.map(({ slot }) => slot),
   ]
-  const sheets: Node[] =
-    castCount === 0
+  const sheetTiles: Node[] = castVariantNumbers.map(
+    (variantNumber, castIndex) =>
+      childNode({
+        data: {
+          castIndex,
+          variantNumber,
+        } satisfies SheetTileNodeData,
+        id: `node-sheet-${variantNumber}`,
+        parentId: "group-sheets",
+        position: getSheetTilePosition(castIndex),
+        height: SHEET_TILE_HEIGHT,
+        width: SHEET_TILE_WIDTH,
+        type: "sheetTile",
+      })
+  )
+  const addSheet: Node[] =
+    uploadedCharacterSheets.length < MAX_UPLOADED_SHEETS
       ? [
           childNode({
-            id: "node-sheets-empty",
+            id: "node-sheet-upload",
             parentId: "group-sheets",
+            position: getSheetTilePosition(castVariantNumbers.length),
             height: SHEET_TILE_HEIGHT,
             width: SHEET_TILE_WIDTH,
-            type: "sheetsEmpty",
+            type: "sheetUpload",
           }),
         ]
-      : castVariantNumbers.map((variantNumber, castIndex) =>
-          childNode({
-            data: {
-              castIndex,
-              variantNumber,
-            } satisfies SheetTileNodeData,
-            id: `node-sheet-${variantNumber}`,
-            parentId: "group-sheets",
-            position: getSheetTilePosition(castIndex),
-            height: SHEET_TILE_HEIGHT,
-            width: SHEET_TILE_WIDTH,
-            type: "sheetTile",
-          })
-        )
+      : []
+  const sheets: Node[] = [...sheetTiles, ...addSheet]
 
   // 5. Step 04 · Scene input node inside group-scene
   const scene: Node = childNode({
@@ -447,7 +461,7 @@ export function buildCanvasGraph({
   )
 
   const castEdges: Edge<PipelineEdgeData>[] =
-    isDirectCast || castCount === 0
+    isDirectCast || selectedVariantNumbers.length === 0
       ? [
           {
             data: { fromStep: "casting", toStep: "sheets" },

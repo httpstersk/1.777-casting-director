@@ -17,8 +17,8 @@ import { SceneInputNode } from "@/components/canvas/nodes/scene-input-node"
 import { SelectRowNode } from "@/components/canvas/nodes/select-row-node"
 import { SelfieInputNode } from "@/components/canvas/nodes/selfie-input-node"
 import {
-  SheetsEmptyNode,
   SheetTileNode,
+  SheetUploadNode,
 } from "@/components/canvas/nodes/sheet-tile-node"
 import { ShotListNode } from "@/components/canvas/nodes/shot-list-node"
 import { StepGroupNode } from "@/components/canvas/nodes/step-group-node"
@@ -40,8 +40,8 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   sceneInput: SceneInputNode,
   selectRow: SelectRowNode,
   selfieInput: SelfieInputNode,
-  sheetsEmpty: SheetsEmptyNode,
   sheetTile: SheetTileNode,
+  sheetUpload: SheetUploadNode,
   shotListEditor: ShotListNode,
   stepGroup: StepGroupNode,
   variantTile: VariantTileNode,

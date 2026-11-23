@@ -45,6 +45,8 @@ export interface PipelineCounts {
   directorRun: DirectorRun | null
   /** Burst methods currently switched on in Step 04 · Scene. */
   enabledBurstsCount: number
+  /** Additional characters uploaded beside the main character in Step 01 · Reference. */
+  extraCharactersCount: number
   isDirectCast: boolean
   /** Casting variants the user picked for the main character (excludes additional characters). */
   mainSelectedCount: number
@@ -67,4 +69,6 @@ export interface PipelineCounts {
   selfieImage: string | null
   /** True while any cast member's character sheet is still generating. */
   sheetsIsBusy: boolean
+  /** Character sheets uploaded directly in Step 03 · Sheets. */
+  uploadedSheetsCount: number
 }

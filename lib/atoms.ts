@@ -47,6 +47,7 @@ import type {
   PrevizState,
   PropSheet,
   ShotListItem,
+  UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs/run-status"
 import type { CastingThread } from "@/lib/storage"
@@ -476,8 +477,17 @@ export const selectedVariantNumbersAtom = atom<number[]>([])
 /** Additional characters uploaded beside the main character, ordered by cast slot. */
 export const extraCharactersAtom = atom<ExtraCharacter[]>([])
 
+/** User-uploaded character sheets added directly in Step 03 · Sheets, ordered by cast slot. */
+export const uploadedCharacterSheetsAtom = atom<UploadedCharacterSheet[]>([])
+
 /** Structural identity of one additional character: what the canvas graph needs to place its nodes. */
 export interface ExtraCharacterSlotRef {
+  id: string
+  slot: number
+}
+
+/** Structural identity of one uploaded character sheet: what the canvas graph needs to place its nodes. */
+export interface UploadedCharacterSheetSlotRef {
   id: string
   slot: number
 }
@@ -494,15 +504,29 @@ export const extraCharacterSlotsAtom = selectAtom(
     )
 )
 
+/** `{ id, slot }` per uploaded character sheet; unchanged while a name is typed or an image is swapped. */
+export const uploadedCharacterSheetSlotsAtom = selectAtom(
+  uploadedCharacterSheetsAtom,
+  (sheets): UploadedCharacterSheetSlotRef[] =>
+    sheets.map(({ id, slot }) => ({ id, slot })),
+  (a, b) =>
+    a.length === b.length &&
+    a.every(
+      (ref, index) => ref.id === b[index]?.id && ref.slot === b[index]?.slot
+    )
+)
+
 /**
- * Cast slots that feed Sheets, Bursts and Director: the main character's
- * selected variants first, then every additional character. This order is the
- * `@Image` order of the character sheets.
+ * Cast slots that feed Sheets, Previz, Bursts and Director: the main
+ * character's selected variants first, then additional characters, then
+ * user-uploaded character sheets. This order is the `@Image` order of the
+ * character sheets.
  */
 export const castVariantNumbersAtom = selectAtom(
   atom((get) => [
     ...get(selectedVariantNumbersAtom),
     ...get(extraCharactersAtom).map((character) => character.slot),
+    ...get(uploadedCharacterSheetsAtom).map((sheet) => sheet.slot),
   ]),
   (numbers) => numbers,
   (a, b) => a.length === b.length && a.every((num, index) => num === b[index])
@@ -676,6 +700,10 @@ export function getCharacterVoiceUploadAtom(
 const extraCharacterAtoms = new Map<string, Atom<ExtraCharacter | null>>()
 const extraCharacterBySlotAtoms = new Map<number, Atom<ExtraCharacter | null>>()
 const extraCharacterIndexAtoms = new Map<string, Atom<number>>()
+const uploadedCharacterSheetBySlotAtoms = new Map<
+  number,
+  Atom<UploadedCharacterSheet | null>
+>()
 const wardrobeAnalyzingAtoms = new Map<string, Atom<boolean>>()
 
 /** Returns a stable atom selecting whether wardrobe analysis is running for `key` (`"main"` or an extra character `id`). */
@@ -703,6 +731,18 @@ export function getExtraCharacterBySlotAtom(
     selectAtom(
       extraCharactersAtom,
       (characters) => characters.find((item) => item.slot === slot) ?? null
+    )
+  )
+}
+
+/** Returns a stable atom selecting the user-uploaded character sheet that holds cast `slot`, if any. */
+export function getUploadedCharacterSheetBySlotAtom(
+  slot: number
+): Atom<UploadedCharacterSheet | null> {
+  return getOrCreateAtom(uploadedCharacterSheetBySlotAtoms, slot, () =>
+    selectAtom(
+      uploadedCharacterSheetsAtom,
+      (sheets) => sheets.find((item) => item.slot === slot) ?? null
     )
   )
 }

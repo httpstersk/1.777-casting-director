@@ -23,6 +23,8 @@ export interface CanvasActionsContextValue {
   addExtraCharacters: (files: readonly File[]) => Promise<void>
   /** Adds one Step 05 prop node per uploaded image file (up to the prop cap). */
   addPropSheets: (files: readonly File[]) => Promise<void>
+  /** Uploads one or more character sheet images directly in Step 03 (skipping Reference and Casting). */
+  addUploadedCharacterSheets: (files: readonly File[]) => Promise<string | null>
   /** Adds wardrobe reference images to the main character in Step 01. */
   addWardrobeImages: (files: readonly File[]) => Promise<void>
   /** Regenerates an additional character's sheet to apply updated wardrobe notes. */
@@ -73,6 +75,8 @@ export interface CanvasActionsContextValue {
   ) => Promise<void>
   /** Removes a prop node from Step 05. */
   removePropSheet: (id: string) => void
+  /** Removes a user-uploaded character sheet and its voice from Step 03. */
+  removeUploadedCharacterSheet: (slot: number) => void
   /** Removes one wardrobe reference image from the main character in Step 01. */
   removeWardrobeImage: (index: number) => void
   /** Renames an additional character. */
@@ -83,10 +87,17 @@ export interface CanvasActionsContextValue {
   setWardrobeNotes: (value: string) => void
   /** Updates the display label of a prop node. */
   renamePropSheet: (id: string, label: string) => void
+  /** Updates the character name of a user-uploaded character sheet. */
+  renameUploadedCharacterSheet: (slot: number, label: string) => void
   /** Swaps an additional character's portrait and regenerates its sheet. */
   replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
+  /** Replaces the image of a user-uploaded character sheet, keeping its name and voice. */
+  replaceUploadedCharacterSheet: (
+    slot: number,
+    file: File
+  ) => Promise<string | null>
   /** Puts every previz object back as the layout agent placed it. */
   resetPrevizWorld: () => void
   /** Builds the mesh of one failed previz character or prop again. */

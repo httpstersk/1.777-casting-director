@@ -13,6 +13,7 @@ import {
   isStoryboardDisabledAtom,
   directorRunAtom,
   enabledBurstIdsAtom,
+  extraCharacterSlotsAtom,
   previzAtom,
   previzHighFidelityAtom,
   propSheetsAtom,
@@ -21,6 +22,7 @@ import {
   selfieImageAtom,
   shotListAtom,
   shotListStatusAtom,
+  uploadedCharacterSheetSlotsAtom,
 } from "@/lib/atoms"
 import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 import { isRunInFlight } from "@/lib/runs"
@@ -42,6 +44,10 @@ export function usePipelineCounts(): PipelineCounts {
   const castingRun = useAtomValue(castingRunAtom)
   const isDirectCast = useAtomValue(directCastModeAtom)
   const mainSelectedCount = useAtomValue(selectedVariantNumbersAtom).length
+  const extraCharactersCount = useAtomValue(extraCharacterSlotsAtom).length
+  const uploadedSheetsCount = useAtomValue(
+    uploadedCharacterSheetSlotsAtom
+  ).length
   const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
@@ -112,6 +118,7 @@ export function usePipelineCounts(): PipelineCounts {
     directorIsBusy: isRunInFlight(directorRun),
     directorRun,
     enabledBurstsCount,
+    extraCharactersCount,
     isDirectCast,
     mainSelectedCount,
     pendingSheetsCount,
@@ -128,5 +135,6 @@ export function usePipelineCounts(): PipelineCounts {
     selectsIsBusy: analysingSelectsCount > 0,
     selfieImage,
     sheetsIsBusy: pendingSheetsCount > 0,
+    uploadedSheetsCount,
   }
 }

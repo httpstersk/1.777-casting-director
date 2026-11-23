@@ -137,6 +137,24 @@ export interface ExtraCharacter {
   wardrobeNotes?: string
 }
 
+/**
+ * A user-uploaded character sheet added directly in Step 03 · Sheets.
+ * Skips Step 01 · Reference and Step 02 · Casting completely and joins the
+ * cast immediately as a ready sheet for Previz, Bursts, and Director.
+ */
+export interface UploadedCharacterSheet {
+  /** Original filename of the uploaded sheet image. */
+  fileName: string
+  /** Stable client-generated identifier. */
+  id: string
+  /** Editable character name passed to prompts. May be empty while the user is typing. */
+  label: string
+  /** Local `/generated/...` URL or data URI of the uploaded character sheet. */
+  sheetImageUrl: string
+  /** Reserved cast slot (`16`–`21`) keying this character's sheet state and voice. */
+  slot: number
+}
+
 /** A point or vector in the previz world, in metres. `x` is right, `y` is up, `z` is toward the viewer. */
 export interface PrevizVec3 {
   x: number

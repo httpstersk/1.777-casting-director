@@ -25,11 +25,12 @@ export const PipelineEdge = memo(function PipelineEdge({
   targetY,
 }: EdgeProps) {
   const edgeData = data as PipelineEdgeData | undefined
+  const fromStep = edgeData?.fromStep
   const toStep = edgeData?.toStep ?? "casting"
 
   const counts = usePipelineCounts()
   const isAnimated = resolveStepBusy(toStep, counts)
-  const isUnlocked = resolveEdgeUnlocked(toStep, counts)
+  const isUnlocked = resolveEdgeUnlocked(toStep, counts, fromStep)
 
   const [edgePath] = getSmoothStepPath({
     borderRadius: 24,

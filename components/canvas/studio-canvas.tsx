@@ -20,6 +20,7 @@ import {
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
   selectRowBurstIdsAtom,
+  uploadedCharacterSheetSlotsAtom,
 } from "@/lib/atoms"
 import { buildCanvasGraph } from "@/lib/canvas/build-graph"
 import {
@@ -47,6 +48,7 @@ function StudioCanvasInner() {
   const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
   const isDirectCast = useAtomValue(directCastModeAtom)
   const extraCharacters = useAtomValue(extraCharacterSlotsAtom)
+  const uploadedCharacterSheets = useAtomValue(uploadedCharacterSheetSlotsAtom)
   const propSheetIds = useAtomValue(propSheetIdsAtom)
   const directorTakes = useAtomValue(directorTakeSlotsAtom)
   const selectBurstIds = useAtomValue(selectRowBurstIdsAtom)
@@ -65,11 +67,14 @@ function StudioCanvasInner() {
         ? getDirectorTakeRowRect(directorTakeRow)
         : getStepGroupRect(
             stepId,
-            selectedVariantNumbers.length + extraCharacters.length,
+            selectedVariantNumbers.length +
+              extraCharacters.length +
+              uploadedCharacterSheets.length,
             propSheetIds.length,
             extraCharacters.length,
             directorTakes.length,
-            selectBurstIds.length
+            selectBurstIds.length,
+            uploadedCharacterSheets.length
           )
   )
 
@@ -80,6 +85,7 @@ function StudioCanvasInner() {
     propSheetIds,
     selectBurstIds,
     selectedVariantNumbers,
+    uploadedCharacterSheets,
   })
 
   // Glide camera when a step focus request arrives.

@@ -9,6 +9,7 @@ import {
   MAX_DIRECTOR_FRAMES,
   MAX_EXTRA_CHARACTERS,
   MAX_PROP_SHEETS,
+  MAX_UPLOADED_SHEETS,
 } from "@/lib/pipeline/constants"
 
 /** Metadata and geometry for each of the 10 pipeline step groups on the canvas. */
@@ -201,10 +202,21 @@ export function computeReferenceGroupHeight(extraCount: number): number {
 }
 
 /**
- * Computes the height of the `03 · Character Sheets` group for `selectedCount` cast members.
+ * Computes the height of the `03 · Character Sheets` group for `selectedCount`
+ * cast members plus the trailing "Upload character sheet" tile (hidden once
+ * `uploadedCount` reaches {@link MAX_UPLOADED_SHEETS}).
  */
-export function computeSheetsGroupHeight(selectedCount: number): number {
-  return groupHeight(span(Math.max(1, selectedCount), SHEET_TILE_HEIGHT))
+export function computeSheetsGroupHeight(
+  selectedCount: number,
+  uploadedCount = 0
+): number {
+  const hasUploadTile = uploadedCount < MAX_UPLOADED_SHEETS
+  return groupHeight(
+    span(
+      Math.max(1, selectedCount + (hasUploadTile ? 1 : 0)),
+      SHEET_TILE_HEIGHT
+    )
+  )
 }
 
 /**
@@ -250,7 +262,8 @@ function computeStepContentGroupHeight(
   propCount = 0,
   extraCount = 0,
   takeCount = 0,
-  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length
+  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
+  uploadedSheetCount = 0
 ): number {
   switch (stepId) {
     case "reference":
@@ -258,7 +271,7 @@ function computeStepContentGroupHeight(
     case "casting":
       return groupHeight(span(VARIANT_GRID_ROWS, VARIANT_TILE_HEIGHT))
     case "sheets":
-      return computeSheetsGroupHeight(selectedCount)
+      return computeSheetsGroupHeight(selectedCount, uploadedSheetCount)
     case "scene":
       return groupHeight(SCENE_INPUT_HEIGHT)
     case "props":
@@ -283,7 +296,8 @@ export function computeStepGroupHeight(
   propCount = 0,
   extraCount = 0,
   takeCount = 0,
-  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length
+  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
+  uploadedSheetCount = 0
 ): number {
   return (
     computeStepContentGroupHeight(
@@ -292,7 +306,8 @@ export function computeStepGroupHeight(
       propCount,
       extraCount,
       takeCount,
-      selectRowCount
+      selectRowCount,
+      uploadedSheetCount
     ) + (hasStepFooter(stepId) ? STEP_FOOTER_HEIGHT : 0)
   )
 }
@@ -444,7 +459,8 @@ export function getStepGroupRect(
   propCount = 0,
   extraCount = 0,
   takeCount = 0,
-  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length
+  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
+  uploadedSheetCount = 0
 ): Rect {
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
 
@@ -455,7 +471,8 @@ export function getStepGroupRect(
       propCount,
       extraCount,
       takeCount,
-      selectRowCount
+      selectRowCount,
+      uploadedSheetCount
     ),
     width: spec.width,
     x: spec.x,

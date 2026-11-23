@@ -6,20 +6,23 @@ import { memo } from "react"
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   StepAction,
   StepActionBar,
 } from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
-import type { CanvasStepId } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import {
   GROUP_HEADER_OFFSET_Y,
   hasStepFooter,
   STEP_FOOTER_ACTION_HEIGHT,
 } from "@/lib/canvas/layout"
-import { PauseIcon, PlayIcon, ProceedIcon } from "@/lib/icons"
-import { resolveStepGroupStatus } from "@/lib/canvas/step-status"
+import { PauseIcon, PlayIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
+import {
+  canSkipToSheets,
+  resolveStepGroupStatus,
+} from "@/lib/canvas/step-status"
 import { cn } from "@/lib/utils"
 
 /**
@@ -31,8 +34,12 @@ import { cn } from "@/lib/utils"
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { code, stepId, title } = data as StepGroupNodeData
-  const { confirmCastAndProceedToScene, pauseAllBursts, playAllBursts } =
-    useCanvasActions()
+  const {
+    confirmCastAndProceedToScene,
+    focusStep,
+    pauseAllBursts,
+    playAllBursts,
+  } = useCanvasActions()
 
   const counts = usePipelineCounts()
   const { isBusy, isDimmed, isUnlocked, statusPill } = resolveStepGroupStatus(
@@ -41,6 +48,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   )
 
   const isActiveSurface = isUnlocked && !isDimmed
+  const showSkipToSheets = stepId === "reference" && canSkipToSheets(counts)
 
   const canStageSceneFromCasting =
     stepId === "casting" && counts.mainSelectedCount > 0 && !counts.isDirectCast
@@ -100,6 +108,19 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
             </Badge>
           )}
         </div>
+
+        {showSkipToSheets && (
+          <Button
+            className="nodrag nopan"
+            onClick={() => focusStep("sheets")}
+            size="xs"
+            title="Skip Reference and Casting and upload your own character sheet in Step 03"
+            variant="ghost"
+          >
+            <SkipIcon aria-hidden="true" />
+            <span>Skip to Sheets</span>
+          </Button>
+        )}
       </div>
 
       {hasStepFooter(stepId) && (

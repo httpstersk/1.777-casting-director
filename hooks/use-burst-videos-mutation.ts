@@ -32,7 +32,6 @@ import type {
   BurstRun,
   BurstVideoResultItem,
   CharacterSheetResult,
-  FaceVariantResultItem,
   PropSheet,
 } from "@/lib/pipeline/types"
 import {
@@ -60,8 +59,8 @@ export interface UseBurstVideosMutationOptions {
   onSceneStillUploaded?: (sceneStill: string, threadId: string) => void
   /** Prop sheets from Step 05; only those with `isIncluded` are sent. */
   propSheets: readonly PropSheet[]
-  /** Currently selected character variants from Step 2. */
-  selectedVariants: readonly FaceVariantResultItem[]
+  /** Total number of cast members (selected variants, additional characters, and uploaded sheets). */
+  selectedCastCount: number
 }
 
 /**
@@ -73,7 +72,7 @@ export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
   onSceneStillUploaded,
   propSheets,
-  selectedVariants,
+  selectedCastCount,
 }: UseBurstVideosMutationOptions) {
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
@@ -196,7 +195,7 @@ export function useBurstVideosMutation({
     )
     if (
       !sceneStillImage ||
-      selectedVariants.length === 0 ||
+      selectedCastCount === 0 ||
       isBurstLoading ||
       requestedBurstIds.length === 0
     ) {
@@ -242,7 +241,7 @@ export function useBurstVideosMutation({
       const resolvedSheets = await ensureAllSelectedSheetsReady()
       if (controller.signal.aborted) return
 
-      assertAllSheetsResolved(resolvedSheets.length, selectedVariants.length)
+      assertAllSheetsResolved(resolvedSheets.length, selectedCastCount)
 
       const characterSheets = resolvedSheets.map((sheet) => ({
         label: sheet.label,

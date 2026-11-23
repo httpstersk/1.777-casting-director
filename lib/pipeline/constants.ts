@@ -523,11 +523,24 @@ export const MAX_DIRECTOR_FRAMES = 8
 export const MAX_EXTRA_CHARACTERS = 5
 
 /**
- * Largest cast a thread can hold: the main character's variants plus every
- * additional character slot. Declared after {@link MAX_EXTRA_CHARACTERS}
+ * First cast slot reserved for a user-uploaded character sheet. Slots 1 to
+ * {@link FACE_VARIANT_COUNT} belong to casting variants and slots 11 to 15
+ * belong to additional characters, so uploaded sheets never collide with either.
+ */
+export const FIRST_UPLOADED_SHEET_SLOT =
+  FIRST_EXTRA_CHARACTER_SLOT + MAX_EXTRA_CHARACTERS
+
+/** Maximum number of user-uploaded character sheets a thread can hold in Step 03 · Sheets. */
+export const MAX_UPLOADED_SHEETS = 6
+
+/**
+ * Largest cast a thread can hold: the main character's variants, every
+ * additional character slot, and every user-uploaded character sheet slot.
+ * Declared after {@link MAX_EXTRA_CHARACTERS} and {@link MAX_UPLOADED_SHEETS}
  * because a `const` cannot be read before its declaration runs.
  */
-export const MAX_CAST_SIZE = FACE_VARIANT_COUNT + MAX_EXTRA_CHARACTERS
+export const MAX_CAST_SIZE =
+  FACE_VARIANT_COUNT + MAX_EXTRA_CHARACTERS + MAX_UPLOADED_SHEETS
 
 /** Maximum byte size permitted when persisting any generated image or video asset (150 MiB). */
 export const MAX_PERSISTED_MEDIA_BYTES = 150 * 1024 * 1024

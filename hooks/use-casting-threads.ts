@@ -43,6 +43,7 @@ import {
   shotListAtom,
   steeringNotesAtom,
   threadsListAtom,
+  uploadedCharacterSheetsAtom,
   wardrobeImagesAtom,
   wardrobeNotesAtom,
 } from "@/lib/atoms"
@@ -116,6 +117,7 @@ type ThreadContentSignature = Pick<
   | "selfieImage"
   | "shotList"
   | "steeringNotes"
+  | "uploadedCharacterSheets"
   | "wardrobeImages"
   | "wardrobeNotes"
 >
@@ -161,6 +163,7 @@ function isSameThreadContent(
     synced.selfieImage === current.selfieImage &&
     synced.shotList === current.shotList &&
     synced.steeringNotes === current.steeringNotes &&
+    synced.uploadedCharacterSheets === current.uploadedCharacterSheets &&
     synced.wardrobeImages === current.wardrobeImages &&
     synced.wardrobeNotes === current.wardrobeNotes
   )
@@ -180,7 +183,8 @@ function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
   if (
     thread.selectedVariantNumbers.length > 0 ||
-    thread.extraCharacters.length > 0
+    thread.extraCharacters.length > 0 ||
+    thread.uploadedCharacterSheets.length > 0
   ) {
     return "sheets"
   }
@@ -325,6 +329,9 @@ export function useCastingThreads({
     directorFrameUrlsAtom
   )
   const [extraCharacters, setExtraCharacters] = useAtom(extraCharactersAtom)
+  const [uploadedCharacterSheets, setUploadedCharacterSheets] = useAtom(
+    uploadedCharacterSheetsAtom
+  )
   const [shotList, setShotList] = useAtom(shotListAtom)
   const setDirectCastMode = useSetAtom(directCastModeAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
@@ -406,6 +413,7 @@ export function useCastingThreads({
     setDirectorDurationSeconds(thread.directorDurationSeconds)
     setDirectorFrameUrls(thread.directorFrameUrls)
     setExtraCharacters(thread.extraCharacters)
+    setUploadedCharacterSheets(thread.uploadedCharacterSheets)
     setShotList(thread.shotList)
     setDirectCastMode(thread.castingRun?.isDirectCast === true)
     requestCanvasFocus({
@@ -486,6 +494,7 @@ export function useCastingThreads({
       selfieImage,
       shotList,
       steeringNotes,
+      uploadedCharacterSheets,
       wardrobeImages,
       wardrobeNotes,
     }),
@@ -516,6 +525,7 @@ export function useCastingThreads({
       selfieImage,
       shotList,
       steeringNotes,
+      uploadedCharacterSheets,
       wardrobeImages,
       wardrobeNotes,
     ]

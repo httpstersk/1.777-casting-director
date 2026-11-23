@@ -12,6 +12,7 @@ import type {
   PrevizState,
   PropSheet,
   ShotListItem,
+  UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
 
 /** Default title assigned to a newly created casting thread. */
@@ -81,6 +82,8 @@ export interface CastingThread {
   titleManuallyEdited?: boolean
   /** Epoch milliseconds when this thread was last updated. */
   updatedAt: number
+  /** User-uploaded character sheets added directly in Step 03 · Sheets (slots `16`–`21`). */
+  uploadedCharacterSheets: UploadedCharacterSheet[]
   /** Optional clothing/wardrobe reference image URLs for the main character. */
   wardrobeImages: string[]
   /** Optional text notes describing the main character's wardrobe. */

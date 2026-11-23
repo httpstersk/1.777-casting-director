@@ -106,6 +106,7 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     ...Object.values(thread.characterSheets).map(
       (sheet) => sheet?.sheetImageUrl
     ),
+    ...thread.uploadedCharacterSheets.map((sheet) => sheet.sheetImageUrl),
     ...Object.values(thread.characterVoices).map((voice) => voice.audioUrl),
     ...(thread.burstRun?.bursts ?? []).map((burst) => burst.videoUrl),
     ...Object.values(thread.burstRun?.selects ?? {}).flatMap((set) =>
@@ -330,6 +331,10 @@ export function rebaseThreadMediaUrls(
     })),
     sceneStillImage: rebase(thread.sceneStillImage),
     selfieImage: rebase(thread.selfieImage),
+    uploadedCharacterSheets: thread.uploadedCharacterSheets.map((sheet) => ({
+      ...sheet,
+      sheetImageUrl: rebase(sheet.sheetImageUrl),
+    })),
     wardrobeImages: thread.wardrobeImages.map((url) => rebase(url)),
   }
 }
@@ -373,6 +378,7 @@ export function createEmptyThread(id?: string): CastingThread {
     title: DEFAULT_THREAD_TITLE,
     titleManuallyEdited: false,
     updatedAt: now,
+    uploadedCharacterSheets: [],
     wardrobeImages: [],
     wardrobeNotes: "",
   }
@@ -384,7 +390,11 @@ export function createEmptyThread(id?: string): CastingThread {
 export function deriveThreadTitle(
   thread: Pick<
     CastingThread,
-    "castingRun" | "sceneBrief" | "selfieFileName" | "steeringNotes"
+    | "castingRun"
+    | "sceneBrief"
+    | "selfieFileName"
+    | "steeringNotes"
+    | "uploadedCharacterSheets"
   >
 ): string {
   if (thread.steeringNotes.trim()) {
@@ -405,6 +415,16 @@ export function deriveThreadTitle(
   if (thread.selfieFileName?.trim()) {
     const baseName = thread.selfieFileName.replace(/\.[^.]+$/, "")
     return truncateText(`Selfie · ${baseName}`, THREAD_TITLE_MAX_LENGTH)
+  }
+
+  const firstUploadedSheet = thread.uploadedCharacterSheets[0]
+  if (firstUploadedSheet) {
+    const label =
+      firstUploadedSheet.label.trim() ||
+      firstUploadedSheet.fileName.replace(/\.[^.]+$/, "").trim()
+    if (label) {
+      return truncateText(`Sheet · ${label}`, THREAD_TITLE_MAX_LENGTH)
+    }
   }
 
   return DEFAULT_THREAD_TITLE
@@ -449,6 +469,7 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     thread.propSheets.length === 0 &&
     !thread.previz &&
     thread.extraCharacters.length === 0 &&
+    thread.uploadedCharacterSheets.length === 0 &&
     !thread.burstRun &&
     !thread.directorRun &&
     thread.shotList.length === 0 &&

@@ -20,6 +20,7 @@ import { usePreviz } from "./use-previz"
 import { usePropSheets } from "./use-prop-sheets"
 import { useSceneCameraReport } from "./use-scene-camera-report"
 import { useShotList } from "./use-shot-list"
+import { useUploadedCharacterSheets } from "./use-uploaded-character-sheets"
 import { useWardrobeAnalysis } from "./use-wardrobe-analysis"
 
 /**
@@ -44,6 +45,7 @@ export function useCastingWorkflow() {
   const wardrobeAnalysis = useWardrobeAnalysis()
   const castingVariants = useCastingVariantsMutation({ wardrobeAnalysis })
   const extraCharacters = useExtraCharacters({ wardrobeAnalysis })
+  const uploadedSheets = useUploadedCharacterSheets()
   const characterSheets = useCharacterSheetsQueries()
   const characterVoices = useCharacterVoices()
   const propSheets = usePropSheets()
@@ -59,7 +61,7 @@ export function useCastingWorkflow() {
         threadId,
       }),
     propSheets: propSheets.propSheets,
-    selectedVariants: characterSheets.selectedVariants,
+    selectedCastCount: characterSheets.selectedCastCount,
   })
   const directorVideos = useDirectorVideosMutation()
   const directorChat = useDirectorChat()
@@ -93,6 +95,7 @@ export function useCastingWorkflow() {
       extraCharacters.addExtraCharacterWardrobeImages,
     addExtraCharacters: extraCharacters.addExtraCharacters,
     addPropSheets: propSheets.addPropSheets,
+    addUploadedCharacterSheets: uploadedSheets.addUploadedCharacterSheets,
     addWardrobeImages: castingVariants.addWardrobeImages,
     applyExtraCharacterWardrobe: extraCharacters.applyExtraCharacterWardrobe,
     burstError: burstVideos.burstError,
@@ -127,12 +130,15 @@ export function useCastingWorkflow() {
     removeExtraCharacterWardrobeImage:
       extraCharacters.removeExtraCharacterWardrobeImage,
     removePropSheet: propSheets.removePropSheet,
+    removeUploadedCharacterSheet: uploadedSheets.removeUploadedCharacterSheet,
     removeWardrobeImage: castingVariants.removeWardrobeImage,
     renameExtraCharacter: extraCharacters.renameExtraCharacter,
     renamePropSheet: propSheets.renamePropSheet,
     renameThread: threadHistory.renameThread,
+    renameUploadedCharacterSheet: uploadedSheets.renameUploadedCharacterSheet,
     replaceExtraCharacter: extraCharacters.replaceExtraCharacter,
     replacePropSheet: propSheets.replacePropSheet,
+    replaceUploadedCharacterSheet: uploadedSheets.replaceUploadedCharacterSheet,
     renderProposal: directorChat.renderProposal,
     redoPreviz: previz.redoPreviz,
     removePrevizSetPiece: previz.removePrevizSetPiece,

@@ -14,6 +14,31 @@ import {
  * a result.
  */
 
+/** True when Step 02 · Casting was bypassed (either Direct Cast mode or direct sheet upload without casting). */
+export function isCastingSkipped(counts: PipelineCounts): boolean {
+  return (
+    counts.isDirectCast ||
+    (counts.uploadedSheetsCount > 0 &&
+      !counts.castingRun &&
+      counts.mainSelectedCount === 0)
+  )
+}
+
+/** True when Step 01 · Reference was bypassed by uploading character sheets directly in Step 03. */
+export function isReferenceSkipped(counts: PipelineCounts): boolean {
+  return (
+    counts.uploadedSheetsCount > 0 &&
+    !counts.selfieImage &&
+    !counts.castingRun &&
+    counts.extraCharactersCount === 0
+  )
+}
+
+/** True when the user can jump directly from Reference to Sheets (no casting run or cast yet). */
+export function canSkipToSheets(counts: PipelineCounts): boolean {
+  return !counts.castingRun && counts.selectedCount === 0
+}
+
 /** True while the step's run is in flight. */
 export function resolveStepBusy(
   stepId: CanvasStepId,
@@ -52,7 +77,7 @@ export function resolveStepUnlocked(
     case "casting":
       return Boolean(counts.selfieImage || counts.castingRun)
     case "sheets":
-      return counts.selectedCount > 0
+      return true
     case "scene":
       return counts.selectedCount > 0 || Boolean(counts.sceneStillImage)
     case "props":
@@ -86,11 +111,16 @@ export function resolveStepUnlocked(
 /** True when the edge flowing into a step is solid: the step before it has produced something. */
 export function resolveEdgeUnlocked(
   toStep: CanvasStepId,
-  counts: PipelineCounts
+  counts: PipelineCounts,
+  fromStep?: CanvasStepId
 ): boolean {
   switch (toStep) {
     case "reference":
       return false
+    case "sheets":
+      return fromStep === "reference"
+        ? counts.extraCharactersCount > 0
+        : counts.mainSelectedCount > 0
     case "scene":
       return counts.selectedCount > 0
     case "props":
@@ -114,10 +144,11 @@ export function resolveStepPill(
 ): string | null {
   switch (stepId) {
     case "reference":
+      return isReferenceSkipped(counts) ? "Skipped" : null
     case "scene":
       return null
     case "casting":
-      if (counts.isDirectCast) return "Skipped"
+      if (isCastingSkipped(counts)) return "Skipped"
       if (counts.castingRun?.status === "directing") return "Directing"
       if (counts.castingRun?.status === "generating") {
         return `${counts.readyVariantsCount}/10`
@@ -229,12 +260,13 @@ export function resolveStepBadge(
   }
 }
 
-/** True when a step's pipeline is visually de-emphasized ("Skip casting" or storyboard off). */
+/** True when a step's pipeline is visually de-emphasized ("Skip casting", direct sheet upload, or storyboard off). */
 export function resolveStepDimmed(
   stepId: CanvasStepId,
   counts: PipelineCounts
 ): boolean {
-  if (stepId === "casting") return counts.isDirectCast
+  if (stepId === "reference") return isReferenceSkipped(counts)
+  if (stepId === "casting") return isCastingSkipped(counts)
   if (stepId === "shotList") return counts.isStoryboardDisabled
   return false
 }

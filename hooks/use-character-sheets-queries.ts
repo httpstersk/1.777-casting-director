@@ -14,8 +14,10 @@ import {
   extraCharactersAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
+  uploadedCharacterSheetsAtom,
   wardrobeAnalyzingKeysAtom,
 } from "@/lib/atoms"
+import { resolveCharacterLabel } from "@/lib/pipeline/constants"
 import type {
   CharacterSheetResult,
   CharacterSheetStateEntry,
@@ -67,6 +69,7 @@ export function useCharacterSheetsQueries() {
   const characterSheetsRecord = useAtomValue(characterSheetsRecordAtom)
   const setCharacterSheetsStateMap = useSetAtom(characterSheetsStateMapAtom)
   const extraCharacters = useAtomValue(extraCharactersAtom)
+  const uploadedCharacterSheets = useAtomValue(uploadedCharacterSheetsAtom)
   const wardrobeAnalyzingKeys = useAtomValue(wardrobeAnalyzingKeysAtom)
   const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
     selectedVariantNumbersAtom
@@ -136,30 +139,45 @@ export function useCharacterSheetsQueries() {
     })),
   })
 
-  const characterSheetsMap = Object.fromEntries(
-    allVariants.flatMap(
-      (variant, index): [number, CharacterSheetStateEntry][] => {
-        const queryResult = sheetQueries[index]
-        if (!queryResult) return []
+  const characterSheetsMap: Record<number, CharacterSheetStateEntry> = {
+    ...Object.fromEntries(
+      allVariants.flatMap(
+        (variant, index): [number, CharacterSheetStateEntry][] => {
+          const queryResult = sheetQueries[index]
+          if (!queryResult) return []
 
-        return [
-          [
-            variant.variantNumber,
-            buildCharacterSheetStateEntry({
-              cachedSheet: characterSheetsRecord[variant.variantNumber],
-              error: queryResult.error,
-              isError: queryResult.isError,
-              isFetching: queryResult.isFetching,
-              isSelected: selectedNumbersSet.has(variant.variantNumber),
-              queryData: queryResult.data,
-              status: queryResult.status,
-              variant,
-            }),
-          ],
+          return [
+            [
+              variant.variantNumber,
+              buildCharacterSheetStateEntry({
+                cachedSheet: characterSheetsRecord[variant.variantNumber],
+                error: queryResult.error,
+                isError: queryResult.isError,
+                isFetching: queryResult.isFetching,
+                isSelected: selectedNumbersSet.has(variant.variantNumber),
+                queryData: queryResult.data,
+                status: queryResult.status,
+                variant,
+              }),
+            ],
+          ]
+        }
+      )
+    ),
+    ...Object.fromEntries(
+      uploadedCharacterSheets.map(
+        (sheet): [number, CharacterSheetStateEntry] => [
+          sheet.slot,
+          {
+            label: resolveCharacterLabel(sheet.slot, sheet.label),
+            sheetImageUrl: sheet.sheetImageUrl,
+            status: "ready",
+            variantNumber: sheet.slot,
+          },
         ]
-      }
-    )
-  )
+      )
+    ),
+  }
 
   // Sync with the jotai store (an external system outside this render tree) so
   // canvas tiles can subscribe per variantNumber without re-rendering this whole
@@ -172,15 +190,28 @@ export function useCharacterSheetsQueries() {
     )
   })
 
-  const selectedCharacterSheets: CharacterSheetStateEntry[] =
-    selectedVariants.map(
+  const uploadedSheetEntries: CharacterSheetStateEntry[] =
+    uploadedCharacterSheets.map((sheet) => ({
+      label: resolveCharacterLabel(sheet.slot, sheet.label),
+      sheetImageUrl: sheet.sheetImageUrl,
+      status: "ready",
+      variantNumber: sheet.slot,
+    }))
+
+  const selectedCharacterSheets: CharacterSheetStateEntry[] = [
+    ...selectedVariants.map(
       (variant) =>
         characterSheetsMap[variant.variantNumber] ?? {
           label: variant.label,
-          status: "idle",
+          status: "idle" as const,
           variantNumber: variant.variantNumber,
         }
-    )
+    ),
+    ...uploadedSheetEntries,
+  ]
+
+  const selectedCastCount =
+    selectedVariants.length + uploadedCharacterSheets.length
 
   const characterSheetsProgress: CharacterSheetsProgress =
     computeCharacterSheetsProgress(selectedCharacterSheets)
@@ -210,7 +241,7 @@ export function useCharacterSheetsQueries() {
   }
 
   function confirmCastAndProceedToScene(): void {
-    if (selectedVariants.length === 0) return
+    if (selectedCastCount === 0) return
 
     for (const variant of selectedVariants) {
       void queryClient.prefetchQuery(
@@ -241,7 +272,7 @@ export function useCharacterSheetsQueries() {
   async function ensureAllSelectedSheetsReady(): Promise<
     CharacterSheetResult[]
   > {
-    return Promise.all(
+    const generated = await Promise.all(
       selectedVariants.map(async (variant) => {
         const sheet = await queryClient.ensureQueryData(
           characterSheetQueryOptions(
@@ -256,6 +287,15 @@ export function useCharacterSheetsQueries() {
         return { ...sheet, label: variant.label }
       })
     )
+    const uploaded: CharacterSheetResult[] = uploadedCharacterSheets.map(
+      (sheet) => ({
+        label: resolveCharacterLabel(sheet.slot, sheet.label),
+        prompt: "",
+        sheetImageUrl: sheet.sheetImageUrl,
+        variantNumber: sheet.slot,
+      })
+    )
+    return [...generated, ...uploaded]
   }
 
   return {
@@ -264,6 +304,7 @@ export function useCharacterSheetsQueries() {
     confirmCastAndProceedToScene,
     ensureAllSelectedSheetsReady,
     retryCharacterSheet,
+    selectedCastCount,
     selectedCharacterSheets,
     selectedVariantNumbers,
     selectedVariants,

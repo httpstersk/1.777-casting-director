@@ -5,6 +5,7 @@ import {
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   DIRECTOR_DURATION_OPTIONS,
   FIRST_EXTRA_CHARACTER_SLOT,
+  FIRST_UPLOADED_SHEET_SLOT,
   formatCharacterLabel,
   isCastingVividness,
   MAX_CAST_SIZE,
@@ -31,6 +32,7 @@ import type {
   PrevizState,
   PropSheet,
   ShotListItem,
+  UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
 
 import { restoreProposal } from "@/lib/director/proposal-machine"
@@ -90,6 +92,7 @@ export interface LegacyOrV2ThreadRecord {
   title?: string
   titleManuallyEdited?: boolean
   updatedAt?: number
+  uploadedCharacterSheets?: UploadedCharacterSheet[]
   wardrobeImages?: string[]
   wardrobeNotes?: string
 }
@@ -200,7 +203,7 @@ function sanitizeRestoredExtraCharacters(
       character.imageUrl &&
       Number.isInteger(character.slot) &&
       character.slot >= FIRST_EXTRA_CHARACTER_SLOT &&
-      character.slot <= MAX_CAST_SIZE
+      character.slot < FIRST_UPLOADED_SHEET_SLOT
   )
   const bySlot = new Map(
     valid.toReversed().map((character): [number, ExtraCharacter] => {
@@ -219,6 +222,34 @@ function sanitizeRestoredExtraCharacters(
         },
       ]
     })
+  )
+
+  return [...bySlot.values()].toSorted((a, b) => a.slot - b.slot)
+}
+
+/** Drops malformed user-uploaded character sheets, keeping one per reserved cast slot in slot order. */
+function sanitizeRestoredUploadedCharacterSheets(
+  sheets: UploadedCharacterSheet[] | undefined
+): UploadedCharacterSheet[] {
+  const valid = (sheets ?? []).filter(
+    (sheet) =>
+      sheet?.id &&
+      sheet.sheetImageUrl &&
+      Number.isInteger(sheet.slot) &&
+      sheet.slot >= FIRST_UPLOADED_SHEET_SLOT &&
+      sheet.slot <= MAX_CAST_SIZE
+  )
+  const bySlot = new Map(
+    valid.toReversed().map((sheet): [number, UploadedCharacterSheet] => [
+      sheet.slot,
+      {
+        fileName: sheet.fileName ?? "",
+        id: sheet.id,
+        label: resolveCharacterLabel(sheet.slot, sheet.label),
+        sheetImageUrl: sheet.sheetImageUrl,
+        slot: sheet.slot,
+      },
+    ])
   )
 
   return [...bySlot.values()].toSorted((a, b) => a.slot - b.slot)
@@ -644,6 +675,9 @@ export function migrateThreadRecord(
     title: raw.title ?? DEFAULT_THREAD_TITLE,
     titleManuallyEdited: raw.titleManuallyEdited ?? false,
     updatedAt: raw.updatedAt ?? now,
+    uploadedCharacterSheets: sanitizeRestoredUploadedCharacterSheets(
+      raw.uploadedCharacterSheets
+    ),
     wardrobeImages: sanitizeWardrobeImages(raw.wardrobeImages),
     wardrobeNotes: sanitizeWardrobeNotes(raw.wardrobeNotes),
   }
