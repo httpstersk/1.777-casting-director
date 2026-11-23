@@ -160,10 +160,10 @@ export function buildBurstShootingSystemPrompt(
   const previzImageIndex = firstPropImageIndex + propLabels.length
 
   const imageMappingLines = [
-    "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere).",
+    "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere, and staging reference when people appear in it — never keep a replaced person's face, hairstyle, or clothing).",
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}". Use appearance, hairstyle, and clothing only. The Reference step's Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If those lines are present, they are a guide and not part of the person. If they are absent, do not invent them.`
+        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}". Use appearance, hairstyle, build, and clothing only, and refer to this character strictly as "${label}" throughout every prompt. The Reference step's Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If those lines are present, they are a guide and not part of the person. If they are absent, do not invent them.`
     ),
     ...propLabels.map(
       (label, index) =>
@@ -198,7 +198,8 @@ ${imageMappingLines}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
-   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
+   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting/staging and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
+   - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\`, adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.
    - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, and colour temperature as the set, with contact shadows, matching cast shadows, and the scene's atmosphere. The sheets' flat frontal studio fill never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock)" in the skill.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:

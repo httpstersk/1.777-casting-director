@@ -267,6 +267,7 @@ export async function runBurstShootingDirectorAgent(
           ", "
         )}, and then call generateBurstVideos with all 3 5-second Seedance 2.5 Draft bursts (A through C).`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
+        "If @Image 1 contains one or more people, replace the matching person(s) completely and naturally with the attached character sheet(s) (@Image 2+) and refer to them by their exact bound labels throughout every prompt.",
         sceneBrief?.trim()
           ? `Scene Brief: ${sceneBrief.trim()}`
           : "No written brief provided — derive the dramatic beat directly from the visual still and character sheets.",
