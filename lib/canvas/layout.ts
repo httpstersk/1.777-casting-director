@@ -181,11 +181,18 @@ function groupHeight(contentHeight: number): number {
 }
 
 /**
+ * Feature toggle for the trailing "Add character" tile in `01 · Reference`.
+ * Hidden for now while keeping the extra-character pipeline and node code intact.
+ */
+export const SHOW_EXTRA_CHARACTER_ADD_TILE: boolean = false
+
+/**
  * Computes the height of the `01 · Reference` group: the selfie, then one tile
- * per additional character, then the "Add character" tile while below the cap.
+ * per additional character, then the "Add character" tile while enabled and below the cap.
  */
 export function computeReferenceGroupHeight(extraCount: number): number {
-  const hasAddTile = extraCount < MAX_EXTRA_CHARACTERS
+  const hasAddTile =
+    SHOW_EXTRA_CHARACTER_ADD_TILE && extraCount < MAX_EXTRA_CHARACTERS
   const stackedCount = extraCount + (hasAddTile ? 1 : 0)
 
   return groupHeight(

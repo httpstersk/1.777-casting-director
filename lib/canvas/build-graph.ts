@@ -33,6 +33,7 @@ import {
   getSelectRowPosition,
   getSheetTilePosition,
   getVariantTilePosition,
+  SHOW_EXTRA_CHARACTER_ADD_TILE,
   GROUP_HEADER_OFFSET_Y,
   GROUP_PADDING_X,
   PREVIZ_NODE_HEIGHT,
@@ -242,6 +243,7 @@ export function buildCanvasGraph({
   )
 
   const addExtra: Node[] =
+    SHOW_EXTRA_CHARACTER_ADD_TILE &&
     extraCharacters.length < MAX_EXTRA_CHARACTERS
       ? [
           childNode({
