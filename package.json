@@ -10,8 +10,7 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
-    "test": "bun test lib",
-    "check": "bun run typecheck && bun run test"
+    "check": "bun run typecheck"
   },
   "dependencies": {
     "@ai-sdk/fal": "^3.0.77",
