@@ -19,6 +19,7 @@ import {
   propSheetIdsAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
+  selectRowBurstIdsAtom,
 } from "@/lib/atoms"
 import { buildCanvasGraph } from "@/lib/canvas/build-graph"
 import {
@@ -48,6 +49,7 @@ function StudioCanvasInner() {
   const extraCharacters = useAtomValue(extraCharacterSlotsAtom)
   const propSheetIds = useAtomValue(propSheetIdsAtom)
   const directorTakes = useAtomValue(directorTakeSlotsAtom)
+  const selectBurstIds = useAtomValue(selectRowBurstIdsAtom)
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
@@ -66,7 +68,8 @@ function StudioCanvasInner() {
             selectedVariantNumbers.length + extraCharacters.length,
             propSheetIds.length,
             extraCharacters.length,
-            directorTakes.length
+            directorTakes.length,
+            selectBurstIds.length
           )
   )
 
@@ -75,6 +78,7 @@ function StudioCanvasInner() {
     extraCharacters,
     isDirectCast,
     propSheetIds,
+    selectBurstIds,
     selectedVariantNumbers,
   })
 

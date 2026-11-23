@@ -153,9 +153,10 @@ export function resolveStepPill(
       ) {
         return "Staging"
       }
-      return counts.burstRun?.status === "generating"
-        ? `${counts.readyBurstsCount}/${BURST_VIDEO_COUNT}`
-        : null
+      if (counts.burstRun?.status === "generating") {
+        return `${counts.readyBurstsCount}/${counts.plannedBurstsCount}`
+      }
+      return `${counts.enabledBurstsCount}/${BURST_VIDEO_COUNT} active`
     case "selects":
       if (counts.selectsIsBusy) return `Analysing ${counts.analysingSelectsCount}`
       return counts.selectedFramesCount > 0
@@ -210,7 +211,7 @@ export function resolveStepBadge(
         : undefined
     case "bursts":
       return counts.burstsIsBusy && counts.readyBurstsCount > 0
-        ? `${counts.readyBurstsCount}/${BURST_VIDEO_COUNT}`
+        ? `${counts.readyBurstsCount}/${counts.plannedBurstsCount}`
         : undefined
     case "shotList":
       if (counts.isStoryboardDisabled) return undefined

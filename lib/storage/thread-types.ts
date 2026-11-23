@@ -1,4 +1,6 @@
+import type { CastingVividness } from "@/lib/pipeline/constants"
 import type {
+  BurstId,
   BurstRun,
   CastingRun,
   CharacterSheetResult,
@@ -17,10 +19,12 @@ export const DEFAULT_THREAD_TITLE = "Untitled Casting"
 
 /** Persisted generation thread stored in IndexedDB (`threads` object store, schema v2). */
 export interface CastingThread {
-  /** Progressive or completed Burst Shooting Director run (`Burst A`–`Burst C`). */
+  /** Progressive or completed Burst Shooting Director run (`Burst A`–`Burst F`). */
   burstRun: BurstRun | null
   /** Progressive or completed Face Variation Casting Director run (10 variants). */
   castingRun: CastingRun | null
+  /** Vividness / avant-gardeness tier selected in Step 01 · Reference (`low`–`extreme`). */
+  castingVividness: CastingVividness
   /** Editable "Shot on ..." look line the Scene Camera Analyst read from the scene still. */
   cameraLookLine: string
   /** Completed 16:9 Three-Panel Body Composite character sheets keyed by 1-based `variantNumber`. */
@@ -41,6 +45,8 @@ export interface CastingThread {
   directorRun: DirectorRun | null
   /** Takes rendered from the director chat; `directorRun` is Take 1. */
   directorTakes: DirectorTake[]
+  /** Enabled burst method IDs (`A`–`F`) selected in Step 04 · Scene. */
+  enabledBurstIds: BurstId[]
   /** Additional characters beside the main one; their sheets live in `characterSheets` under slots `11`–`15`. */
   extraCharacters: ExtraCharacter[]
   /** Unique thread UUID. */

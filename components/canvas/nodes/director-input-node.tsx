@@ -18,10 +18,16 @@ import {
   shotListAtom,
 } from "@/lib/atoms"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { CheckIcon, ProceedIcon } from "@/lib/icons"
 import { DIRECTOR_DURATION_OPTIONS } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
+
+const DURATION_SEGMENT_OPTIONS = DIRECTOR_DURATION_OPTIONS.map((seconds) => ({
+  label: `${seconds}s`,
+  value: String(seconds),
+}))
 
 function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`
@@ -111,37 +117,19 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
         <DirectorBriefField disabled={isLoading} />
 
         <div className="flex items-center justify-between gap-2 p-1.5">
-          <fieldset
-            className="flex gap-0.5 rounded-full bg-secondary p-0.5"
+          <SegmentedControl
+            aria-label="Duration"
             disabled={isLoading}
-          >
-            <legend className="sr-only">Duration</legend>
-            {DIRECTOR_DURATION_OPTIONS.map((option) => (
-              <label className="relative block" key={option}>
-                <input
-                  checked={duration === option}
-                  className="peer sr-only"
-                  name="canvas-director-duration"
-                  onChange={() => {
-                    setDuration(option)
-                    syncShotList()
-                  }}
-                  type="radio"
-                  value={option}
-                />
-                <span
-                  className={cn(
-                    "flex h-7 w-11 cursor-pointer items-center justify-center rounded-full text-xs font-medium tabular-nums transition-[background-color,color,scale] duration-150 select-none peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:cursor-not-allowed peer-disabled:opacity-40 active:scale-97",
-                    duration === option
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {option}s
-                </span>
-              </label>
-            ))}
-          </fieldset>
+            itemClassName="min-w-11 tabular-nums"
+            onValueChange={(next) => {
+              setDuration(Number(next))
+              syncShotList()
+            }}
+            options={DURATION_SEGMENT_OPTIONS}
+            size="sm"
+            value={String(duration)}
+            variant="surface"
+          />
 
           <Button
             aria-pressed={promptsOnly}

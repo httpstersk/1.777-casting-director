@@ -1,7 +1,11 @@
-import type { ImageModelId, PREVIZ_SET_KINDS } from "./constants"
+import type {
+  CastingVividness,
+  ImageModelId,
+  PREVIZ_SET_KINDS,
+} from "./constants"
 
-/** Identifier for one of the three 5-second Seedance 2.5 bursts. */
-export type BurstId = "A" | "B" | "C"
+/** Identifier for one of the six 5-second Seedance 2.5 bursts (A through F, alphabetical). */
+export type BurstId = "A" | "B" | "C" | "D" | "E" | "F"
 
 /** Lifecycle status of a single generated asset (portrait, sheet, or video). */
 export type AssetStatus = "error" | "generating" | "ready"
@@ -15,9 +19,9 @@ export type AssetStatus = "error" | "generating" | "ready"
 export type RunStatus =
   "directing" | "done" | "error" | "generating" | "waiting"
 
-/** Input item describing one of the three 5-second burst videos requested by the agent. */
+/** Input item describing one of the 5-second burst videos requested by the agent. */
 export interface BurstVideoInputItem {
-  /** Burst letter (`A` through `C`). */
+  /** Burst letter (`A` through `F`). */
   burstId: BurstId
   /** Primary camera grammar axis explored in this burst. */
   grammar: string
@@ -27,7 +31,7 @@ export interface BurstVideoInputItem {
   title: string
 }
 
-/** Output item returned for one of the three 5-second burst videos. */
+/** Output item returned for one of the 5-second burst videos. */
 export interface BurstVideoResultItem extends BurstVideoInputItem {
   /** Clip duration in seconds (always 5). */
   durationSeconds: number
@@ -53,7 +57,7 @@ export interface BurstFrameSelect {
 
 /** Frame Selects Editor result (or in-flight state) for one burst clip. */
 export interface BurstFrameSet {
-  /** Burst letter (`A` through `C`). */
+  /** Burst letter (`A` through `F`). */
   burstId: BurstId
   /** Error message if selection failed. */
   error?: string
@@ -67,7 +71,7 @@ export interface BurstFrameSet {
 
 /** Complete output returned by the Burst Shooting Director agent. */
 export interface BurstVideosBatchOutput {
-  /** Ordered array of three 5-second burst video results (`A` through `C`). */
+  /** Ordered array of requested 5-second burst video results (`A` through `F`). */
   bursts: BurstVideoResultItem[]
 }
 
@@ -279,6 +283,8 @@ export interface BurstPropSheetRef {
 
 /** Exact inputs used for a burst run, retained so single bursts can be regenerated. */
 export interface BurstRunInputs {
+  /** Ordered burst methods requested for this run (`A`–`F`). */
+  burstIds?: BurstId[]
   /** Ordered character sheets (`@Image 2..N`). */
   characterSheets: BurstCharacterSheetRef[]
   /** Ordered included prop sheets (`@Image N+1..`), appended after the character sheets. */
@@ -655,6 +661,8 @@ export interface CastingRun {
   status: RunStatus
   /** Ordered variants (empty until the agent submits its plan). */
   variants: FaceVariantResultItem[]
+  /** Vividness / avant-gardeness tier used for this casting run. */
+  vividness?: CastingVividness
   /** Optional wardrobe reference image URLs used for this casting run. */
   wardrobeImages?: string[]
   /** Optional wardrobe text notes used for this casting run. */

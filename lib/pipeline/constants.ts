@@ -35,25 +35,43 @@ export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [
   "fal.media",
 ] as const
 
-/** Canonical metadata for the three 5-second Seedance 2.5 Draft bursts. */
+/** Canonical metadata for the six 5-second Seedance 2.5 Draft bursts, ordered alphabetically by title. */
 export const BURST_DEFINITIONS = [
   {
     burstId: "A",
-    grammar: "Framing",
-    subtitle: "Wide to extreme close-up",
-    title: "Framing",
+    grammar: "3D Orbit",
+    subtitle: "Locked-off positions on a 3D sphere",
+    title: "3D Orbit",
   },
   {
     burstId: "B",
-    grammar: "Occlusion",
-    subtitle: "Foreground reveal into hold",
-    title: "Occlusion",
+    grammar: "Camera",
+    subtitle: "Super 8, 16mm, 35mm, IMAX & digital",
+    title: "Camera",
   },
   {
     burstId: "C",
     grammar: "Angle",
     subtitle: "Low, eye-level, and overhead",
     title: "Elevation",
+  },
+  {
+    burstId: "D",
+    grammar: "Focal length",
+    subtitle: "24mm to 135mm optical punch",
+    title: "Focal Length",
+  },
+  {
+    burstId: "E",
+    grammar: "Framing",
+    subtitle: "Wide to extreme close-up",
+    title: "Framing",
+  },
+  {
+    burstId: "F",
+    grammar: "Occlusion",
+    subtitle: "Foreground reveal into hold",
+    title: "Occlusion",
   },
 ] as const satisfies ReadonlyArray<{
   burstId: BurstId
@@ -67,6 +85,21 @@ export const BURST_IDS = BURST_DEFINITIONS.map((burst) => burst.burstId) as [
   BurstId,
   ...BurstId[],
 ]
+
+/** Burst methods enabled by default for new threads (only Framing is active). */
+export const DEFAULT_ENABLED_BURST_IDS: readonly BurstId[] = ["E"]
+
+/** Deduplicates and orders burst IDs in canonical alphabetical `A`–`F` order (may be empty). */
+export function sortBurstIds(ids: readonly BurstId[]): BurstId[] {
+  const allowed = new Set<string>(ids)
+  return BURST_IDS.filter((burstId) => allowed.has(burstId))
+}
+
+/** Deduplicates and orders burst IDs in canonical `A`–`F` order, falling back to {@link DEFAULT_ENABLED_BURST_IDS} when empty. */
+export function normalizeBurstIds(ids?: readonly BurstId[]): BurstId[] {
+  const sorted = ids ? sortBurstIds(ids) : []
+  return sorted.length > 0 ? sorted : [...DEFAULT_ENABLED_BURST_IDS]
+}
 
 /** Maximum character length permitted for a burst prompt passed as read-only editor context. */
 export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 8_000
@@ -83,8 +116,8 @@ export const BURST_VIDEO_ASPECT_RATIO = "16:9" as const
 /** Maximum concurrent Seedance 2.5 video jobs dispatched in parallel. */
 export const BURST_VIDEO_CONCURRENCY = 3
 
-/** Exact number of 5-second burst videos produced by the Burst Shooting Director. */
-export const BURST_VIDEO_COUNT = 3
+/** Total number of available 5-second burst methods in {@link BURST_DEFINITIONS}. */
+export const BURST_VIDEO_COUNT = BURST_DEFINITIONS.length
 
 /** Fixed clip duration in seconds for every Seedance 2.5 burst video. */
 export const BURST_VIDEO_DURATION_SECONDS = 5
@@ -107,6 +140,74 @@ export const BURST_VIDEO_RESOLUTION = "1080p" as const
 
 /** Maximum character length permitted for the Camera Report look line sent to the Epic Director. */
 export const CAMERA_LOOK_LINE_MAX_LENGTH = 800
+
+/** Default vividness / avant-gardeness tier for Step 02 Face Variation Casting. */
+export const DEFAULT_CASTING_VIVIDNESS = "medium" as const
+
+/** Ordered vividness / avant-gardeness tiers selectable in Step 01 · Reference. */
+export const CASTING_VIVIDNESS_LEVELS = [
+  "low",
+  DEFAULT_CASTING_VIVIDNESS,
+  "high",
+  "extreme",
+] as const
+
+/** Vividness / avant-gardeness tier governing casting facial features, wardrobe, and (at extreme) accessories. */
+export type CastingVividness = (typeof CASTING_VIVIDNESS_LEVELS)[number]
+
+/** Display option for one segment of the Step 01 Vividness segmented control. */
+export interface CastingVividnessOption {
+  /** Stable identifier sent to `POST /api/casting-variants` and persisted per thread. */
+  id: CastingVividness
+  /** Short label rendered inside the segmented control. */
+  label: string
+  /** Concise tooltip explaining how far this tier pushes features, wardrobe, and styling. */
+  title: string
+}
+
+/**
+ * Options for the Step 01 · Reference vividness segmented control.
+ * Ordered from grounded everyday casting (`low`) to maximalist avant-garde
+ * with tattoos, piercings, and statement accessories (`extreme`).
+ */
+export const CASTING_VIVIDNESS_OPTIONS: readonly CastingVividnessOption[] = [
+  {
+    id: "low",
+    label: "Low",
+    title: "Grounded, natural facial features and everyday lived-in wardrobe",
+  },
+  {
+    id: "medium",
+    label: "Medium",
+    title:
+      "Distinct character styling, subtle facial shifts, and expressive wardrobe",
+  },
+  {
+    id: "high",
+    label: "High",
+    title:
+      "Avant-garde facial reshaping, bold hair and makeup, and sculptural wardrobe",
+  },
+  {
+    id: "extreme",
+    label: "Extreme",
+    title:
+      "Maximalist avant-garde features and wardrobe, plus tattoos, piercings, and accessories",
+  },
+] as const
+
+/** Type guard for persisted or untrusted {@link CastingVividness} values. */
+export function isCastingVividness(value: unknown): value is CastingVividness {
+  return (
+    typeof value === "string" &&
+    (CASTING_VIVIDNESS_LEVELS as readonly string[]).includes(value)
+  )
+}
+
+/** Resolves a persisted or optional vividness value, falling back to {@link DEFAULT_CASTING_VIVIDNESS}. */
+export function resolveCastingVividness(value: unknown): CastingVividness {
+  return isCastingVividness(value) ? value : DEFAULT_CASTING_VIVIDNESS
+}
 
 /** Canonical mapping from legacy bare-name categories to their numbered subfolder. */
 export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
@@ -135,7 +236,6 @@ export const DEFAULT_IMAGE_MODEL = "seedream" as const
 export const IMAGE_MODEL_IDS = [
   DEFAULT_IMAGE_MODEL,
   "sunburst",
-  "minimax",
 ] as const
 
 /** Image model identifier selectable from the top-bar segmented control. */
@@ -169,12 +269,6 @@ export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
     id: "sunburst",
     label: "GPT-2 Image",
     longLabel: "GPT Image 2.6 Sunburst",
-  },
-  {
-    endpointId: "minimax/h3-image/edit",
-    id: "minimax",
-    label: "MiniMax H3",
-    longLabel: "MiniMax H3 Image",
   },
 ] as const
 

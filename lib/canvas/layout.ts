@@ -3,6 +3,7 @@ import type { Rect } from "@xyflow/react"
 import type { CanvasStepId } from "@/lib/atoms"
 import {
   BURST_VIDEO_COUNT,
+  DEFAULT_ENABLED_BURST_IDS,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
   MAX_DIRECTOR_FRAMES,
@@ -122,9 +123,10 @@ export const SELECT_ROW_LABEL_WIDTH = HALF_MODULE_WIDTH
 export const SELECT_ROW_PADDING = TILE_GAP
 /** Frames a selects row shows at once. Rows with more frames scroll horizontally. */
 export const SELECT_ROW_VISIBLE_FRAMES = 6
-/** The three burst rows together span one tall module, so Selects ends on the shared grid line. */
+/** The six burst rows together span two tall modules, so Selects ends on the shared grid line. */
 export const SELECT_ROW_HEIGHT =
-  (TALL_MODULE_HEIGHT - (BURST_VIDEO_COUNT - 1) * TILE_GAP) / BURST_VIDEO_COUNT
+  (span(2, TALL_MODULE_HEIGHT) - (BURST_VIDEO_COUNT - 1) * TILE_GAP) /
+  BURST_VIDEO_COUNT
 export const FRAME_TILE_HEIGHT = SELECT_ROW_HEIGHT - SELECT_ROW_PADDING * 2
 export const SELECT_ROW_WIDTH =
   SELECT_ROW_LABEL_WIDTH +
@@ -208,6 +210,14 @@ export function computePropsGroupHeight(propCount: number): number {
 }
 
 /**
+ * Computes the height of the `08 · Selects` group for `selectRowCount` active
+ * or generated burst rows (at least 1).
+ */
+export function computeSelectsGroupHeight(selectRowCount: number): number {
+  return groupHeight(span(Math.max(1, selectRowCount), SELECT_ROW_HEIGHT))
+}
+
+/**
  * Computes the height of the `10 · Director` group: the original drafts and
  * the input panel, then one more row of draft tiles for each chat take.
  */
@@ -223,16 +233,17 @@ export function computeDirectorGroupHeight(takeCount: number): number {
 /**
  * Computes the height of one step group: its own content plus header and
  * padding. Groups are not equalised, so each ends where its content does.
- * Only Reference (`extraCount`), Sheets (`selectedCount`, the whole cast),
- * Props (`propCount`) and Director (`takeCount`, the chat takes) change size
- * at runtime.
+ * Reference (`extraCount`), Sheets (`selectedCount`, the whole cast),
+ * Props (`propCount`), Selects (`selectRowCount`), and Director (`takeCount`,
+ * the chat takes) change size at runtime.
  */
 function computeStepContentGroupHeight(
   stepId: CanvasStepId,
   selectedCount = 0,
   propCount = 0,
   extraCount = 0,
-  takeCount = 0
+  takeCount = 0,
+  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length
 ): number {
   switch (stepId) {
     case "reference":
@@ -250,7 +261,7 @@ function computeStepContentGroupHeight(
     case "bursts":
       return groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT))
     case "selects":
-      return groupHeight(span(BURST_VIDEO_COUNT, SELECT_ROW_HEIGHT))
+      return computeSelectsGroupHeight(selectRowCount)
     case "shotList":
       return groupHeight(SHOT_LIST_HEIGHT)
     case "director":
@@ -264,7 +275,8 @@ export function computeStepGroupHeight(
   selectedCount = 0,
   propCount = 0,
   extraCount = 0,
-  takeCount = 0
+  takeCount = 0,
+  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length
 ): number {
   return (
     computeStepContentGroupHeight(
@@ -272,7 +284,8 @@ export function computeStepGroupHeight(
       selectedCount,
       propCount,
       extraCount,
-      takeCount
+      takeCount,
+      selectRowCount
     ) + (hasStepFooter(stepId) ? STEP_FOOTER_HEIGHT : 0)
   )
 }
@@ -331,7 +344,7 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "07",
     groupId: "group-bursts",
-    modelLabel: `Seedance 2.5 · ${BURST_VIDEO_COUNT} × 5s`,
+    modelLabel: `Seedance 2.5 · Up to ${BURST_VIDEO_COUNT} × 5s`,
     stepId: "bursts",
     title: "Bursts",
     width: groupWidth(span(BURST_GRID_COLS, BURST_TILE_WIDTH)),
@@ -423,7 +436,8 @@ export function getStepGroupRect(
   selectedCount = 0,
   propCount = 0,
   extraCount = 0,
-  takeCount = 0
+  takeCount = 0,
+  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length
 ): Rect {
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
 
@@ -433,7 +447,8 @@ export function getStepGroupRect(
       selectedCount,
       propCount,
       extraCount,
-      takeCount
+      takeCount,
+      selectRowCount
     ),
     width: spec.width,
     x: spec.x,
@@ -486,7 +501,7 @@ export function getSheetTilePosition(castIndex: number): {
 }
 
 /**
- * Computes the child position of a burst's selects row (`0..2`) relative to `group-selects`.
+ * Computes the child position of a burst's selects row (`0..5`) relative to `group-selects`.
  */
 export function getSelectRowPosition(burstIndex: number): {
   x: number
@@ -534,7 +549,7 @@ export function getDirectorTakeTilePosition(
 }
 
 /**
- * Computes the child position of a burst monitor tile (`0..2`) relative to `group-bursts`.
+ * Computes the child position of a burst monitor tile (`0..5`) relative to `group-bursts`.
  */
 export function getBurstTilePosition(burstIndex: number): {
   x: number

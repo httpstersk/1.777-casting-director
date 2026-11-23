@@ -16,6 +16,7 @@ import {
   canvasFocusRequestAtom,
   type CanvasStepId,
   castingRunAtom,
+  castingVividnessAtom,
   characterSheetsRecordAtom,
   characterVoicesAtom,
   characterVoiceUploadsAtom,
@@ -26,6 +27,7 @@ import {
   directorFrameUrlsAtom,
   directorRunAtom,
   directorTakesAtom,
+  enabledBurstIdsAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
   previzAtom,
@@ -91,6 +93,7 @@ type ThreadContentSignature = Pick<
   | "burstRun"
   | "cameraLookLine"
   | "castingRun"
+  | "castingVividness"
   | "characterSheets"
   | "characterVoices"
   | "directorBrief"
@@ -99,6 +102,7 @@ type ThreadContentSignature = Pick<
   | "directorFrameUrls"
   | "directorRun"
   | "directorTakes"
+  | "enabledBurstIds"
   | "extraCharacters"
   | "id"
   | "previz"
@@ -134,6 +138,7 @@ function isSameThreadContent(
     synced.burstRun === current.burstRun &&
     synced.cameraLookLine === current.cameraLookLine &&
     synced.castingRun === current.castingRun &&
+    synced.castingVividness === current.castingVividness &&
     synced.characterSheets === current.characterSheets &&
     synced.characterVoices === current.characterVoices &&
     synced.directorBrief === current.directorBrief &&
@@ -142,6 +147,7 @@ function isSameThreadContent(
     synced.directorFrameUrls === current.directorFrameUrls &&
     synced.directorRun === current.directorRun &&
     synced.directorTakes === current.directorTakes &&
+    synced.enabledBurstIds === current.enabledBurstIds &&
     synced.extraCharacters === current.extraCharacters &&
     synced.id === current.id &&
     synced.previz === current.previz &&
@@ -284,6 +290,7 @@ export function useCastingThreads({
   const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
+  const [castingVividness, setCastingVividness] = useAtom(castingVividnessAtom)
   const [wardrobeImages, setWardrobeImages] = useAtom(wardrobeImagesAtom)
   const [wardrobeNotes, setWardrobeNotes] = useAtom(wardrobeNotesAtom)
   const [castingRun, setCastingRun] = useAtom(castingRunAtom)
@@ -306,6 +313,7 @@ export function useCastingThreads({
     previzHighFidelityAtom
   )
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
+  const [enabledBurstIds, setEnabledBurstIds] = useAtom(enabledBurstIdsAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
   const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
   const [directorChat, setDirectorChat] = useAtom(directorChatAtom)
@@ -371,6 +379,7 @@ export function useCastingThreads({
     setSelfieImage(thread.selfieImage)
     setSelfieFileName(thread.selfieFileName)
     setSteeringNotes(thread.steeringNotes)
+    setCastingVividness(thread.castingVividness)
     setWardrobeImages(thread.wardrobeImages)
     setWardrobeNotes(thread.wardrobeNotes)
     setCastingRun(thread.castingRun)
@@ -388,6 +397,7 @@ export function useCastingThreads({
     )
     setPrevizHighFidelity(thread.previzHighFidelity)
     setBurstRun(thread.burstRun)
+    setEnabledBurstIds(thread.enabledBurstIds)
     setDirectorRun(thread.directorRun)
     setDirectorTakes(thread.directorTakes)
     setDirectorChat(thread.directorChat)
@@ -453,6 +463,7 @@ export function useCastingThreads({
       burstRun,
       cameraLookLine,
       castingRun,
+      castingVividness,
       characterSheets: characterSheetsRecord,
       characterVoices,
       directorBrief,
@@ -461,6 +472,7 @@ export function useCastingThreads({
       directorFrameUrls,
       directorRun,
       directorTakes,
+      enabledBurstIds,
       extraCharacters,
       id: activeThreadId,
       previz,
@@ -482,6 +494,7 @@ export function useCastingThreads({
       burstRun,
       cameraLookLine,
       castingRun,
+      castingVividness,
       characterSheetsRecord,
       characterVoices,
       directorBrief,
@@ -490,6 +503,7 @@ export function useCastingThreads({
       directorFrameUrls,
       directorRun,
       directorTakes,
+      enabledBurstIds,
       extraCharacters,
       previz,
       previzHighFidelity,

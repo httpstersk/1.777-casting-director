@@ -13,6 +13,7 @@ import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import {
   burstRunAtom,
+  getBurstEnabledAtom,
   getBurstItemAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
@@ -21,7 +22,7 @@ import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
 import { isBurstReady } from "@/lib/runs/asset-machine"
 import { isRunPrePlan } from "@/lib/runs/run-machine"
-import { getCodeShimmerDelayMs } from "@/lib/utils"
+import { cn, getCodeShimmerDelayMs } from "@/lib/utils"
 
 /** Which visual state a {@link BurstTileNode} is currently in. */
 type BurstTileStatus = TileStatus
@@ -33,13 +34,20 @@ const selectBurstPrePlanState = selectAtom(
       ? {
           isPrePlan: true,
           message: run?.message,
+          requestedBurstIds: run?.inputs?.burstIds ?? null,
           startedAt: run?.startedAt,
         }
-      : { isPrePlan: false, message: undefined, startedAt: undefined },
+      : {
+          isPrePlan: false,
+          message: undefined,
+          requestedBurstIds: null,
+          startedAt: undefined,
+        },
   (a, b) =>
     a.isPrePlan === b.isPrePlan &&
     a.message === b.message &&
-    a.startedAt === b.startedAt
+    a.startedAt === b.startedAt &&
+    a.requestedBurstIds === b.requestedBurstIds
 )
 
 /**
@@ -200,22 +208,33 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   const { retryBurstVideo } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
+  const isEnabled = useAtomValue(getBurstEnabledAtom(burstId))
   const burst = useAtomValue(getBurstItemAtom(burstId))
   const {
     isPrePlan,
     message: prePlanMessage,
+    requestedBurstIds,
     startedAt: prePlanStartedAt,
   } = useAtomValue(selectBurstPrePlanState)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
 
-  const status = resolveBurstTileStatus({ burst, isPrePlan })
+  const isPrePlanForTile =
+    isPrePlan &&
+    (requestedBurstIds ? requestedBurstIds.includes(burstId) : isEnabled)
+  const status = resolveBurstTileStatus({ burst, isPrePlan: isPrePlanForTile })
+  const isGenerating = status === "directing" || status === "generating"
+  const isDimmed = !isEnabled && !isGenerating
   const grammar = burst?.grammar ?? defaultGrammar
   const title = burst?.title ?? defaultTitle
 
   return (
     <TileNode.Root
+      className={cn(
+        "transition-opacity duration-150",
+        isDimmed && "opacity-45"
+      )}
       isDetailVisible={isDetailVisible}
-      isGenerating={status === "directing" || status === "generating"}
+      isGenerating={isGenerating}
       shimmerDelayMs={getCodeShimmerDelayMs(burstId)}
     >
       {status === "ready" && burst?.videoUrl ? (

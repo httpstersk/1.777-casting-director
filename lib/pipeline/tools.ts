@@ -36,6 +36,7 @@ import {
   type GeneratedMediaCategory,
   type ImageModelId,
   MediaCategory,
+  normalizeBurstIds,
   resolveCharacterLabel,
   resolveImageModelOption,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
@@ -63,7 +64,7 @@ import {
   buildThreePanelCharacterSheetPrompt,
 } from "./prompts"
 import {
-  generateBurstVideosInputSchema,
+  createGenerateBurstVideosInputSchema,
   generateDirectorVideosInputSchema,
   generateFaceVariantsInputSchema,
   proposeRevisionInputSchema,
@@ -96,6 +97,8 @@ import { applyVoiceBindings } from "./voice-binding"
 
 /** Options for creating the `generateBurstVideos` agent tool. */
 export interface CreateGenerateBurstVideosToolOptions {
+  /** Ordered burst method IDs requested for this run (`A`–`F`). Defaults to Framing (`E`). */
+  burstIds?: readonly BurstId[]
   /** Ordered data URIs for `@Image 2..N` (the generated Three-Panel Body Composite character sheets). */
   characterSheetDataUris: readonly string[]
   /** Optional callback invoked with the plan and with each clip as it settles. */
@@ -509,24 +512,22 @@ async function saveDirectorPromptRecord(options: {
 
 /**
  * Resolves the fal endpoint and provider options for a reference-guided image
- * generation. Seedream 5.5, GPT Image 2.6 Sunburst, and MiniMax H3 Image
- * take `image_urls` (populated by `@ai-sdk/fal` from `prompt.images` when
- * `useMultipleImages` is enabled). Sunburst additionally takes a `quality`
- * tier. Seedream 5.5 and MiniMax default to PNG, so callers pass
- * `outputFormat` and `@ai-sdk/fal` maps it to `output_format`. Sunburst
- * ignores that field.
+ * generation. Both Seedream 5.5 and GPT Image 2.6 Sunburst take `image_urls`
+ * (populated by `@ai-sdk/fal` from `prompt.images` when `useMultipleImages`
+ * is enabled). Sunburst additionally takes a `quality` tier. Seedream 5.5
+ * defaults to PNG, so callers pass `outputFormat` and `@ai-sdk/fal` maps it
+ * to `output_format`. Sunburst ignores that field.
  */
 export function buildReferenceImageRequest(options: {
   imageHeight: number
   imageModel: ImageModelId | undefined
   imageWidth: number
-  /** File format requested from Seedream 5.5 and MiniMax. Sunburst ignores it. */
+  /** File format requested from Seedream 5.5. Sunburst ignores it. */
   outputFormat?: "jpeg" | "png"
 }) {
   const imageModel = options.imageModel ?? DEFAULT_IMAGE_MODEL
   const sendsOutputFormat =
-    (imageModel === "seedream" || imageModel === "minimax") &&
-    options.outputFormat !== undefined
+    imageModel === "seedream" && options.outputFormat !== undefined
   return {
     modelId: resolveImageModelOption(imageModel).endpointId,
     providerOptions: {
@@ -616,31 +617,37 @@ export async function generateFaceVariantImage(
  * Creates the `generateBurstVideos` AI SDK tool for the Burst Shooting Director agent.
  *
  * Emits a `burst.plan` event as soon as the agent submits its specs, then a
- * `burst.video` event as each of the three clips (`Burst A`–`Burst C`) settles.
+ * `burst.video` event as each requested clip settles.
  *
- * @param options - Scene still data URI (`@Image 1`), character sheet data URIs (`@Image 2..N`), optional prop sheet data URIs, and `emit`.
+ * @param options - Scene still data URI (`@Image 1`), character sheet data URIs (`@Image 2..N`), requested burst IDs, optional prop sheet data URIs, and `emit`.
  * @returns An AI SDK `tool` instance.
  */
 export function createGenerateBurstVideosTool(
   options: CreateGenerateBurstVideosToolOptions
 ) {
   const {
+    burstIds,
     characterSheetDataUris,
     emit,
     previzImageDataUri,
     propSheetDataUris = [],
     sceneStillDataUri,
   } = options
+  const requestedBurstIds = normalizeBurstIds(burstIds) as [
+    BurstId,
+    ...BurstId[],
+  ]
   const orderedReferenceImages = [
     sceneStillDataUri,
     ...characterSheetDataUris,
     ...propSheetDataUris,
     ...(previzImageDataUri ? [previzImageDataUri] : []),
   ]
+  const idList = requestedBurstIds.join(", ")
+  const count = requestedBurstIds.length
 
   return tool({
-    description:
-      "Generate three 5-second Seedance 2.5 Draft burst videos (Burst A through Burst C) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.",
+    description: `Generate ${count} 5-second Seedance 2.5 Draft burst ${count === 1 ? "video" : "videos"} (${idList}) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.`,
     execute: async (
       { bursts },
       { abortSignal }
@@ -669,7 +676,7 @@ export function createGenerateBurstVideosTool(
         bursts: results,
       }
     },
-    inputSchema: generateBurstVideosInputSchema,
+    inputSchema: createGenerateBurstVideosInputSchema(requestedBurstIds),
   })
 }
 

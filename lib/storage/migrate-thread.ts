@@ -1,11 +1,17 @@
 import {
+  BURST_DEFINITIONS,
+  type CastingVividness,
+  DEFAULT_ENABLED_BURST_IDS,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   DIRECTOR_DURATION_OPTIONS,
   FIRST_EXTRA_CHARACTER_SLOT,
   formatCharacterLabel,
+  isCastingVividness,
   MAX_CAST_SIZE,
   MAX_WARDROBE_IMAGES,
+  resolveCastingVividness,
   resolveCharacterLabel,
+  sortBurstIds,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import type {
@@ -55,6 +61,7 @@ export interface LegacyOrV2ThreadRecord {
     variants: LegacyV1Variant[]
   } | null
   castingRun?: CastingRun | null
+  castingVividness?: CastingVividness
   cameraLookLine?: string
   characterSheets?: Record<number, CharacterSheetResult>
   characterVoices?: Record<number, CharacterVoice>
@@ -65,6 +72,7 @@ export interface LegacyOrV2ThreadRecord {
   directorFrameUrls?: string[]
   directorRun?: DirectorRun | null
   directorTakes?: DirectorTake[]
+  enabledBurstIds?: BurstId[]
   extraCharacters?: ExtraCharacter[]
   id: string
   previz?: PrevizState | null
@@ -216,13 +224,33 @@ function sanitizeRestoredExtraCharacters(
   return [...bySlot.values()].toSorted((a, b) => a.slot - b.slot)
 }
 
+const CANONICAL_BURST_ID_BY_GRAMMAR: Readonly<Record<string, BurstId>> =
+  Object.fromEntries(
+    BURST_DEFINITIONS.map((def) => [def.grammar.toLowerCase(), def.burstId])
+  )
+
+/**
+ * Maps a stored burst's `grammar` to its canonical alphabetical `BurstId` (`A`–`F`),
+ * keeping legacy 3-burst or pre-alphabetical threads aligned with the current grid.
+ */
+function resolveCanonicalBurstId(
+  burstId: BurstId,
+  grammar?: string
+): BurstId {
+  const mapped = grammar
+    ? CANONICAL_BURST_ID_BY_GRAMMAR[grammar.trim().toLowerCase()]
+    : undefined
+  return mapped ?? burstId
+}
+
 function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
+  const burstId = resolveCanonicalBurstId(item.burstId, item.grammar)
   const isReady =
     (item.status === "ready" || item.success === true) && Boolean(item.videoUrl)
 
   if (isReady) {
     return {
-      burstId: item.burstId,
+      burstId,
       durationSeconds: item.durationSeconds ?? 5,
       grammar: item.grammar,
       prompt: item.prompt,
@@ -233,7 +261,7 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   }
 
   return {
-    burstId: item.burstId,
+    burstId,
     durationSeconds: item.durationSeconds ?? 5,
     error:
       item.error ??
@@ -379,23 +407,26 @@ function sanitizeRestoredDirectorChat(
 }
 
 function sanitizeRestoredSelects(
-  selects: BurstRun["selects"]
+  selects: BurstRun["selects"],
+  idRemap?: ReadonlyMap<BurstId, BurstId>
 ): BurstRun["selects"] {
   if (!selects) return undefined
 
   return Object.fromEntries(
     Object.values(selects).flatMap((set): [BurstId, BurstFrameSet][] => {
       if (!set) return []
+      const burstId = idRemap?.get(set.burstId) ?? set.burstId
       const restored =
         set.status === "generating"
           ? {
               ...set,
+              burstId,
               error: "Frame selection interrupted before completion.",
               frames: [],
               status: "error" as const,
             }
-          : { ...set, frames: set.frames ?? [] }
-      return [[set.burstId, restored]]
+          : { ...set, burstId, frames: set.frames ?? [] }
+      return [[burstId, restored]]
     })
   )
 }
@@ -422,6 +453,9 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
         : {}),
       referenceRead: raw.castingRun.referenceRead,
       variants,
+      ...(isCastingVividness(raw.castingRun.vividness)
+        ? { vividness: raw.castingRun.vividness }
+        : {}),
       ...(wardrobeImages.length > 0 ? { wardrobeImages } : {}),
       ...(wardrobeNotes ? { wardrobeNotes } : {}),
     }
@@ -498,10 +532,29 @@ export function restoreInterruptedThreadRuns(
 
 function restoreBurstRun(raw: LegacyOrV2ThreadRecord): BurstRun | null {
   if (raw.burstRun) {
-    const bursts = (raw.burstRun.bursts ?? []).map((b) =>
-      sanitizeRestoredBurst(b)
+    const rawBursts = raw.burstRun.bursts ?? []
+    const idRemap = new Map<BurstId, BurstId>(
+      rawBursts.map((b) => [
+        b.burstId,
+        resolveCanonicalBurstId(b.burstId, b.grammar),
+      ])
     )
+    const bursts = rawBursts.map((b) => sanitizeRestoredBurst(b))
     const hasBursts = bursts.length > 0
+    const inputs = raw.burstRun.inputs
+      ? {
+          ...raw.burstRun.inputs,
+          ...(raw.burstRun.inputs.burstIds
+            ? {
+                burstIds: sortBurstIds(
+                  raw.burstRun.inputs.burstIds.map(
+                    (id) => idRemap.get(id) ?? id
+                  )
+                ),
+              }
+            : {}),
+        }
+      : undefined
     return {
       bursts,
       ...restoreRunOutcome(
@@ -509,8 +562,8 @@ function restoreBurstRun(raw: LegacyOrV2ThreadRecord): BurstRun | null {
         hasBursts,
         "Burst shooting run was interrupted."
       ),
-      inputs: raw.burstRun.inputs,
-      selects: sanitizeRestoredSelects(raw.burstRun.selects),
+      inputs,
+      selects: sanitizeRestoredSelects(raw.burstRun.selects, idRemap),
     }
   }
   if (raw.burstResult) {
@@ -522,6 +575,21 @@ function restoreBurstRun(raw: LegacyOrV2ThreadRecord): BurstRun | null {
   return null
 }
 
+function sanitizeEnabledBurstIds(
+  rawIds: unknown,
+  restoredBurstRun: BurstRun | null
+): BurstId[] {
+  if (Array.isArray(rawIds)) {
+    return sortBurstIds(
+      rawIds.filter((id): id is BurstId => typeof id === "string")
+    )
+  }
+  const fromRun = sortBurstIds(
+    (restoredBurstRun?.bursts ?? []).map((burst) => burst.burstId)
+  )
+  return fromRun.length > 0 ? fromRun : [...DEFAULT_ENABLED_BURST_IDS]
+}
+
 /**
  * Migrates a v1 or v2 IndexedDB thread record into a clean v2 `CastingThread`,
  * converting any interrupted in-flight assets into recoverable `"error"` states.
@@ -530,6 +598,7 @@ export function migrateThreadRecord(
   raw: LegacyOrV2ThreadRecord
 ): CastingThread {
   const now = Date.now()
+  const burstRun = restoreBurstRun(raw)
 
   const directorTakes = sanitizeRestoredDirectorTakes(
     raw.directorTakes,
@@ -538,9 +607,10 @@ export function migrateThreadRecord(
   )
 
   return {
-    burstRun: restoreBurstRun(raw),
+    burstRun,
     cameraLookLine: raw.cameraLookLine ?? "",
     castingRun: restoreCastingRun(raw),
+    castingVividness: resolveCastingVividness(raw.castingVividness),
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     characterVoices: sanitizeRestoredVoices(raw.characterVoices),
     createdAt: raw.createdAt ?? now,
@@ -554,6 +624,7 @@ export function migrateThreadRecord(
     directorFrameUrls: raw.directorFrameUrls ?? [],
     directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
     directorTakes,
+    enabledBurstIds: sanitizeEnabledBurstIds(raw.enabledBurstIds, burstRun),
     extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
     id: raw.id,
     previz: interruptPreviz(raw.previz),

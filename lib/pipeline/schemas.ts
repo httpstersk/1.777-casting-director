@@ -7,6 +7,7 @@ import {
   BURST_PROMPT_MIN_LENGTH,
   BURST_VIDEO_COUNT,
   CAMERA_LOOK_LINE_MAX_LENGTH,
+  CASTING_VIVIDNESS_LEVELS,
   DEFAULT_MEDIA_CATEGORY,
   DELETE_MEDIA_MAX_URLS,
   DIRECTOR_BRIEF_MAX_LENGTH,
@@ -54,6 +55,7 @@ import {
   THREAD_ID_MAX_LENGTH,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
+import type { BurstId } from "./types"
 
 /** A base64 `data:` image/video URI, or an existing local `/generated/...` path. */
 const mediaRefFieldSchema = z
@@ -77,6 +79,14 @@ const imageModelFieldSchema = z
   .enum(IMAGE_MODEL_IDS)
   .optional()
   .describe("Image model for generation. Defaults to Seedream 5.5.")
+
+/** Optional vividness / avant-gardeness tier for Step 02 Face Variation Casting. */
+const castingVividnessFieldSchema = z
+  .enum(CASTING_VIVIDNESS_LEVELS)
+  .optional()
+  .describe(
+    "Casting vividness / avant-gardeness tier (low, medium, high, or extreme). Defaults to medium."
+  )
 
 /** Optional reference images of clothing/wardrobe for a character to wear. */
 const wardrobeImagesFieldSchema = z
@@ -158,22 +168,24 @@ const previzImageFieldSchema = mediaRefFieldSchema
 
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
 export const burstVideoItemSchema = z.object({
-  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through C."),
+  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
   grammar: z
     .string()
     .min(1)
-    .describe("Camera grammar axis (Framing, Occlusion, or Angle)."),
+    .describe(
+      "Camera grammar axis (3D Orbit, Camera, Angle, Focal length, Framing, or Occlusion)."
+    ),
   prompt: z
     .string()
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete 5-second Seedance 2.5 prompt with @Image 1+ references (scene, character sheets, and any prop sheets), 4 stage intervals, and Audio block."
+      "Complete 5-second Seedance 2.5 prompt with @Image 1+ references (scene, character sheets, and any prop sheets), 5 timed stages (0–1s through 4–5s), and Audio block."
     ),
   title: z
     .string()
     .min(1)
-    .describe("Display title for the burst (e.g. 'Burst A — Framing')."),
+    .describe("Display title for the burst (e.g. 'Burst E — Framing')."),
 })
 
 /** Schema for `POST /api/burst-frames` request body. */
@@ -201,6 +213,17 @@ export const burstFramesRequestSchema = z.object({
 
 /** Schema for `POST /api/burst-videos` request body. */
 export const burstVideosRequestSchema = z.object({
+  burstIds: z
+    .array(z.enum(BURST_IDS))
+    .min(1)
+    .max(BURST_VIDEO_COUNT)
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: "Burst IDs must be unique.",
+    })
+    .optional()
+    .describe(
+      "Selected burst method identifiers (A through F) to shoot. Defaults to Framing (E)."
+    ),
   characterSheets: characterSheetsFieldSchema,
   previzImage: previzImageFieldSchema,
   propSheets: propSheetsFieldSchema,
@@ -227,6 +250,7 @@ export const castingVariantsRequestSchema = z.object({
     .optional()
     .describe("Optional 1-line creative direction or world/era steering note."),
   threadId: threadIdFieldSchema,
+  vividness: castingVividnessFieldSchema,
   wardrobeImages: wardrobeImagesFieldSchema,
   wardrobeNotes: wardrobeNotesFieldSchema,
 })
@@ -544,9 +568,49 @@ export const faceVariantItemSchema = z.object({
 export const generateBurstVideosInputSchema = z.object({
   bursts: z
     .array(burstVideoItemSchema)
-    .length(BURST_VIDEO_COUNT)
-    .describe("Exactly 3 5-second burst video specifications (A through C)."),
+    .min(1)
+    .max(BURST_VIDEO_COUNT)
+    .refine(
+      (bursts) =>
+        new Set(bursts.map((burst) => burst.burstId)).size === bursts.length,
+      { message: "Each requested burstId must appear at most once." }
+    )
+    .describe("Ordered 5-second burst video specifications (1 to 6, A through F)."),
 })
+
+/**
+ * Builds a strict `generateBurstVideos` tool input schema constrained to the
+ * exact set of `requestedBurstIds` chosen by the user for this run.
+ */
+export function createGenerateBurstVideosInputSchema(
+  requestedBurstIds: readonly [BurstId, ...BurstId[]]
+) {
+  const allowedIds = new Set<BurstId>(requestedBurstIds)
+  const expectedCount = allowedIds.size
+  const idList = [...allowedIds].join(", ")
+
+  return z.object({
+    bursts: z
+      .array(
+        burstVideoItemSchema.extend({
+          burstId: z
+            .enum(requestedBurstIds)
+            .describe(`Requested burst identifier (${idList}).`),
+        })
+      )
+      .length(expectedCount)
+      .refine(
+        (bursts) =>
+          new Set(bursts.map((burst) => burst.burstId)).size === expectedCount,
+        {
+          message: `Submit each requested burstId (${idList}) exactly once.`,
+        }
+      )
+      .describe(
+        `Exactly ${expectedCount} 5-second burst video ${expectedCount === 1 ? "specification" : "specifications"} in order (${idList}).`
+      ),
+  })
+}
 
 /** Schema for the `generateDirectorVideos` tool input called by the Epic Director agent. */
 export const generateDirectorVideosInputSchema = z.object({

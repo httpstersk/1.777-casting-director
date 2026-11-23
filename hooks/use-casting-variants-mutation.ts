@@ -12,6 +12,7 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   castingRunAtom,
+  castingVividnessAtom,
   characterSheetsRecordAtom,
   imageModelAtom,
   isThreadsHydratedAtom,
@@ -111,6 +112,7 @@ export function useCastingVariantsMutation({
   const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
+  const [castingVividness, setCastingVividness] = useAtom(castingVividnessAtom)
   const [wardrobeImages, setWardrobeImages] = useAtom(wardrobeImagesAtom)
   const [wardrobeNotes, setWardrobeNotes] = useAtom(wardrobeNotesAtom)
   const [castingRun, setCastingRun] = useAtom(castingRunAtom)
@@ -209,6 +211,7 @@ export function useCastingVariantsMutation({
     setBurstRun(null)
 
     const trimmedSteeringNotes = steeringNotes.trim() || undefined
+    const runVividness = castingVividness
     const trimmedWardrobeNotes = wardrobeNotes.trim() || undefined
     const runWardrobeImages =
       wardrobeImages.length > 0 ? [...wardrobeImages] : undefined
@@ -221,6 +224,7 @@ export function useCastingVariantsMutation({
       startedAt,
       status: "directing",
       variants: [],
+      vividness: runVividness,
       wardrobeImages: runWardrobeImages,
       wardrobeNotes: trimmedWardrobeNotes,
     })
@@ -233,6 +237,7 @@ export function useCastingVariantsMutation({
           selfieDataUri: selfieImage,
           steeringNotes: trimmedSteeringNotes,
           threadId,
+          vividness: runVividness,
           wardrobeImages: runWardrobeImages,
           wardrobeNotes: trimmedWardrobeNotes,
         },
@@ -261,6 +266,7 @@ export function useCastingVariantsMutation({
                 startedAt: tileStart,
                 status: "generating",
               })),
+              vividness: prev?.vividness ?? runVividness,
               wardrobeImages: prev?.wardrobeImages ?? runWardrobeImages,
               wardrobeNotes: prev?.wardrobeNotes ?? trimmedWardrobeNotes,
             }))
@@ -328,6 +334,7 @@ export function useCastingVariantsMutation({
         referenceRead: prev?.referenceRead,
         status: "error",
         variants: failPendingItems(prev?.variants ?? [], message),
+        vividness: prev?.vividness ?? runVividness,
         wardrobeImages: prev?.wardrobeImages ?? runWardrobeImages,
         wardrobeNotes: prev?.wardrobeNotes ?? trimmedWardrobeNotes,
       }))
@@ -461,6 +468,7 @@ export function useCastingVariantsMutation({
     castingError:
       castingRun?.status === "error" ? (castingRun.error ?? null) : null,
     castingRun,
+    castingVividness,
     handleSelfieUpload,
     isCastingLoading,
     removeWardrobeImage,
@@ -470,6 +478,7 @@ export function useCastingVariantsMutation({
     runDirectCast,
     selfieFileName,
     selfieImage,
+    setCastingVividness,
     setSteeringNotes,
     setWardrobeNotes: updateWardrobeNotes,
     steeringNotes,

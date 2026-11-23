@@ -11,6 +11,7 @@ import {
 import {
   activeThreadIdAtom,
   burstRunAtom,
+  enabledBurstIdsAtom,
   imageModelAtom,
   isThreadsHydratedAtom,
   previzAtom,
@@ -22,6 +23,7 @@ import {
 import {
   FRAME_SELECTS_CONCURRENCY,
   resolveImageModelOption,
+  sortBurstIds,
 } from "@/lib/pipeline/constants"
 import type {
   BurstCharacterSheetRef,
@@ -185,27 +187,25 @@ export function useBurstVideosMutation({
 
   /**
    * Step 07: Synchronizes background character sheets and streams the Burst Shooting
-   * Director agent (`POST /api/burst-videos`) to generate three 5-second Seedance 2.5 bursts,
+   * Director agent (`POST /api/burst-videos`) to generate the selected 5-second Seedance 2.5 bursts,
    * passing along any Step 05 props that are switched on and the Step 06 blocking frame when it is turned on.
    */
   async function runBurstShooting(): Promise<void> {
-    if (!sceneStillImage || selectedVariants.length === 0 || isBurstLoading) {
+    const requestedBurstIds = sortBurstIds(
+      getDefaultStore().get(enabledBurstIdsAtom)
+    )
+    if (
+      !sceneStillImage ||
+      selectedVariants.length === 0 ||
+      isBurstLoading ||
+      requestedBurstIds.length === 0
+    ) {
       return
     }
 
     const threadId = activeThreadId
     const controller = burstShootingRun.start(threadId)
     const endJob = beginThreadJob(threadId)
-
-    const startedAt = Date.now()
-    setBurstRun({
-      bursts: [],
-      message: `Synchronizing background ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} character sheets…`,
-      startedAt,
-      status: "waiting",
-    })
-
-    requestCanvasFocus({ reason: "auto", stepId: "bursts" })
 
     // Computed before the `try` because the React Compiler cannot compile
     // conditional expressions directly inside a try/catch block.
@@ -220,6 +220,24 @@ export function useBurstVideosMutation({
     const previzImage =
       previz?.useInBursts && previz.snapshotUrl ? previz.snapshotUrl : undefined
 
+    const startedAt = Date.now()
+    setBurstRun({
+      bursts: [],
+      inputs: {
+        burstIds: requestedBurstIds,
+        characterSheets: [],
+        previzImage,
+        propSheets: includedPropSheets,
+        sceneBrief: trimmedBrief,
+        sceneStillImage,
+      },
+      message: `Synchronizing background ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} character sheets…`,
+      startedAt,
+      status: "waiting",
+    })
+
+    requestCanvasFocus({ reason: "auto", stepId: "bursts" })
+
     try {
       const resolvedSheets = await ensureAllSelectedSheetsReady()
       if (controller.signal.aborted) return
@@ -233,6 +251,7 @@ export function useBurstVideosMutation({
       }))
 
       const inputs = {
+        burstIds: requestedBurstIds,
         characterSheets,
         previzImage,
         propSheets: includedPropSheets,
@@ -253,6 +272,7 @@ export function useBurstVideosMutation({
 
       await streamBurstVideos(
         {
+          burstIds: requestedBurstIds,
           characterSheets,
           previzImage,
           propSheets: includedPropSheets,
@@ -272,6 +292,7 @@ export function useBurstVideosMutation({
 
           if (event.type === "burst.plan") {
             const clipStart = Date.now()
+            const plannedCount = event.bursts.length
             writeThreadField(threadId, "burstRun", (prev) => ({
               bursts: event.bursts.map((spec) => ({
                 ...spec,
@@ -280,8 +301,7 @@ export function useBurstVideosMutation({
                 status: "generating",
               })),
               inputs: prev?.inputs ?? inputs,
-              message:
-                "Rendering 3 × 5s Seedance 2.5 Draft bursts in parallel…",
+              message: `Rendering ${plannedCount} × 5s Seedance 2.5 Draft ${plannedCount === 1 ? "burst" : "bursts in parallel"}…`,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
             }))

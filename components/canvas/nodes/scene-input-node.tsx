@@ -1,26 +1,31 @@
 "use client"
 
-import { useAtom, useAtomValue } from "jotai"
-import { type FormEvent, memo, useRef } from "react"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { type FormEvent, memo, useId, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import {
   burstRunAtom,
   castVariantNumbersAtom,
+  enabledBurstIdsAtom,
   sceneBriefAtom,
   sceneStillImageAtom,
+  toggleBurstMethodAtom,
 } from "@/lib/atoms"
 import { ProceedIcon, SwapIcon, UploadIcon } from "@/lib/icons"
+import { BURST_DEFINITIONS } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
+import { cn } from "@/lib/utils"
 
 /**
  * Step 04 · Scene Setup node inside `group-scene`.
  * Houses the 16:9 Scene Visual Still dropzone, dramatic brief textarea,
- * and the burst shooting action button.
+ * burst method switches, and the burst shooting action button.
  */
 export const SceneInputNode = memo(function SceneInputNode() {
   const { handleSceneStillUpload, runBurstShooting } = useCanvasActions()
@@ -29,13 +34,21 @@ export const SceneInputNode = memo(function SceneInputNode() {
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
   const burstRun = useAtomValue(burstRunAtom)
+  const enabledBurstIds = useAtomValue(enabledBurstIdsAtom)
+  const toggleBurstMethod = useSetAtom(toggleBurstMethodAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const methodsLabelId = useId()
 
   const isLoading = isRunInFlight(burstRun)
   const error = burstRun?.status === "error" ? (burstRun.error ?? null) : null
 
   const castCount = castVariantNumbers.length
+  const enabledCount = enabledBurstIds.length
+  const submitLabel =
+    enabledCount === 0
+      ? "Select a burst method"
+      : `${burstRun ? "Reshoot" : "Shoot"} ${enabledCount} ${enabledCount === 1 ? "burst" : "bursts"}`
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,7 +60,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
       <InputNode.Dropzone
         accept="image/jpeg,image/png,image/webp"
         ariaLabel="Upload 16:9 scene visual still"
-        className="aspect-video"
+        className="aspect-video shrink-0"
         disabled={isLoading}
         fileInputRef={fileInputRef}
         onFileSelected={handleSceneStillUpload}
@@ -84,12 +97,12 @@ export const SceneInputNode = memo(function SceneInputNode() {
       </InputNode.Dropzone>
 
       {/* Dramatic Brief Textarea */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
         <label className="sr-only" htmlFor="canvas-scene-brief">
           Action, camera movement, or other brief (optional)
         </label>
         <Textarea
-          className="nowheel flex-1"
+          className="nowheel min-h-0 flex-1"
           disabled={isLoading}
           id="canvas-scene-brief"
           maxLength={1000}
@@ -99,12 +112,66 @@ export const SceneInputNode = memo(function SceneInputNode() {
         />
       </div>
 
+      {/* Burst Method Selection Switches (alphabetical, Framing active by default) */}
+      <div
+        aria-labelledby={methodsLabelId}
+        className="studio-tile shrink-0 space-y-1.5 p-2"
+        role="group"
+      >
+        <div className="flex items-center justify-between px-1.5">
+          <span
+            className="text-xs font-medium text-muted-foreground"
+            id={methodsLabelId}
+          >
+            Burst methods
+          </span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {enabledCount}/{BURST_DEFINITIONS.length}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-1.5">
+          {BURST_DEFINITIONS.map((def) => {
+            const isEnabled = enabledBurstIds.includes(def.burstId)
+            return (
+              <label
+                className={cn(
+                  "flex h-7 min-w-0 items-center justify-between gap-2 text-xs",
+                  !isLoading && "cursor-pointer"
+                )}
+                key={def.burstId}
+                title={`${def.title} — ${def.subtitle}`}
+              >
+                <span
+                  className={cn(
+                    "truncate font-medium transition-colors",
+                    isEnabled ? "text-foreground" : "text-muted-foreground"
+                  )}
+                >
+                  {def.title}
+                </span>
+                <Switch
+                  aria-label={`Include ${def.title} burst method`}
+                  checked={isEnabled}
+                  disabled={isLoading}
+                  onCheckedChange={(checked) =>
+                    toggleBurstMethod({ burstId: def.burstId, checked })
+                  }
+                />
+              </label>
+            )
+          })}
+        </div>
+      </div>
+
       {/* Error + Submit Bar */}
-      <div className="space-y-2.5">
+      <div className="shrink-0 space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
         <StepAction
-          disabled={!sceneStillImage || castCount === 0 || isLoading}
+          disabled={
+            !sceneStillImage || castCount === 0 || enabledCount === 0 || isLoading
+          }
           icon={<ProceedIcon aria-hidden="true" />}
           isLoading={isLoading}
           loadingLabel={
@@ -112,7 +179,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
           }
           type="submit"
         >
-          {burstRun ? "Reshoot bursts" : "Shoot bursts"}
+          {submitLabel}
         </StepAction>
       </div>
     </InputNode.Root>

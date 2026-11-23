@@ -12,6 +12,7 @@ import {
   directorFramesAtom,
   isStoryboardDisabledAtom,
   directorRunAtom,
+  enabledBurstIdsAtom,
   previzAtom,
   previzHighFidelityAtom,
   propSheetsAtom,
@@ -48,6 +49,7 @@ export function usePipelineCounts(): PipelineCounts {
   const previzState = useAtomValue(previzAtom)
   const previzHighFidelity = useAtomValue(previzHighFidelityAtom)
   const burstRun = useAtomValue(burstRunAtom)
+  const enabledBurstsCount = useAtomValue(enabledBurstIdsAtom).length
   const directorRun = useAtomValue(directorRunAtom)
   const directorFrames = useAtomValue(directorFramesAtom)
   const shotCount = useAtomValue(shotListAtom).length
@@ -71,6 +73,10 @@ export function usePipelineCounts(): PipelineCounts {
     burstRun?.bursts.filter(
       (burst) => burst.status === "ready" && Boolean(burst.videoUrl)
     ).length ?? 0
+  const plannedBurstsCount =
+    burstRun?.bursts.length ||
+    burstRun?.inputs?.burstIds?.length ||
+    enabledBurstsCount
   const readyDirectorVideosCount =
     directorRun?.videos.filter(
       (video) => video.status === "ready" && Boolean(video.videoUrl)
@@ -105,9 +111,11 @@ export function usePipelineCounts(): PipelineCounts {
     shotListIsBusy: shotListStatus === "drafting" && !isStoryboardDisabled,
     directorIsBusy: isRunInFlight(directorRun),
     directorRun,
+    enabledBurstsCount,
     isDirectCast,
     mainSelectedCount,
     pendingSheetsCount,
+    plannedBurstsCount,
     propCounts,
     readyBurstsCount,
     readyDirectorVideosCount,

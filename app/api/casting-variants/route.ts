@@ -45,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
         selfieDataUri: parsed.data.selfieDataUri,
         steeringNotes: parsed.data.steeringNotes,
         threadId: parsed.data.threadId,
+        vividness: parsed.data.vividness,
         wardrobeImages: parsed.data.wardrobeImages,
         wardrobeNotes: parsed.data.wardrobeNotes,
       })

@@ -7,6 +7,9 @@ import {
 } from "@/lib/director-frames"
 import {
   BURST_DEFINITIONS,
+  type CastingVividness,
+  DEFAULT_CASTING_VIVIDNESS,
+  DEFAULT_ENABLED_BURST_IDS,
   DEFAULT_IMAGE_MODEL,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   FACE_VARIANT_COUNT,
@@ -15,6 +18,7 @@ import {
   MAX_CAST_SIZE,
   MAX_DIRECTOR_FRAMES,
   resolveCharacterLabel,
+  sortBurstIds,
 } from "@/lib/pipeline/constants"
 import {
   characterAssetId,
@@ -89,8 +93,45 @@ export interface CanvasFocusRequest {
 /** Currently active thread ID in the studio sidebar. */
 export const activeThreadIdAtom = atom<string>("default-thread")
 
-/** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst C`). */
+/** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst F`). */
 export const burstRunAtom = atom<BurstRun | null>(null)
+
+/** Enabled burst method IDs (`A`–`F`) selected in Step 04 · Scene. Only Framing (`E`) is active by default. */
+export const enabledBurstIdsAtom = atom<BurstId[]>([...DEFAULT_ENABLED_BURST_IDS])
+
+/** Toggles one burst method (`A`–`F`) on or off while keeping canonical alphabetical order. */
+export const toggleBurstMethodAtom = atom(
+  null,
+  (get, set, payload: { burstId: BurstId; checked?: boolean }) => {
+    const current = get(enabledBurstIdsAtom)
+    const isEnabled = current.includes(payload.burstId)
+    const nextEnabled = payload.checked ?? !isEnabled
+    if (nextEnabled === isEnabled) return
+    const next = nextEnabled
+      ? sortBurstIds([...current, payload.burstId])
+      : current.filter((id) => id !== payload.burstId)
+    set(enabledBurstIdsAtom, next)
+  }
+)
+
+/**
+ * Ordered burst IDs shown as rows in `08 · Selects`: the union of enabled
+ * burst methods and any bursts present in the current run (so existing selects
+ * stay visible if a method is toggled off before reshooting), falling back to
+ * {@link DEFAULT_ENABLED_BURST_IDS} when none are active.
+ */
+export const selectRowBurstIdsAtom = selectAtom(
+  atom((get): BurstId[] => {
+    const enabled = get(enabledBurstIdsAtom)
+    const run = get(burstRunAtom)
+    const fromRun = run?.bursts.map((burst) => burst.burstId) ?? []
+    const fromSelects = Object.keys(run?.selects ?? {}) as BurstId[]
+    const combined = sortBurstIds([...enabled, ...fromRun, ...fromSelects])
+    return combined.length > 0 ? combined : [...DEFAULT_ENABLED_BURST_IDS]
+  }),
+  (ids) => ids,
+  (a, b) => a.length === b.length && a.every((id, index) => id === b[index])
+)
 
 /** True while a burst run is staging, directing, or generating, so inputs it already consumed are locked. */
 export const isBurstRunActiveAtom = selectAtom(burstRunAtom, (run) =>
@@ -473,6 +514,11 @@ export const selfieFileNameAtom = atom<string | null>(null)
 /** Local `/generated/uploads/...` URL or base64 data URI of the uploaded user selfie (`Image 1`). */
 export const selfieImageAtom = atom<string | null>(null)
 
+/** Vividness / avant-gardeness tier (`low`, `medium`, `high`, or `extreme`) for Step 01 · Reference casting. */
+export const castingVividnessAtom = atom<CastingVividness>(
+  DEFAULT_CASTING_VIVIDNESS
+)
+
 /** Optional 1-line creative direction or world/era steering note for Step 1. */
 export const steeringNotesAtom = atom<string>("")
 
@@ -552,6 +598,9 @@ const characterVoiceUploadAtoms = indexAtoms(castSlots, (n) =>
   selectAtom(characterVoiceUploadsAtom, (uploads) => uploads[n])
 )
 const burstIds = BURST_DEFINITIONS.map(({ burstId }) => burstId)
+const burstEnabledAtoms = indexAtoms(burstIds, (burstId) =>
+  selectAtom(enabledBurstIdsAtom, (ids) => ids.includes(burstId))
+)
 const burstItemAtoms = indexAtoms(burstIds, (burstId) =>
   selectAtom(
     burstRunAtom,
@@ -682,6 +731,11 @@ export function getPropSheetAtom(id: string): Atom<PropSheet | null> {
       (sheets) => sheets.find((sheet) => sheet.id === id) ?? null
     )
   )
+}
+
+/** Returns a stable atom selecting whether burst method `burstId` (`A..F`) is enabled. */
+export function getBurstEnabledAtom(burstId: BurstId): Atom<boolean> {
+  return burstEnabledAtoms.get(burstId) ?? burstEnabledAtoms.get("E")!
 }
 
 /** Returns a stable atom selecting a single burst clip (`A..F`) from `burstRunAtom`. */

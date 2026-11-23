@@ -8,7 +8,11 @@ import {
 } from "./agent-runner"
 import { resolveBurstReferenceImages } from "./burst-references"
 import {
+  BURST_DEFINITIONS,
+  type CastingVividness,
+  DEFAULT_CASTING_VIVIDNESS,
   type ImageModelId,
+  normalizeBurstIds,
   resolveCharacterLabel,
   SkillName,
   ToolName,
@@ -31,6 +35,7 @@ import {
   buildPrevizLayoutSystemPrompt,
   buildSceneCameraAnalystSystemPrompt,
   buildShotListPlannerSystemPrompt,
+  describeCastingVividness,
 } from "./prompts"
 import {
   createGenerateBurstVideosTool,
@@ -44,6 +49,7 @@ import {
 import type { SubmitPrevizLayoutInput } from "./schemas"
 import type {
   BurstCharacterSheetRef,
+  BurstId,
   DirectorCastRef,
   BurstFrameSelect,
   BurstPropSheetRef,
@@ -64,6 +70,8 @@ import type {
 export interface RunBurstShootingDirectorAgentOptions {
   /** Optional abort signal to cancel the agent and its video jobs. */
   abortSignal?: AbortSignal
+  /** Ordered burst method IDs requested for this run (`A`–`F`). Defaults to Framing (`E`). */
+  burstIds?: readonly BurstId[]
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
   characterSheets: readonly {
     label: string
@@ -159,6 +167,8 @@ export interface RunFaceVariationCastingAgentOptions {
   steeringNotes?: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
+  vividness?: CastingVividness
   /** Optional clothing/wardrobe reference image URLs or data URIs (`Image 2..K`). */
   wardrobeImages?: readonly string[]
   /** Optional text note describing the wardrobe all variants should wear. */
@@ -168,16 +178,17 @@ export interface RunFaceVariationCastingAgentOptions {
 /**
  * Runs the Burst Shooting Director agent (`ToolLoopAgent`),
  * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
- * and generating three 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst C`).
+ * and generating the requested 5-second Seedance 2.5 Draft burst videos (`A`–`F`).
  *
- * @param options - Scene visual still, character sheets, optional scene brief, and optional `emit`.
- * @returns The three generated 5-second burst videos, scene lock, and run order.
+ * @param options - Scene visual still, character sheets, requested burst IDs, optional scene brief, and optional `emit`.
+ * @returns The generated 5-second burst videos.
  */
 export async function runBurstShootingDirectorAgent(
   options: RunBurstShootingDirectorAgentOptions
 ): Promise<BurstVideosBatchOutput> {
   const {
     abortSignal,
+    burstIds,
     characterSheets,
     emit,
     previzImage,
@@ -185,6 +196,13 @@ export async function runBurstShootingDirectorAgent(
     sceneBrief,
     sceneStillDataUri,
   } = options
+
+  const requestedBurstIds = normalizeBurstIds(burstIds)
+  const requestedBurstDefs = requestedBurstIds.map(
+    (id) => BURST_DEFINITIONS.find((def) => def.burstId === id)!
+  )
+  const burstCount = requestedBurstDefs.length
+  const burstNoun = burstCount === 1 ? "burst" : "bursts"
 
   emit?.({
     message:
@@ -222,6 +240,7 @@ export async function runBurstShootingDirectorAgent(
   const previzImageIndex = firstPropImageIndex + propLabels.length
 
   const systemPrompt = buildBurstShootingSystemPrompt({
+    burstIds: requestedBurstIds,
     characterLabels,
     hasPreviz: Boolean(resolvedPrevizDataUri),
     propLabels,
@@ -230,6 +249,7 @@ export async function runBurstShootingDirectorAgent(
   })
 
   const generateBurstVideos = createGenerateBurstVideosTool({
+    burstIds: requestedBurstIds,
     characterSheetDataUris: resolvedSheetDataUris,
     emit,
     previzImageDataUri: resolvedPrevizDataUri,
@@ -239,10 +259,13 @@ export async function runBurstShootingDirectorAgent(
   })
 
   emit?.({
-    message:
-      "Staging 6 camera grammar bursts (Framing, Lens, Orbit, Occlusion, Rig, Angle)…",
+    message: `Staging ${burstCount} camera grammar ${burstNoun} (${requestedBurstDefs.map((def) => def.title).join(", ")})…`,
     type: "status",
   })
+
+  const requestedBurstLabel = requestedBurstDefs
+    .map((def) => `${def.burstId} (${def.title})`)
+    .join(", ")
 
   const userContent = [
     ...toImageParts([
@@ -265,7 +288,7 @@ export async function runBurstShootingDirectorAgent(
             : []),
         ].join(
           ", "
-        )}, and then call generateBurstVideos with all 3 5-second Seedance 2.5 Draft bursts (A through C).`,
+        )}, and then call generateBurstVideos with ONLY these ${burstCount} 5-second Seedance 2.5 Draft ${burstNoun} in order: ${requestedBurstLabel}.`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         "If @Image 1 contains one or more people, replace the matching person(s) completely and naturally with the attached character sheet(s) (@Image 2+) and refer to them by their exact bound labels throughout every prompt.",
         sceneBrief?.trim()
@@ -665,6 +688,7 @@ export async function runFaceVariationCastingAgent(
     emit,
     selfieDataUri,
     steeringNotes,
+    vividness = DEFAULT_CASTING_VIVIDNESS,
     wardrobeImages = [],
     wardrobeNotes,
   } = options
@@ -690,6 +714,7 @@ export async function runFaceVariationCastingAgent(
   const systemPrompt = buildFaceVariationSystemPrompt({
     skillInstructions: instructions,
     steeringNotes,
+    vividness,
     wardrobeImageCount: resolvedWardrobeDataUris.length,
     wardrobeNotes,
   })
@@ -719,11 +744,12 @@ export async function runFaceVariationCastingAgent(
     {
       text: [
         `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie)${resolvedWardrobeDataUris.length > 0 ? " and the attached wardrobe reference image(s)" : ""}, construct the verbatim Identity Anchor and shared gaffer Studio Light Lock, and call generateFaceVariants with 10 distinct character variants.`,
+        `Vividness Level: ${vividness.toUpperCase()} — ${describeCastingVividness(vividness)}.`,
         wardrobeReferenceLine,
         wardrobeNotes?.trim() ? `Wardrobe Note: ${wardrobeNotes.trim()}` : "",
         steeringNotes?.trim()
           ? `Creative Steering Note: ${steeringNotes.trim()}`
-          : "No specific steering note provided — explore ten distinct heightened looks photographed cleanly in the plain dark-grey studio under one restrained, off-axis Light Lock.",
+          : `No specific steering note provided — explore ten distinct looks at ${vividness.toUpperCase()} vividness photographed cleanly in the plain dark-grey studio under one restrained, off-axis Light Lock.`,
       ]
         .filter(Boolean)
         .join("\n"),

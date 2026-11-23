@@ -1,7 +1,7 @@
 "use client"
 
 import { useAtom, useAtomValue } from "jotai"
-import { type FormEvent, memo, useRef } from "react"
+import { type FormEvent, memo, useId, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { StepAction } from "@/components/canvas/step-action/step-action"
@@ -9,9 +9,11 @@ import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { WardrobeField } from "@/components/canvas/nodes/wardrobe-field"
 import { Input } from "@/components/ui/input"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
 import {
   castingRunAtom,
+  castingVividnessAtom,
   directCastModeAtom,
   facialWireframeAtom,
   getWardrobeAnalyzingAtom,
@@ -27,13 +29,22 @@ import {
   SmileyNervousIcon,
   SwapIcon,
   UploadIcon,
+  VividnessIcon,
 } from "@/lib/icons"
+import { CASTING_VIVIDNESS_OPTIONS } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 import { isRunInFlight } from "@/lib/runs"
 
+const VIVIDNESS_SEGMENT_OPTIONS = CASTING_VIVIDNESS_OPTIONS.map((option) => ({
+  label: option.label,
+  title: option.title,
+  value: option.id,
+}))
+
 /**
  * Step 01 · Reference node inside `group-reference`.
- * Houses the 3:4 portrait dropzone, Skip casting and Wireframe switches, and
+ * Houses the 3:4 portrait dropzone, Skip casting and Wireframe switches,
+ * the four-level Vividness segmented control, wardrobe and style notes, and
  * the morphing cast/sheet generation action button directly on the canvas.
  */
 export const SelfieInputNode = memo(function SelfieInputNode() {
@@ -47,6 +58,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
   } = useCanvasActions()
 
   const selfieImage = useAtomValue(selfieImageAtom)
+  const [castingVividness, setCastingVividness] = useAtom(castingVividnessAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const wardrobeImages = useAtomValue(wardrobeImagesAtom)
   const wardrobeNotes = useAtomValue(wardrobeNotesAtom)
@@ -58,6 +70,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
   const [facialWireframe, setFacialWireframe] = useAtom(facialWireframeAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const vividnessLabelId = useId()
 
   const isLoading = isRunInFlight(castingRun)
   const error =
@@ -149,6 +162,31 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
               onCheckedChange={setFacialWireframe}
             />
           </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pl-1.5">
+          <span
+            className={cn(
+              "inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground transition-opacity",
+              isDirectCastMode && "line-through opacity-40"
+            )}
+            id={vividnessLabelId}
+          >
+            <VividnessIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span className="truncate">Vividness</span>
+          </span>
+          <SegmentedControl
+            aria-labelledby={vividnessLabelId}
+            disabled={isLoading || isDirectCastMode}
+            onValueChange={setCastingVividness}
+            options={VIVIDNESS_SEGMENT_OPTIONS}
+            size="sm"
+            value={castingVividness}
+            variant="raised"
+          />
         </div>
 
         <WardrobeField

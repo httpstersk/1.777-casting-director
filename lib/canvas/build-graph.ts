@@ -126,6 +126,8 @@ export interface BuildCanvasGraphInput {
   isDirectCast: boolean
   /** Ordered IDs of the prop sheets in the `05 · Props` group. */
   propSheetIds: readonly string[]
+  /** Ordered burst IDs shown as rows in `08 · Selects`. */
+  selectBurstIds: readonly BurstId[]
   /** Ordered 1-based variant numbers currently selected by the user. */
   selectedVariantNumbers: readonly number[]
 }
@@ -174,6 +176,7 @@ export function buildCanvasGraph({
   extraCharacters,
   isDirectCast,
   propSheetIds,
+  selectBurstIds,
   selectedVariantNumbers,
 }: BuildCanvasGraphInput): {
   edges: Edge<PipelineEdgeData>[]
@@ -188,7 +191,8 @@ export function buildCanvasGraph({
       castCount,
       propSheetIds.length,
       extraCharacters.length,
-      directorTakes.length
+      directorTakes.length,
+      selectBurstIds.length
     )
 
     return {
@@ -346,7 +350,7 @@ export function buildCanvasGraph({
     type: "previzNode",
   })
 
-  // 7. Step 07 · 3 Burst video monitor tile nodes (3×1) inside group-bursts
+  // 7. Step 07 · 6 Burst video monitor tile nodes (3×2, alphabetical) inside group-bursts
   const bursts = BURST_DEFINITIONS.map((def, index): Node =>
     childNode({
       data: {
@@ -364,22 +368,29 @@ export function buildCanvasGraph({
     })
   )
 
-  // 8. Step 08 · One selects row per burst. Its frames scroll inside the row node.
-  const selectRows = BURST_DEFINITIONS.map((def, burstIndex): Node =>
-    childNode({
-      data: {
-        burstId: def.burstId,
-        defaultGrammar: def.grammar,
-        defaultTitle: def.title,
-      } satisfies SelectRowNodeData,
-      id: `node-select-row-${def.burstId}`,
-      parentId: "group-selects",
-      position: getSelectRowPosition(burstIndex),
-      height: SELECT_ROW_HEIGHT,
-      width: SELECT_ROW_WIDTH,
-      type: "selectRow",
-    })
+  // 8. Step 08 · One selects row per active or generated burst. Its frames scroll inside the row node.
+  const burstDefinitionById = new Map(
+    BURST_DEFINITIONS.map((def) => [def.burstId, def])
   )
+  const selectRows = selectBurstIds.flatMap((burstId, burstIndex): Node[] => {
+    const def = burstDefinitionById.get(burstId)
+    if (!def) return []
+    return [
+      childNode({
+        data: {
+          burstId: def.burstId,
+          defaultGrammar: def.grammar,
+          defaultTitle: def.title,
+        } satisfies SelectRowNodeData,
+        id: `node-select-row-${def.burstId}`,
+        parentId: "group-selects",
+        position: getSelectRowPosition(burstIndex),
+        height: SELECT_ROW_HEIGHT,
+        width: SELECT_ROW_WIDTH,
+        type: "selectRow",
+      }),
+    ]
+  })
 
   // 9a. Step 09 · Shot list editor inside group-shotlist
   const shotList: Node = childNode({

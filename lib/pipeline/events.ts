@@ -54,7 +54,7 @@ export type BurstStreamEvent =
   | PipelineCommonEvent
   | {
       bursts: BurstVideoInputItem[]
-      /** Emitted once the agent submits its 3 burst specs (before videos exist). */
+      /** Emitted once the agent submits its burst specs (before videos exist). */
       type: "burst.plan"
     }
   | {

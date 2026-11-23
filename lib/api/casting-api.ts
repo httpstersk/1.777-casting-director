@@ -4,6 +4,7 @@ import { getDefaultStore } from "jotai"
 import { facialWireframeAtom, imageModelAtom } from "@/lib/atoms"
 import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
+  CastingVividness,
   CATEGORY_SUBDIRECTORY_MAP,
   DirectorDraftModelId,
   GeneratedMediaCategory,
@@ -20,6 +21,7 @@ import type { DirectorChatTakeContext } from "@/lib/pipeline/prompts"
 import type {
   BurstCharacterSheetRef,
   BurstFrameSet,
+  BurstId,
   BurstPropSheetRef,
   BurstVideoInputItem,
   BurstVideoResultItem,
@@ -57,8 +59,10 @@ export type DirectorCastRequestRef = BurstCharacterSheetRef & {
   voiceAudioUrl: string | undefined
 }
 
-/** Request payload for Step 5 (`POST /api/burst-videos`). */
+/** Request payload for Step 7 (`POST /api/burst-videos`). */
 export interface FetchBurstVideosInput {
+  /** Selected burst method identifiers (`A`–`F`) to shoot. */
+  burstIds?: readonly BurstId[]
   /** Ordered character sheets (`@Image 2`, `@Image 3`, ...) for the selected cast. */
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Previz blocking frame, referenced after the prop sheets. */
@@ -205,6 +209,8 @@ export interface FetchCastingVariantsInput {
   steeringNotes?: string
   /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
   threadId?: string
+  /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
+  vividness?: CastingVividness
   /** Optional clothing/wardrobe reference image URLs or data URIs (`Image 2..K`). */
   wardrobeImages?: readonly string[]
   /** Optional text notes describing the wardrobe all cast variants should wear. */

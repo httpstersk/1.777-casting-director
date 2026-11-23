@@ -1,4 +1,8 @@
-import { DIRECTOR_DEFAULT_DURATION_SECONDS } from "@/lib/pipeline/constants"
+import {
+  DEFAULT_CASTING_VIVIDNESS,
+  DEFAULT_ENABLED_BURST_IDS,
+  DIRECTOR_DEFAULT_DURATION_SECONDS,
+} from "@/lib/pipeline/constants"
 import { truncateText } from "@/lib/utils"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
@@ -341,6 +345,7 @@ export function createEmptyThread(id?: string): CastingThread {
     burstRun: null,
     cameraLookLine: "",
     castingRun: null,
+    castingVividness: DEFAULT_CASTING_VIVIDNESS,
     characterSheets: {},
     characterVoices: {},
     createdAt: now,
@@ -350,6 +355,7 @@ export function createEmptyThread(id?: string): CastingThread {
     directorFrameUrls: [],
     directorRun: null,
     directorTakes: [],
+    enabledBurstIds: [...DEFAULT_ENABLED_BURST_IDS],
     extraCharacters: [],
     id: threadId,
     previz: null,

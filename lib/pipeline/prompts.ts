@@ -1,10 +1,15 @@
 import {
+  BURST_DEFINITIONS,
+  type CastingVividness,
+  DEFAULT_CASTING_VIVIDNESS,
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
+  normalizeBurstIds,
   SkillName,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 import type {
+  BurstId,
   DirectorCameraReport,
   DirectorFrameRef,
   ShotListItem,
@@ -12,6 +17,8 @@ import type {
 
 /** Options for building the Burst Shooting Director system prompt. */
 export interface BuildBurstShootingSystemPromptOptions {
+  /** Ordered burst method IDs requested for this run (`A`–`F`). Defaults to Framing (`E`). */
+  burstIds?: readonly BurstId[]
   /** Ordered list of selected character labels corresponding to `@Image 2..N`. */
   characterLabels: readonly string[]
   /** True when the previz blocking frame is the last reference image, after any prop sheets. */
@@ -117,6 +124,8 @@ export interface BuildFaceVariationSystemPromptOptions {
   skillInstructions: string
   /** Optional 1-line creative direction or world/era steering note from the user. */
   steeringNotes?: string
+  /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
+  vividness?: CastingVividness
   /** Number of wardrobe reference images attached after the selfie (`Image 2..K`). */
   wardrobeImageCount?: number
   /** Optional text description of the wardrobe all variants should wear. */
@@ -150,12 +159,22 @@ export function buildBurstShootingSystemPrompt(
   options: BuildBurstShootingSystemPromptOptions
 ): string {
   const {
+    burstIds,
     characterLabels,
     hasPreviz = false,
     propLabels = [],
     sceneBrief,
     skillInstructions,
   } = options
+  const requestedBurstIds = normalizeBurstIds(burstIds)
+  const requestedBurstDefs = requestedBurstIds.map(
+    (id) => BURST_DEFINITIONS.find((def) => def.burstId === id)!
+  )
+  const requestedBurstSummary = requestedBurstDefs
+    .map((def) => `\`${def.burstId}\` (${def.title} / grammar: "${def.grammar}")`)
+    .join(", ")
+  const burstNoun = requestedBurstDefs.length === 1 ? "burst" : "bursts"
+
   const firstPropImageIndex = characterLabels.length + 2
   const previzImageIndex = firstPropImageIndex + propLabels.length
 
@@ -186,7 +205,7 @@ export function buildBurstShootingSystemPrompt(
     : ""
 
   const briefSection = sceneBrief?.trim()
-    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into all 3 bursts.`
+    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action and staging into every requested burst.`
     : "\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from `@Image 1` and the cast in `@Image 2+`."
 
   return `You are the 1.777 Studio Burst Shooting Director agent.
@@ -202,8 +221,10 @@ ${briefSection}
    - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\`, adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.
    - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, and colour temperature as the set, with contact shadows, matching cast shadows, and the scene's atmosphere. The sheets' flat frontal studio fill never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock)" in the skill.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
-4. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
-   - \`bursts\`: All 3 5-second Seedance 2.5 Draft bursts in order (\`A\`, \`B\`, \`C\`), each with \`0–1s\`, \`1–2.5s\`, \`2.5–4s\`, \`4–5s\` beats and an \`Audio:\` line.
+4. REQUESTED BURSTS ONLY (${requestedBurstDefs.length}):
+   - Generate ONLY these ${requestedBurstDefs.length} ${burstNoun} in order: ${requestedBurstSummary}. Do not include any unselected burst.
+5. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
+   - \`bursts\`: Exactly ${requestedBurstDefs.length} 5-second Seedance 2.5 Draft ${burstNoun} in order (${requestedBurstIds.map((id) => `\`${id}\``).join(", ")}), each with \`0–1s\`, \`1–2s\`, \`2–3s\`, \`3–4s\`, \`4–5s\` stages and an \`Audio:\` line.
 
 ${skillInstructions}`
 }
@@ -540,10 +561,77 @@ MANDATORY EXECUTION PROTOCOL:
 ${skillInstructions}`
 }
 
+interface CastingVividnessDirective {
+  /** High-level casting mandate for the 10 looks. */
+  lookDirection: string
+  /** Detailed vividness block injected into the system prompt. */
+  rules: string
+  /** Short 1-line summary echoed in the user message. */
+  userSummary: string
+  /** Variation guidance when Wardrobe Lock is active. */
+  variationLockedWardrobe: string
+  /** Variation guidance when wardrobe is free to vary per character. */
+  variationOpenWardrobe: string
+}
+
+const CASTING_VIVIDNESS_DIRECTIVES = {
+  low: {
+    lookDirection: "Design 10 distinct, grounded, realistic character variants",
+    rules:
+      "LOW (Grounded / Naturalistic): Preserve the actor's natural facial proportions, bone structure, and skin texture. Differentiate the 10 characters through plausible everyday haircuts, natural hair tones, lived-in facial hair and brow grooming, understated makeup, relaxed expressions, and realistic everyday clothing. Skip exaggerated anatomy, novelty hair, loud makeup, tattoos, piercings, and added accessories unless the casting brief explicitly asks for them.",
+    userSummary:
+      "grounded, natural facial features and believable everyday wardrobe",
+    variationLockedWardrobe:
+      "Vary plausible everyday hairstyles, natural hair tones, facial hair, grooming, and relaxed expressions while keeping the locked wardrobe consistent across all 10 variants. Keep natural facial anatomy intact and add no tattoos, piercings, or accessories.",
+    variationOpenWardrobe:
+      "Vary plausible everyday hairstyles, natural hair tones, facial hair, grooming, relaxed expressions, and lived-in everyday collars/wardrobe. Keep natural facial anatomy intact and add no tattoos, piercings, or accessories.",
+  },
+  medium: {
+    lookDirection: "Design 10 distinct, expressive character variants",
+    rules:
+      "MEDIUM (Characterful / Balanced): Keep the underlying Identity Anchor clearly intact while giving each of the 10 characters noticeable visual contrast. Vary bold-yet-believable hairstyles and hair colour shifts, distinct facial hair and brow shaping, subtle facial character shifts (apparent fullness/weathering, freckles, expressive makeup or contour), charismatic expressions, and expressive character wardrobe across varied silhouettes and fabrics. Do not add tattoos, piercings, or accessories unless the casting brief explicitly asks for them.",
+    userSummary:
+      "distinct character styling, subtle facial shifts, and expressive wardrobe",
+    variationLockedWardrobe:
+      "Vary expressive hairstyles, hair colour shifts, facial hair, brows, subtle facial weathering/grooming, makeup, and charismatic expressions while keeping the locked wardrobe consistent across all 10 variants. Add no tattoos, piercings, or accessories.",
+    variationOpenWardrobe:
+      "Vary expressive hairstyles, hair colour shifts, facial hair, brows, subtle facial weathering/grooming, makeup, charismatic expressions, and distinct character collars/wardrobe across the 10 variants. Add no tattoos, piercings, or accessories.",
+  },
+  high: {
+    lookDirection:
+      "Design 10 bold, avant-garde, dramatically distinct character variants",
+    rules:
+      "HIGH (Heightened / Avant-Garde): Push facial features and wardrobe far from the reference baseline while staying strictly photographic on a real person. Give each character one pushed anatomical/head lead change plus one supporting change (ears, nose bridge/tip, jaw/chin/cheeks, brows, eye/mouth proportions), sculptural or vividly dyed hair, bold editorial or theatrical makeup and skin work, and avant-garde, architectural, or high-concept wardrobe silhouettes and materials. Keep the transformation purely in face, hair, makeup, and clothing — do not add tattoos, piercings, or accessories unless the casting brief explicitly asks for them.",
+    userSummary:
+      "avant-garde facial feature reshaping, bold hair and makeup, and sculptural wardrobe",
+    variationLockedWardrobe:
+      "Push facial feature reshaping (ears, nose, jaw/chin/cheeks, brows, eyes/mouth), sculptural or vivid hair, facial hair, editorial makeup, and charismatic expressions hard across all 10 variants while keeping the locked wardrobe garments consistent. Add no tattoos, piercings, or accessories.",
+    variationOpenWardrobe:
+      "Push facial feature reshaping (ears, nose, jaw/chin/cheeks, brows, eyes/mouth), sculptural or vivid hair, facial hair, editorial makeup, charismatic expressions, and avant-garde/sculptural collars and wardrobe hard across all 10 variants. Add no tattoos, piercings, or accessories.",
+  },
+  extreme: {
+    lookDirection:
+      "Design 10 maximalist, boundary-pushing avant-garde character variants",
+    rules:
+      "EXTREME (Maximalist Avant-Garde + Tattoos, Piercings & Accessories): Push facial feature transformations, sculptural or hyper-vivid hair, bold graphic makeup/face paint, and maximalist avant-garde/couture wardrobe to the outer edge — AND actively add tattoos (face, neck, collar, temple, brow, or jawline ink), piercings (septum, nostril, bridge, eyebrow, lip/labret, multiple or stretched ear piercings), and statement accessories (architectural eyewear/glasses, heavy chains, chokers, ear cuffs/earrings, hair ornaments, hats or headpieces) across the 10 variants. Give every variant a distinct, cohesive combination of body art, piercings, and accessories, and record them in each variant's `transformation`, `wardrobe`, and `prompt` so Step 03 character sheets preserve them. Every tattoo, piercing, and accessory must look physically attached, real-material, and photographic on real skin under the off-axis studio Light Lock (never illustrated, sticker-like, filtered, or horror/medical deformity).",
+    userSummary:
+      "maximalist avant-garde facial features and wardrobe, plus tattoos, piercings, and statement accessories",
+    variationLockedWardrobe:
+      "Push facial feature reshaping, sculptural/vivid hair, facial hair, graphic makeup, AND tattoos (face/neck), piercings (facial/ear), and head/neck/ear statement accessories (eyewear, chains, chokers, ear cuffs, headpieces) to the extreme across all 10 variants while keeping the locked base garments faithful to the wardrobe reference(s).",
+    variationOpenWardrobe:
+      "Push facial feature reshaping, sculptural/vivid hair, facial hair, graphic makeup, maximalist avant-garde wardrobe silhouettes, AND distinct combinations of tattoos (face/neck/collar), piercings (septum/brow/lip/nostril/ear), and statement accessories (eyewear, jewellery, chains, chokers, ear cuffs, headpieces) to the extreme across all 10 variants.",
+  },
+} as const satisfies Record<CastingVividness, CastingVividnessDirective>
+
+/** Short summary of a vividness tier for echoing inside the casting agent's user message. */
+export function describeCastingVividness(vividness: CastingVividness): string {
+  return CASTING_VIVIDNESS_DIRECTIVES[vividness].userSummary
+}
+
 /**
  * Builds the system instructions for the Face Variation Casting Director agent.
  *
- * @param options - Skill discovery instructions, optional steering note, and optional wardrobe inputs.
+ * @param options - Skill discovery instructions, vividness tier, optional steering note, and optional wardrobe inputs.
  * @returns Complete system prompt string for `ToolLoopAgent`.
  */
 export function buildFaceVariationSystemPrompt(
@@ -552,16 +640,20 @@ export function buildFaceVariationSystemPrompt(
   const {
     skillInstructions,
     steeringNotes,
+    vividness = DEFAULT_CASTING_VIVIDNESS,
     wardrobeImageCount = 0,
     wardrobeNotes,
   } = options
   const brief = steeringNotes?.trim()
   const wardrobeBrief = wardrobeNotes?.trim()
   const hasWardrobeLock = wardrobeImageCount > 0 || Boolean(wardrobeBrief)
+  const directive = CASTING_VIVIDNESS_DIRECTIVES[vividness]
+
+  const vividnessBlock = `\nVIVIDNESS / AVANT-GARDE LEVEL:\n${directive.rules}`
 
   const steeringBlock = brief
-    ? `\nCASTING BRIEF:\n"${brief}"\nApply the skill's grounded casting rules. Keep all 10 looks believable in the brief's world and era. Preserve facial proportions and vary everyday grooming and expression${hasWardrobeLock ? "" : ", and wardrobe"}. Use conspicuous styling only where the brief specifically calls for it.`
-    : "\nUSER STEERING DIRECTION:\nNone specified — explore ten distinct heightened looks photographed cleanly in the plain dark-grey studio under one restrained, shared studio Light Lock."
+    ? `\nCASTING BRIEF (WORLD / ERA / STYLE DIRECTION):\n"${brief}"\nInterpret all 10 looks inside this world, era, or aesthetic at the ${vividness.toUpperCase()} vividness level above. Let the brief set the cultural/stylistic world while the vividness tier governs how grounded or avant-garde the facial features, hair, makeup${hasWardrobeLock ? "" : ", wardrobe"}, and styling are pushed.`
+    : `\nUSER STEERING DIRECTION:\nNone specified — choose worlds and styling freely at the ${vividness.toUpperCase()} vividness level, photographed cleanly in the plain dark-grey studio under one restrained, shared studio Light Lock.`
 
   const wardrobeImageSummary =
     wardrobeImageCount === 1
@@ -570,27 +662,25 @@ export function buildFaceVariationSystemPrompt(
         ? `\`Image 2\` through \`Image ${wardrobeImageCount + 1}\` are user-uploaded wardrobe reference photos.`
         : ""
 
+  const wardrobeLockDistinction =
+    vividness === "extreme"
+      ? "hairstyle, facial hair, brows, facial feature reshaping, makeup, tattoos, piercings, head/neck/ear accessories, and expression"
+      : "hairstyle, facial hair, brows, grooming, facial styling, and expression"
+
   const wardrobeBlock = hasWardrobeLock
     ? [
         "\nWARDROBE LOCK (OVERRIDES VARIED CLOTHING):",
         wardrobeImageSummary,
         wardrobeBrief ? `User wardrobe note: "${wardrobeBrief}"` : "",
-        "Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's `prompt` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's `wardrobe` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 03's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from `Image 1`. Keep all 10 characters distinct from each other through hairstyle, facial hair, brows, grooming, facial styling, and expression.",
+        `Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's \`prompt\` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's \`wardrobe\` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 03's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from \`Image 1\`. Keep all 10 characters distinct from each other through ${wardrobeLockDistinction}.`,
       ]
         .filter(Boolean)
         .join("\n")
     : ""
 
-  const lookDirection = brief
-    ? "Design 10 distinct, grounded character variants"
-    : "Design 10 radically distinct yet world-coherent character variants"
   const variationDirection = hasWardrobeLock
-    ? brief
-      ? "Vary plausible hairstyles, facial hair, grooming, and expressions while keeping the locked wardrobe consistent across all 10 variants. Leave natural anatomy and skin texture intact."
-      : "Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, and expression across the 10 variants while keeping the locked wardrobe consistent."
-    : brief
-      ? "Vary plausible hairstyles, facial hair, grooming, expressions, and everyday wardrobe. Leave natural anatomy and skin texture intact."
-      : "Vary hairstyle, facial hair, grooming, age/weight impression, skin weathering, accessories, and collar/wardrobe across the 10 variants."
+    ? directive.variationLockedWardrobe
+    : directive.variationOpenWardrobe
 
   return `You are the 1.777 Studio Face Variation Casting Director agent.
 
@@ -599,12 +689,12 @@ MANDATORY EXECUTION PROTOCOL:
 2. Perform a forensic anatomical read of the uploaded selfie (\`Image 1\`):
    - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 25–40 word \`identityAnchor\`.
    - Author one 40–60 word studio \`lightLock\` in gaffer terms following Principle 8 ("Plain Colour Studio — Gaffer Studio Light Lock") in the skill: one feathered off-axis soft key with Kelvin, passive negative/low fill holding the shadow side 1.5 to 2 stops under key, no frontal beauty fill, no rim or kicker light, and restrained skin exposure with gentle highlight roll-off and natural matte skin texture.
-3. ${lookDirection} (\`variantNumber\` 1 through 10).
+3. ${directive.lookDirection} (\`variantNumber\` 1 through 10).
    - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe, and studio.
    - Every single variant's \`prompt\` MUST embed both \`identityAnchor\` and \`lightLock\` word-for-word, include a short facial-landing clause describing how the off-axis key sits on the face, and specify \`plain, textureless dark grey backdrop\`, \`head-and-shoulders framing\`, and \`3:4 portrait aspect ratio\`.
    - Never use commercial or beauty-lighting triggers (\`centered key\`, \`beauty light\`, \`fashion portrait\`, \`editorial lighting\`, \`studio glow\`, \`film stock\`).
    - ${variationDirection}
-${steeringBlock}${wardrobeBlock}
+${vividnessBlock}${steeringBlock}${wardrobeBlock}
 4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`lightLock\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
 
 ${skillInstructions}`
@@ -681,8 +771,8 @@ export function buildThreePanelCharacterSheetPrompt(
     : `Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, ${portraitCollarRef}. Clean photographic face with no green lines, wireframe, green mask, or topology cage.`
 
   const identityLine = hasWardrobeImages
-    ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, and physical traits (${transformation}).`
-    : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, and physical traits (${transformation}).`
+    ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
+    : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
 
   const wardrobeRefPhrase =
     wardrobeImageCount === 1

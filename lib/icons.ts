@@ -36,6 +36,7 @@ export {
   CoatHangerIcon as WardrobeIcon,
   FastForwardIcon as SkipIcon,
   SmileyNervousIcon as SmileyNervousIcon,
+  SparkleIcon as VividnessIcon,
   HighDefinitionIcon as UpscaleIcon,
   MagnifyingGlassIcon as SearchIcon,
   MinusIcon as ZoomOutIcon,

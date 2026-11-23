@@ -43,11 +43,15 @@ export interface PipelineCounts {
   /** True while Step 10 is directing or generating. */
   directorIsBusy: boolean
   directorRun: DirectorRun | null
+  /** Burst methods currently switched on in Step 04 · Scene. */
+  enabledBurstsCount: number
   isDirectCast: boolean
   /** Casting variants the user picked for the main character (excludes additional characters). */
   mainSelectedCount: number
   /** Cast members whose character sheet is still being composited. */
   pendingSheetsCount: number
+  /** Total bursts expected for the current burst run. */
+  plannedBurstsCount: number
   propCounts: { included: number; total: number }
   readyBurstsCount: number
   readyDirectorVideosCount: number

@@ -23,8 +23,8 @@ export const runtime = "nodejs"
  * `POST /api/burst-videos`
  *
  * Streams NDJSON events (`status`, `burst.plan`, `burst.video`, `done`, `error`)
- * as the Burst Shooting Director agent stages and generates three 5-second Seedance 2.5
- * Draft burst videos (`Burst A`–`Burst C`).
+ * as the Burst Shooting Director agent stages and generates the requested 5-second
+ * Seedance 2.5 Draft burst videos (`A`–`F`).
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(
@@ -39,6 +39,7 @@ export async function POST(request: Request): Promise<Response> {
     async (emit, signal) => {
       await runBurstShootingDirectorAgent({
         abortSignal: signal,
+        burstIds: parsed.data.burstIds,
         characterSheets: parsed.data.characterSheets,
         emit,
         previzImage: parsed.data.previzImage,
