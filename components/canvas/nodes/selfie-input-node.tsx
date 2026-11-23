@@ -21,7 +21,6 @@ import {
   wardrobeImagesAtom,
   wardrobeNotesAtom,
 } from "@/lib/atoms"
-import { SELFIE_DROPZONE_HEIGHT } from "@/lib/canvas/layout"
 import {
   ProceedIcon,
   SkipIcon,
@@ -79,12 +78,10 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
       <InputNode.Dropzone
         accept="image/jpeg,image/png,image/webp"
         ariaLabel="Upload reference selfie photo"
-        className="min-h-0 shrink"
+        className="min-h-0 flex-1"
         disabled={isLoading}
         fileInputRef={fileInputRef}
         onFileSelected={handleSelfieUpload}
-        // Grid-snapped height; still allowed to shrink if an error banner needs room.
-        style={{ flexBasis: SELFIE_DROPZONE_HEIGHT }}
       >
         {selfieImage ? (
           <>
@@ -117,12 +114,15 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
         )}
       </InputNode.Dropzone>
 
-      {/* Switches, optional wardrobe, steering notes, and submit button */}
-      <div className="mt-auto space-y-2.5">
-        <div className="flex gap-2">
-          <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
+      {/* Unified setup tile: options, wardrobe, and style notes */}
+      <div className="studio-tile shrink-0 space-y-2 p-2">
+        <div className="grid grid-cols-2 gap-2 px-1.5">
+          <div className="flex h-7 min-w-0 items-center justify-between gap-2">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
-              <SkipIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              <SkipIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
               <span className="truncate">Skip casting</span>
             </span>
             <Switch
@@ -133,13 +133,13 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
             />
           </div>
           <div
-            className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5"
+            className="flex h-7 min-w-0 items-center justify-between gap-2"
             title="Draw a lime-green facial topology overlay on the Portrait panel. Applies the next time a sheet is generated."
           >
             <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
               <SmileyNervousIcon
                 aria-hidden="true"
-                className="size-3.5 shrink-0"
+                className="size-3.5 shrink-0 text-muted-foreground"
               />
               <span className="truncate">Facial wireframe</span>
             </span>
@@ -181,7 +181,10 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
             value={steeringNotes}
           />
         </div>
+      </div>
 
+      {/* Error + Submit Bar */}
+      <div className="shrink-0 space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
         <StepAction

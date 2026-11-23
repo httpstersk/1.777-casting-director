@@ -11,8 +11,6 @@ import {
 } from "react"
 
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { CloseIcon, WardrobeIcon } from "@/lib/icons"
 import {
@@ -54,9 +52,10 @@ export interface WardrobeFieldProps {
 }
 
 /**
- * Compact wardrobe strip shared by `SelfieInputNode` and `ExtraCharacterNode`:
- * drag-and-drop / click-to-browse garment reference thumbnails (up to 3) paired
- * with an inline optional wardrobe text note.
+ * Unified single-pill wardrobe control shared by `SelfieInputNode` and
+ * `ExtraCharacterNode`: flush-left text input paired with concentrically docked
+ * garment reference thumbnails (up to 3) and a drag-and-drop / click-to-browse
+ * upload button inside the same `bg-raised` pill surface.
  */
 export const WardrobeField = memo(function WardrobeField({
   ariaLabelPrefix,
@@ -78,7 +77,8 @@ export const WardrobeField = memo(function WardrobeField({
 
   const isCompact = size === "compact"
   const remaining = MAX_WARDROBE_IMAGES - images.length
-  const thumbSizeClass = isCompact ? "size-8" : "size-9"
+  const pillHeightClass = isCompact ? "h-8" : "h-9"
+  const discSizeClass = isCompact ? "size-6" : "size-7"
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
@@ -121,8 +121,11 @@ export const WardrobeField = memo(function WardrobeField({
   return (
     <div
       className={cn(
-        "flex items-center gap-1.5 rounded-full transition-colors",
-        isDragActive && "bg-accent"
+        "relative flex w-full min-w-0 items-center gap-1.5 rounded-full bg-raised p-1 pl-3.5 transition-colors has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring",
+        pillHeightClass,
+        isDragActive && "bg-accent",
+        isAnalyzing && "generating-border [--border-beam-width:1px]",
+        disabled && "opacity-40"
       )}
       onDragLeave={() => setIsDragActive(false)}
       onDragOver={handleDragOver}
@@ -139,80 +142,79 @@ export const WardrobeField = memo(function WardrobeField({
         type="file"
       />
 
-      {images.map((imageUrl, index) => (
-        <div
-          className={cn(
-            "group/thumb relative shrink-0 overflow-hidden rounded-full bg-raised",
-            thumbSizeClass
-          )}
-          key={`${imageUrl}-${index}`}
-        >
-          <ProgressiveImage
-            alt={`${ariaLabelPrefix} wardrobe reference ${index + 1}`}
-            height={144}
-            sizes="36px"
-            src={imageUrl}
-            width={144}
-          />
-          <button
-            aria-label={`Remove wardrobe reference ${index + 1} for ${ariaLabelPrefix}`}
-            className="absolute inset-0 flex items-center justify-center bg-scrim/60 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-ring disabled:pointer-events-none"
-            disabled={disabled}
-            onClick={() => void onRemoveImage(index)}
-            title="Remove wardrobe photo"
-            type="button"
-          >
-            <CloseIcon aria-hidden="true" className="size-3.5" />
-          </button>
-        </div>
-      ))}
-
-      {remaining > 0 && (
-        <Button
-          aria-label={`Add wardrobe photo for ${ariaLabelPrefix} (${remaining} of ${MAX_WARDROBE_IMAGES} left)`}
-          disabled={disabled}
-          onClick={() => fileInputRef.current?.click()}
-          size={isCompact ? "icon" : "icon-lg"}
-          title={`Add wardrobe photo (${remaining} of ${MAX_WARDROBE_IMAGES} left)`}
-          type="button"
-          variant="raised"
-        >
-          <WardrobeIcon aria-hidden="true" />
-        </Button>
-      )}
-
       <label className="sr-only" htmlFor={inputId}>
         {`${ariaLabelPrefix} wardrobe notes (optional)`}
       </label>
-      <div className="relative min-w-0 flex-1">
-        <Input
-          aria-busy={isAnalyzing || undefined}
-          className={cn(
-            "nowheel w-full",
-            isCompact && "h-8",
-            isAnalyzing && "pr-8"
-          )}
-          disabled={disabled}
-          id={inputId}
-          maxLength={WARDROBE_NOTES_MAX_LENGTH}
-          onBlur={commitIfChanged}
-          onChange={(event) => onNotesChange(event.target.value)}
-          onFocus={() => {
-            valueOnFocusRef.current = notes
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={isAnalyzing ? "Reading wardrobe…" : placeholder}
-          type="text"
-          value={notes}
-        />
+      <input
+        aria-busy={isAnalyzing || undefined}
+        className="nowheel h-full min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground disabled:pointer-events-none"
+        disabled={disabled}
+        id={inputId}
+        maxLength={WARDROBE_NOTES_MAX_LENGTH}
+        onBlur={commitIfChanged}
+        onChange={(event) => onNotesChange(event.target.value)}
+        onFocus={() => {
+          valueOnFocusRef.current = notes
+        }}
+        onKeyDown={handleKeyDown}
+        placeholder={isAnalyzing ? "Reading wardrobe…" : placeholder}
+        type="text"
+        value={notes}
+      />
+
+      <div className="flex shrink-0 items-center gap-1">
         {isAnalyzing && (
           <span
             aria-label="Reading wardrobe"
-            className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-muted-foreground"
+            className="flex items-center px-1 text-muted-foreground"
             role="status"
           >
             <Spinner size="xs" />
           </span>
+        )}
+
+        {images.map((imageUrl, index) => (
+          <div
+            className={cn(
+              "group/thumb relative shrink-0 overflow-hidden rounded-full bg-secondary",
+              discSizeClass
+            )}
+            key={`${imageUrl}-${index}`}
+          >
+            <ProgressiveImage
+              alt={`${ariaLabelPrefix} wardrobe reference ${index + 1}`}
+              height={112}
+              sizes="28px"
+              src={imageUrl}
+              width={112}
+            />
+            <button
+              aria-label={`Remove wardrobe reference ${index + 1} for ${ariaLabelPrefix}`}
+              className="absolute inset-0 flex items-center justify-center rounded-full bg-scrim/60 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-ring disabled:pointer-events-none"
+              disabled={disabled}
+              onClick={() => void onRemoveImage(index)}
+              title="Remove wardrobe photo"
+              type="button"
+            >
+              <CloseIcon aria-hidden="true" className="size-3" />
+            </button>
+          </div>
+        ))}
+
+        {remaining > 0 && (
+          <button
+            aria-label={`Add wardrobe photo for ${ariaLabelPrefix} (${remaining} of ${MAX_WARDROBE_IMAGES} left)`}
+            className={cn(
+              "inline-flex shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-accent hover:text-foreground focus-ring active:scale-97 disabled:pointer-events-none",
+              discSizeClass
+            )}
+            disabled={disabled}
+            onClick={() => fileInputRef.current?.click()}
+            title={`Add wardrobe photo (${remaining} of ${MAX_WARDROBE_IMAGES} left)`}
+            type="button"
+          >
+            <WardrobeIcon aria-hidden="true" className="size-3.5" />
+          </button>
         )}
       </div>
     </div>
