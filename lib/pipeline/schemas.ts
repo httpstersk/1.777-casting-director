@@ -29,6 +29,7 @@ import {
   FRAME_CAPTION_MAX_LENGTH,
   GENERATED_MEDIA_CATEGORIES,
   IDENTITY_ANCHOR_MIN_LENGTH,
+  LIGHT_LOCK_MIN_LENGTH,
   MAX_CAST_SIZE,
   MAX_CHARACTER_VOICES,
   MAX_DATA_URI_LENGTH,
@@ -562,12 +563,18 @@ export const generateFaceVariantsInputSchema = z.object({
   coherenceNote: z
     .string()
     .min(1)
-    .describe("1-line summary of the shared world, era, and film stock look."),
+    .describe("1-line summary of what is held constant and how the 10 looks diverge."),
   identityAnchor: z
     .string()
     .min(IDENTITY_ANCHOR_MIN_LENGTH)
     .describe(
-      "Exact verbatim 2-3 sentence Identity Anchor embedded in all 10 prompts."
+      "Exact verbatim 25-40 word Identity Anchor embedded in all 10 prompts."
+    ),
+  lightLock: z
+    .string()
+    .min(LIGHT_LOCK_MIN_LENGTH)
+    .describe(
+      "Exact verbatim 40-60 word gaffer Studio Light Lock (off-axis feathered soft key, Kelvin, 1.5-2 stop negative/low fill ratio, no frontal fill, no rim, gentle highlight roll-off) embedded in all 10 prompts."
     ),
   referenceRead: z
     .string()

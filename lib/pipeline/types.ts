@@ -617,10 +617,12 @@ export interface FaceVariantResultItem extends FaceVariantInputItem {
 
 /** Complete output returned by the Face Variation Casting Director agent. */
 export interface FaceVariantsBatchOutput {
-  /** 1-line summary of the shared world, era, and photographic treatment. */
+  /** 1-line summary of the shared studio baseline and how the 10 looks diverge. */
   coherenceNote: string
   /** Exact verbatim identity anchor block embedded into all 10 variant prompts. */
   identityAnchor: string
+  /** Exact verbatim gaffer studio Light Lock block embedded into all 10 variant prompts. */
+  lightLock: string
   /** 1-line forensic read of the uploaded selfie's skull, eyes, nose, and lighting. */
   referenceRead: string
   /** Ordered array of 10 generated character variants. */
@@ -629,7 +631,7 @@ export interface FaceVariantsBatchOutput {
 
 /** Progressive client-side state of a Face Variation Casting Director run. */
 export interface CastingRun {
-  /** 1-line summary of the shared world, era, and photographic treatment. */
+  /** 1-line summary of the shared studio baseline and how the 10 looks diverge. */
   coherenceNote?: string
   /** Run-level error message when `status` is `"error"`. */
   error?: string
@@ -641,6 +643,8 @@ export interface CastingRun {
    * from the uploaded selfie (see `DIRECT_CAST_VARIANT`).
    */
   isDirectCast?: boolean
+  /** Verbatim gaffer studio Light Lock block shared across the 10 portraits. */
+  lightLock?: string
   /** Latest human-readable progress message from the server. */
   message?: string
   /** 1-line forensic read of the uploaded selfie. */

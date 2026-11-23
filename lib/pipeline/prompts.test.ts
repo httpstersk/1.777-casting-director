@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  applyFaceVariantLightingGuardrail,
   applyFaceVariantWardrobeBinding,
   buildFaceVariationSystemPrompt,
   buildThreePanelCharacterSheetPrompt,
@@ -41,6 +42,32 @@ describe("face variation wardrobe prompts", () => {
 
     const multi = applyFaceVariantWardrobeBinding("base prompt", 3)
     expect(multi).toContain("remaining 3 reference images strictly as clothing")
+  })
+})
+
+describe("face variation lighting prompts", () => {
+  test("requires a shared gaffer lightLock and avoids film-stock/editorial drift", () => {
+    const prompt = buildFaceVariationSystemPrompt({
+      skillInstructions: "skills",
+    })
+    expect(prompt).toContain("`lightLock`")
+    expect(prompt).toContain("1.5 to 2 stops under key")
+    expect(prompt).toContain("no frontal beauty fill")
+    expect(prompt).not.toContain("35mm film look")
+    expect(prompt).not.toContain("shared film stock")
+  })
+
+  test("applyFaceVariantLightingGuardrail appends once with clean punctuation", () => {
+    const withoutPeriod = applyFaceVariantLightingGuardrail("Studio portrait")
+    expect(withoutPeriod).toContain("Studio portrait. Natural, restrained skin exposure")
+    expect(withoutPeriod).toContain("no flat frontal beauty fill")
+    expect(withoutPeriod).toContain("no unmotivated rim light.")
+
+    const withPeriod = applyFaceVariantLightingGuardrail("Studio portrait.  ")
+    expect(withPeriod).toContain("Studio portrait. Natural, restrained skin exposure")
+    expect(withPeriod).not.toContain("..")
+
+    expect(applyFaceVariantLightingGuardrail(withoutPeriod)).toBe(withoutPeriod)
   })
 })
 

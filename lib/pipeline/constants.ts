@@ -401,6 +401,9 @@ export type GeneratedMediaExtension =
 /** Minimum character length required for the agent-authored Identity Anchor. */
 export const IDENTITY_ANCHOR_MIN_LENGTH = 20
 
+/** Minimum character length required for the agent-authored Studio Light Lock. */
+export const LIGHT_LOCK_MIN_LENGTH = 20
+
 /**
  * Maximum character length permitted for a base64 `data:` URI field, derived
  * from {@link MAX_UPLOAD_BYTES} plus headroom for the `data:<mime>;base64,` prefix.

@@ -58,6 +58,7 @@ import type {
   EmitEvent,
 } from "./events"
 import {
+  applyFaceVariantLightingGuardrail,
   applyFaceVariantWardrobeBinding,
   buildThreePanelCharacterSheetPrompt,
 } from "./prompts"
@@ -570,9 +571,8 @@ export async function generateFaceVariantImage(
       imageWidth: FACE_VARIANT_IMAGE_WIDTH,
       outputFormat: "jpeg",
     })
-    const promptText = applyFaceVariantWardrobeBinding(
-      variant.prompt,
-      wardrobeDataUris.length
+    const promptText = applyFaceVariantLightingGuardrail(
+      applyFaceVariantWardrobeBinding(variant.prompt, wardrobeDataUris.length)
     )
     const { image } = await generateImage({
       abortSignal,
@@ -965,7 +965,7 @@ export function createGenerateFaceVariantsTool(
   return tool({
     description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference${wardrobeDataUris.length > 0 ? " and wardrobe reference(s)" : ""}. Call this tool exactly once with all 10 variants.`,
     execute: async (
-      { coherenceNote, identityAnchor, referenceRead, variants },
+      { coherenceNote, identityAnchor, lightLock, referenceRead, variants },
       { abortSignal }
     ): Promise<FaceVariantsBatchOutput> => {
       const labeledVariants: FaceVariantInputItem[] = [...variants]
@@ -981,6 +981,7 @@ export function createGenerateFaceVariantsTool(
       emit?.({
         coherenceNote,
         identityAnchor,
+        lightLock,
         referenceRead,
         type: "casting.plan",
         variants: labeledVariants,
@@ -1006,6 +1007,7 @@ export function createGenerateFaceVariantsTool(
       return {
         coherenceNote,
         identityAnchor,
+        lightLock,
         referenceRead,
         variants: generatedVariants,
       }

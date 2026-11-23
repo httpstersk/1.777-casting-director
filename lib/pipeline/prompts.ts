@@ -558,7 +558,7 @@ export function buildFaceVariationSystemPrompt(
 
   const steeringBlock = brief
     ? `\nCASTING BRIEF:\n"${brief}"\nApply the skill's grounded casting rules. Keep all 10 looks believable in the brief's world and era. Preserve facial proportions and vary everyday grooming and expression${hasWardrobeLock ? "" : ", and wardrobe"}. Use conspicuous styling only where the brief specifically calls for it.`
-    : "\nUSER STEERING DIRECTION:\nNone specified — infer the strongest shared cinematic world, era, and 35mm film look from the uploaded selfie and lock all 10 variants to that world."
+    : "\nUSER STEERING DIRECTION:\nNone specified — explore ten distinct heightened looks photographed cleanly in the plain dark-grey studio under one restrained, shared studio Light Lock."
 
   const wardrobeImageSummary =
     wardrobeImageCount === 1
@@ -594,13 +594,15 @@ export function buildFaceVariationSystemPrompt(
 MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.FaceVariationCastingDirector}"\` to load your full Face Variation Casting Director instructions.
 2. Perform a forensic anatomical read of the uploaded selfie (\`Image 1\`):
-   - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 2–3 sentence \`identityAnchor\`.
+   - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 25–40 word \`identityAnchor\`.
+   - Author one 40–60 word studio \`lightLock\` in gaffer terms following Principle 8 ("Plain Colour Studio — Gaffer Studio Light Lock") in the skill: one feathered off-axis soft key with Kelvin, passive negative/low fill holding the shadow side 1.5 to 2 stops under key, no frontal beauty fill, no rim or kicker light, and restrained skin exposure with gentle highlight roll-off and natural matte skin texture.
 3. ${lookDirection} (\`variantNumber\` 1 through 10).
    - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe, and studio.
-   - Every single variant's \`prompt\` MUST embed the \`identityAnchor\` word-for-word, specify \`3:4 portrait aspect ratio\`, \`head-and-shoulders framing\`, and end with the shared film stock and grain treatment.
+   - Every single variant's \`prompt\` MUST embed both \`identityAnchor\` and \`lightLock\` word-for-word, include a short facial-landing clause describing how the off-axis key sits on the face, and specify \`plain, textureless dark grey backdrop\`, \`head-and-shoulders framing\`, and \`3:4 portrait aspect ratio\`.
+   - Never use commercial or beauty-lighting triggers (\`centered key\`, \`beauty light\`, \`fashion portrait\`, \`editorial lighting\`, \`studio glow\`, \`film stock\`).
    - ${variationDirection}
 ${steeringBlock}${wardrobeBlock}
-4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
+4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`lightLock\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
 
 ${skillInstructions}`
 }
@@ -624,6 +626,27 @@ export function applyFaceVariantWardrobeBinding(
   const photoNoun = wardrobeImageCount === 1 ? "photo" : "photos"
 
   return `Use only the first reference image for the person's identity. Use ${garmentRef}: dress the subject in that exact outfit's collar, neckline, cut, fabric, color, and pattern visible in head-and-shoulders framing, ignoring any person, face, hair, pose, or background in the clothing ${photoNoun}. ${prompt}`
+}
+
+const FACE_VARIANT_LIGHTING_GUARDRAIL_SENTINEL =
+  "Natural, restrained skin exposure with gentle highlight roll-off"
+
+const FACE_VARIANT_LIGHTING_GUARDRAIL = `${FACE_VARIANT_LIGHTING_GUARDRAIL_SENTINEL} and realistic matte skin texture; no over-lit face, no hot specular shine on forehead, nose, or cheeks, no flat frontal beauty fill, no unmotivated rim light.`
+
+/**
+ * Appends a deterministic exposure and anti-overlighting constraint tail to a
+ * casting portrait prompt before sending it to the image model. Keeps stored
+ * prompts clean while preventing hot speculars and flat frontal beauty fill on
+ * both full casting runs and single-variant regenerations.
+ */
+export function applyFaceVariantLightingGuardrail(prompt: string): string {
+  const trimmed = prompt.trim()
+  if (!trimmed) return FACE_VARIANT_LIGHTING_GUARDRAIL
+  if (trimmed.includes(FACE_VARIANT_LIGHTING_GUARDRAIL_SENTINEL)) {
+    return trimmed
+  }
+  const separator = /[.!?]$/.test(trimmed) ? " " : ". "
+  return `${trimmed}${separator}${FACE_VARIANT_LIGHTING_GUARDRAIL}`
 }
 
 /**

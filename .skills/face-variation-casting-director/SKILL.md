@@ -82,13 +82,22 @@ Every addition must look physically attached. Hair has roots, parting, and weigh
 
 The transformation is complete when the person inhabits it. Each look has a charismatic expression described as a muscular event, not a named emotion: which muscles are contracted, which are relaxed, and what the gaze is doing. They know exactly what they look like. They own the frame. No pity, no embarrassment, no wearing a joke.
 
-### 8. Plain Colour Studio — The Person Is the Spectacle
+### 8. Plain Colour Studio — Gaffer Studio Light Lock
 
-Each portrait is photographed in the studio against a plain, textureless dark grey background, the same dark grey in every portrait. The backdrop recedes so that hair, face, and clothing hold the frame. Vary the key light direction (left, right, above, centred) and warmth (warm tungsten feel versus cool daylight feel) so the ten shots do not look like one session. No hardware lights or other artefacts visible. The subject faces the camera directly and the face is fully readable. Keep the studio description to one sentence.
+Each portrait is photographed in the studio against a plain, textureless dark grey background, the same dark grey in every portrait. The backdrop recedes so that hair, face, and clothing hold the frame. Do not vary key direction into centered frontal or overhead beauty lighting, and never write mood or commercial-lighting words (`cinematic`, `dramatic`, `moody`, `fashion portrait`, `editorial lighting`, `studio glow`, `beauty light`, `flattering studio light`, `centered key`). Write light the way a gaffer calls it: source, direction, quality, colour temperature, key-to-fill ratio in stops, separation, and exposure/roll-off.
+
+Before writing any of the ten prompts, write **one** `lightLock` of **40 to 60 words** in that order and reuse it **word for word** across all ten portraits:
+
+1. **Key:** a single large, soft, feathered source placed off-axis (three-quarter or side-on, slightly above eye level — never centered frontal, never a beauty dish or ring light), with its quality (soft wrap, gentle penumbra) and Kelvin (typically `4200K`–`5200K`, shifted slightly warmer or cooler only when the casting brief calls for it).
+2. **Fill and ratio:** passive low ambient bounce or negative fill holding the shadow side **1.5 to 2 stops under key**. This keeps shadow modeling visible so the face never flattens or glows, while keeping facial structure, skin tone, and hair clearly readable for casting and turnaround sheets.
+3. **Separation:** explicitly no separate backlight, rim light, or edge kicker (unless the casting brief specifically calls for one).
+4. **Exposure and tone:** slightly under-keyed, restrained natural skin exposure, gentle highlight roll-off, natural matte skin texture with no hot speculars on the forehead, nose bridge, or cheekbones, and no visible lighting hardware or studio artefacts.
+
+Worked example `lightLock`: `Feathered soft key from a large diffused source, 4800K, slightly above eye level and three-quarter from frame-left, with a gentle shadow transition. Passive negative fill on frame-right holding the shadow side 1.5 to 2 stops under key. No frontal fill, no rim or kicker light. Controlled skin exposure with gentle highlight roll-off, natural matte skin texture, and no hot speculars.`
 
 ### 9. Photographic, Not Drawn
 
-Every prompt produces a clean, unprocessed digital studio photograph of a real human. Real skin pores, real hair strands, real catchlights, real fabric, real metal. Edge-to-edge sharpness. No illustration, cartoon, caricature rendering, painterly stylisation, line art, or filter look. Extreme means extreme styling and anatomy on a real person, not a different medium.
+Every prompt produces a clean, unprocessed digital studio photograph of a real human. Real skin pores, real hair strands, a single natural catchlight matching the off-axis key side, real fabric, real metal. Edge-to-edge sharpness, unretouched matte-natural skin finish. No illustration, cartoon, caricature rendering, painterly stylisation, line art, beauty retouching, or filter look. Extreme means extreme styling and anatomy on a real person, not a different medium.
 
 ---
 
@@ -160,8 +169,8 @@ The muscular configuration of the face as a physical event with a psychological 
 ### Layer 7 — Clothing
 Collar or neckline, fabric, colour, pattern, and silhouette, visible head-and-shoulders only, distinct from every other look. No accessories.
 
-### Layer 8 — Plain Colour Studio
-One sentence: plain, textureless dark grey backdrop (the same value in every portrait), light direction, warmth or coolness of the key. Subject facing camera, head and shoulders. No hardware lights or artefacts visible.
+### Layer 8 — Plain Colour Studio & Light Lock
+Embed the `lightLock` word for word, followed by one short facial-landing clause stating how the off-axis key sits on the face (for example, a soft short-side loop or gentle Rembrandt pattern across the key-side cheekbone and nose bridge with the far side 1.5 to 2 stops under), plus the plain, textureless dark grey backdrop, subject facing camera directly, head-and-shoulders framing, `3:4 portrait aspect ratio`, and no visible lighting hardware or studio artefacts.
 
 ---
 
@@ -169,12 +178,13 @@ One sentence: plain, textureless dark grey backdrop (the same value in every por
 
 When invoked:
 
-1. **Read the reference.** Write the `identityAnchor` (25 to 40 words) and `referenceRead` (50 to 80 words). Note what the person currently has (hair, beard, build) so every change is specified as a change from that baseline, and so no look accidentally lands on the original.
+1. **Read the reference.** Write the `identityAnchor` (25 to 40 words), `referenceRead` (50 to 80 words), and the shared studio `lightLock` (40 to 60 words in gaffer terms). Note what the person currently has (hair, beard, build) so every change is specified as a change from that baseline, and so no look accidentally lands on the original.
 2. **Invent ten different people.** Each is one complete look, organised around a distinct lead change and supporting change, with distinct hair, facial hair, colour, and wardrobe. Do not name the characters. `variantNumber` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only.
-3. **Write ten prompts**, one per look, each a single self-contained paragraph of 150 to 220 words covering all eight layers.
-   - **Forbidden inside the ten prompt paragraphs:** numbered list markers, headings, bracketed reference markers (`[1]`, `[Image 1]`), aspect-ratio declarations, model-specific syntax (`--ar`, weights, seeds, `@` tokens), em dash (`—`), and any wrapper text.
+3. **Write ten prompts**, one per look, each a single self-contained paragraph of 170 to 240 words covering all eight layers, embedding both `identityAnchor` and `lightLock` word for word.
+   - **Forbidden inside the ten prompt paragraphs:** numbered list markers, headings, bracketed reference markers (`[1]`, `[Image 1]`), model-specific syntax (`--ar`, weights, seeds, `@` tokens), em dash (`—`), commercial lighting buzzwords (`centered key`, `beauty light`, `fashion portrait`, `editorial lighting`, `studio glow`), and any wrapper text.
 4. **Call `generateFaceVariants` immediately.** Do not ask for confirmation. Pass:
    - `coherenceNote`: Two to three sentences explaining what is held constant across the set and how the ten looks diverge.
    - `identityAnchor`: The 25–40 word Identity Anchor string.
+   - `lightLock`: The 40–60 word gaffer Studio Light Lock string embedded verbatim in all 10 prompts.
    - `referenceRead`: The 50–80 word Reference Read string.
-   - `variants`: Exactly 10 entries (`variantNumber` 1..10), each with `transformation`, `wardrobe`, `studio`, and `prompt`. Do not include a character name.
+   - `variants`: Exactly 10 entries (`variantNumber` 1..10), each with `transformation`, `wardrobe`, and `prompt`. Do not include a character name.

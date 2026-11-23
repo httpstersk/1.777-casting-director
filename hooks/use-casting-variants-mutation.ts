@@ -251,6 +251,7 @@ export function useCastingVariantsMutation({
             writeThreadField(threadId, "castingRun", (prev) => ({
               coherenceNote: event.coherenceNote,
               identityAnchor: event.identityAnchor,
+              lightLock: event.lightLock,
               message: `Rendering 10 portraits with ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} (2K)…`,
               referenceRead: event.referenceRead,
               startedAt: prev?.startedAt ?? startedAt,
@@ -323,6 +324,7 @@ export function useCastingVariantsMutation({
         coherenceNote: prev?.coherenceNote,
         error: message,
         identityAnchor: prev?.identityAnchor,
+        lightLock: prev?.lightLock,
         referenceRead: prev?.referenceRead,
         status: "error",
         variants: failPendingItems(prev?.variants ?? [], message),

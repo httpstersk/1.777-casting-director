@@ -87,6 +87,7 @@ export {
   IMAGE_MODEL_OPTIONS,
   type ImageModelId,
   type ImageModelOption,
+  LIGHT_LOCK_MIN_LENGTH,
   MAX_CAST_SIZE,
   MAX_DATA_URI_LENGTH,
   MAX_DIRECTOR_FRAMES,
@@ -180,6 +181,7 @@ export {
   resolveSafeGeneratedFilePath,
 } from "./media-storage"
 export {
+  applyFaceVariantLightingGuardrail,
   applyFaceVariantWardrobeBinding,
   buildBurstShootingSystemPrompt,
   type BuildBurstShootingSystemPromptOptions,

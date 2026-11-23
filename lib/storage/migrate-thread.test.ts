@@ -251,4 +251,27 @@ describe("migrateThreadRecord", () => {
     ])
     expect(thread.extraCharacters[0]?.wardrobeNotes).toBe("emerald silk dress")
   })
+
+  test("preserves castingRun lightLock and tolerates legacy threads without it", () => {
+    const withLightLock = migrateThreadRecord({
+      castingRun: {
+        lightLock: "Feathered soft key, 4800K, negative fill 1.5 stops under.",
+        status: "done",
+        variants: [variant(1, "ready", "/a.png")],
+      },
+      id: "t1",
+    })
+    expect(withLightLock.castingRun?.lightLock).toBe(
+      "Feathered soft key, 4800K, negative fill 1.5 stops under."
+    )
+
+    const legacy = migrateThreadRecord({
+      castingRun: {
+        status: "done",
+        variants: [variant(1, "ready", "/a.png")],
+      },
+      id: "t2",
+    })
+    expect(legacy.castingRun?.lightLock).toBeUndefined()
+  })
 })

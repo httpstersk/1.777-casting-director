@@ -37,6 +37,7 @@ export type CastingStreamEvent =
   | {
       coherenceNote: string
       identityAnchor: string
+      lightLock: string
       referenceRead: string
       /** Emitted once the agent submits its 10 variant specs (before images exist). */
       type: "casting.plan"

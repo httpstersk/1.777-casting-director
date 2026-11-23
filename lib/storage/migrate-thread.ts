@@ -417,6 +417,9 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
       ),
       identityAnchor: raw.castingRun.identityAnchor,
       isDirectCast: raw.castingRun.isDirectCast,
+      ...(raw.castingRun.lightLock
+        ? { lightLock: raw.castingRun.lightLock }
+        : {}),
       referenceRead: raw.castingRun.referenceRead,
       variants,
       ...(wardrobeImages.length > 0 ? { wardrobeImages } : {}),
