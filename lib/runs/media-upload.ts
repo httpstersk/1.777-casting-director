@@ -6,6 +6,7 @@ import { useRef } from "react"
 import { persistUploadedMedia } from "@/lib/api"
 import { activeThreadIdAtom } from "@/lib/atoms"
 import {
+  MAX_WARDROBE_IMAGES,
   MediaCategory,
   type MediaCategoryValue,
 } from "@/lib/pipeline/constants"
@@ -135,4 +136,38 @@ export function useMediaUploadPersistence(
   }
 
   return { uploadAndPersist }
+}
+
+/**
+ * Filters `files` down to images that fit within the remaining wardrobe cap
+ * and reads each as a base64 `data:` URI.
+ */
+export async function readWardrobeImageFiles(
+  files: readonly File[],
+  existingCount: number
+): Promise<string[]> {
+  const remaining = Math.max(0, MAX_WARDROBE_IMAGES - existingCount)
+  const imageFiles = files
+    .filter((file) => file.type.startsWith("image/"))
+    .slice(0, remaining)
+  if (imageFiles.length === 0) return []
+
+  return Promise.all(imageFiles.map((file) => readFileAsDataUri(file)))
+}
+
+/**
+ * Replaces the first occurrence of `target` in `items` with `replacement`.
+ * Used when swapping an in-memory upload data URI for its persisted URL
+ * without clobbering concurrent removals.
+ */
+export function replaceFirstMediaMatch(
+  items: readonly string[],
+  target: string,
+  replacement: string
+): string[] {
+  const index = items.indexOf(target)
+  if (index === -1) return [...items]
+  const next = [...items]
+  next[index] = replacement
+  return next
 }

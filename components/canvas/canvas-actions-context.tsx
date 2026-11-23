@@ -79,6 +79,8 @@ export interface CanvasActionsContextValue {
   renameExtraCharacter: (id: string, label: string) => void
   /** Updates an additional character's wardrobe text notes. */
   setExtraCharacterWardrobeNotes: (id: string, notes: string) => void
+  /** Updates the main character's wardrobe text notes (cancelling any in-flight auto-fill). */
+  setWardrobeNotes: (value: string) => void
   /** Updates the display label of a prop node. */
   renamePropSheet: (id: string, label: string) => void
   /** Swaps an additional character's portrait and regenerates its sheet. */

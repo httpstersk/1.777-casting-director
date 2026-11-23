@@ -14,6 +14,7 @@ import {
   extraCharactersAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
+  wardrobeAnalyzingKeysAtom,
 } from "@/lib/atoms"
 import type {
   CharacterSheetResult,
@@ -66,6 +67,7 @@ export function useCharacterSheetsQueries() {
   const characterSheetsRecord = useAtomValue(characterSheetsRecordAtom)
   const setCharacterSheetsStateMap = useSetAtom(characterSheetsStateMapAtom)
   const extraCharacters = useAtomValue(extraCharactersAtom)
+  const wardrobeAnalyzingKeys = useAtomValue(wardrobeAnalyzingKeysAtom)
   const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
     selectedVariantNumbersAtom
   )
@@ -95,6 +97,11 @@ export function useCharacterSheetsQueries() {
       character.wardrobeImages,
     ])
   )
+  const analyzingExtraSlots = new Set(
+    extraCharacters
+      .filter((character) => Boolean(wardrobeAnalyzingKeys[character.id]))
+      .map((character) => character.slot)
+  )
   function getWardrobeImageUrls(
     variantNumber: number
   ): readonly string[] | undefined {
@@ -123,6 +130,7 @@ export function useCharacterSheetsQueries() {
       ),
       enabled:
         selectedNumbersSet.has(variant.variantNumber) &&
+        !analyzingExtraSlots.has(variant.variantNumber) &&
         variant.status === "ready" &&
         Boolean(variant.imageUrl),
     })),

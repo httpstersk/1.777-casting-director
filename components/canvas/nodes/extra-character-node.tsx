@@ -26,6 +26,7 @@ import {
   getExtraCharacterAtom,
   getExtraCharacterCastIndexAtom,
   getSheetStateEntryAtom,
+  getWardrobeAnalyzingAtom,
   isBurstRunActiveAtom,
 } from "@/lib/atoms"
 import type { ExtraCharacterNodeData } from "@/lib/canvas/build-graph"
@@ -43,11 +44,25 @@ const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
 /** Props for {@link SheetStatusLine}. */
 interface SheetStatusLineProps {
   entry: CharacterSheetStateEntry | undefined
+  isAnalyzingWardrobe?: boolean
   onRetry: () => void
 }
 
-/** One-line state of the character's sheet: compositing, ready, or failed with a retry. */
-function SheetStatusLine({ entry, onRetry }: SheetStatusLineProps) {
+/** One-line state of the character's sheet: reading wardrobe, compositing, ready, or failed with a retry. */
+function SheetStatusLine({
+  entry,
+  isAnalyzingWardrobe = false,
+  onRetry,
+}: SheetStatusLineProps) {
+  if (isAnalyzingWardrobe) {
+    return (
+      <p className="flex items-center gap-2 text-xs text-foreground">
+        <Spinner size="xs" />
+        <span className="text-shimmer">Reading wardrobe…</span>
+      </p>
+    )
+  }
+
   if (entry?.status === "ready" && entry.sheetImageUrl) {
     return (
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -117,6 +132,9 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
   const sheetEntry = useAtomValue(
     getSheetStateEntryAtom(character?.slot ?? FIRST_EXTRA_CHARACTER_SLOT)
   )
+  const isAnalyzingWardrobe = useAtomValue(
+    getWardrobeAnalyzingAtom(characterId)
+  )
   const isLocked = useAtomValue(isBurstRunActiveAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -126,7 +144,8 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
 
   const displayName = character.label.trim() || "character"
   const isSheetGenerating =
-    sheetEntry?.status !== "ready" && sheetEntry?.status !== "error"
+    isAnalyzingWardrobe ||
+    (sheetEntry?.status !== "ready" && sheetEntry?.status !== "error")
 
   async function handleReplace(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -213,6 +232,7 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
           ariaLabelPrefix={displayName}
           disabled={isLocked}
           images={character.wardrobeImages ?? []}
+          isAnalyzing={isAnalyzingWardrobe}
           notes={character.wardrobeNotes ?? ""}
           onAddImages={(files) =>
             addExtraCharacterWardrobeImages(characterId, files)
@@ -230,6 +250,7 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
 
         <SheetStatusLine
           entry={sheetEntry}
+          isAnalyzingWardrobe={isAnalyzingWardrobe}
           onRetry={() => retryCharacterSheet(character.slot)}
         />
       </div>

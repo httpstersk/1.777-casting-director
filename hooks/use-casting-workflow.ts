@@ -20,6 +20,7 @@ import { usePreviz } from "./use-previz"
 import { usePropSheets } from "./use-prop-sheets"
 import { useSceneCameraReport } from "./use-scene-camera-report"
 import { useShotList } from "./use-shot-list"
+import { useWardrobeAnalysis } from "./use-wardrobe-analysis"
 
 /**
  * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
@@ -40,8 +41,9 @@ import { useShotList } from "./use-shot-list"
 export function useCastingWorkflow() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
-  const castingVariants = useCastingVariantsMutation()
-  const extraCharacters = useExtraCharacters()
+  const wardrobeAnalysis = useWardrobeAnalysis()
+  const castingVariants = useCastingVariantsMutation({ wardrobeAnalysis })
+  const extraCharacters = useExtraCharacters({ wardrobeAnalysis })
   const characterSheets = useCharacterSheetsQueries()
   const characterVoices = useCharacterVoices()
   const propSheets = usePropSheets()
@@ -70,6 +72,7 @@ export function useCastingWorkflow() {
     },
     cancelCameraReport: cameraReport.cancelCameraReport,
     cancelShotList: shotList.cancelShotList,
+    cancelWardrobeAnalysis: () => wardrobeAnalysis.cancelWardrobeAnalysis(),
     resetDirectorChat: directorChat.resetDirectorChat,
   })
 

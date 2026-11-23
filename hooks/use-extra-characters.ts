@@ -19,21 +19,34 @@ import {
   WARDROBE_NOTES_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import type { ExtraCharacter } from "@/lib/pipeline/types"
-import { persistDataUriAndApply } from "@/lib/runs"
+import {
+  persistDataUriAndApply,
+  readWardrobeImageFiles,
+  replaceFirstMediaMatch,
+} from "@/lib/runs"
 import { readFileAsDataUri } from "@/lib/utils"
 
 import { discardCharacterVoices } from "./use-character-voices"
+import type { UseWardrobeAnalysis } from "./use-wardrobe-analysis"
+
+/** Options for {@link useExtraCharacters}. */
+export interface UseExtraCharactersOptions {
+  /** Shared wardrobe vision analysis controller. */
+  wardrobeAnalysis: UseWardrobeAnalysis
+}
 
 /**
  * Manages additional characters in Step 01 · Reference: uploading one or many
  * portraits, persisting them to `public/generated/<threadId>/01-uploads/`, and
- * keeping each character's sheet in step with its portrait.
+ * keeping each character's sheet in step with its portrait and wardrobe.
  *
  * Each character holds a reserved cast slot (`11`–`15`), which keys its sheet
  * record and query. Sheet generation itself lives in
  * `useCharacterSheetsQueries`, which treats every character here as ready.
  */
-export function useExtraCharacters() {
+export function useExtraCharacters({
+  wardrobeAnalysis,
+}: UseExtraCharactersOptions) {
   const queryClient = useQueryClient()
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
@@ -146,11 +159,12 @@ export function useExtraCharacters() {
     await persistPortrait(id, dataUri)
   }
 
-  /** Removes a character along with its sheet and voice. */
+  /** Removes a character along with its sheet, voice, and any in-flight wardrobe analysis. */
   async function removeExtraCharacter(id: string): Promise<void> {
     const target = extraCharacters.find((character) => character.id === id)
     if (!target) return
 
+    wardrobeAnalysis.cancelWardrobeAnalysis(id)
     await cancelSheet(target.slot)
     if (!isCurrentThread()) return
 
@@ -168,7 +182,11 @@ export function useExtraCharacters() {
     })
   }
 
-  /** Adds up to {@link MAX_WARDROBE_IMAGES} wardrobe reference images and regenerates the character's sheet. */
+  /**
+   * Adds up to {@link MAX_WARDROBE_IMAGES} wardrobe reference images, analyzes
+   * them to prefill the character's wardrobe note, and regenerates its sheet
+   * once analysis finishes.
+   */
   async function addExtraCharacterWardrobeImages(
     id: string,
     files: readonly File[]
@@ -176,33 +194,34 @@ export function useExtraCharacters() {
     const target = extraCharacters.find((character) => character.id === id)
     if (!target) return
 
-    const existingCount = target.wardrobeImages?.length ?? 0
-    const remaining = MAX_WARDROBE_IMAGES - existingCount
-    const imageFiles = files
-      .filter((file) => file.type.startsWith("image/"))
-      .slice(0, Math.max(0, remaining))
-    if (imageFiles.length === 0) return
+    const existingImages = target.wardrobeImages ?? []
+    const dataUris = await readWardrobeImageFiles(files, existingImages.length)
+    if (dataUris.length === 0) return
 
-    const dataUris = await Promise.all(
-      imageFiles.map((file) => readFileAsDataUri(file))
-    )
     await cancelSheet(target.slot)
     if (!isCurrentThread()) return
 
-    discardSheet(target.slot)
-    setExtraCharacters((prev) =>
-      prev.map((character) =>
-        character.id === id
-          ? {
-              ...character,
-              wardrobeImages: [
-                ...(character.wardrobeImages ?? []),
-                ...dataUris,
-              ].slice(0, MAX_WARDROBE_IMAGES),
-            }
-          : character
-      )
+    const nextImages = [...existingImages, ...dataUris].slice(
+      0,
+      MAX_WARDROBE_IMAGES
     )
+
+    // Start wardrobe analysis before discarding the sheet so
+    // `useCharacterSheetsQueries` waits for the prefilled note and only renders
+    // the updated sheet once.
+    void wardrobeAnalysis.analyzeWardrobe({
+      images: nextImages,
+      key: id,
+      onComplete: (description) => {
+        if (description) {
+          updateExtraCharacter(id, { wardrobeNotes: description })
+        }
+      },
+      threadId: activeThreadId,
+    })
+
+    discardSheet(target.slot)
+    updateExtraCharacter(id, { wardrobeImages: nextImages })
 
     await Promise.all(
       dataUris.map((dataUri) =>
@@ -212,16 +231,18 @@ export function useExtraCharacters() {
           isThreadsHydrated,
           onPersisted: (url) =>
             setExtraCharacters((prev) =>
-              prev.map((character) => {
-                if (character.id !== id || !character.wardrobeImages) {
-                  return character
-                }
-                const index = character.wardrobeImages.indexOf(dataUri)
-                if (index === -1) return character
-                const nextImages = [...character.wardrobeImages]
-                nextImages[index] = url
-                return { ...character, wardrobeImages: nextImages }
-              })
+              prev.map((character) =>
+                character.id === id && character.wardrobeImages
+                  ? {
+                      ...character,
+                      wardrobeImages: replaceFirstMediaMatch(
+                        character.wardrobeImages,
+                        dataUri,
+                        url
+                      ),
+                    }
+                  : character
+              )
             ),
           prefix: "extra-wardrobe",
         })
@@ -237,6 +258,7 @@ export function useExtraCharacters() {
     const target = extraCharacters.find((character) => character.id === id)
     if (!target) return
 
+    wardrobeAnalysis.cancelWardrobeAnalysis(id)
     await cancelSheet(target.slot)
     if (!isCurrentThread()) return
 
@@ -257,6 +279,7 @@ export function useExtraCharacters() {
 
   /** Updates an additional character's wardrobe text note without regenerating on each keystroke. */
   function setExtraCharacterWardrobeNotes(id: string, notes: string) {
+    wardrobeAnalysis.cancelWardrobeAnalysis(id)
     const trimmedSlice = notes.slice(0, WARDROBE_NOTES_MAX_LENGTH)
     updateExtraCharacter(id, {
       wardrobeNotes: trimmedSlice || undefined,

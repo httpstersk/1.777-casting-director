@@ -13,6 +13,7 @@ import {
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { CloseIcon, WardrobeIcon } from "@/lib/icons"
 import {
   MAX_WARDROBE_IMAGES,
@@ -30,6 +31,8 @@ export interface WardrobeFieldProps {
   disabled?: boolean
   /** Uploaded wardrobe reference image URLs or data URIs (up to {@link MAX_WARDROBE_IMAGES}). */
   images: readonly string[]
+  /** True while vision is reading uploaded wardrobe photo(s) to prefill the input. */
+  isAnalyzing?: boolean
   /** Current wardrobe text note. */
   notes: string
   /** Called with newly selected or dropped image files. */
@@ -59,6 +62,7 @@ export const WardrobeField = memo(function WardrobeField({
   ariaLabelPrefix,
   disabled = false,
   images,
+  isAnalyzing = false,
   notes,
   onAddImages,
   onCommitNotes,
@@ -180,21 +184,37 @@ export const WardrobeField = memo(function WardrobeField({
       <label className="sr-only" htmlFor={inputId}>
         {`${ariaLabelPrefix} wardrobe notes (optional)`}
       </label>
-      <Input
-        className={cn("nowheel min-w-0 flex-1", isCompact && "h-8")}
-        disabled={disabled}
-        id={inputId}
-        maxLength={WARDROBE_NOTES_MAX_LENGTH}
-        onBlur={commitIfChanged}
-        onChange={(event) => onNotesChange(event.target.value)}
-        onFocus={() => {
-          valueOnFocusRef.current = notes
-        }}
-        onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        type="text"
-        value={notes}
-      />
+      <div className="relative min-w-0 flex-1">
+        <Input
+          aria-busy={isAnalyzing || undefined}
+          className={cn(
+            "nowheel w-full",
+            isCompact && "h-8",
+            isAnalyzing && "pr-8"
+          )}
+          disabled={disabled}
+          id={inputId}
+          maxLength={WARDROBE_NOTES_MAX_LENGTH}
+          onBlur={commitIfChanged}
+          onChange={(event) => onNotesChange(event.target.value)}
+          onFocus={() => {
+            valueOnFocusRef.current = notes
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={isAnalyzing ? "Reading wardrobe…" : placeholder}
+          type="text"
+          value={notes}
+        />
+        {isAnalyzing && (
+          <span
+            aria-label="Reading wardrobe"
+            className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-muted-foreground"
+            role="status"
+          >
+            <Spinner size="xs" />
+          </span>
+        )}
+      </div>
     </div>
   )
 })

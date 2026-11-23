@@ -14,6 +14,8 @@ import {
   castingRunAtom,
   directCastModeAtom,
   facialWireframeAtom,
+  getWardrobeAnalyzingAtom,
+  MAIN_WARDROBE_ANALYSIS_KEY,
   selfieImageAtom,
   steeringNotesAtom,
   wardrobeImagesAtom,
@@ -42,12 +44,16 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
     removeWardrobeImage,
     runCastingDirector,
     runDirectCast,
+    setWardrobeNotes,
   } = useCanvasActions()
 
   const selfieImage = useAtomValue(selfieImageAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const wardrobeImages = useAtomValue(wardrobeImagesAtom)
-  const [wardrobeNotes, setWardrobeNotes] = useAtom(wardrobeNotesAtom)
+  const wardrobeNotes = useAtomValue(wardrobeNotesAtom)
+  const isAnalyzingWardrobe = useAtomValue(
+    getWardrobeAnalyzingAtom(MAIN_WARDROBE_ANALYSIS_KEY)
+  )
   const castingRun = useAtomValue(castingRunAtom)
   const [isDirectCastMode, setIsDirectCastMode] = useAtom(directCastModeAtom)
   const [facialWireframe, setFacialWireframe] = useAtom(facialWireframeAtom)
@@ -111,19 +117,8 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
         )}
       </InputNode.Dropzone>
 
-      {/* Optional wardrobe, switches, steering notes, and submit button */}
+      {/* Switches, optional wardrobe, steering notes, and submit button */}
       <div className="mt-auto space-y-2.5">
-        <WardrobeField
-          ariaLabelPrefix="Main character"
-          disabled={isLoading}
-          images={wardrobeImages}
-          notes={wardrobeNotes}
-          onAddImages={addWardrobeImages}
-          onNotesChange={setWardrobeNotes}
-          onRemoveImage={removeWardrobeImage}
-          placeholder="Wardrobe photo or notes (optional)…"
-        />
-
         <div className="flex gap-2">
           <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-full bg-secondary pr-1.5 pl-3.5">
             <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
@@ -155,6 +150,18 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
             />
           </div>
         </div>
+
+        <WardrobeField
+          ariaLabelPrefix="Main character"
+          disabled={isLoading}
+          images={wardrobeImages}
+          isAnalyzing={isAnalyzingWardrobe}
+          notes={wardrobeNotes}
+          onAddImages={addWardrobeImages}
+          onNotesChange={setWardrobeNotes}
+          onRemoveImage={removeWardrobeImage}
+          placeholder="Wardrobe photo or notes (optional)…"
+        />
 
         <div>
           <label className="sr-only" htmlFor="canvas-steering-notes">

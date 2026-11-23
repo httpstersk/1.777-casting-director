@@ -686,6 +686,17 @@ export const sceneCameraReportRequestSchema = z.object({
   ),
 })
 
+/** Schema for `POST /api/wardrobe-description` request body. */
+export const wardrobeDescriptionRequestSchema = z.object({
+  wardrobeImages: z
+    .array(mediaRefFieldSchema)
+    .min(1)
+    .max(MAX_WARDROBE_IMAGES)
+    .describe(
+      "Uploaded wardrobe reference image(s) to analyze into a concise outfit description."
+    ),
+})
+
 const previzMetresSchema = z.number().min(-100).max(100)
 
 const previzVec3Schema = z.object({

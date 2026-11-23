@@ -2,6 +2,7 @@ import {
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   SkillName,
+  WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 import type {
   DirectorCameraReport,
@@ -701,6 +702,24 @@ MANDATORY EXECUTION PROTOCOL:
 3. Call the \`submitPrevizLayout\` tool EXACTLY ONCE with the people count, floor size, typed set pieces, one placement for every listed asset id, an extra for every other person the scene calls for, and the shot camera. Do not stop before calling \`submitPrevizLayout\`.
 
 ${options.skillInstructions}`
+}
+
+/**
+ * Builds the system prompt for analyzing uploaded wardrobe reference photo(s)
+ * into a concise, prefilled outfit description for Step 01 · Reference.
+ */
+export function buildWardrobeAnalysisSystemPrompt(imageCount: number): string {
+  const imageScope =
+    imageCount === 1
+      ? "the clothing shown in the uploaded wardrobe photo"
+      : `all clothing pieces across the ${imageCount} uploaded wardrobe photos combined into one cohesive outfit`
+
+  return `You are a film costume supervisor writing a concise wardrobe breakdown for casting and turnaround sheets.
+
+Describe ONLY ${imageScope}:
+- State the key garment types, collar or neckline, cut/silhouette, layering, fabric/material, colors, patterns, and footwear or notable accessories if visible.
+- Ignore any person, model, face, hair, body, pose, mannequin, hanger, or background.
+- Return a single plain-text line (no markdown, no bullets, no quotes, no labels or preamble) under ${WARDROBE_NOTES_MAX_LENGTH} characters, aiming for 120–220 characters.`
 }
 
 /**

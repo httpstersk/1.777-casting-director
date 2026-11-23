@@ -17,6 +17,8 @@ export {
   fetchSceneCameraReport,
   type FetchShotListInput,
   fetchShotList,
+  type FetchWardrobeDescriptionInput,
+  fetchWardrobeDescription,
   persistUploadedMedia,
   type PersistUploadedMediaInput,
   regenerateBurstVideo,

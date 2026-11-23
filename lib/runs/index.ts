@@ -16,6 +16,8 @@ export {
 export {
   persistDataUriAndApply,
   type PersistDataUriAndApplyOptions,
+  readWardrobeImageFiles,
+  replaceFirstMediaMatch,
   type UploadAndPersistOptions,
   useMediaUploadPersistence,
 } from "./media-upload"

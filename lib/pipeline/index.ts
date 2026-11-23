@@ -199,6 +199,7 @@ export {
   type BuildSceneCameraAnalystSystemPromptOptions,
   buildThreePanelCharacterSheetPrompt,
   type BuildThreePanelCharacterSheetPromptOptions,
+  buildWardrobeAnalysisSystemPrompt,
 } from "./prompts"
 export {
   burstCharacterSheetRefSchema,
@@ -243,7 +244,13 @@ export {
   type SubmitShotListInput,
   uploadCharacterVoiceRequestSchema,
   upscaleDirectorVideoRequestSchema,
+  wardrobeDescriptionRequestSchema,
 } from "./schemas"
+export {
+  analyzeWardrobeImages,
+  type AnalyzeWardrobeImagesOptions,
+  sanitizeWardrobeDescription,
+} from "./wardrobe-analysis"
 export { buildPrevizModel, type BuildPrevizModelOptions } from "./previz-models"
 export { createNdjsonResponse } from "./stream"
 export {

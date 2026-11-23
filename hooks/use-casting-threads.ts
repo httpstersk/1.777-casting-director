@@ -74,6 +74,8 @@ export interface UseCastingThreadsOptions {
   cancelCameraReport: () => void
   /** Aborts any in-flight Step 9 shot list draft. */
   cancelShotList: () => void
+  /** Aborts any in-flight Step 1 wardrobe image analysis. */
+  cancelWardrobeAnalysis: () => void
   /** Stops the Epic Director's reply and clears the unsent chat state of the previous thread. */
   resetDirectorChat: () => void
 }
@@ -269,6 +271,7 @@ export function useCastingThreads({
   abortThreadRuns,
   cancelCameraReport,
   cancelShotList,
+  cancelWardrobeAnalysis,
   resetDirectorChat,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
@@ -362,6 +365,7 @@ export function useCastingThreads({
     resetDirectorChat()
     cancelCameraReport()
     cancelShotList()
+    cancelWardrobeAnalysis()
     clearVoiceUploads({})
     setActiveThreadId(thread.id)
     setSelfieImage(thread.selfieImage)

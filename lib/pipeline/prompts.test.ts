@@ -4,6 +4,7 @@ import {
   applyFaceVariantWardrobeBinding,
   buildFaceVariationSystemPrompt,
   buildThreePanelCharacterSheetPrompt,
+  buildWardrobeAnalysisSystemPrompt,
 } from "./prompts"
 
 describe("face variation wardrobe prompts", () => {
@@ -69,5 +70,16 @@ describe("character sheet wardrobe prompts", () => {
       "overriding any clothing worn in the first portrait image"
     )
     expect(prompt).toContain("collar/upper garment matching the wardrobe reference")
+  })
+})
+
+describe("wardrobe analysis system prompt", () => {
+  test("targets a single wardrobe photo or combines multiple pieces", () => {
+    const single = buildWardrobeAnalysisSystemPrompt(1)
+    expect(single).toContain("uploaded wardrobe photo")
+    expect(single).toContain("Ignore any person")
+
+    const multi = buildWardrobeAnalysisSystemPrompt(3)
+    expect(multi).toContain("3 uploaded wardrobe photos combined")
   })
 })

@@ -119,6 +119,12 @@ export interface FetchSceneCameraReportInput {
   sceneStillDataUri: string
 }
 
+/** Request payload for analyzing uploaded wardrobe photo(s) (`POST /api/wardrobe-description`). */
+export interface FetchWardrobeDescriptionInput {
+  /** Ordered wardrobe reference image data URIs or `/generated/...` paths. */
+  wardrobeImages: readonly string[]
+}
+
 /** Request payload for laying out the previz world (`POST /api/previz-layout`). */
 export interface FetchPrevizLayoutInput {
   sceneBrief?: string
@@ -429,6 +435,21 @@ export async function fetchSceneCameraReport(
     { report: SceneCameraReport }
   >("/api/scene-camera-report", payload, "Scene camera analysis failed", signal)
   return report
+}
+
+/**
+ * Calls `POST /api/wardrobe-description` to analyze uploaded wardrobe image(s)
+ * into a concise outfit description for prefilling the Step 01 wardrobe input.
+ */
+export async function fetchWardrobeDescription(
+  payload: FetchWardrobeDescriptionInput,
+  signal?: AbortSignal
+): Promise<string> {
+  const { description } = await postJson<
+    FetchWardrobeDescriptionInput,
+    { description: string }
+  >("/api/wardrobe-description", payload, "Wardrobe analysis failed", signal)
+  return description
 }
 
 /** Calls `POST /api/previz-layout` to have the Previz Layout Artist block the scene. */

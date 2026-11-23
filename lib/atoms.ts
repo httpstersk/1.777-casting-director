@@ -482,6 +482,12 @@ export const wardrobeImagesAtom = atom<string[]>([])
 /** Optional text notes describing the main character's wardrobe in Step 1. */
 export const wardrobeNotesAtom = atom<string>("")
 
+/** Key identifying the main character's wardrobe analysis slot in {@link wardrobeAnalyzingKeysAtom}. */
+export const MAIN_WARDROBE_ANALYSIS_KEY = "main" as const
+
+/** Map of wardrobe analysis keys (`"main"` or an extra character `id`) currently being read by vision. */
+export const wardrobeAnalyzingKeysAtom = atom<Record<string, boolean>>({})
+
 /** Ordered list of all saved generation threads loaded from IndexedDB. */
 export const threadsListAtom = atom<CastingThread[]>([])
 
@@ -621,6 +627,14 @@ export function getCharacterVoiceUploadAtom(
 const extraCharacterAtoms = new Map<string, Atom<ExtraCharacter | null>>()
 const extraCharacterBySlotAtoms = new Map<number, Atom<ExtraCharacter | null>>()
 const extraCharacterIndexAtoms = new Map<string, Atom<number>>()
+const wardrobeAnalyzingAtoms = new Map<string, Atom<boolean>>()
+
+/** Returns a stable atom selecting whether wardrobe analysis is running for `key` (`"main"` or an extra character `id`). */
+export function getWardrobeAnalyzingAtom(key: string): Atom<boolean> {
+  return getOrCreateAtom(wardrobeAnalyzingAtoms, key, () =>
+    selectAtom(wardrobeAnalyzingKeysAtom, (keys) => Boolean(keys[key]))
+  )
+}
 
 /** Returns a stable atom selecting one additional character by `id`. */
 export function getExtraCharacterAtom(id: string): Atom<ExtraCharacter | null> {

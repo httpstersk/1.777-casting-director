@@ -15,6 +15,7 @@ import {
   characterSheetsRecordAtom,
   imageModelAtom,
   isThreadsHydratedAtom,
+  MAIN_WARDROBE_ANALYSIS_KEY,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
@@ -28,6 +29,7 @@ import {
   FACE_VARIANT_COUNT,
   MAX_WARDROBE_IMAGES,
   resolveImageModelOption,
+  WARDROBE_NOTES_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import type { CharacterSheetResult } from "@/lib/pipeline/types"
 import {
@@ -37,6 +39,8 @@ import {
   markError,
   markGenerating,
   persistDataUriAndApply,
+  readWardrobeImageFiles,
+  replaceFirstMediaMatch,
   resolveAttempt,
   settleRun,
   UNFINISHED_ITEM_MESSAGE,
@@ -46,13 +50,10 @@ import {
   useThreadedRuns,
   writeThreadField,
 } from "@/lib/runs"
-import {
-  getErrorMessage,
-  readFileAsDataUri,
-  resolveDirectWardrobeText,
-} from "@/lib/utils"
+import { getErrorMessage, resolveDirectWardrobeText } from "@/lib/utils"
 
 import { discardMainCastVoices } from "./use-character-voices"
+import type { UseWardrobeAnalysis } from "./use-wardrobe-analysis"
 
 /** True for a sheet query that belongs to the main character's variants, not an additional character. */
 function isMainCastSheetQuery(queryKey: readonly unknown[]): boolean {
@@ -90,17 +91,10 @@ function clearMainCastSheets(
   )
 }
 
-/** Replaces the first matching entry in `items` (used when swapping an in-memory data URI to its persisted URL). */
-function replaceFirstMatch(
-  items: readonly string[],
-  target: string,
-  replacement: string
-): string[] {
-  const index = items.indexOf(target)
-  if (index === -1) return [...items]
-  const next = [...items]
-  next[index] = replacement
-  return next
+/** Options for {@link useCastingVariantsMutation}. */
+export interface UseCastingVariantsMutationOptions {
+  /** Shared wardrobe vision analysis controller. */
+  wardrobeAnalysis: UseWardrobeAnalysis
 }
 
 /**
@@ -108,7 +102,9 @@ function replaceFirstMatch(
  * Step 2 (Streaming Face Variation Casting Director run + per-tile regeneration).
  * Persists uploaded selfie and wardrobe references to `public/generated/uploads/` on disk.
  */
-export function useCastingVariantsMutation() {
+export function useCastingVariantsMutation({
+  wardrobeAnalysis,
+}: UseCastingVariantsMutationOptions) {
   const queryClient = useQueryClient()
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
@@ -145,23 +141,27 @@ export function useCastingVariantsMutation() {
 
   /**
    * Step 1: Adds up to {@link MAX_WARDROBE_IMAGES} clothing/wardrobe reference
-   * images for the main character and persists each to `01-uploads/`.
+   * images for the main character, persists each to `01-uploads/`, and
+   * analyzes the outfit to prefill the wardrobe notes input.
    */
   async function addWardrobeImages(files: readonly File[]): Promise<void> {
-    const remaining = MAX_WARDROBE_IMAGES - wardrobeImages.length
-    const imageFiles = files
-      .filter((file) => file.type.startsWith("image/"))
-      .slice(0, Math.max(0, remaining))
-    if (imageFiles.length === 0) return
+    const dataUris = await readWardrobeImageFiles(files, wardrobeImages.length)
+    if (dataUris.length === 0 || !isCurrentThread()) return
 
-    const dataUris = await Promise.all(
-      imageFiles.map((file) => readFileAsDataUri(file))
+    const nextImages = [...wardrobeImages, ...dataUris].slice(
+      0,
+      MAX_WARDROBE_IMAGES
     )
-    if (!isCurrentThread()) return
+    setWardrobeImages(nextImages)
 
-    setWardrobeImages((prev) =>
-      [...prev, ...dataUris].slice(0, MAX_WARDROBE_IMAGES)
-    )
+    void wardrobeAnalysis.analyzeWardrobe({
+      images: nextImages,
+      key: MAIN_WARDROBE_ANALYSIS_KEY,
+      onComplete: (description) => {
+        if (description) setWardrobeNotes(description)
+      },
+      threadId: activeThreadId,
+    })
 
     await Promise.all(
       dataUris.map((dataUri) =>
@@ -170,7 +170,9 @@ export function useCastingVariantsMutation() {
           dataUri,
           isThreadsHydrated,
           onPersisted: (url) =>
-            setWardrobeImages((prev) => replaceFirstMatch(prev, dataUri, url)),
+            setWardrobeImages((prev) =>
+              replaceFirstMediaMatch(prev, dataUri, url)
+            ),
           prefix: "wardrobe",
         })
       )
@@ -179,7 +181,14 @@ export function useCastingVariantsMutation() {
 
   /** Step 1: Removes one wardrobe reference image from the main character. */
   function removeWardrobeImage(index: number): void {
+    wardrobeAnalysis.cancelWardrobeAnalysis(MAIN_WARDROBE_ANALYSIS_KEY)
     setWardrobeImages((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  /** Step 1: Updates main character wardrobe notes manually, cancelling any in-flight auto-fill. */
+  function updateWardrobeNotes(value: string): void {
+    wardrobeAnalysis.cancelWardrobeAnalysis(MAIN_WARDROBE_ANALYSIS_KEY)
+    setWardrobeNotes(value.slice(0, WARDROBE_NOTES_MAX_LENGTH))
   }
 
   const isCastingLoading = isRunInFlight(castingRun)
@@ -460,7 +469,7 @@ export function useCastingVariantsMutation() {
     selfieFileName,
     selfieImage,
     setSteeringNotes,
-    setWardrobeNotes,
+    setWardrobeNotes: updateWardrobeNotes,
     steeringNotes,
     wardrobeImages,
     wardrobeNotes,
