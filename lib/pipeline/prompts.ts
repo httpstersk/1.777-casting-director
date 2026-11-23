@@ -218,7 +218,7 @@ function buildDirectorVoiceSection(voicedLabels: readonly string[]): string {
   const names = voicedLabels.map((label) => `"${label}"`).join(", ")
 
   return `
-VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Do not describe these characters' voice timbre, pitch, or accent. Write their dialogue as usual, and the voice is applied to it.
+VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Do not describe these characters' static voice traits (timbre, pitch, or accent), as the uploaded voice supplies those. Still include their emotional state, delivery cues, and natural spoken fillers and breaths on every line so the voice performs the emotion naturally.
 `
 }
 
@@ -286,7 +286,7 @@ function buildDirectorShotListSection(
     { elapsed: 0, lines: [] as string[] }
   )
 
-  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Follow "Shot List (Optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${
+  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. When a shot's dialogue omits an emotional cue or fillers, still supply the speaker's emotional state, delivery cue, and natural spoken fillers and breaths in the prompt while keeping the meaning faithful. Follow "Shot List (Optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${
     elapsed === durationSeconds
       ? ""
       : `\nThe list totals ${elapsed}s but the target is ${durationSeconds}s. Keep every shot, in order, and stretch or trim the durations of the last shots so the multi-shot cut sums to exactly ${durationSeconds}s, with none under 3s.`
@@ -374,6 +374,7 @@ ${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels
 4. Reference every cast member as \`Name: @Image N\` using their sheet tag, and anchor environment, lighting, and composition to the stills' \`@Image\` tags the same way. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
 5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
 6. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining Frames in the Continuous Shot".
+7. DIALOGUE EMOTION AND NATURAL DELIVERY: Whenever any character speaks (whether from the user's brief, a shot list, or a beat you infer), always include the speaker's emotional state and delivery cue on every spoken line (never a bare unlabeled \`line at ...\`), along with natural spoken fillers, hesitations, emotional vocal cues (such as breaths, sighs, laughs, or pauses), and matching physical performance. If the user provides plain dialogue without naming an emotion or fillers, keep the meaning faithful while inferring the emotional state from the scene and weaving in natural spoken texture.
 
 ${skillInstructions}`
 }
@@ -478,7 +479,8 @@ HOW TO REVISE
 5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters (aim for 4,500 to 5,500), and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a heading.
 6. When proposeRevision returns an error, fix what it names and call it again in this same reply. Never tell the user a change is made, or describe a revision as done, unless proposeRevision succeeded.
 7. When a revised continuous shot must join stills that do not connect, and the user did not say how, hide the join with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining Frames in the Continuous Shot".
-8. After the tool call succeeds, write one or two sentences: what you changed, and that the user can edit the prompt before pressing Render. Do not repeat the prompt.
+8. Whenever a revised prompt includes dialogue (including when the user inputs or edits plain dialogue lines in chat), always include the speaker's emotional state and delivery cue on every spoken line (never a bare unlabeled \`line at ...\`), along with natural spoken fillers, hesitations, emotional vocal cues (such as breaths, sighs, laughs, or pauses), and matching physical performance. Keep the user's meaning faithful while making the delivery feel spoken and emotionally lived-in.
+9. After the tool call succeeds, write one or two sentences: what you changed, and that the user can edit the prompt before pressing Render. Do not repeat the prompt.
 
 ${skillInstructions}`
 }

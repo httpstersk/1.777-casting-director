@@ -77,7 +77,7 @@ Applies to `seedance-epic-director`, when the system prompt has a `SHOT LIST` bl
 1. The shot list drives **only the multi-shot cut (V2)**. The continuous shot (V1) ignores it.
 2. V2 has **one setup per shot, in the same order**. The shot count equals the list length.
 3. Each setup keeps its `durationSeconds`. Action beats on the V2 clock use the cumulative start and end of each shot.
-4. `action` becomes that shot's Action beat. `dialogue` lines become `{ }` audio lines with a timestamp inside that shot's beat, in the speaker's name. A shot with no dialogue adds none.
+4. `action` becomes that shot's Action beat. `dialogue` lines become `{ }` audio lines with a timestamp inside that shot's beat, in the speaker's name, always carrying an explicit emotional state and delivery cue (preserving any cue from the shot list, or inferring it from the beat when the user wrote plain `Name: line` text) along with natural spoken fillers, hesitations, and emotional vocal cues while keeping the meaning faithful. A shot with no dialogue adds none.
 5. `camera` sets that shot's size, height, angle, placement, and move in CAMERA and OPTICS. The Camera Report still sets the lens, stock, and light. When a `camera` entry asks for a zoom and the Camera Report names a prime, keep the move as a camera move and do not zoom.
 6. Do not add, merge, split, or reorder shots. Do not shorten a shot below its stated duration. Fill in only what the list leaves open: First Frame, Physics, Performance, Lighting, Wardrobe, and the audio bed.
 7. A shot list and a written brief never arrive together: a brief turns the storyboard off.
