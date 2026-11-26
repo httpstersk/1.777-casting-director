@@ -292,7 +292,7 @@ export async function runBurstShootingDirectorAgent(
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         "If @Image 1 contains one or more people, replace the matching person(s) completely and naturally with the attached character sheet(s) (@Image 2+) and refer to them by their exact bound labels throughout every prompt.",
         sceneBrief?.trim()
-          ? `Scene Brief: ${sceneBrief.trim()}`
+          ? `Scene Brief: ${sceneBrief.trim()}\nIf the Scene Brief specifies any wardrobe change or other visual alteration to a subject on @Image 2+, honor it across every requested burst by narrowing that character's @Image Asset Map binding to facial identity and unaltered traits, excluding the overridden sheet trait, and locking the altered look in Maintain Consistency.`
           : "No written brief provided — derive the dramatic beat directly from the visual still and character sheets.",
       ].join("\n"),
       type: "text" as const,

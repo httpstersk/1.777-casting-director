@@ -15,16 +15,16 @@ description: >
 
 ## Inputs
 
-- **Character sheets** come first. Use them only to judge whether a frame is **on-model**: face, hair, wardrobe, and body match the sheet. The Reference step has a Facial Wireframe switch. When it was on, the Portrait panel has a thin lime-green facial topology wireframe and the face stays visible underneath. Those lines are a guide, not part of the character, and they are not a required match. When the switch was off, the Portrait is a clean face. Never select a character sheet. A video frame that copied green lines, a green mask, or a topology cage onto a face is flawed.
+- **Character sheets** come first. Use them only to judge whether a frame is **on-model**: face, build, and by default hair and wardrobe match the sheet. If the burst prompt explicitly specifies a wardrobe change or other visual alteration from a sheet (such as a different outfit, altered hair, glasses/accessories, wetness, dirt, or injuries), judge facial identity and unaltered traits against the sheet and judge the altered elements against the burst prompt. The Reference step has a Facial Wireframe switch. When it was on, the Portrait panel has a thin lime-green facial topology wireframe and the face stays visible underneath. Those lines are a guide, not part of the character, and they are not a required match. When the switch was off, the Portrait is a clean face. Never select a character sheet. A video frame that copied green lines, a green mask, or a topology cage onto a face is flawed.
 - **Candidate frames** follow, each labelled `Frame NN @ T.TTs`. Each one was taken from the middle of a detected cut, so frames are already spread across the clip's shots. These are the only images you may select. Refer to them by their 1-based `NN` number.
-- **Burst grammar & prompt** describe what the clip was meant to cover (e.g. Framing, Occlusion, Angle). Use it to understand which cuts are intended coverage.
+- **Burst grammar & prompt** describe what the clip was meant to cover (e.g. Framing, Occlusion, Angle) and whether any character's wardrobe or visual appearance was intentionally altered from their character sheet. Use it to understand which cuts are intended coverage and what the intended scene look is.
 
 ---
 
 ## Selection Rubric (in priority order)
 
 1. **Sharp and clean.** Reject motion blur, smeared transitions between cuts, morphing faces or hands, warped anatomy, melted props, flicker, or half-dissolved frames. A frame caught mid-cut is never a select.
-2. **On-model.** Characters must match their sheets: facial structure, hairstyle, wardrobe colour and cut. On-model means the face, under the overlay when the sheet's Portrait shows one. The overlay is never a required match. Reject frames where identity drifts, and reject any frame whose face carries green lines, a green mask, or a topology cage.
+2. **On-model.** Characters must match their sheets in facial structure and identity (under the overlay when the sheet's Portrait shows one; the overlay is never a required match) and in every unaltered trait (hairstyle, wardrobe colour and cut). When the burst prompt explicitly specifies a wardrobe change or other visual alteration from the sheet, verify the frame matches the burst prompt's altered look rather than rejecting it for differing from the overridden sheet trait. Reject frames where facial identity drifts, where an unrequested wardrobe or look change appears, or where any face carries green lines, a green mask, or a topology cage.
 3. **Well-composed.** Clear subject, intentional framing, readable action, no awkward crops through joints or faces unless clearly deliberate (extreme close-up).
 4. **Distinct.** A frame is a duplicate only when it shows the same crop as another: same shot size, lens feel, angle, camera position, and subject placement. Frames that differ in any of those are different and both belong in the selects. When two frames are duplicates, keep the stronger one.
 
