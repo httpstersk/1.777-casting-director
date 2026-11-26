@@ -571,6 +571,8 @@ export interface CharacterSheetInput {
   imageModel?: ImageModelId
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
+  /** Optional uploaded scene still used strictly as a lighting reference for the character sheet. */
+  sceneLightingImageUrl?: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Physical facial/hair transformation notes from the casting variant. */
@@ -645,7 +647,7 @@ export interface FaceVariantsBatchOutput {
   coherenceNote: string
   /** Exact verbatim identity anchor block embedded into all 10 variant prompts. */
   identityAnchor: string
-  /** Exact verbatim gaffer studio Light Lock block embedded into all 10 variant prompts. */
+  /** Exact verbatim Cinematic Studio soft cinematic lighting lock embedded into all 10 variant prompts. */
   lightLock: string
   /** 1-line forensic read of the uploaded selfie's skull, eyes, nose, and lighting. */
   referenceRead: string
@@ -667,7 +669,7 @@ export interface CastingRun {
    * from the uploaded selfie (see `DIRECT_CAST_VARIANT`).
    */
   isDirectCast?: boolean
-  /** Verbatim gaffer studio Light Lock block shared across the 10 portraits. */
+  /** Verbatim Cinematic Studio soft cinematic lighting lock shared across the 10 portraits. */
   lightLock?: string
   /** Latest human-readable progress message from the server. */
   message?: string

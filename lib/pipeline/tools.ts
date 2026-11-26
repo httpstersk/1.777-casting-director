@@ -1037,6 +1037,7 @@ export async function generateCharacterSheet(
 ): Promise<CharacterSheetResult> {
   const {
     abortSignal,
+    sceneLightingImageUrl,
     transformation,
     variantImageUrl,
     variantNumber,
@@ -1045,12 +1046,17 @@ export async function generateCharacterSheet(
   } = options
   const label = resolveCharacterLabel(variantNumber, options.label)
 
-  const [variantDataUri, wardrobeDataUris] = await Promise.all([
-    resolveMediaToDataUri(variantImageUrl),
-    Promise.all(wardrobeImageUrls.map((url) => resolveMediaToDataUri(url))),
-  ])
+  const [variantDataUri, wardrobeDataUris, sceneLightingDataUri] =
+    await Promise.all([
+      resolveMediaToDataUri(variantImageUrl),
+      Promise.all(wardrobeImageUrls.map((url) => resolveMediaToDataUri(url))),
+      sceneLightingImageUrl
+        ? resolveMediaToDataUri(sceneLightingImageUrl)
+        : Promise.resolve(undefined),
+    ])
   const prompt = buildThreePanelCharacterSheetPrompt({
     facialWireframe: options.facialWireframe,
+    hasSceneLightingRef: Boolean(sceneLightingDataUri),
     label,
     transformation,
     wardrobe,
@@ -1068,7 +1074,11 @@ export async function generateCharacterSheet(
     maxRetries: 0,
     model: fal.client.image(request.modelId),
     prompt: {
-      images: [variantDataUri, ...wardrobeDataUris],
+      images: [
+        variantDataUri,
+        ...wardrobeDataUris,
+        ...(sceneLightingDataUri ? [sceneLightingDataUri] : []),
+      ],
       text: prompt,
     },
     providerOptions: request.providerOptions,

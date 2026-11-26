@@ -72,6 +72,8 @@ export interface CastingThread {
   selfieFileName: string | null
   /** Local `/generated/uploads/...` URL or data URI of the uploaded user selfie. */
   selfieImage: string | null
+  /** When true, newly generated Step 03 sheets inherit lighting from `sceneStillImage`. */
+  sheetInheritSceneLighting?: boolean
   /** Optional 1-line creative direction or world/era steering note for Step 1. */
   steeringNotes: string
   /** Ordered Step 09 shots that drive the Epic Director's multi-shot cut. */

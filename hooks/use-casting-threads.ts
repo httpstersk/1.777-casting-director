@@ -40,6 +40,7 @@ import {
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
   selfieImageAtom,
+  sheetInheritSceneLightingAtom,
   shotListAtom,
   steeringNotesAtom,
   threadsListAtom,
@@ -115,6 +116,7 @@ type ThreadContentSignature = Pick<
   | "selectedVariantNumbers"
   | "selfieFileName"
   | "selfieImage"
+  | "sheetInheritSceneLighting"
   | "shotList"
   | "steeringNotes"
   | "uploadedCharacterSheets"
@@ -161,6 +163,7 @@ function isSameThreadContent(
     synced.selectedVariantNumbers === current.selectedVariantNumbers &&
     synced.selfieFileName === current.selfieFileName &&
     synced.selfieImage === current.selfieImage &&
+    synced.sheetInheritSceneLighting === current.sheetInheritSceneLighting &&
     synced.shotList === current.shotList &&
     synced.steeringNotes === current.steeringNotes &&
     synced.uploadedCharacterSheets === current.uploadedCharacterSheets &&
@@ -304,6 +307,9 @@ export function useCastingThreads({
   const [characterSheetsRecord, setCharacterSheetsRecord] = useAtom(
     characterSheetsRecordAtom
   )
+  const [sheetInheritSceneLighting, setSheetInheritSceneLighting] = useAtom(
+    sheetInheritSceneLightingAtom
+  )
   const [characterVoices, setCharacterVoices] = useAtom(characterVoicesAtom)
   const clearVoiceUploads = useSetAtom(characterVoiceUploadsAtom)
   const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
@@ -392,6 +398,7 @@ export function useCastingThreads({
     setCastingRun(thread.castingRun)
     setSelectedVariantNumbers(thread.selectedVariantNumbers)
     setCharacterSheetsRecord(thread.characterSheets)
+    setSheetInheritSceneLighting(thread.sheetInheritSceneLighting ?? false)
     setCharacterVoices(thread.characterVoices)
     setSceneStillImage(thread.sceneStillImage)
     setSceneStillFileName(thread.sceneStillFileName)
@@ -492,6 +499,7 @@ export function useCastingThreads({
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
+      sheetInheritSceneLighting,
       shotList,
       steeringNotes,
       uploadedCharacterSheets,
@@ -523,6 +531,7 @@ export function useCastingThreads({
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
+      sheetInheritSceneLighting,
       shotList,
       steeringNotes,
       uploadedCharacterSheets,

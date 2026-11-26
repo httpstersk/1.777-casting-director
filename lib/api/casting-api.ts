@@ -1,7 +1,14 @@
 import { queryOptions } from "@tanstack/react-query"
 import { getDefaultStore } from "jotai"
 
-import { facialWireframeAtom, imageModelAtom } from "@/lib/atoms"
+import {
+  activeThreadIdAtom,
+  facialWireframeAtom,
+  imageModelAtom,
+  sceneStillImageAtom,
+  sheetInheritSceneLightingAtom,
+  threadsListAtom,
+} from "@/lib/atoms"
 import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
   CastingVividness,
@@ -197,6 +204,23 @@ function currentImageModel(): ImageModelId {
 /** Reads the Sheets wireframe switch at request time. */
 function currentFacialWireframe(): boolean {
   return getDefaultStore().get(facialWireframeAtom)
+}
+
+/**
+ * Reads the uploaded scene still URL for lighting inheritance when the Sheets
+ * "Scene lighting" switch is enabled for `threadId` (or the active thread).
+ */
+function currentSceneLightingImageUrl(threadId?: string): string | undefined {
+  const store = getDefaultStore()
+  if (!threadId || store.get(activeThreadIdAtom) === threadId) {
+    if (!store.get(sheetInheritSceneLightingAtom)) return undefined
+    return store.get(sceneStillImageAtom) ?? undefined
+  }
+  const thread = store
+    .get(threadsListAtom)
+    .find((item) => item.id === threadId)
+  if (!thread?.sheetInheritSceneLighting) return undefined
+  return thread.sceneStillImage ?? undefined
 }
 
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
@@ -615,11 +639,13 @@ export function fetchCharacterSheet(
   payload: CharacterSheetInput,
   signal?: AbortSignal
 ): Promise<CharacterSheetResult> {
+  const sceneLightingImageUrl = currentSceneLightingImageUrl(payload.threadId)
   return postJson<CharacterSheetInput, CharacterSheetResult>(
     "/api/character-sheets",
     {
       facialWireframe: currentFacialWireframe(),
       imageModel: currentImageModel(),
+      ...(sceneLightingImageUrl ? { sceneLightingImageUrl } : {}),
       ...payload,
     },
     "Character sheet generation failed",

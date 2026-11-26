@@ -139,6 +139,11 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
    * wireframe. Defaults to true.
    */
   facialWireframe?: boolean
+  /**
+   * When true, the final reference image is the uploaded scene still used
+   * strictly as a lighting reference instead of default Cinematic Studio light.
+   */
+  hasSceneLightingRef?: boolean
   /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Physical transformation details from the selected variant. */
@@ -219,7 +224,7 @@ ${briefSection}
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
    - Anchor every burst prompt to \`@Image 1\` for the environment/lighting/staging and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and wardrobe. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
    - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\`, adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.
-   - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, and colour temperature as the set, with contact shadows, matching cast shadows, and the scene's atmosphere. The sheets' flat frontal studio fill never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock)" in the skill.
+   - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, and colour temperature as the set, with contact shadows, matching cast shadows, and the scene's atmosphere. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock)" in the skill.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. REQUESTED BURSTS ONLY (${requestedBurstDefs.length}):
    - Generate ONLY these ${requestedBurstDefs.length} ${burstNoun} in order: ${requestedBurstSummary}. Do not include any unselected burst.
@@ -256,7 +261,7 @@ function buildDirectorImageMapping(
   return [
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only). The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If it is there, it is a guide: do not use it. If it is absent, do not invent it. Do not use the navy backdrop, panel layout, or sheet camera. Faces are clean photographic skin.`
+        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only). The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If it is there, it is a guide: do not use it. If it is absent, do not invent it. Do not use the studio backdrop, studio lighting, panel layout, or sheet camera. Faces are clean photographic skin.`
     ),
     ...frames.map(
       (frame, index) =>
@@ -653,7 +658,7 @@ export function buildFaceVariationSystemPrompt(
 
   const steeringBlock = brief
     ? `\nCASTING BRIEF (WORLD / ERA / STYLE DIRECTION):\n"${brief}"\nInterpret all 10 looks inside this world, era, or aesthetic at the ${vividness.toUpperCase()} vividness level above. Let the brief set the cultural/stylistic world while the vividness tier governs how grounded or avant-garde the facial features, hair, makeup${hasWardrobeLock ? "" : ", wardrobe"}, and styling are pushed.`
-    : `\nUSER STEERING DIRECTION:\nNone specified — choose worlds and styling freely at the ${vividness.toUpperCase()} vividness level, photographed cleanly in the plain dark-grey studio under one restrained, shared studio Light Lock.`
+    : `\nUSER STEERING DIRECTION:\nNone specified — choose worlds and styling freely at the ${vividness.toUpperCase()} vividness level, photographed cleanly in a dark charcoal Cinematic Studio under one shared soft cinematic lighting lock.`
 
   const wardrobeImageSummary =
     wardrobeImageCount === 1
@@ -688,11 +693,11 @@ MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.FaceVariationCastingDirector}"\` to load your full Face Variation Casting Director instructions.
 2. Perform a forensic anatomical read of the uploaded selfie (\`Image 1\`):
    - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 25–40 word \`identityAnchor\`.
-   - Author one 40–60 word studio \`lightLock\` in gaffer terms following Principle 8 ("Plain Colour Studio — Gaffer Studio Light Lock") in the skill: one feathered off-axis soft key with Kelvin, passive negative/low fill holding the shadow side 1.5 to 2 stops under key, no frontal beauty fill, no rim or kicker light, and restrained skin exposure with gentle highlight roll-off and natural matte skin texture.
+   - Author one 40–60 word Cinematic Studio \`lightLock\` following Principle 8 ("Cinematic Studio — Soft Cinematic Lighting Lock") in the skill: soft cinematic lighting from one feathered off-axis diffused soft key (4600K–5000K), subtle passive negative/low fill holding the shadow side 1.5 to 2 stops under key, no flat frontal beauty fill, no harsh rim or kicker light, and restrained natural skin exposure with smooth filmic highlight roll-off and matte-natural skin texture.
 3. ${directive.lookDirection} (\`variantNumber\` 1 through 10).
    - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe, and studio.
-   - Every single variant's \`prompt\` MUST embed both \`identityAnchor\` and \`lightLock\` word-for-word, include a short facial-landing clause describing how the off-axis key sits on the face, and specify \`plain, textureless dark grey backdrop\`, \`head-and-shoulders framing\`, and \`3:4 portrait aspect ratio\`.
-   - Never use commercial or beauty-lighting triggers (\`centered key\`, \`beauty light\`, \`fashion portrait\`, \`editorial lighting\`, \`studio glow\`, \`film stock\`).
+   - Every single variant's \`prompt\` MUST embed both \`identityAnchor\` and \`lightLock\` word-for-word, include a short facial-landing clause describing how the off-axis soft cinematic key sits on the face, and specify \`plain, textureless dark charcoal neutral studio backdrop\`, \`head-and-shoulders framing\`, and \`3:4 portrait aspect ratio\`.
+   - Never use over-lighting or commercial beauty triggers (\`centered key\`, \`beauty light\`, \`flat frontal fill\`, \`high-key\`, \`fashion portrait\`, \`editorial lighting\`, \`studio glow\`, \`flattering studio light\`, \`film stock\`).
    - ${variationDirection}
 ${vividnessBlock}${steeringBlock}${wardrobeBlock}
 4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`lightLock\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
@@ -722,9 +727,9 @@ export function applyFaceVariantWardrobeBinding(
 }
 
 const FACE_VARIANT_LIGHTING_GUARDRAIL_SENTINEL =
-  "Natural, restrained skin exposure with gentle highlight roll-off"
+  "Cinematic Studio soft cinematic lighting with restrained natural skin exposure"
 
-const FACE_VARIANT_LIGHTING_GUARDRAIL = `${FACE_VARIANT_LIGHTING_GUARDRAIL_SENTINEL} and realistic matte skin texture; no over-lit face, no hot specular shine on forehead, nose, or cheeks, no flat frontal beauty fill, no unmotivated rim light.`
+const FACE_VARIANT_LIGHTING_GUARDRAIL = `${FACE_VARIANT_LIGHTING_GUARDRAIL_SENTINEL}, smooth filmic highlight roll-off, and authentic matte-natural skin texture; no over-lit face, no hot specular shine on forehead, nose, or cheeks, no flat frontal beauty fill, no high-key wash, no harsh unmotivated rim light.`
 
 /**
  * Appends a deterministic exposure and anti-overlighting constraint tail to a
@@ -757,6 +762,7 @@ export function buildThreePanelCharacterSheetPrompt(
 ): string {
   const {
     facialWireframe = true,
+    hasSceneLightingRef = false,
     label,
     transformation,
     wardrobe,
@@ -765,33 +771,49 @@ export function buildThreePanelCharacterSheetPrompt(
   const hasWardrobeImages = wardrobeImageCount > 0
   const portraitCollarRef = hasWardrobeImages
     ? "hair matching the first reference portrait, and collar/upper garment matching the wardrobe reference"
-    : "hair, and collar matching the input reference"
+    : hasSceneLightingRef
+      ? "hair, and collar matching the first reference portrait"
+      : "hair, and collar matching the input reference"
   const portrait = facialWireframe
     ? `Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, ${portraitCollarRef}. A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.`
     : `Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, ${portraitCollarRef}. Clean photographic face with no green lines, wireframe, green mask, or topology cage.`
 
-  const identityLine = hasWardrobeImages
-    ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
-    : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
+  const identityLine =
+    hasWardrobeImages || hasSceneLightingRef
+      ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
+      : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
 
   const wardrobeRefPhrase =
     wardrobeImageCount === 1
       ? "the second reference image"
-      : `the remaining ${wardrobeImageCount} wardrobe reference images`
+      : hasSceneLightingRef
+        ? `reference images 2 through ${wardrobeImageCount + 1}`
+        : `the remaining ${wardrobeImageCount} wardrobe reference images`
   const wardrobeRefNoun =
     wardrobeImageCount === 1 ? "wardrobe reference" : "wardrobe references"
   const wardrobeLine = hasWardrobeImages
     ? `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Dress the character across all three panels in the exact clothing shown in ${wardrobeRefPhrase} (matching garment cut, silhouette, fabric texture, drape, pattern, color, and footwear if shown, extended naturally to matching footwear if cropped), overriding any clothing worn in the first portrait image and ignoring any person, face, hair, pose, or background in the ${wardrobeRefNoun}. Wardrobe notes: ${wardrobe}.`
     : `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color.`
 
+  const sceneLightingRefPhrase = hasWardrobeImages
+    ? "the final reference image"
+    : "the second reference image"
+  const lightingOpening = hasSceneLightingRef
+    ? `1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless studio backdrop. Inherit the lighting strictly from ${sceneLightingRefPhrase}: match its motivated key direction, light quality (soft or hard), color temperature, key-to-fill contrast ratio, shadow depth, and overall exposure uniformly across all three panels, while completely ignoring its location, environment, architecture, props, framing, camera angle, and any people or clothing in it.`
+    : "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless Cinematic Studio backdrop under soft cinematic lighting: a single large diffused soft key placed off-axis (three-quarter, slightly above eye level, neutral-warm 4600K–5000K cinema daylight) feathered for gentle wrap and a soft shadow penumbra, with subtle passive negative fill holding the shadow side 1.5 to 2 stops under key uniformly across all three panels."
+
+  const lightingClosing = hasSceneLightingRef
+    ? "Clean production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter, natural skin exposure matching the scene lighting reference's tonal range with realistic matte-natural skin texture, no artificial flat frontal wash, and no blown-out specular glare."
+    : "Clean Cinematic Studio production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter, slightly under-keyed restrained natural skin exposure with smooth filmic highlight roll-off, authentic matte-natural skin texture, no over-lit face, no flat frontal wash, no hot specular shine on forehead, nose, or cheeks, and no harsh unmotivated rim light."
+
   return [
-    "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a deep navy seamless backdrop under soft frontal technical fill: even plane-reading light across the face, not overhead, not split-key, not sculptural.",
+    lightingOpening,
     identityLine,
     wardrobeLine,
-    'Left panel — labeled "Body Front" in small clean sans-serif type at the bottom-left corner: full-body front view at the same camera distance and body scale as the center panel, full outfit and shoes visible, with the head, neck, and hair mass absent as a clean omission (empty navy backdrop above the collar, not a severed stump or gore). No wireframe.',
+    'Left panel — labeled "Body Front" in small clean sans-serif type at the bottom-left corner: full-body front view at the same camera distance and body scale as the center panel, full outfit and shoes visible, with the head, neck, and hair mass absent as a clean omission (empty dark charcoal studio backdrop above the collar, not a severed stump or gore). No wireframe.',
     'Center panel — labeled "Rear" in small clean sans-serif type at the bottom-left corner: full-body rear view from directly behind, crown to shoes, at the same camera distance and body scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, and heels of the footwear. The rear head stays a clean photographic head. No wireframe.',
     portrait,
-    "Clean technical production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter.",
+    lightingClosing,
   ].join(" ")
 }
 

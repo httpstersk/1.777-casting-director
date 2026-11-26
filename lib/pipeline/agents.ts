@@ -743,13 +743,13 @@ export async function runFaceVariationCastingAgent(
     ...toImageParts([resolvedSelfieDataUri, ...resolvedWardrobeDataUris]),
     {
       text: [
-        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie)${resolvedWardrobeDataUris.length > 0 ? " and the attached wardrobe reference image(s)" : ""}, construct the verbatim Identity Anchor and shared gaffer Studio Light Lock, and call generateFaceVariants with 10 distinct character variants.`,
+        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie)${resolvedWardrobeDataUris.length > 0 ? " and the attached wardrobe reference image(s)" : ""}, construct the verbatim Identity Anchor and shared Cinematic Studio soft cinematic lighting lock, and call generateFaceVariants with 10 distinct character variants.`,
         `Vividness Level: ${vividness.toUpperCase()} — ${describeCastingVividness(vividness)}.`,
         wardrobeReferenceLine,
         wardrobeNotes?.trim() ? `Wardrobe Note: ${wardrobeNotes.trim()}` : "",
         steeringNotes?.trim()
           ? `Creative Steering Note: ${steeringNotes.trim()}`
-          : `No specific steering note provided — explore ten distinct looks at ${vividness.toUpperCase()} vividness photographed cleanly in the plain dark-grey studio under one restrained, off-axis Light Lock.`,
+          : `No specific steering note provided — explore ten distinct looks at ${vividness.toUpperCase()} vividness photographed cleanly in the dark charcoal Cinematic Studio under one shared soft cinematic lighting lock.`,
       ]
         .filter(Boolean)
         .join("\n"),

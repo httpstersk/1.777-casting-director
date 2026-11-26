@@ -1,6 +1,7 @@
 "use client"
 
 import { Handle, type NodeProps, Position } from "@xyflow/react"
+import { useAtom } from "jotai"
 import { memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
@@ -12,6 +13,8 @@ import {
   StepActionBar,
 } from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
+import { sheetInheritSceneLightingAtom } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import {
   GROUP_HEADER_OFFSET_Y,
@@ -42,6 +45,9 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   } = useCanvasActions()
 
   const counts = usePipelineCounts()
+  const [sheetInheritSceneLighting, setSheetInheritSceneLighting] = useAtom(
+    sheetInheritSceneLightingAtom
+  )
   const { isBusy, isDimmed, isUnlocked, statusPill } = resolveStepGroupStatus(
     stepId,
     counts
@@ -49,6 +55,8 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
 
   const isActiveSurface = isUnlocked && !isDimmed
   const showSkipToSheets = stepId === "reference" && canSkipToSheets(counts)
+  const showSceneLightingSwitch = stepId === "sheets"
+  const hasSceneStill = Boolean(counts.sceneStillImage)
 
   const canStageSceneFromCasting =
     stepId === "casting" && counts.mainSelectedCount > 0 && !counts.isDirectCast
@@ -120,6 +128,30 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
             <SkipIcon aria-hidden="true" />
             <span>Skip to Sheets</span>
           </Button>
+        )}
+
+        {showSceneLightingSwitch && (
+          <label
+            className={cn(
+              "nodrag nopan flex shrink-0 items-center gap-1.5 text-xs",
+              hasSceneStill
+                ? "cursor-pointer text-muted-foreground"
+                : "cursor-not-allowed text-muted-foreground/50"
+            )}
+            title={
+              hasSceneStill
+                ? "Inherit lighting, color temperature, and contrast from the uploaded scene image instead of Cinematic Studio lighting. Applies the next time a sheet is generated."
+                : "Upload a scene image in Step 04 · Scene to inherit its lighting."
+            }
+          >
+            <span>Scene lighting</span>
+            <Switch
+              aria-label="Inherit lighting from uploaded scene image"
+              checked={hasSceneStill && sheetInheritSceneLighting}
+              disabled={!hasSceneStill}
+              onCheckedChange={setSheetInheritSceneLighting}
+            />
+          </label>
         )}
       </div>
 

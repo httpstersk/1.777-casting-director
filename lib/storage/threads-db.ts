@@ -374,6 +374,7 @@ export function createEmptyThread(id?: string): CastingThread {
     shotList: [],
     selfieFileName: null,
     selfieImage: null,
+    sheetInheritSceneLighting: false,
     steeringNotes: "",
     title: DEFAULT_THREAD_TITLE,
     titleManuallyEdited: false,

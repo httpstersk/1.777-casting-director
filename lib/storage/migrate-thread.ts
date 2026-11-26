@@ -88,6 +88,7 @@ export interface LegacyOrV2ThreadRecord {
   selectedVariantNumbers?: number[]
   selfieFileName?: string | null
   selfieImage?: string | null
+  sheetInheritSceneLighting?: boolean
   steeringNotes?: string
   title?: string
   titleManuallyEdited?: boolean
@@ -671,6 +672,7 @@ export function migrateThreadRecord(
     shotList: raw.shotList ?? [],
     selfieFileName: raw.selfieFileName ?? null,
     selfieImage: raw.selfieImage ?? null,
+    sheetInheritSceneLighting: raw.sheetInheritSceneLighting ?? false,
     steeringNotes: raw.steeringNotes ?? "",
     title: raw.title ?? DEFAULT_THREAD_TITLE,
     titleManuallyEdited: raw.titleManuallyEdited ?? false,

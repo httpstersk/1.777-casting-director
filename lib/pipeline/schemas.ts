@@ -272,6 +272,11 @@ export const characterSheetRequestSchema = z.object({
     .describe(
       "Name of an additional character (slots 11–15). Ignored for slots 1–10, where the server assigns Character 01–10 from variantNumber."
     ),
+  sceneLightingImageUrl: mediaRefFieldSchema
+    .optional()
+    .describe(
+      "Optional uploaded scene still used strictly as a lighting reference when scene-lighting inheritance is enabled."
+    ),
   threadId: threadIdFieldSchema,
   transformation: z
     .string()
@@ -638,7 +643,7 @@ export const generateFaceVariantsInputSchema = z.object({
     .string()
     .min(LIGHT_LOCK_MIN_LENGTH)
     .describe(
-      "Exact verbatim 40-60 word gaffer Studio Light Lock (off-axis feathered soft key, Kelvin, 1.5-2 stop negative/low fill ratio, no frontal fill, no rim, gentle highlight roll-off) embedded in all 10 prompts."
+      "Exact verbatim 40-60 word Cinematic Studio soft cinematic lighting lock (off-axis feathered soft key, 4600K-5000K, 1.5-2 stop negative/low fill ratio, no flat frontal fill, no harsh rim, smooth filmic highlight roll-off) embedded in all 10 prompts."
     ),
   referenceRead: z
     .string()

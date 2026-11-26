@@ -345,6 +345,13 @@ export const facialWireframeAtom = atomWithStorage<boolean>(
   }
 )
 
+/**
+ * Whether Step 03 character sheets inherit lighting from the uploaded Step 04
+ * scene image instead of using default Cinematic Studio lighting. Persisted
+ * per thread in IndexedDB.
+ */
+export const sheetInheritSceneLightingAtom = atom<boolean>(false)
+
 /** Whether the right-hand director chat sidebar is open. */
 export const directorChatOpenAtom = atom<boolean>(false)
 
