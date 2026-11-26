@@ -50,14 +50,15 @@ export function buildCharacterSheetStateEntry({
 }: BuildCharacterSheetEntryInput): CharacterSheetStateEntry {
   const resolvedSheet = queryData ?? cachedSheet
 
-  // The variant's label, not the sheet's: an additional character can be
-  // renamed after its sheet was generated, and the new name should win.
-  if (resolvedSheet) {
+  // Check active refetch and error states before returning a cached sheet so
+  // regenerating a ready sheet immediately transitions the tile to generating
+  // (keeping the previous sheet URL only as a backdrop) and surfaces failures.
+  if (isFetching) {
     return {
       label: variant.label,
-      prompt: resolvedSheet.prompt,
-      sheetImageUrl: resolvedSheet.sheetImageUrl,
-      status: "ready",
+      prompt: resolvedSheet?.prompt,
+      sheetImageUrl: resolvedSheet?.sheetImageUrl,
+      status: "pending",
       variantNumber: variant.variantNumber,
     }
   }
@@ -74,7 +75,19 @@ export function buildCharacterSheetStateEntry({
     }
   }
 
-  if (isFetching || (isSelected && status === "pending")) {
+  // The variant's label, not the sheet's: an additional character can be
+  // renamed after its sheet was generated, and the new name should win.
+  if (resolvedSheet) {
+    return {
+      label: variant.label,
+      prompt: resolvedSheet.prompt,
+      sheetImageUrl: resolvedSheet.sheetImageUrl,
+      status: "ready",
+      variantNumber: variant.variantNumber,
+    }
+  }
+
+  if (isSelected && status === "pending") {
     return {
       label: variant.label,
       status: "pending",

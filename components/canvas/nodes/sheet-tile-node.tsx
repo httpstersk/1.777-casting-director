@@ -365,7 +365,11 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
         />
       ) : (
         <TileNode.Placeholder
-          backdropImageUrl={variant?.imageUrl ?? extraCharacter?.imageUrl}
+          backdropImageUrl={
+            sheetEntry?.sheetImageUrl ??
+            variant?.imageUrl ??
+            extraCharacter?.imageUrl
+          }
           code={imageRefTag}
           mode="generating"
           startedAt={startedAt}
