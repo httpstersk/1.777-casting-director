@@ -310,7 +310,7 @@ export async function runBurstShootingDirectorAgent(
 
 /**
  * Runs the Epic Director agent (`ToolLoopAgent`), loading
- * `.skills/seedance-epic-director/SKILL.md` via `bash-tool` + `just-bash` and
+ * `.skills/shotcaller-v2/SKILL.md` via `bash-tool` + `just-bash` and
  * rendering two Seedance 2.5 Draft (480p) videos (a continuous shot and a multi-shot cut) from the
  * character sheets, selected stills, and the user's brief.
  *
@@ -376,7 +376,7 @@ export async function runEpicDirectorAgent(
     ...toImageParts([...sheetDataUris, ...frameDataUris]),
     {
       text: [
-        `Load the "${SkillName.SeedanceEpicDirector}" skill first, inspect ${[
+        `Load the "${SkillName.Shotcaller}" skill first, inspect ${[
           ...sheetDataUris.map(
             (_, i) => `@Image ${i + 1} (${characterLabels[i]})`
           ),

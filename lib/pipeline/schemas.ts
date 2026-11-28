@@ -391,14 +391,14 @@ export const directorVideoItemSchema = z.object({
     .min(DIRECTOR_PROMPT_MIN_LENGTH)
     .max(DIRECTOR_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete paste-ready Seedance 2.5 sheet with the 16 headings in order (SCENE CONTEXT through POSITIVE LOCKS), listing every @Image in ACTIVE REFERENCES."
+      "Complete paste-ready Seedance 2.5 prompt on the Shotcaller v2 spine, slots 1 to 16 in order (HEADER through LOCKS), with every reference tagged inline as @ImageN."
     ),
   stageArchitecture: z
     .string()
     .min(1)
     .max(DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH)
     .describe(
-      "Compact beat list (time, event, placement, end state per beat or shot) plus the landing frame and Maintain Consistency."
+      "Compact beat list (time, event, placement, end state per beat or shot) plus the Landing frame and Maintain consistency lines."
     ),
   styleLabel: z
     .string()

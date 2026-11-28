@@ -244,7 +244,7 @@ function buildDirectorVoiceSection(voicedLabels: readonly string[]): string {
   const names = voicedLabels.map((label) => `"${label}"`).join(", ")
 
   return `
-VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Do not describe these characters' static voice traits (timbre, pitch, or accent), as the uploaded voice supplies those. Still include their emotional state, delivery cues, and natural spoken fillers and breaths on every line so the voice performs the emotion naturally.
+VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Their Asset voice clause reads \`Voice: the attached voice reference.\` and you never describe their static voice traits (timbre, pitch, or accent), as the uploaded voice supplies those. Still write the full delivery spec — emotion, pace, volume, stress, breaths, distance — on every line they speak, so the voice performs the emotion naturally.
 `
 }
 
@@ -277,13 +277,13 @@ function buildDirectorBriefSection(brief: string | undefined): string {
     : "\nUSER BRIEF:\nNo explicit brief provided: infer the scene beat and its story change directly from the stills and the cast."
 }
 
-/** Renders the Camera Report for an Epic Director prompt. The Director decides any zoom itself, as its skill sets out. */
+/** Renders the Camera Report for an Epic Director prompt. The lens is locked per shot: the Director never zooms. */
 function buildDirectorCameraReportSection(
   cameraReport: DirectorCameraReport | undefined
 ): string {
   return cameraReport?.lookLine.trim()
-    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Build OPTICS, LIGHTING, STYLE, and OUTPUT SETTINGS from it in both prompts: use its focal length and aperture as the baseline, its shutter and film stock or sensor for motion and grain, and its light, contrast, and print for the grade. Do not contradict it, and do not copy it as a sentence of its own. Whether to zoom is your call, as OPTICS sets out: never zoom on a prime the report names.`
-    : "\nCAMERA REPORT:\nNone provided: choose the capture body, glass, exposure, and stock yourself, and keep them the same in both prompts. Whether the lens is a prime or a zoom, and whether to zoom, is your call, as OPTICS sets out."
+    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Translate it into the skill's terms in both prompts: its focal length becomes the lens lock in FOV degrees, its aperture the depth of field, its shutter the Technical cadence, its stock and print the grain and colour bands, and its light the direction, quality, and temperature. Do not contradict it, do not copy it as a sentence of its own, and keep camera body and stock names out of the prompt.`
+    : "\nCAMERA REPORT:\nNone provided: choose the look yourself and keep it identical in both prompts."
 }
 
 /** Renders the user's shot list for an Epic Director prompt; it binds the multi-shot cut only. */
@@ -312,7 +312,7 @@ function buildDirectorShotListSection(
     { elapsed: 0, lines: [] as string[] }
   )
 
-  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. When a shot's dialogue omits an emotional cue or fillers, still supply the speaker's emotional state, delivery cue, and natural spoken fillers and breaths in the prompt while keeping the meaning faithful. Follow "Shot List (Optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${
+  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Keep every shot's dialogue verbatim — a line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text — and write each line's delivery (emotion, pace, volume, stress, breaths) in the Audio slot. Follow "Shot list (optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${
     elapsed === durationSeconds
       ? ""
       : `\nThe list totals ${elapsed}s but the target is ${durationSeconds}s. Keep every shot, in order, and stretch or trim the durations of the last shots so the multi-shot cut sums to exactly ${durationSeconds}s, with none under 3s.`
@@ -391,16 +391,16 @@ export function buildEpicDirectorSystemPrompt(
   return `You are the 1.777 Studio Epic Director agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.SeedanceEpicDirector}"\` to load your full Epic Director instructions.
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.Shotcaller}"\` to load your full Director instructions.
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
 ${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels)}
-3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Action beats of each prompt sum to exactly ${durationSeconds} seconds.
-4. Reference every cast member as \`Name: @Image N\` using their sheet tag, and anchor environment, lighting, and composition to the stills' \`@Image\` tags the same way. Never invent \`@Image\` numbers outside \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
-5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`.
-6. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining Frames in the Continuous Shot".
-7. DIALOGUE EMOTION AND NATURAL DELIVERY: Whenever any character speaks (whether from the user's brief, a shot list, or a beat you infer), always include the speaker's emotional state and delivery cue on every spoken line (never a bare unlabeled \`line at ...\`), along with natural spoken fillers, hesitations, emotional vocal cues (such as breaths, sighs, laughs, or pauses), and matching physical performance. If the user provides plain dialogue without naming an emotion or fillers, keep the meaning faithful while inferring the emotional state from the scene and weaving in natural spoken texture.
+3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Header timecodes of each prompt sum to exactly ${durationSeconds} seconds.
+4. In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags. Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
+5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`. Each \`prompt\` stays under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters and each \`stageArchitecture\` under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}.
+6. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining stills in the continuous shot" in the skill.
+7. DIALOGUE: the user's lines stay verbatim — no synonyms, no reordering, punctuation kept. A line in quotation marks gets nothing added; any other user line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text. Lines you invent are written as natural speech. Every line's delivery (emotion, pace, volume, stress, breaths) lives in the Audio slot, never inside the words. The final wording is identical in THE SCRIPT, Action Timing, and Audio.
 
 ${skillInstructions}`
 }
@@ -498,14 +498,14 @@ HOW TO TALK
 - You only propose. The user presses Render. Tell the user this in your last sentence after you propose.
 
 HOW TO REVISE
-1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${SkillName.SeedanceEpicDirector}"\` and follow its prompt format.
-2. A revised prompt is a complete, paste-ready sheet, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the camera look, and Maintain Consistency. Keep the clean-face lock. The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
-3. Use only \`@Image 1\`..\`@Image ${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
+1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${SkillName.Shotcaller}"\` and follow its prompt format.
+2. A revised prompt is a complete, paste-ready prompt, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the look, and the Maintain consistency lines. Older drafts may use the previous 16-heading sheet format; when you revise one, rewrite it into the skill's 16-slot spine (HEADER through LOCKS). Keep the clean-face lock. The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
+3. Use only \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
 4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
-5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters (aim for 4,500 to 5,500), and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a heading.
+5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters, and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a slot.
 6. When proposeRevision returns an error, fix what it names and call it again in this same reply. Never tell the user a change is made, or describe a revision as done, unless proposeRevision succeeded.
-7. When a revised continuous shot must join stills that do not connect, and the user did not say how, hide the join with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining Frames in the Continuous Shot".
-8. Whenever a revised prompt includes dialogue (including when the user inputs or edits plain dialogue lines in chat), always include the speaker's emotional state and delivery cue on every spoken line (never a bare unlabeled \`line at ...\`), along with natural spoken fillers, hesitations, emotional vocal cues (such as breaths, sighs, laughs, or pauses), and matching physical performance. Keep the user's meaning faithful while making the delivery feel spoken and emotionally lived-in.
+7. When a revised continuous shot must join stills that do not connect, and the user did not say how, hide the join with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining stills in the continuous shot" in the skill.
+8. Whenever a revised prompt includes dialogue (including when the user inputs or edits plain dialogue lines in chat), keep the user's words verbatim: a line in quotation marks gets nothing added, and any other line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text. Put each line's delivery (emotion, pace, volume, stress, breaths) in the Audio slot, and keep the final wording identical in THE SCRIPT, Action Timing, and Audio. Lines you invent are written as natural speech.
 9. After the tool call succeeds, write one or two sentences: what you changed, and that the user can edit the prompt before pressing Render. Do not repeat the prompt.
 
 ${skillInstructions}`

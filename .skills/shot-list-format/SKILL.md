@@ -3,9 +3,9 @@ name: shot-list-format
 description: >
   Shared format and rules for a 1.777 Studio shot list: the fields of one shot
   (action, dialogue, camera/framing, duration), their limits, the camera
-  vocabulary, the duration-sum rule, and how the Seedance Epic Director reads a
-  shot list for its multi-shot cut (V2). Load it when writing, checking, or
-  consuming a shot list.
+  vocabulary, the duration-sum rule, and how the Director reads a shot list
+  for its multi-shot cut (V2). Load it when writing, checking, or consuming
+  a shot list.
 ---
 
 # Shot List Format
@@ -70,14 +70,14 @@ Character 02 (gentle, to the model): Just a normal volume, that is good.
 
 ---
 
-## How the Epic Director Reads a Shot List
+## How the Director Reads a Shot List
 
-Applies to `seedance-epic-director`, when the system prompt has a `SHOT LIST` block.
+Applies to `shotcaller-v2`, when the system prompt has a `SHOT LIST` block.
 
 1. The shot list drives **only the multi-shot cut (V2)**. The continuous shot (V1) ignores it.
 2. V2 has **one setup per shot, in the same order**. The shot count equals the list length.
 3. Each setup keeps its `durationSeconds`. Action beats on the V2 clock use the cumulative start and end of each shot.
-4. `action` becomes that shot's Action beat. `dialogue` lines become `{ }` audio lines with a timestamp inside that shot's beat, in the speaker's name, always carrying an explicit emotional state and delivery cue (preserving any cue from the shot list, or inferring it from the beat when the user wrote plain `Name: line` text) along with natural spoken fillers, hesitations, and emotional vocal cues while keeping the meaning faithful. A shot with no dialogue adds none.
-5. `camera` sets that shot's size, height, angle, placement, and move in CAMERA and OPTICS. The Camera Report still sets the lens, stock, and light. When a `camera` entry asks for a zoom and the Camera Report names a prime, keep the move as a camera move and do not zoom.
-6. Do not add, merge, split, or reorder shots. Do not shorten a shot below its stated duration. Fill in only what the list leaves open: First Frame, Physics, Performance, Lighting, Wardrobe, and the audio bed.
+4. `action` becomes that shot's Action Timing beat. `dialogue` lines stay verbatim: they enter THE SCRIPT numbered and assigned to the speaker's `@Image` tag, reappear inside that shot's Action Timing beat, and appear a third time in Audio with a full delivery spec (emotion, pace, volume, stress, breaths). A parenthetical delivery cue from the list moves into Audio, never into the words. A line that reads as written text may receive at most one small spoken touch (a filler, a false start, or a trail-off). A shot with no dialogue adds none.
+5. `camera` sets that shot's size, height, angle, placement, and move in Camera and its lens lock in Optics. The Camera Report still sets the look, translated as the skill sets out. A `camera` entry that asks for a zoom becomes the equivalent camera move: the lens is locked per shot, never a zoom.
+6. Do not add, merge, split, or reorder shots. Do not shorten a shot below its stated duration. Fill in only what the list leaves open: First Frame, Physics, Acting, Light, Atmosphere, wardrobe in Assets, and the audio bed.
 7. A shot list and a written brief never arrive together: a brief turns the storyboard off.

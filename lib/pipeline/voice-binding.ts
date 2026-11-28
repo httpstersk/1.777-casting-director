@@ -4,24 +4,35 @@ export interface VoiceBinding {
   audioNumber: number
   /** 1-based `@Image` index of the character's sheet. */
   imageNumber: number
-  /** Character name as the sheet is labelled. */
+  /**
+   * Character name as the sheet is labelled, used in system prompts and
+   * logging. The prompt line itself is tag-only, because prompt bodies never
+   * carry character names.
+   */
   label: string
 }
 
 const VOICE_REFERENCES_HEADING = "VOICE REFERENCES"
 
-/** A prompt section heading: a line of capitals such as `LOCATION MAP`. */
-const SECTION_HEADING = /^[A-Z][A-Z0-9 /&,'()-]{2,}$/
+/**
+ * A prompt section start: a standalone all-caps heading (`LOCATION MAP`,
+ * `ASSETS:`) or an inline slot label opening a line (`GEOMETRY MAP: ...`).
+ * CRITICAL blocks use an em dash before their text, so they never match.
+ */
+const SECTION_START = /^[A-Z][A-Z0-9 /&,'()-]{2,}(:|$)/
+
+/** The references section the voice block follows: `ACTIVE REFERENCES` in older sheets, `ASSETS` in the Shotcaller spine. */
+const REFERENCES_SECTION = /^(ACTIVE REFERENCES|ASSETS)(:|$)/
 
 /** One prompt line tying a voice file to its character's sheet. */
 function buildVoiceLine(voice: VoiceBinding): string {
-  const { audioNumber, imageNumber, label } = voice
-  return `${label} voice: @Audio${audioNumber} — the speaking voice of ${label}: @Image${imageNumber}. Every line ${label} speaks uses this voice's timbre, pitch, and accent. Do not use its words, background noise, or music.`
+  const { audioNumber, imageNumber } = voice
+  return `@Audio${audioNumber} — the speaking voice of @Image${imageNumber}. Every line @Image${imageNumber} speaks uses this voice's timbre, pitch, and accent. Do not use its words, background noise, or music.`
 }
 
 function nextSectionIndex(lines: readonly string[], after: number): number {
   const next = lines.findIndex(
-    (line, index) => index > after && SECTION_HEADING.test(line.trim())
+    (line, index) => index > after && SECTION_START.test(line.trim())
   )
   return next === -1 ? lines.length : next
 }
@@ -38,9 +49,10 @@ function removeVoiceSection(lines: string[]): string[] {
 
 /**
  * Adds a `VOICE REFERENCES` section that binds every voiced character's audio
- * to their sheet, right after the `ACTIVE REFERENCES` section when the prompt
- * has one and at the end otherwise. Applied by the server on every render, so
- * the binding never depends on what the agent or the user wrote.
+ * to their sheet, right after the references section (`ACTIVE REFERENCES` or
+ * `ASSETS`) when the prompt has one and at the end otherwise. Applied by the
+ * server on every render, so the binding never depends on what the agent or
+ * the user wrote.
  *
  * @param prompt - Seedance prompt as authored.
  * @param voices - Voiced characters in `@Audio` order.
@@ -55,8 +67,10 @@ export function applyVoiceBindings(
   const block = [VOICE_REFERENCES_HEADING, ...voices.map(buildVoiceLine), ""]
   const lines = removeVoiceSection(prompt.split("\n"))
 
-  const active = lines.findIndex((line) => line.trim() === "ACTIVE REFERENCES")
-  const next = active === -1 ? lines.length : nextSectionIndex(lines, active)
+  const anchor = lines.findIndex((line) =>
+    REFERENCES_SECTION.test(line.trim())
+  )
+  const next = anchor === -1 ? lines.length : nextSectionIndex(lines, anchor)
   if (next >= lines.length) {
     return `${lines.join("\n").trimEnd()}\n\n${block.join("\n").trimEnd()}`
   }

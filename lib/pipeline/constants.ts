@@ -353,7 +353,7 @@ export type DirectorDraftModelId =
 export const DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH = 2_500
 
 /** Maximum character length permitted for a single Director video prompt. */
-export const DIRECTOR_PROMPT_MAX_LENGTH = 6_000
+export const DIRECTOR_PROMPT_MAX_LENGTH = 12_000
 
 /** Minimum character length required for a single Director video prompt. */
 export const DIRECTOR_PROMPT_MIN_LENGTH = 40
@@ -670,7 +670,7 @@ export const SkillName = {
   FrameSelectsEditor: "frame-selects-editor",
   PrevizLayoutArtist: "previz-layout-artist",
   SceneCameraAnalyst: "scene-camera-analyst",
-  SeedanceEpicDirector: "seedance-epic-director",
+  Shotcaller: "shotcaller-v2",
   ShotListFormat: "shot-list-format",
   ShotListPlanner: "shot-list-planner",
 } as const

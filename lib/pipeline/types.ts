@@ -350,9 +350,9 @@ export interface DirectorFrameRef {
 
 /** Input item describing one of the two Epic Director videos (continuous shot or multi-shot cut). */
 export interface DirectorVideoInputItem {
-  /** Full paste-ready Seedance 2.5 sheet (16 headings) with `@Image` references and timed action. */
+  /** Full paste-ready Seedance 2.5 prompt (Shotcaller v2 spine, HEADER through LOCKS) with `@Image` references and timed action. */
   prompt: string
-  /** Compact beat list (time, event, placement, end state) plus the landing frame and Maintain Consistency. */
+  /** Compact beat list (time, event, placement, end state) plus the Landing frame and Maintain consistency lines. */
   stageArchitecture: string
   /** Label naming the shot type: continuous take or multi-shot cut, plus its camera path. */
   styleLabel: string
