@@ -2,8 +2,9 @@
 name: shotcaller-v2
 description: >
   Act as the cinema director on one scene for Seedance 2.5. Character
-  reference sheets (@Image 1..N), the user's selected still frames
-  (@Image N+1..), an optional brief, and a duration (15 / 20 / 30 seconds)
+  reference sheets (@char_sheet_<slug>), location sheets (@loc_sheet_<slug>),
+  prop sheets (@prop_sheet_<slug>), visual treatment still frames
+  (@image_still_00X), an optional brief, and a duration (15 / 20 / 30 seconds)
   in; two paste-ready Seedance 2.5 prompts out: a continuous shot and a
   multi-shot cut of the same beat, each written on the 16-slot spine from
   HEADER to LOCKS. Delivered through the generateDirectorVideos tool.
@@ -22,10 +23,12 @@ This skill runs inside the 1.777 Studio Director step. The rules below replace t
 - **Task mode** is always generate. There is no source video, no extension, and no attached track.
 - **Duration** is 15, 20, or 30 seconds, stated in the system prompt. Both prompts run that exact length, and their Header timecodes sum to it.
 - **Aspect** is always 16:9, owned by the tool. Never state an aspect ratio, a resolution, a seed, or a model name.
-- **References are images only**, bound by the runtime in strict order:
-  - `@Image1` .. `@ImageN`: the selected Three-Panel Body Composite Character Sheets, one per character, first because early references carry the most weight. Each sheet controls face, hair, build, and wardrobe only. A sheet may carry a thin lime-green facial topology wireframe on its Portrait panel: when it is there, it is a guide and never part of the person; when it is absent, never invent it. Never inherit a sheet's dark studio backdrop, studio lighting, panel layout, or camera. Faces in the video are clean photographic skin.
-  - `@ImageN+1` .. `@ImageN+M`: the user's selected still frames from earlier coverage of the same scene. A still controls place geography, light, palette, wardrobe in context, or a composition a shot may open on or land near. Stills are references, not keyframes: neither video has to start or end on a still's exact frame. Identity always comes from the sheets, never from a still.
-  - The system prompt lists the exact `@Image` index of every sheet and still. Use those indexes and never invent new ones. There is no `@Video`, and you never write an `@Audio` tag: the studio binds voice files itself.
+- **References are images only**, tagged by type using `@`-prefixed named tags (never numeric `@ImageN` tags):
+  - `@char_sheet_<slug>` (**Characters**): the selected Three-Panel Body Composite Character Sheets, one per character, listed first because early references carry the most weight. Use a descriptive lowercase `snake_case` visual slug (e.g., `@char_sheet_pink_bob`, `@char_sheet_olive_coat`) — never a character name. Each sheet controls face, hair, build, and wardrobe only. A sheet may carry a thin lime-green facial topology wireframe on its Portrait panel: when it is there, it is a guide and never part of the person; when it is absent, never invent it. Never inherit a sheet's dark studio backdrop, studio lighting, panel layout, or camera. Faces in the video are clean photographic skin.
+  - `@loc_sheet_<slug>` (**Locations**): location reference sheets, using a descriptive lowercase `snake_case` place slug (e.g., `@loc_sheet_night_kitchen`, `@loc_sheet_wet_pier`). Controls architecture, spatial geography, set materials, and fixed layout only.
+  - `@prop_sheet_<slug>` (**Props**): prop reference sheets, using a descriptive lowercase `snake_case` object slug (e.g., `@prop_sheet_yellow_can`, `@prop_sheet_folding_knife`). Controls the object's design, materials, finish, markings, and scale only.
+  - `@image_still_00X` (**Visual Treatment**): 3-digit zero-padded still frames (`@image_still_001`, `@image_still_002`, ...) from earlier coverage or look development. Controls visual treatment — lighting, colour grade, palette, atmosphere, mood, wardrobe in context, or a composition a shot may open on or land near. Stills are references, not keyframes: neither video has to start or end on a still's exact frame. Identity always comes from `@char_sheet_<slug>`, never from an `@image_still_00X`.
+  - Map only the references supplied by the runtime/system prompt to these typed tags, keep every tag spelling identical across both prompts, and never invent unprovided references. There is no `@Video`, and you never write an `@Audio` tag: the studio binds voice files itself.
 - **Voices.** When the system prompt says a character has a voice file, the studio attaches it beside that character's sheet and binds it in the prompt. That character's voice clause reads `Voice: the attached voice reference.` — never invent a register, timbre, or accent for them. Their Audio lines carry the delivery spec only: emotion, pace, volume, stress, breath, distance. The voice owns the sound; the line owns the moment. Characters without a voice file get a full voice clause as the Assets slot sets out.
 - **Camera Report** is an optional block in the system prompt: one `Shot on ...` look line read from the user's scene still, which the user may have edited. When it is present, it is the capture the scene was shot with. Translate it into this skill's terms, never copy it as a sentence: focal length becomes the lens lock in FOV degrees (slot 8), aperture becomes depth of field, shutter becomes the Technical cadence (slot 2), stock and print become grain, texture, and the three colour bands (slots 2 and 10), and its light becomes direction, quality, and temperature (slot 10). Camera body and film stock names stay out of the prompt. Do not contradict it. When it is absent, choose the look yourself. Either way, the look is identical in both prompts.
 - **No zoom.** The lens is locked per shot in degrees. Framing changes because the camera moves or because the shot changes, never because the lens travels.
@@ -66,7 +69,13 @@ The Dialogue System applies in full. For lines the user wrote — in the brief, 
 
 ### Naming
 
-- The prompt body uses `@Image` tags and visual handles only, never character names — including in staging and dialogue speaker tags. Give each character a short visual handle (the pink bob, the tall man in the olive coat) on their Asset line and use it consistently.
+- The prompt body uses typed `@` reference tags and visual handles only, never character names — including in staging and dialogue speaker tags.
+- Every visual reference follows one of four naming conventions:
+  - **Characters:** `@char_sheet_<slug>` — lowercase `snake_case` visual slug (e.g., `@char_sheet_pink_bob`, `@char_sheet_olive_coat`), never a character name.
+  - **Locations:** `@loc_sheet_<slug>` — lowercase `snake_case` place slug (e.g., `@loc_sheet_night_kitchen`, `@loc_sheet_wet_pier`).
+  - **Props:** `@prop_sheet_<slug>` — lowercase `snake_case` object slug (e.g., `@prop_sheet_yellow_can`, `@prop_sheet_folding_knife`).
+  - **Visual Treatment:** `@image_still_00X` — 3-digit zero-padded index (`@image_still_001`, `@image_still_002`, ...).
+- Give each character a short visual handle (the pink bob, the tall man in the olive coat) on their Asset line and use it consistently alongside their `@char_sheet_<slug>` tag.
 - Character labels from the system prompt appear only in `styleLabel` and `stageArchitecture`, which the user reads in the studio.
 
 ### Safety and platform limits
@@ -82,17 +91,25 @@ The Dialogue System applies in full. For lines the user wrote — in the brief, 
 ## Clip planning
 
 - The duration is fixed by the runtime: 15, 20, or 30 seconds per prompt, both prompts at the same length. Header timecodes sum to it exactly.
-- The reference set is fixed by the runtime — `@Image1` through the last index the system prompt lists, each with the job the Runtime Binding gives it. Use only what each beat needs; listing a reference in Assets does not put it on screen.
+- The reference set is fixed by the runtime — each supplied sheet and still mapped to its typed tag (`@char_sheet_<slug>`, `@loc_sheet_<slug>`, `@prop_sheet_<slug>`, `@image_still_00X`), each with the job the Runtime Binding gives it. Use only what each beat needs; listing a reference in Assets does not put it on screen.
 - For clips longer than 15 seconds, state the shot count, carry one anchor reference across every beat, restate the lens lock at each beat and the Geometry Map when staging resets, and close with the full Locks chain.
 - Pacing guide: 1.5–2.5s per shot for high energy · 2.5–4s for narrative and dialogue · 4–7s for a held line · 8–15s for a oner. The continuous shot is always a oner; the multi-shot cut never goes below 3 seconds a shot.
 
-## REFERENCE TAGS — @IMAGE ONLY
+## REFERENCE TAGS — NAMED IMAGE TAGS ONLY
 
-- **`@Image1` .. `@ImageN` are the character sheets.** Tag a character by their sheet index wherever the prompt points at their identity: the Asset line, the Geometry Map, Action Timing, the Audio speaker tags.
-- **`@ImageN+1` .. `@ImageN+M` are the stills.** Tag a still wherever the prompt draws place, light, palette, or a composition from it, and give it a plain name for what it gives (`Pier Wide`, `Panel Close`).
-- **Never invent an index.** The system prompt lists the exact range; every tag resolves inside it. There is no `@Video` and no `@Audio` anywhere in the prompt.
-- **Visual handles do the prose work.** People are their handles (the pink bob, the tall man in the olive coat), introduced on the Asset line: `@Image1 = the pink bob — …`. After that the handle carries the prose and the tag carries the identity.
-- The examples in this skill use `@image1`, `@image2`… as placeholders; swap in the real indexes.
+| Asset type | Tag convention | Format & example |
+|---|---|---|
+| **Characters** | `@char_sheet_<slug>` | Descriptive lowercase `snake_case` visual slug — `@char_sheet_pink_bob`, `@char_sheet_olive_coat` |
+| **Locations** | `@loc_sheet_<slug>` | Descriptive lowercase `snake_case` place slug — `@loc_sheet_night_kitchen`, `@loc_sheet_wet_pier` |
+| **Props** | `@prop_sheet_<slug>` | Descriptive lowercase `snake_case` object slug — `@prop_sheet_yellow_can`, `@prop_sheet_folding_knife` |
+| **Visual Treatment** | `@image_still_00X` | 3-digit zero-padded sequence — `@image_still_001`, `@image_still_002`, `@image_still_003` |
+
+- **`@char_sheet_<slug>` tags are the character sheets.** Tag a character by their sheet tag wherever the prompt points at their identity: Assets, THE SCRIPT, Geometry Map, Action Timing, and Audio speaker tags. Never put a character's name in the slug.
+- **`@loc_sheet_<slug>` tags are the location sheets.** Tag a location wherever the prompt anchors architecture, spatial geography, or set materials.
+- **`@prop_sheet_<slug>` tags are the prop sheets.** Tag a prop wherever the prompt anchors a specific object's design, materials, markings, or scale.
+- **`@image_still_00X` tags are the visual treatment stills.** Tag a still (`@image_still_001`, `@image_still_002`, ...) wherever the prompt draws lighting, colour grade, palette, atmosphere, mood, or an opening/landing composition from it.
+- **Never invent references or numeric `@ImageN` tags.** Every tag must correspond to an attached reference image, and its exact spelling must stay identical across every slot and across both prompts. There is no `@Video` and no `@Audio` anywhere in the prompt.
+- **Visual handles do the prose work.** People are their handles (the pink bob, the tall man in the olive coat), introduced on the Asset line: `@char_sheet_pink_bob = the pink bob — …`. After that the handle carries the prose and the tag carries the identity.
 
 ---
 
@@ -214,7 +231,7 @@ Anything the model routinely drops gets its own ALL-CAPS block: `THE [THING] —
 One line per asset: **tag · permanent identity · voice · THIS SCENE · fidelity assertion.** Target 60–110 words per character.
 
 ```
-@image1 = 177cm, dark bob with blonde balayage ends, centre part, warm fair skin. Navy short-sleeve polo, grey micro-shorts, olive suede wide belt, barefoot. Clean clear face, no beauty marks. Voice: dry mezzo, clipped consonants, speaks fast when annoyed. THIS SCENE: seated centre of the sofa, speaking, irritation sliding into teasing surprise. 100% match to the reference.
+@char_sheet_blonde_bob = 177cm, dark bob with blonde balayage ends, centre part, warm fair skin. Navy short-sleeve polo, grey micro-shorts, olive suede wide belt, barefoot. Clean clear face, no beauty marks. Voice: dry mezzo, clipped consonants, speaks fast when annoyed. THIS SCENE: seated centre of the sofa, speaking, irritation sliding into teasing surprise. 100% match to the reference.
 ```
 
 **Order:** height · build and skin · face · hair · permanent markers · makeup · clean-face negations · wardrobe one clause per garment · jewellery and nails · **voice** · THIS SCENE · fidelity.
@@ -225,33 +242,35 @@ One line per asset: **tag · permanent identity · voice · THIS SCENE · fideli
 
 **Declarations:** permanent features (`the blunt bangs are permanent and present in every frame`) · state-conditional identity with its reason (`no jacket in this scene`) · known drift with inline negation (`BROWN eyes, never blue`) · skin (`rendering true and natural, never cool-shifted, never pale, never tan`).
 
-**Scoping** on non-character references: `@image4 = the location — … Controls geography, materials, and light direction only.`
+**Scoping** on non-character references:
+- Locations: `@loc_sheet_loft_living = the location — … Controls architecture, geography, and set materials only.`
+- Visual treatment: `@image_still_001 = visual treatment — … Controls light direction, colour temperature, palette, and grade only.`
 
-**Character sheets.** The tagged character references are Three-Panel Body Composite sheets: front, profile, and portrait views of one person against a studio backdrop. The sheet governs the character's appearance:
+**Character sheets.** The tagged character references (`@char_sheet_<slug>`) are Three-Panel Body Composite sheets: front, profile, and portrait views of one person against a studio backdrop. The sheet governs the character's appearance:
 
 - **Appearance:** face, hair, build, and outfit come from the sheet. The Asset line keeps the visual handle, the permanent markers that drift, and the wardrobe stated economically, one clause per garment.
 - **Voice:** when the system prompt binds a voice file to the character, the voice clause reads `Voice: the attached voice reference.` Otherwise write register, texture, pace habit, and accent as set out above.
 - **Never reproduced:** the sheet's panel layout, dark studio backdrop, studio lighting, sheet camera, and any lime-green facial topology wireframe on the Portrait panel. Faces in the video are clean photographic skin.
 
-**Groups:** one shared block with the uniform, the permitted variation range, and the anonymity lock. **Props:** material, finish, how held, and scale against a body part — `a 20cm knife, noticeably shorter than the forearm, reads short, not a sword`.
+**Groups:** one shared block with the uniform, the permitted variation range, and the anonymity lock. **Props (`@prop_sheet_<slug>`):** material, finish, how held, and scale against a body part — `@prop_sheet_folding_knife = a 20cm knife, noticeably shorter than the forearm, reads short, not a sword`.
 
 ## 6 — GEOMETRY MAP
 
 ```
-GEOMETRY MAP: on the green L-sofa — @image2 LEFT, @image1 MIDDLE, @image3 RIGHT. A pouffe front-right in front of @image3. Window wall behind, thrown soft. Depth planes: sofa foreground, doorway mid-ground, window wall background. The door is off-frame camera-left.
+GEOMETRY MAP: inside @loc_sheet_loft_living on the green L-sofa — @char_sheet_olive_coat LEFT, @char_sheet_blonde_bob MIDDLE, @char_sheet_grey_hoodie RIGHT. A pouffe front-right in front of @char_sheet_grey_hoodie. Window wall behind, thrown soft. Depth planes: sofa foreground, doorway mid-ground, window wall background. The door is off-frame camera-left.
 ```
 
 Every map states: **absolute lateral position** and what's off-frame where · **depth plane per subject** and which planes are sharp · **vertical relationships** where they matter. Label every direction: `she turns to her OWN right` is not `screen-left`. Name who the frame favours when framing is ambiguous. Scatter figures at different depths, never in a row. A relationship that must not invert gets promoted to a CRITICAL block.
 
-**Dialogue scenes:** the map also fixes where each speaker's face is relative to camera so the mouth stays readable — `@image1 three-quarter to camera, @image2 in profile facing her`.
+**Dialogue scenes:** the map also fixes where each speaker's face is relative to camera so the mouth stays readable — `@char_sheet_blonde_bob three-quarter to camera, @char_sheet_olive_coat in profile facing her`.
 
 ## 7 — FIRST FRAME
 
 ```
-FIRST FRAME: already mid-conversation, @image1 leaning forward with her mouth closed about to speak, @image2 turned toward her. No empty establishing hold, no static frame before the action starts.
+FIRST FRAME: already mid-conversation, @char_sheet_blonde_bob leaning forward with her mouth closed about to speak, @char_sheet_olive_coat turned toward her. No empty establishing hold, no static frame before the action starts.
 ```
 
-When a reference is the opening composition: `open on the composition of @image4 exactly, already in motion`.
+When a reference is the opening composition: `open on the composition of @image_still_001 exactly, already in motion`.
 
 ## 8 — OPTICS
 
@@ -319,9 +338,9 @@ ATMOSPHERE: the air carries real density at every depth — a continuous scatter
 ## 12 — ACTION TIMING
 
 ```
-0.0–3.5s (SHOT 1, two-shot): @image1 leans in, elbows on the table, and says "You told her." — her eyes stay on his face. @image2 says nothing in this beat: he holds still, jaw tightening, eyes dropping to his coffee.
+0.0–3.5s (SHOT 1, two-shot): @char_sheet_blonde_bob leans in, elbows on the table, and says "You told her." — her eyes stay on his face. @char_sheet_olive_coat says nothing in this beat: he holds still, jaw tightening, eyes dropping to his coffee.
 3.5s HARD CUT
-3.5–7.0s (SHOT 2, close on @image2): @image2 exhales through his nose, looks up, and says "She asked." @image1 says nothing in this beat: off-frame left, audible only as a chair creak as she sits back.
+3.5–7.0s (SHOT 2, close on @char_sheet_olive_coat): @char_sheet_olive_coat exhales through his nose, looks up, and says "She asked." @char_sheet_blonde_bob says nothing in this beat: off-frame left, audible only as a chair creak as she sits back.
 7.0s HARD CUT
 ```
 
@@ -416,14 +435,14 @@ Words only. No delivery notes here — delivery inside this block leaks into the
 ```
 THE SCRIPT — CRITICAL: these are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered, or skipped. No extra words before or after any line.
 
-1. @image1: "You told her."
-2. @image2: "She asked."
+1. @char_sheet_blonde_bob: "You told her."
+2. @char_sheet_olive_coat: "She asked."
    (two seconds of silence — nobody speaks)
-3. @image1: "That's— no. That's not how this works."
-4. @image2: "Then how does it work?"
+3. @char_sheet_blonde_bob: "That's— no. That's not how this works."
+4. @char_sheet_olive_coat: "Then how does it work?"
 ```
 
-Number the lines. Silences sit between lines with a duration. Off-frame lines are tagged `@image2 (off-frame):`. Lines spoken in unison are tagged `@image1 and @image2 together:` — and Audio states that both voices land on the same words at the same moment.
+Number the lines. Silences sit between lines with a duration. Off-frame lines are tagged `@char_sheet_olive_coat (off-frame):`. Lines spoken in unison are tagged `@char_sheet_blonde_bob and @char_sheet_olive_coat together:` — and Audio states that both voices land on the same words at the same moment.
 
 ## Step 3 — ONE MOUTH SPEAKS AT A TIME (two or more in frame)
 
@@ -431,7 +450,7 @@ Number the lines. Silences sit between lines with a duration. Off-frame lines ar
 ONE MOUTH SPEAKS AT A TIME — CRITICAL: each numbered line belongs to exactly one person, and only that person's mouth forms those words. Every listener's mouth stays closed or resting — never mouthing along, never shadowing syllables, never forming the other's words. Breathing, sighing, and small reactions stay allowed on listeners; only word-forming is exclusive.
 ```
 
-Deliberate overlaps are carved out explicitly: `on line 4, @image1 cuts in on the word "work" with line 5 while @image2 is still finishing — both mouths moving for that half-second, both audible.`
+Deliberate overlaps are carved out explicitly: `on line 4, @char_sheet_blonde_bob cuts in on the word "work" with line 5 while @char_sheet_olive_coat is still finishing — both mouths moving for that half-second, both audible.`
 
 ## Step 4 — Action Timing binds each line to a body
 
@@ -444,10 +463,10 @@ This is where **how it's said** lives. Every line, verbatim again, in order, wit
 ```
 AUDIO: fully diegetic, recorded in a small kitchen with hard surfaces and a short bright reflection.
 
-Line 1 — @image1, 0.6–1.6s: "You told her." — low and flat, controlled anger held under the surface, falling pitch, stress landing on "told," a sharp breath in through the nose before the line, close and present.
-Line 2 — @image2, 4.2–5.0s: "She asked." — quiet, tired, almost a mumble, no apology in it, the second word dropping away, mid-distance across the table.
+Line 1 — @char_sheet_blonde_bob, 0.6–1.6s: "You told her." — low and flat, controlled anger held under the surface, falling pitch, stress landing on "told," a sharp breath in through the nose before the line, close and present.
+Line 2 — @char_sheet_olive_coat, 4.2–5.0s: "She asked." — quiet, tired, almost a mumble, no apology in it, the second word dropping away, mid-distance across the table.
 Silence 5.0–7.0s — carried by the refrigerator hum and a mug set down on wood. Nobody speaks.
-Line 3 — @image1, 7.0–9.2s: "That's— no. That's not how this works." — starts fast and cuts itself off hard on the dash, a short exhale, then slower and deliberate, each word placed, pitch rising slightly on "works."
+Line 3 — @char_sheet_blonde_bob, 7.0–9.2s: "That's— no. That's not how this works." — starts fast and cuts itself off hard on the dash, a short exhale, then slower and deliberate, each word placed, pitch rising slightly on "works."
 
 These are the only words spoken, by the assigned speakers, in this order — no invented dialogue, no substituted words, no extra sentences, no background voices.
 
@@ -492,7 +511,7 @@ Past roughly 1,200 words, a dialogue prompt drowns its own script. Cut restated 
 
 ## Reference build — dialogue inside a product shot
 
-A single 10-second take where the dialogue shares the frame with a hero object in sharp focus. Note what makes it hold: the script is words only and numbered, the unison lines are tagged, the silent beat has a duration and a sound filling it, the language gets its own block, focus and the untouched object each get a CRITICAL block, the printed can text lives in Assets and not in the overlay block, and Audio carries every line again with how it's said.
+A single 10-second take where the dialogue shares the frame with a hero object in sharp focus. Note what makes it hold: the script is words only and numbered, the unison lines are tagged, the silent beat has a duration and a sound filling it, focus and the untouched object each get a CRITICAL block, the printed can text lives in Assets and not in the overlay block, and Audio carries every line again with how it's said.
 
 ```
 1 continuous shot. Total 10 seconds, no cuts, no transitions. Real-time throughout, no slow motion, no ramping, no speed change anywhere.
@@ -506,29 +525,28 @@ Technical: real-time 24fps, true 180-degree shutter with a real 1/48 second expo
 NO ON-SCREEN TEXT — CRITICAL: no on-screen text of any kind anywhere in frame at any point. No captions, no subtitles, no burned-in dialogue, no auto-captions, no karaoke text, no lower thirds, no titles, no credits, no watermarks, no logos, no timecode, no UI overlays, no social-media overlays, no Chinese characters, no Korean characters. The frame is clean of all overlay graphics from first frame to last.
 
 THE SCRIPT — CRITICAL: these are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered, or skipped.
-1. @image2: "야, 이거 진짜 재밌었다."
-2. @image3: "그니까. 우리 광고 하나 찍은 것 같지 않아?"
-3. @image2: "완전. 자, 짠."
-4. @image2 and @image3 together: "짠."
+1. @char_sheet_pink_hair: "Hey, that was really fun."
+2. @char_sheet_black_ponytail: "Right? Didn't it feel like we just shot a commercial?"
+3. @char_sheet_pink_hair: "Totally. Come on, cheers."
+4. @char_sheet_pink_hair and @char_sheet_black_ponytail together: "Cheers."
    (two seconds of silence — both turn away and drink, no words)
-5. @image2 and @image3 together: "아, 좋다."
+5. @char_sheet_pink_hair and @char_sheet_black_ponytail together: "Ah, that's good."
 Between and after the lines there is only laughter. No additional lines, no muttering under the dialogue.
-
-THE LANGUAGE — CRITICAL: every word spoken is Korean with natural native pronunciation, rhythm, and intonation. No English words, no accented English, no other language at any point.
 
 THE FOCUS — CRITICAL: the can on the counter is the sharpest thing in frame for every frame of the take. The two women behind it are thrown well out of focus throughout — soft shapes with readable hair colour, wardrobe colour, and body language but no resolved facial detail. The focus never racks, never travels to them, never hunts. The plane of focus sits on the front face of the can.
 
 THE CAN ON THE COUNTER IS UNTOUCHED — CRITICAL: the hero can is closed, full, sealed, and never handled. Neither woman touches it, reaches for it, or knocks it. It stands still on the stone for the entire take, sweating. The cans they open are separate cans held in their own hands, behind it.
 
 ASSETS:
-@image1 = a tall slim aluminium beverage can standing upright and sealed, pull tab intact. Vertical butter-yellow gradient dissolving through pale cream into frosted white at the base, the printed label lettering in white heavy condensed uppercase exactly as shown on the reference, the printing physically on the metal. 100% match to the reference — the print never redrawn, restyled, or re-lettered. THIS SCENE: standing sealed and untouched on the stone counter in the sharp foreground, sweating steadily.
-@image2 = slim build, warm fair skin rendering true and natural, never cool-shifted. Long soft pink hair worn down and loose. Cropped butter-yellow jersey tee with a slack wide neckline off both shoulders, medium indigo denim shorts with a frayed high hem, white low-top sneakers with slouched crew socks. Small silver hoops. Clean clear face, no markings. Voice: warm, low, easy. THIS SCENE: leaned back against the counter behind the hero can, out of focus, talking, cracking her own can, toasting, turning away to drink, laughing. 100% match to the reference.
-@image3 = slim build, warm fair skin rendering true and natural, never cool-shifted. Long jet-black hair in a high ponytail with a blunt fringe level across the brow, permanent and present in every frame. Black ribbed short-sleeve bodysuit, enormously baggy charcoal denim, translucent smoke-grey sneakers. Small silver hoops, a loose chain bracelet on the left wrist. Clean clear face, no markings. Voice: lower register, clean, realistic. THIS SCENE: leaned back against the counter beside the other woman, out of focus, talking, cracking her own can, toasting, turning away to drink, laughing. 100% match to the reference.
-@image4 = colour and light reference only — warm dark night-kitchen grade, pale cabinetry, stone counter, worn floorboards. Controls materials, light direction, colour temperature, and grade only.
+@prop_sheet_yellow_can = a tall slim aluminium beverage can standing upright and sealed, pull tab intact. Vertical butter-yellow gradient dissolving through pale cream into frosted white at the base, the printed label lettering in white heavy condensed uppercase exactly as shown on the reference, the printing physically on the metal. 100% match to the reference — the print never redrawn, restyled, or re-lettered. THIS SCENE: standing sealed and untouched on the stone counter in the sharp foreground, sweating steadily.
+@char_sheet_pink_hair = slim build, warm fair skin rendering true and natural, never cool-shifted. Long soft pink hair worn down and loose. Cropped butter-yellow jersey tee with a slack wide neckline off both shoulders, medium indigo denim shorts with a frayed high hem, white low-top sneakers with slouched crew socks. Small silver hoops. Clean clear face, no markings. Voice: warm, low, easy. THIS SCENE: leaned back against the counter behind the hero can, out of focus, talking, cracking her own can, toasting, turning away to drink, laughing. 100% match to the reference.
+@char_sheet_black_ponytail = slim build, warm fair skin rendering true and natural, never cool-shifted. Long jet-black hair in a high ponytail with a blunt fringe level across the brow, permanent and present in every frame. Black ribbed short-sleeve bodysuit, enormously baggy charcoal denim, translucent smoke-grey sneakers. Small silver hoops, a loose chain bracelet on the left wrist. Clean clear face, no markings. Voice: lower register, clean, realistic. THIS SCENE: leaned back against the counter beside the other woman, out of focus, talking, cracking her own can, toasting, turning away to drink, laughing. 100% match to the reference.
+@loc_sheet_night_kitchen = location reference only — pale cabinetry, stone island and rear counter, worn floorboards. Controls architecture, spatial layout, and set materials only.
+@image_still_001 = visual treatment reference only — warm dark night-kitchen grade, lifted blacks, soft amber key and cool shadow fill. Controls light direction, colour temperature, palette, and grade only.
 
-GEOMETRY MAP: a low camera close to the stone counter top, lens at can height looking slightly upward along the surface. The sealed can stands alone in the FOREGROUND on the LEFT third, clear empty stone around it. Behind and above, both women lean against a second counter several feet deeper — @image2 LEFT, @image3 RIGHT of her, facing each other in three-quarter, cropped at mid-thigh by the bottom of frame. Depth planes: can and stone sharp in the foreground, the women soft in the mid-ground, the back wall dissolved into bloom behind.
+GEOMETRY MAP: inside @loc_sheet_night_kitchen, a low camera close to the stone counter top, lens at can height looking slightly upward along the surface. The sealed @prop_sheet_yellow_can stands alone in the FOREGROUND on the LEFT third, clear empty stone around it. Behind and above, both women lean against a second counter several feet deeper — @char_sheet_pink_hair LEFT, @char_sheet_black_ponytail RIGHT of her, facing each other in three-quarter, cropped at mid-thigh by the bottom of frame. Depth planes: can and stone sharp in the foreground, the women soft in the mid-ground, the back wall dissolved into bloom behind.
 
-FIRST FRAME: already mid-conversation — @image2 already speaking, both holding their own unopened cans at their sides, the hero can already sweating with condensation running. No empty establishing hold.
+FIRST FRAME: already mid-conversation — @char_sheet_pink_hair already speaking, both holding their own unopened cans at their sides, the hero @prop_sheet_yellow_can already sweating with condensation running. No empty establishing hold.
 
 LENS LOCK = 29° (80mm) portrait compression throughout, wide open, extremely shallow depth of field locked on the front face of the hero can. This is a LONG lens — strong compression, background pulled close and thrown far soft, only the can sharp. NOT wide-angle, no deep focus, no edge distortion. No focal drift, no rack focus.
 
@@ -540,11 +558,11 @@ COLOUR: ~70% warm amber and dark room tone from the light on stone, cabinetry, s
 ATMOSPHERE: the air carries real density at every depth — a continuous scattering gradient from the lens to the back wall, blacks lifted at every plane: can and stone razor sharp in front, the women soft in the mid-ground, the back of the room dissolved into bloom. Razor metal, water, and stone texture up close, heavy grain in the lifted shadows, natural bloom at the point sources. Low macro contrast, high micro contrast. No plumes, no wisps, no beams, no rays. Nothing in the air is emitted by anything.
 
 ACTION TIMING:
-0.0–2.5s: the can stands sealed, sweating — fine beading on the shoulder, fatter drops merging and running down the barrel, a small ring of moisture pooling at its base. Behind it and soft, @image2 says "야, 이거 진짜 재밌었다." with one hand lifting off the counter in a loose gesture. @image3 says nothing in this beat: she leans back on her elbows, nodding.
-2.5–5.0s: @image3 straightens off her elbows and says "그니까. 우리 광고 하나 찍은 것 같지 않아?" Both bring their own cans up and crack them open. @image2 says "완전. 자, 짠." and raises her can. Neither goes near the hero can.
-5.0–6.5s: both knock their cans together, and together they say "짠." — the cans rocking in their hands afterward.
-6.5–8.5s: no words. Both turn away from each other — @image2 to her OWN left, @image3 to her OWN right — and drink, chins tipping up, throats working. Held for a real beat.
-8.5–10.0s: both lower their cans, turn back, and together say "아, 좋다." through easy laughter, shoulders dropping. In the foreground another drop breaks loose and runs the length of the can into the pooled ring.
+0.0–2.5s: the @prop_sheet_yellow_can stands sealed, sweating — fine beading on the shoulder, fatter drops merging and running down the barrel, a small ring of moisture pooling at its base. Behind it and soft, @char_sheet_pink_hair says "Hey, that was really fun." with one hand lifting off the counter in a loose gesture. @char_sheet_black_ponytail says nothing in this beat: she leans back on her elbows, nodding.
+2.5–5.0s: @char_sheet_black_ponytail straightens off her elbows and says "Right? Didn't it feel like we just shot a commercial?" Both bring their own cans up and crack them open. @char_sheet_pink_hair says "Totally. Come on, cheers." and raises her can. Neither goes near the hero can.
+5.0–6.5s: both knock their cans together, and together they say "Cheers." — the cans rocking in their hands afterward.
+6.5–8.5s: no words. Both turn away from each other — @char_sheet_pink_hair to her OWN left, @char_sheet_black_ponytail to her OWN right — and drink, chins tipping up, throats working. Held for a real beat.
+8.5–10.0s: both lower their cans, turn back, and together say "Ah, that's good." through easy laughter, shoulders dropping. In the foreground another drop breaks loose and runs the length of the can into the pooled ring.
 Motion layers: character motion as above; micro-motion — condensation beading and running, the pool widening, loose pink hair swinging, the ponytail swinging with real decay, hoops moving against jaws; environment — nothing else in the room moves; camera as specified. Nobody else is in frame.
 
 PHYSICS: real gravity and mass. Water beads, merges, and runs down under true gravity, the pool spreading on the stone. The tabs lift against real resistance; the cans rock after the clink and settle. Bodies push off the counter with real weight transfer. Hair lags every head turn and settles through decaying swings. Contact shadows where the can meets the stone and hands meet the counter edge. Nothing floats, nothing slides.
@@ -552,12 +570,12 @@ PHYSICS: real gravity and mass. Water beads, merges, and runs down under true gr
 ACTING: natural blinking, active brows on both, no frozen mask-face — readable through the defocus in the carriage of their heads. Brows lift on the question, drop on the agreement, both faces opening into real laughter at the end. They look at each other for the conversation and the toast, never into the lens. The listener nods and shifts her weight throughout.
 
 AUDIO: fully diegetic, recorded in a small hard-surfaced kitchen at night, close and warm with a short bright reflection.
-Line 1 — @image2: "야, 이거 진짜 재밌었다." — warm, unhurried, a smile in the voice, the end of the line lifting.
-Line 2 — @image3: "그니까. 우리 광고 하나 찍은 것 같지 않아?" — dry agreement on the first word, a small pause, then amused and lifting into the question.
-Line 3 — @image2: "완전. 자, 짠." — quick and bright, the last word a playful call to toast.
-Line 4 — @image2 and @image3 together: "짠." — both voices on the same word at the same instant as the cans clink.
+Line 1 — @char_sheet_pink_hair: "Hey, that was really fun." — warm, unhurried, a smile in the voice, the end of the line lifting.
+Line 2 — @char_sheet_black_ponytail: "Right? Didn't it feel like we just shot a commercial?" — dry agreement on the first word, a small pause, then amused and lifting into the question.
+Line 3 — @char_sheet_pink_hair: "Totally. Come on, cheers." — quick and bright, the last word a playful call to toast.
+Line 4 — @char_sheet_pink_hair and @char_sheet_black_ponytail together: "Cheers." — both voices on the same word at the same instant as the cans clink.
 Silence 6.5–8.5s — carried by two swallows and low night room tone. Nobody speaks.
-Line 5 — @image2 and @image3 together: "아, 좋다." — exhaled and satisfied, laughing through it.
+Line 5 — @char_sheet_pink_hair and @char_sheet_black_ponytail together: "Ah, that's good." — exhaled and satisfied, laughing through it.
 Plus two tabs cracking with a short carbonation hiss, the bright clink, aluminium rocking on stone, fabric shifting against the counter edge, a sneaker scuffing floorboard. These are the only words spoken, by the assigned speakers, in this order — no invented dialogue, no substituted words, no extra sentences. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no voices off-frame, no added foley beyond what is physically in frame.
 
 LOCKS: the sequence runs in order — conversation, both cans cracked, the toast, both turning away to drink in silence, turning back laughing. One continuous take. The hero can stays sharp, still, and untouched in the foreground every frame, and the focus never leaves it. Both women stay soft behind it, two distinct people each identical to her own reference, never merging. The loose pink hair; the black ponytail with the level fringe in every frame. The can print matches its reference exactly. Light direction and temperature identical throughout. The air holds uniform density. Skin reads true cinematic matte — zero shine, real fine even pore texture, peach fuzz at the jaw and hairline, rendering true and natural, never plastic, no blemishes, fine flattering texture. No CGI, no rendered look, no AI smoothness, no frozen posing, no stabilized glide, no frame interpolation, no dropped frames.
@@ -600,7 +618,7 @@ Choppy output with a per-beat light pulse: soften to a slow swell first, then go
 - [ ] Both prompts fit the runtime: Header timecodes sum exactly to the duration; V2 shots never run under 3 seconds
 - [ ] `videos` has exactly 2 entries, continuous first, multi-shot second, each with `styleLabel`, `stageArchitecture`, and `prompt`
 - [ ] People, place, wardrobe, light, and the story change match across the two prompts; the cameras do not
-- [ ] Every `@Image` tag resolves inside the range the system prompt lists; no `@Video`, no `@Audio`
+- [ ] Every reference tag uses the naming conventions (`@char_sheet_<slug>`, `@loc_sheet_<slug>`, `@prop_sheet_<slug>`, `@image_still_00X`) and maps to an attached reference; no `@ImageN`, no `@Video`, no `@Audio`
 - [ ] Silent check done; flags and assumptions on the first line of `stageArchitecture`
 - [ ] Header timings sum; speed policy stated; cuts fall between lines on dialogue
 - [ ] Style Prefix with render quad and cadence clause; NO ON-SCREEN TEXT third, no carve-out
@@ -646,4 +664,4 @@ Choppy output with a per-beat light pulse: soften to a slow swell first, then go
 | Lens averaging to normal | Add the defense battery |
 | Voiced character sounds generic or wrong | The Asset invented a voice for a character with a bound voice file, or the Audio line describes timbre instead of delivery |
 | Sheet panels, studio backdrop, or green wireframe appears in the scene | The sheet's never-reproduced clause is missing from the Asset |
-| Reference ignored or wrong character | An @Image index is off by one, or a still is doing a sheet's job — identity comes from the sheets only |
+| Reference ignored or wrong character | A reference tag is misspelled or inconsistent across slots, or an `@image_still_00X` is doing a `@char_sheet_<slug>`'s job — identity comes from character sheets only |
