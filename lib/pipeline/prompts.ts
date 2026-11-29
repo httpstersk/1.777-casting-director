@@ -774,9 +774,10 @@ export function buildThreePanelCharacterSheetPrompt(
     : hasSceneLightingRef
       ? "hair, and collar matching the first reference portrait"
       : "hair, and collar matching the input reference"
+  const portraitView = `Right panel (portrait): tight chest-up crop in a three-quarter view, head and shoulders turned roughly 30 to 45 degrees away from the camera so the face is not square to the lens, the near cheek, jawline, and side of the nose read clearly while the far eye and far cheek stay visible (not a full side profile, not a frontal mugshot), gaze following the turn of the head just off-camera, neutral resting expression, razor-sharp facial features, ${portraitCollarRef}.`
   const portrait = facialWireframe
-    ? `Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, ${portraitCollarRef}. A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.`
-    : `Right panel — labeled "Portrait" in small clean sans-serif type at the bottom-left corner: tight front chest-up crop, neutral resting expression, direct eye contact, razor-sharp facial features, ${portraitCollarRef}. Clean photographic face with no green lines, wireframe, green mask, or topology cage.`
+    ? `${portraitView} A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.`
+    : `${portraitView} Clean photographic face with no green lines, wireframe, green mask, or topology cage.`
 
   const identityLine =
     hasWardrobeImages || hasSceneLightingRef
@@ -810,9 +811,10 @@ export function buildThreePanelCharacterSheetPrompt(
     lightingOpening,
     identityLine,
     wardrobeLine,
-    'Left panel — labeled "Body Front" in small clean sans-serif type at the bottom-left corner: full-body front view at the same camera distance and body scale as the center panel, full outfit and shoes visible, with the head, neck, and hair mass absent as a clean omission (empty dark charcoal studio backdrop above the collar, not a severed stump or gore). No wireframe.',
-    'Center panel — labeled "Rear" in small clean sans-serif type at the bottom-left corner: full-body rear view from directly behind, crown to shoes, at the same camera distance and body scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, and heels of the footwear. The rear head stays a clean photographic head. No wireframe.',
+    'Left panel (body front): full-body front view at the same camera distance and body scale as the center panel, full outfit and shoes visible, with the head, neck, and hair mass absent as a clean omission (empty dark charcoal studio backdrop above the collar, not a severed stump or gore). No wireframe.',
+    'Center panel (rear): full-body rear view from directly behind, crown to shoes, at the same camera distance and body scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, and heels of the footwear. The rear head stays a clean photographic head. No wireframe.',
     portrait,
+    "No text anywhere on the sheet: no panel labels, captions, titles, names, numbers, watermarks, or typography of any kind.",
     lightingClosing,
   ].join(" ")
 }
@@ -872,7 +874,7 @@ Describe ONLY ${imageScope}:
 export function buildPrevizFrontImagePrompt(label: string): string {
   return [
     `Single full-body front view of the character "${label}", standing straight toward camera in a relaxed neutral A-pose with arms slightly away from the body, head to shoes fully in frame and centered, on a flat plain light-grey seamless backdrop under even soft lighting with no cast shadow.`,
-    "If the Portrait panel has a lime-green facial topology overlay, take bone structure, skin, and hair from under it. If the portrait is already a clean face, take that face. Take the outfit, footwear, and proportions from the Body Front panel. The head is present and matches the portrait exactly. Output a clean photographic face with no green lines, wireframe, or topology overlay.",
+    "If the Portrait panel has a lime-green facial topology overlay, take bone structure, skin, and hair from under it. If the portrait is already a clean face, take that face. Take the outfit, footwear, and proportions from the Body Front panel. The head is present and matches the portrait's identity exactly, but faces the camera straight on even though the portrait is a three-quarter view. Output a clean photographic face with no green lines, wireframe, or topology overlay.",
     "Output one single figure only: no triptych, no panel lines, no rear view, no text, no labels, no props, no ground plane details, no other people.",
   ].join(" ")
 }
