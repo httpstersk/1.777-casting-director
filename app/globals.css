@@ -249,6 +249,10 @@
   background-image: var(--noise-texture);
 }
 
+.studio-popover {
+  background-color: light-dark(oklch(0.955 0.004 95), oklch(0.27 0 0));
+}
+
 /* Native modal <dialog> scroll containment and top-layer surface styling. */
 dialog.studio-dialog:modal {
   overscroll-behavior: contain;

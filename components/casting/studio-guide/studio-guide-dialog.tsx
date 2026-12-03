@@ -182,7 +182,7 @@ function StudioGuideModalBody({
   return (
     <dialog
       aria-labelledby={titleId}
-      className="studio-dialog m-auto max-h-[min(86dvh,42rem)] w-[min(42rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-group bg-popover p-0 text-xs text-popover-foreground outline-none"
+      className="studio-dialog fixed inset-0 m-auto max-h-[min(86dvh,42rem)] w-[min(42rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-group bg-popover p-0 text-xs text-popover-foreground outline-none"
       ref={dialogRef}
       {...({ closedby: "any" } as Record<string, string>)}
     >

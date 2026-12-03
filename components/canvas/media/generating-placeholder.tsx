@@ -77,6 +77,8 @@ function PlaceholderBackdrop({
   if (!imageUrl || !isSafeMediaSrc(imageUrl)) return null
 
   return (
+    // Decorative blurred backdrop renders data URIs and local generated media directly.
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       alt=""
       aria-hidden="true"

@@ -18,9 +18,35 @@ const fontMono = Geist_Mono({
 
 /** Application metadata for the Casting & Burst Shooting Studio. */
 export const metadata: Metadata = {
+  applicationName: "1.777 Casting Director",
+  authors: [{ name: "1.777 Studio", url: "https://1777.studio" }],
+  creator: "1.777 Studio",
   description:
-    "Casting and burst shooting studio built with Next.js 16, AI SDK v7, @ai-sdk/fal, Seedream 5.5, GPT Image 2.6 Sunburst, and Seedance 2.5.",
-  title: "Casting Director",
+    "Local-first 10-step AI casting, 3D previz, multi-camera burst shooting, and video direction studio on an infinite canvas.",
+  keywords: [
+    "casting director",
+    "AI filmmaking",
+    "storyboard",
+    "3D previz",
+    "Seedream",
+    "Seedance",
+    "fal.ai",
+    "Next.js",
+  ],
+  openGraph: {
+    description:
+      "Turn a reference portrait and a location still into character sheets, 3D previz, multi-camera burst clips, a storyboard, and directed 1080p video drafts.",
+    siteName: "1.777 Casting Director",
+    title: "1.777 Casting Director",
+    type: "website",
+  },
+  title: "1.777 Casting Director",
+  twitter: {
+    card: "summary_large_image",
+    description:
+      "Local-first 10-step AI casting, 3D previz, multi-camera burst shooting, and video direction studio.",
+    title: "1.777 Casting Director",
+  },
 }
 
 /**

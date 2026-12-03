@@ -10,7 +10,7 @@ import {
 import { createSkillBashToolkit, type SkillBashTools } from "@/lib/skill-bash"
 import { getSkillTool, type SkillTool } from "@/lib/skill-cache"
 
-import { AGENT_MAX_STEPS, AGENT_MODEL_ID } from "./constants"
+import { AGENT_MAX_STEPS, resolveAgentModelId } from "./constants"
 
 /**
  * Extracts a typed tool output from completed `ToolLoopAgent` steps, scanning
@@ -113,7 +113,7 @@ export async function runToolAgent<TOutput>(
   const agent = new ToolLoopAgent({
     instructions,
     maxRetries: 0,
-    model: openai(AGENT_MODEL_ID),
+    model: openai(resolveAgentModelId()),
     stopWhen: [stepCountIs(AGENT_MAX_STEPS), hasToolResult(toolName)],
     tools,
   })

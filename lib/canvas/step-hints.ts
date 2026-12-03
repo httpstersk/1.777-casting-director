@@ -265,7 +265,7 @@ export function resolveStepLiveHint(
       }
       if (!counts.selfieImage) {
         return canSkipToSheets(counts)
-          ? "Start here: drop a portrait photo, or click Skip to Sheets to bring your own."
+          ? "Start here: drop a portrait, or skip to Sheets."
           : "Drop a reference portrait photo to start casting."
       }
       if (counts.castingIsBusy) {

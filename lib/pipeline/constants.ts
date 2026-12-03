@@ -26,8 +26,14 @@ const MEDIA_CATEGORY_VALUES = {
 /** Maximum number of tool-loop steps permitted per agent invocation. */
 export const AGENT_MAX_STEPS = 10
 
-/** OpenAI model identifier used for the Casting Director and Burst Shooting Director agents. */
+/** Default OpenAI model identifier used for studio agents (override via `OPENAI_AGENT_MODEL`). */
 export const AGENT_MODEL_ID = "gpt-5.6-terra" as const
+
+/** Returns `OPENAI_AGENT_MODEL` when set, otherwise falls back to {@link AGENT_MODEL_ID}. */
+export function resolveAgentModelId(): string {
+  const override = process.env.OPENAI_AGENT_MODEL?.trim()
+  return override || AGENT_MODEL_ID
+}
 
 /** Remote hostname suffixes trusted as sources for `https:` media references. */
 export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [

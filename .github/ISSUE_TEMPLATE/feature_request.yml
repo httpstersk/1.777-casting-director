@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a new capability, workflow shortcut, or skill improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the filmmaking or workflow friction you ran into.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should it work on the canvas or in the pipeline?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or extra context
+      description: Screenshots, mockups, or workarounds you tried.

@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a bug or unexpected behavior in the studio.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: step
+    attributes:
+      label: Affected pipeline step
+      options:
+        - General / Canvas / Shell
+        - "01—Reference"
+        - "02—Casting"
+        - "03—Sheets"
+        - "04—Scene"
+        - "05—Props"
+        - "06—Previz"
+        - "07—Bursts"
+        - "08—Selects"
+        - "09—Shot List"
+        - "10—Director / Director Chat"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Upload a portrait in 01—Reference
+        2. Click Generate cast
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, browser, Bun/Node version, and whether you overrode `OPENAI_AGENT_MODEL`.
+      placeholder: |
+        - OS: macOS 15
+        - Browser: Chrome 135
+        - Runtime: Bun 1.2
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console or server logs
+      description: Paste any relevant error messages (remove API keys first).
+      render: shell

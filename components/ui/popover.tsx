@@ -63,7 +63,7 @@ function PopoverContent({
       >
         <PopoverPrimitive.Popup
           className={cn(
-            "studio-popover z-50 w-80 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-tile bg-popover p-3.5 text-xs text-popover-foreground outline-none transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none data-closed:scale-96 data-closed:opacity-0 data-ending-style:scale-96 data-ending-style:opacity-0 data-starting-style:scale-96 data-starting-style:opacity-0",
+            "studio-popover z-50 w-80 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-tile p-3.5 text-xs text-popover-foreground outline-none transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none data-closed:scale-96 data-closed:opacity-0 data-ending-style:scale-96 data-ending-style:opacity-0 data-starting-style:scale-96 data-starting-style:opacity-0",
             className
           )}
           data-slot="popover-content"

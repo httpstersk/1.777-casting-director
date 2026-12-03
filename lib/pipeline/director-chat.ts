@@ -11,7 +11,7 @@ import { getSkillTool } from "@/lib/skill-cache"
 
 import { toImageParts } from "./agent-runner"
 import {
-  AGENT_MODEL_ID,
+  resolveAgentModelId,
   DIRECTOR_CHAT_HISTORY_LIMIT,
   DIRECTOR_CHAT_MAX_STEPS,
   resolveCharacterLabel,
@@ -202,7 +202,7 @@ export async function runDirectorChat(
       voicedLabels: voices.map((voice) => voice.label),
     }),
     maxRetries: 0,
-    model: openai(AGENT_MODEL_ID),
+    model: openai(resolveAgentModelId()),
     stopWhen: stepCountIs(DIRECTOR_CHAT_MAX_STEPS),
     tools: { [ToolName.ProposeRevision]: proposeRevision, skill },
   })

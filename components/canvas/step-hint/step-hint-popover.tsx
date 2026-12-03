@@ -86,10 +86,10 @@ export const StepHintPopover = memo(function StepHintPopover({
       </PopoverTrigger>
 
       <PopoverContent
-        align="end"
+        align="start"
         className="nodrag nopan nowheel space-y-3"
-        side="bottom"
-        sideOffset={8}
+        side="right"
+        sideOffset={12}
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">

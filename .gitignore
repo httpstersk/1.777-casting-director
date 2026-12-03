@@ -31,6 +31,10 @@ pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+
+# local agent scratch artifacts
+.amp/
 
 # vercel
 .vercel

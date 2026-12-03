@@ -2,7 +2,7 @@ import { openai } from "@ai-sdk/openai"
 import { generateText } from "ai"
 
 import { toImageParts } from "./agent-runner"
-import { AGENT_MODEL_ID, WARDROBE_NOTES_MAX_LENGTH } from "./constants"
+import { resolveAgentModelId, WARDROBE_NOTES_MAX_LENGTH } from "./constants"
 import { resolveMediaToDataUri } from "./media-storage"
 import { buildWardrobeAnalysisSystemPrompt } from "./prompts"
 
@@ -74,7 +74,7 @@ export async function analyzeWardrobeImages(
         role: "user",
       },
     ],
-    model: openai(AGENT_MODEL_ID),
+    model: openai(resolveAgentModelId()),
     system: buildWardrobeAnalysisSystemPrompt(resolvedDataUris.length),
   })
 

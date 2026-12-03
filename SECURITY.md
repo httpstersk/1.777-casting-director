@@ -1,0 +1,21 @@
+# Security policy
+
+## Intended deployment model
+
+1.777 Casting Director is designed as a **local-first studio** run on your own machine (or a trusted private LAN via `ALLOWED_HOSTS`). It does not include user authentication or multi-tenant isolation, so you should not expose it directly to the public internet without placing an authentication layer in front of it.
+
+Built-in local hardening includes:
+
+- **Server-side API keys**: `OPENAI_API_KEY` and `FAL_API_KEY` are read only in Next.js server routes and never sent to the browser.
+- **Host, Origin, and Content-Type checks**: Every JSON API route validates `Content-Type: application/json`, `Host` against loopback (or `ALLOWED_HOSTS`), `Sec-Fetch-Site`, and `Origin` to block cross-site requests and DNS rebinding.
+- **Media SSRF allowlist**: Remote media downloads and client media rendering are restricted to trusted fal.ai hosts (`fal.ai`, `fal.media`) plus local `/generated/` files.
+- **Security headers**: Responses include a Content Security Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and a restrictive `Permissions-Policy`.
+
+## Reporting a vulnerability
+
+If you find a security issue, please do not open a public GitHub issue. Instead, report it privately using one of these channels:
+
+1. **GitHub Security Advisories**: Open a private advisory on the [repository Security tab](https://github.com/httpstersk/1.777-casting-director/security/advisories/new).
+2. **Email**: Send details (affected files, reproduction steps, and impact) to `hello@1777.studio`.
+
+You can expect an acknowledgment within a few days, and we will coordinate a fix before public disclosure.
