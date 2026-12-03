@@ -50,6 +50,7 @@ import type {
   UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs/run-status"
+import type { StudioGuideMode } from "@/lib/studio-guide"
 import type { CastingThread } from "@/lib/storage"
 
 /** Identifier for the ten pipeline step groups on the React Flow canvas. */
@@ -351,6 +352,59 @@ export const facialWireframeAtom = atomWithStorage<boolean>(
  * per thread in IndexedDB.
  */
 export const sheetInheritSceneLightingAtom = atom<boolean>(false)
+
+/**
+ * Whether quiet contextual hints appear above each step group on the canvas.
+ * Persisted in `localStorage`. Defaults to on so first-time and returning users
+ * can read the pipeline at a glance, and can be toggled off from the Studio Guide.
+ */
+export const canvasHintsVisibleAtom = atomWithStorage<boolean>(
+  "casting-director:canvas-hints",
+  true,
+  {
+    getItem: (key, initialValue) => {
+      try {
+        const stored = globalThis.localStorage?.getItem(key)
+        if (typeof stored === "string") {
+          const parsed: unknown = JSON.parse(stored)
+          if (typeof parsed === "boolean") return parsed
+        }
+      } catch {
+        // Unavailable storage or malformed JSON: use the default.
+      }
+      return initialValue
+    },
+    setItem: (key, value) => {
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+    removeItem: (key) => {
+      try {
+        globalThis.localStorage?.removeItem(key)
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+  }
+)
+
+/** Whether the Studio Guide modal is currently open. */
+export const studioGuideOpenAtom = atom<boolean>(false)
+
+/** Opening context for the Studio Guide modal (first-time welcome, refresher, or manual). */
+export const studioGuideModeAtom = atom<StudioGuideMode>("manual")
+
+/** Convenience write-only atom to open the Studio Guide in a specific mode. */
+export const openStudioGuideAtom = atom(
+  null,
+  (_get, set, mode: StudioGuideMode = "manual") => {
+    set(studioGuideModeAtom, mode)
+    set(studioGuideOpenAtom, true)
+  }
+)
 
 /** Whether the right-hand director chat sidebar is open. */
 export const directorChatOpenAtom = atom<boolean>(false)

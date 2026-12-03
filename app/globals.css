@@ -240,11 +240,55 @@
 
 .studio-group-surface,
 .studio-group-locked,
-.studio-tile {
+.studio-tile,
+.studio-popover,
+.studio-dialog {
   @supports (corner-shape: squircle) {
     corner-shape: squircle;
   }
   background-image: var(--noise-texture);
+}
+
+/* Native modal <dialog> scroll containment and top-layer surface styling. */
+dialog.studio-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.studio-dialog::backdrop {
+  background: var(--scrim);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+dialog.studio-dialog[open] {
+  display: flex;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@starting-style {
+  dialog.studio-dialog[open] {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  dialog.studio-dialog[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .studio-group-surface,

@@ -10,6 +10,7 @@
  */
 export {
   ArrowCounterClockwiseIcon as RegenerateIcon,
+  ArrowLeftIcon as PreviousStepIcon,
   ArrowRightIcon as NextStepIcon,
   ArrowDownIcon as MoveDownIcon,
   ArrowUpIcon as MoveUpIcon,
@@ -30,11 +31,15 @@ export {
   VideoCameraIcon as CameraIcon,
   ArrowsCounterClockwiseIcon as ResetIcon,
   ArrowUpRightIcon as ProceedIcon,
+  BookOpenTextIcon as GuideIcon,
   CaretDownIcon as ExpandIcon,
   ChatCircleDotsIcon as DiscussIcon,
   CheckIcon as CheckIcon,
   CoatHangerIcon as WardrobeIcon,
   FastForwardIcon as SkipIcon,
+  InfoIcon as HintIcon,
+  KeyboardIcon as ShortcutsIcon,
+  QuestionIcon as HelpIcon,
   SmileyNervousIcon as SmileyNervousIcon,
   SparkleIcon as VividnessIcon,
   HighDefinitionIcon as UpscaleIcon,

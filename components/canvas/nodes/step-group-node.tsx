@@ -2,9 +2,11 @@
 
 import { Handle, type NodeProps, Position } from "@xyflow/react"
 import { useAtom } from "jotai"
-import { memo } from "react"
+import { memo, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { StepCanvasHint } from "@/components/canvas/step-hint/step-canvas-hint"
+import { StepHintPopover } from "@/components/canvas/step-hint/step-hint-popover"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -48,6 +50,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const [sheetInheritSceneLighting, setSheetInheritSceneLighting] = useAtom(
     sheetInheritSceneLightingAtom
   )
+  const [isHintOpen, setIsHintOpen] = useState(false)
   const { isBusy, isDimmed, isUnlocked, statusPill } = resolveStepGroupStatus(
     stepId,
     counts
@@ -72,6 +75,12 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         isActiveSurface ? "studio-group-surface" : "studio-group-locked"
       )}
     >
+      <StepCanvasHint
+        counts={counts}
+        onOpenPopover={() => setIsHintOpen(true)}
+        stepId={stepId}
+      />
+
       {stepId !== "reference" && (
         <Handle
           isConnectable={false}
@@ -117,42 +126,51 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           )}
         </div>
 
-        {showSkipToSheets && (
-          <Button
-            className="nodrag nopan"
-            onClick={() => focusStep("sheets")}
-            size="xs"
-            title="Skip Reference and Casting and upload your own character sheet in Step 03"
-            variant="ghost"
-          >
-            <SkipIcon aria-hidden="true" />
-            <span>Skip to Sheets</span>
-          </Button>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {showSkipToSheets && (
+            <Button
+              className="nodrag nopan"
+              onClick={() => focusStep("sheets")}
+              size="xs"
+              title="Skip Reference and Casting and upload your own character sheet in Step 03"
+              variant="ghost"
+            >
+              <SkipIcon aria-hidden="true" />
+              <span>Skip to Sheets</span>
+            </Button>
+          )}
 
-        {showSceneLightingSwitch && (
-          <label
-            className={cn(
-              "nodrag nopan flex shrink-0 items-center gap-1.5 text-xs",
-              hasSceneStill
-                ? "cursor-pointer text-muted-foreground"
-                : "cursor-not-allowed text-muted-foreground/50"
-            )}
-            title={
-              hasSceneStill
-                ? "Inherit lighting, color temperature, and contrast from the uploaded scene image instead of Cinematic Studio lighting. Applies the next time a sheet is generated."
-                : "Upload a scene image in Step 04 · Scene to inherit its lighting."
-            }
-          >
-            <span>Scene lighting</span>
-            <Switch
-              aria-label="Inherit lighting from uploaded scene image"
-              checked={hasSceneStill && sheetInheritSceneLighting}
-              disabled={!hasSceneStill}
-              onCheckedChange={setSheetInheritSceneLighting}
-            />
-          </label>
-        )}
+          {showSceneLightingSwitch && (
+            <label
+              className={cn(
+                "nodrag nopan flex shrink-0 items-center gap-1.5 text-xs",
+                hasSceneStill
+                  ? "cursor-pointer text-muted-foreground"
+                  : "cursor-not-allowed text-muted-foreground/50"
+              )}
+              title={
+                hasSceneStill
+                  ? "Inherit lighting, color temperature, and contrast from the uploaded scene image instead of Cinematic Studio lighting. Applies the next time a sheet is generated."
+                  : "Upload a scene image in Step 04 · Scene to inherit its lighting."
+              }
+            >
+              <span>Scene lighting</span>
+              <Switch
+                aria-label="Inherit lighting from uploaded scene image"
+                checked={hasSceneStill && sheetInheritSceneLighting}
+                disabled={!hasSceneStill}
+                onCheckedChange={setSheetInheritSceneLighting}
+              />
+            </label>
+          )}
+
+          <StepHintPopover
+            counts={counts}
+            onOpenChange={setIsHintOpen}
+            open={isHintOpen}
+            stepId={stepId}
+          />
+        </div>
       </div>
 
       {hasStepFooter(stepId) && (

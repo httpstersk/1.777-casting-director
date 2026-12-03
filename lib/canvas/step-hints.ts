@@ -1,0 +1,394 @@
+import type { CanvasStepId } from "@/lib/atoms"
+import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
+import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
+import {
+  canSkipToSheets,
+  isCastingSkipped,
+  isReferenceSkipped,
+  resolveStepBusy,
+} from "@/lib/canvas/step-status"
+import {
+  MAX_DIRECTOR_FRAMES,
+  MAX_PROP_SHEETS,
+  MAX_UPLOADED_SHEETS,
+} from "@/lib/pipeline/constants"
+
+/** Compact role badge shown inside a step's hint popover and the Studio Guide. */
+export type StepRequirement = "Auto" | "Core" | "Optional" | "Output" | "Start"
+
+/** Static hint metadata for one pipeline step on the canvas. */
+export interface StepHintContent {
+  /** Quiet one-line caption shown above the step group when Canvas Hints are on. */
+  canvasCaption: string
+  /** Two-digit step badge (`"01"`–`"10"`). */
+  code: string
+  /** Short classification badge (`Start`, `Core`, `Optional`, `Auto`, `Output`). */
+  requirement: StepRequirement
+  /** Keyboard shortcut key that glides the camera to this step (`"1"`–`"9"`, `"0"`). */
+  shortcut: string
+  /** Step identifier. */
+  stepId: CanvasStepId
+  /** One-sentence description of what this step does and passes forward. */
+  summary: string
+  /** Two or three practical tips highlighting controls and shortcuts for this step. */
+  tips: readonly string[]
+  /** Short step name matching `STEP_GROUP_SPECS`. */
+  title: string
+}
+
+/** Canonical UX hints for every pipeline step on the canvas (`01` through `10`). */
+export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
+  reference: {
+    canvasCaption: "Drop a portrait, tune styling, or skip to Sheets",
+    code: "01",
+    requirement: "Start",
+    shortcut: "1",
+    stepId: "reference",
+    summary:
+      "Start with one clear portrait photo. Set how far to push styling, add optional wardrobe photos or era notes, and launch casting.",
+    tips: [
+      "Vividness runs from Low (natural, everyday) to Extreme (avant-garde looks, tattoos, and statement accessories).",
+      "Turn on Skip casting to generate a character sheet straight from your photo, or click Skip to Sheets if you already have sheets.",
+      "Facial wireframe adds a green facial topology guide to the portrait panel of generated sheets.",
+    ],
+    title: "Reference",
+  },
+  casting: {
+    canvasCaption: "Pick your favorite looks — sheets build automatically",
+    code: "02",
+    requirement: "Core",
+    shortcut: "2",
+    stepId: "casting",
+    summary:
+      "Generates 10 portrait variations from your reference. Click any portraits you want in your cast — you can select multiple.",
+    tips: [
+      "Every selected portrait automatically queues a 16:9 turnaround sheet in 03—Sheets.",
+      "Hover any portrait to regenerate that single slot without rerunning the whole grid.",
+      "Click Stage scene at the bottom once your cast is picked to jump straight to 04—Scene.",
+    ],
+    title: "Casting",
+  },
+  sheets: {
+    canvasCaption: "Character sheets (@Image 2+) and optional character voices",
+    code: "03",
+    requirement: "Core",
+    shortcut: "3",
+    stepId: "sheets",
+    summary:
+      "Holds 16:9 three-panel turnaround sheets for your cast. You can also drop up to 6 of your own sheets here to bypass casting.",
+    tips: [
+      "Each sheet is tagged @Image 2, @Image 3, and so on for downstream video prompts.",
+      "Attach an optional 2–30s MP3, WAV, or M4A clip on any sheet to give that character a voice in 10—Director.",
+      "Turn on Scene lighting in the header (after uploading a still in 04) to match the scene's lighting on new sheets.",
+    ],
+    title: "Sheets",
+  },
+  scene: {
+    canvasCaption: "Drop a 16:9 scene still, brief the action, and pick bursts",
+    code: "04",
+    requirement: "Core",
+    shortcut: "4",
+    stepId: "scene",
+    summary:
+      "Sets the location, mood, and lighting with a 16:9 visual still (@Image 1). Add an optional dramatic brief and choose which camera bursts to shoot.",
+    tips: [
+      "Uploading a still automatically reads its camera, lens, and stock look for 10—Director.",
+      "Framing is enabled by default for fast coverage; toggle extra burst methods (3D Orbit, Elevation, Focal Length, etc.) for more angles.",
+      "You can shoot bursts right after dropping a still, or visit 05—Props and 06—Previz first.",
+    ],
+    title: "Scene",
+  },
+  props: {
+    canvasCaption: `Optional · up to ${MAX_PROP_SHEETS} prop references for Bursts & Previz`,
+    code: "05",
+    requirement: "Optional",
+    shortcut: "5",
+    stepId: "props",
+    summary:
+      "Optionally upload key objects, vehicles, or wardrobe props that need to stay consistent across shots.",
+    tips: [
+      `Drop up to ${MAX_PROP_SHEETS} prop images and give each a short name so the agents know what it is.`,
+      "Use the Include switch to toggle a prop in or out of Bursts and Previz without deleting it.",
+      "Skip this step completely if your scene does not need dedicated prop references.",
+    ],
+    title: "Props",
+  },
+  previz: {
+    canvasCaption: "Optional · 3D blocking sandbox for spatial layout & camera",
+    code: "06",
+    requirement: "Optional",
+    shortcut: "6",
+    stepId: "previz",
+    summary:
+      "Builds an interactive 3D blocking stage from your scene still, cast, and props so you can adjust positions and camera framing before shooting.",
+    tips: [
+      "Click any object to select it, then use W (Move), E (Rotate), R (Scale), X (World/Object axes), and M for fullscreen.",
+      "Click Set blocking frame to save your current camera angle, and keep Use in Bursts on to pass it as spatial reference.",
+      "Basic shapes are instant and free; enable High-fidelity meshes only when you want full 3D models built for cast and props.",
+    ],
+    title: "Previz",
+  },
+  bursts: {
+    canvasCaption: "5-second multi-camera coverage clips · preview or reshoot",
+    code: "07",
+    requirement: "Auto",
+    shortcut: "7",
+    stepId: "bursts",
+    summary:
+      "Shoots 5-second reference-to-video clips for each burst method you enabled in 04—Scene to explore angles, focal lengths, and framing.",
+    tips: [
+      "Use Play all and Pause all at the bottom to compare active bursts side by side.",
+      "Hover any finished clip to regenerate just that burst method.",
+      "Finished bursts are automatically sent to 08—Selects to extract distinct cuts.",
+    ],
+    title: "Bursts",
+  },
+  selects: {
+    canvasCaption: `Auto-extracted cuts · click + to pin up to ${MAX_DIRECTOR_FRAMES} stills`,
+    code: "08",
+    requirement: "Core",
+    shortcut: "8",
+    stepId: "selects",
+    summary:
+      "Automatically detects and extracts distinct camera cuts from every finished burst clip so you can cherry-pick the strongest stills.",
+    tips: [
+      `Scroll sideways along each row and click + on up to ${MAX_DIRECTOR_FRAMES} frames to send them forward in numbered order.`,
+      "Selected stills populate 09—Shot List and become visual references for 10—Director.",
+      "Use the refresh icon in any row's left column to re-run frame selection for that burst.",
+    ],
+    title: "Selects",
+  },
+  shotList: {
+    canvasCaption: "Auto-drafted storyboard · edit shots or skip via Director brief",
+    code: "09",
+    requirement: "Core",
+    shortcut: "9",
+    stepId: "shotList",
+    summary:
+      "Drafts a timed shot-by-shot storyboard from your pinned stills, with editable action, dialogue, camera notes, and duration per shot.",
+    tips: [
+      "Hand-edited shots are protected and will never be overwritten when you click Redraft.",
+      "Click any segment in the top runtime bar to jump straight to that shot.",
+      "Writing a freeform brief in 10—Director automatically skips the shot list (your shots stay saved if you clear the brief).",
+    ],
+    title: "Shot List",
+  },
+  director: {
+    canvasCaption: "Direct two 480p drafts, upscale to 1080p, or iterate in chat",
+    code: "10",
+    requirement: "Output",
+    shortcut: "0",
+    stepId: "director",
+    summary:
+      "Directs two 480p drafts — V1 (continuous shot) and V2 (multi-shot cut) — from your sheets, stills, camera report, and shot list or brief.",
+    tips: [
+      "Pick 15s, 20s, or 30s duration, or switch on Prompts only to export the prompt files without rendering video.",
+      "On any finished draft, click the HD icon to upscale to 1080p or the chat icon (⌘J) to revise it with the Director.",
+      "Expand Camera at the top to tweak the camera, lens, and film stock line read from your scene still.",
+    ],
+    title: "Director",
+  },
+}
+
+/** Ordered list of all 10 step hints, matching the left-to-right canvas order. */
+export const ORDERED_STEP_HINTS: readonly StepHintContent[] =
+  STEP_GROUP_SPECS.map((spec) => STEP_HINTS[spec.stepId])
+
+/** Returns the previous and next step IDs along the 10-step canvas pipeline. */
+export function getAdjacentStepIds(stepId: CanvasStepId): {
+  next: CanvasStepId | null
+  previous: CanvasStepId | null
+} {
+  const index = STEP_GROUP_SPECS.findIndex((spec) => spec.stepId === stepId)
+  if (index < 0) return { next: null, previous: null }
+  return {
+    next: STEP_GROUP_SPECS[index + 1]?.stepId ?? null,
+    previous: STEP_GROUP_SPECS[index - 1]?.stepId ?? null,
+  }
+}
+
+/**
+ * Returns the single step on the canvas where the user should most likely act
+ * right now, derived purely from the shared pipeline counts.
+ */
+export function resolveRecommendedNextStepId(
+  counts: PipelineCounts
+): CanvasStepId {
+  const hasCast = counts.selectedCount > 0
+  const hasAnyStart =
+    Boolean(counts.selfieImage) ||
+    Boolean(counts.castingRun) ||
+    counts.uploadedSheetsCount > 0
+
+  if (!hasAnyStart) return "reference"
+  if (counts.castingIsBusy) return "casting"
+  if (!hasCast) {
+    if (counts.readyVariantsCount > 0 && !isCastingSkipped(counts)) {
+      return "casting"
+    }
+    return counts.isDirectCast || counts.selfieImage ? "reference" : "sheets"
+  }
+  if (counts.sheetsIsBusy && !counts.sceneStillImage) return "sheets"
+  if (!counts.sceneStillImage) return "scene"
+  if (counts.burstsIsBusy) return "bursts"
+  if (!counts.burstRun) return "scene"
+  if (counts.selectsIsBusy && counts.selectedFramesCount === 0) return "selects"
+  if (counts.readyBurstsCount > 0 && counts.directorFramesCount === 0) {
+    return "selects"
+  }
+  if (
+    counts.directorFramesCount > 0 &&
+    !counts.directorRun &&
+    !counts.isStoryboardDisabled &&
+    counts.shotCount === 0
+  ) {
+    return "shotList"
+  }
+  return "director"
+}
+
+/**
+ * Returns a live, one-sentence contextual hint tailored to what is happening in
+ * `stepId` right now. Never hardcodes status literals directly — relies on
+ * `PipelineCounts` and `step-status.ts` selectors.
+ */
+export function resolveStepLiveHint(
+  stepId: CanvasStepId,
+  counts: PipelineCounts
+): string {
+  const isBusy = resolveStepBusy(stepId, counts)
+
+  switch (stepId) {
+    case "reference":
+      if (isReferenceSkipped(counts)) {
+        return "Bypassed — you uploaded character sheets directly in 03—Sheets."
+      }
+      if (!counts.selfieImage) {
+        return canSkipToSheets(counts)
+          ? "Start here: drop a portrait photo, or click Skip to Sheets to bring your own."
+          : "Drop a reference portrait photo to start casting."
+      }
+      if (counts.castingIsBusy) {
+        return "Casting is running — watch the 10 portraits stream into 02—Casting."
+      }
+      if (!counts.castingRun) {
+        return counts.isDirectCast
+          ? "Portrait ready. Click Generate sheet to skip casting and build a turnaround directly."
+          : "Portrait ready. Tune Vividness or add wardrobe notes, then click Generate cast."
+      }
+      return "Reference locked. Swap the photo or tweak notes anytime to recast."
+
+    case "casting":
+      if (isCastingSkipped(counts)) {
+        return "Skipped — your cast goes straight into 03—Sheets."
+      }
+      if (isBusy) {
+        return counts.readyVariantsCount > 0
+          ? `${counts.readyVariantsCount} of 10 portraits ready — you can start clicking favorites now.`
+          : "Designing 10 casting looks from your reference portrait…"
+      }
+      if (counts.readyVariantsCount === 0) {
+        return "Upload a portrait and click Generate cast in 01—Reference to populate this grid."
+      }
+      if (counts.mainSelectedCount === 0) {
+        return "Click one or more portraits to cast them — character sheets generate automatically."
+      }
+      return `${counts.mainSelectedCount} selected. Pick more looks, or click Stage scene below to move to 04—Scene.`
+
+    case "sheets":
+      if (isBusy) {
+        return `Compositing ${counts.pendingSheetsCount} turnaround sheet${counts.pendingSheetsCount === 1 ? "" : "s"}… You can upload a scene still in 04 meanwhile.`
+      }
+      if (counts.selectedCount === 0) {
+        return `Select portraits in 02—Casting, or drop up to ${MAX_UPLOADED_SHEETS} of your own 16:9 sheets right here.`
+      }
+      return `${counts.readySheetsCount} of ${counts.selectedCount} sheets ready. Optionally attach a character voice, then click Stage scene.`
+
+    case "scene":
+      if (counts.selectedCount === 0 && !counts.sceneStillImage) {
+        return "Select or upload a cast first, then drop a 16:9 scene still here."
+      }
+      if (!counts.sceneStillImage) {
+        return "Drop a 16:9 location still to anchor lighting, framing, and the Director's camera look."
+      }
+      if (counts.burstsIsBusy) {
+        return "Bursts are shooting — watch the monitor tiles stream in 07—Bursts."
+      }
+      if (counts.enabledBurstsCount === 0) {
+        return "Turn on at least one burst method below before shooting."
+      }
+      if (!counts.burstRun) {
+        return `Ready to shoot ${counts.enabledBurstsCount} burst${counts.enabledBurstsCount === 1 ? "" : "s"} — or add 05—Props and 06—Previz first.`
+      }
+      return "Adjust the brief or toggle different burst methods anytime to reshoot coverage."
+
+    case "props":
+      if (counts.propCounts.total === 0) {
+        return `Optional — drop up to ${MAX_PROP_SHEETS} prop images here, or skip straight to 06—Previz / 07—Bursts.`
+      }
+      return `${counts.propCounts.included} of ${counts.propCounts.total} prop${counts.propCounts.total === 1 ? "" : "s"} included in Bursts and Previz.`
+
+    case "previz":
+      if (isBusy) {
+        return counts.previzHighFidelity
+          ? `Building 3D previz (${counts.previzMeshes.ready}/${counts.previzMeshes.total} meshes)…`
+          : "Blocking the 3D scene from your still and cast…"
+      }
+      if (!counts.sceneStillImage || counts.selectedCount === 0) {
+        return "Optional — finish your cast and drop a scene still in 04 to unlock 3D blocking."
+      }
+      if (!counts.previzState) {
+        return "Optional — click Build previz to block the room in 3D, or skip straight to shooting Bursts."
+      }
+      return "Drag objects with W / E / R, press M for fullscreen, and click Set blocking frame to lock your angle."
+
+    case "bursts":
+      if (isBusy) {
+        return counts.readyBurstsCount > 0
+          ? `${counts.readyBurstsCount} of ${counts.plannedBurstsCount} bursts ready — cuts are already extracting in 08—Selects.`
+          : "Staging and rendering your 5-second camera bursts…"
+      }
+      if (counts.readyBurstsCount === 0) {
+        return "Drop a scene still and click Shoot bursts in 04—Scene to generate coverage clips."
+      }
+      return `${counts.readyBurstsCount} burst clip${counts.readyBurstsCount === 1 ? "" : "s"} ready. Preview with Play all, then pick stills in 08—Selects.`
+
+    case "selects":
+      if (isBusy && counts.selectedFramesCount === 0) {
+        return "Detecting distinct camera cuts from your burst clips…"
+      }
+      if (counts.selectedFramesCount === 0) {
+        return "Finished clips from 07—Bursts automatically break into selectable stills here."
+      }
+      if (counts.directorFramesCount === 0) {
+        return `${counts.selectedFramesCount} cuts extracted. Hover stills and click + to pin up to ${MAX_DIRECTOR_FRAMES} for Shot List & Director.`
+      }
+      return `${counts.directorFramesCount} of ${MAX_DIRECTOR_FRAMES} stills pinned. Adjust your picks or move to 09—Shot List.`
+
+    case "shotList":
+      if (counts.isStoryboardDisabled) {
+        return "Skipped while a written Director brief is active in 10—Director. Clear the brief to resume."
+      }
+      if (isBusy) {
+        return "Drafting timed shots from your pinned stills…"
+      }
+      if (counts.directorFramesCount === 0 && counts.shotCount === 0) {
+        return "Pin stills in 08—Selects to auto-draft a storyboard, or click Add shot to build one by hand."
+      }
+      return `${counts.shotCount} shot${counts.shotCount === 1 ? "" : "s"} in storyboard. Tweak action, dialogue, or duration, then head to 10—Director.`
+
+    case "director":
+      if (isBusy) {
+        return counts.readyDirectorVideosCount > 0
+          ? `${counts.readyDirectorVideosCount} of 2 drafts ready — rendering the remaining variation…`
+          : "Directing your two 480p drafts (V1 continuous shot & V2 multi-shot cut)…"
+      }
+      if (counts.readyDirectorVideosCount > 0) {
+        return "Drafts ready. Upscale your favorite to 1080p, or click the chat icon (⌘J) to iterate on new takes."
+      }
+      if (counts.directorFramesCount === 0) {
+        return "Pin at least one still in 08—Selects to unlock the Director."
+      }
+      return "Choose 15s, 20s, or 30s, review the Camera line, and click Direct drafts."
+  }
+}

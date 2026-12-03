@@ -10,6 +10,7 @@ import { useCastingWorkflow } from "@/hooks/use-casting-workflow"
 import { DEFAULT_THREAD_TITLE } from "@/lib/storage"
 
 import { DirectorChatSidebar } from "./director-chat/director-chat-sidebar"
+import { StudioGuideController } from "./studio-guide/studio-guide-controller"
 import { StudioShellRoot } from "./studio-shell"
 import { ThreadsSidebar } from "./threads-sidebar/threads-sidebar"
 
@@ -107,6 +108,16 @@ export function CastingStudioRoot() {
   const activeThreadTitle =
     threads.find((thread) => thread.id === activeThreadId)?.title ??
     DEFAULT_THREAD_TITLE
+
+  const hasExistingWork = threads.some(
+    (thread) =>
+      Boolean(thread.selfieImage) ||
+      Boolean(thread.sceneStillImage) ||
+      Boolean(thread.castingRun) ||
+      Boolean(thread.burstRun) ||
+      Boolean(thread.directorRun) ||
+      thread.uploadedCharacterSheets.length > 0
+  )
 
   function playAllBursts() {
     queryBurstMonitorVideos().forEach((video) => {
@@ -214,6 +225,12 @@ export function CastingStudioRoot() {
           onCreateThread={createNewThread}
           onFocusStep={focusStep}
           onReset={resetWorkflow}
+        />
+
+        <StudioGuideController
+          hasExistingWork={hasExistingWork}
+          isHydrated={isThreadsHydrated}
+          onFocusStep={focusStep}
         />
 
         <StudioCanvas />
