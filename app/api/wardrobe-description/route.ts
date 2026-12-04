@@ -30,6 +30,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const description = await analyzeWardrobeImages({
       abortSignal: request.signal,
+      agentProvider: parsed.data.agentProvider,
       wardrobeImages: parsed.data.wardrobeImages,
     })
     return NextResponse.json({ description })

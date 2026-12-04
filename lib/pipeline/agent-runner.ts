@@ -10,7 +10,13 @@ import {
 import { createSkillBashToolkit, type SkillBashTools } from "@/lib/skill-bash"
 import { getSkillTool, type SkillTool } from "@/lib/skill-cache"
 
-import { AGENT_MAX_STEPS, resolveAgentModelId } from "./constants"
+import {
+  AGENT_MAX_STEPS,
+  type AgentProviderId,
+  resolveAgentModelId,
+  resolveAgentProvider,
+} from "./constants"
+import { runCodexToolAgent } from "./codex-adapter"
 
 /**
  * Extracts a typed tool output from completed `ToolLoopAgent` steps, scanning
@@ -89,6 +95,8 @@ export interface RunToolAgentOptions {
   abortSignal?: AbortSignal
   /** Human-readable agent name used when the agent finishes without calling `toolName`. */
   agentLabel: string
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Complete system prompt passed to `ToolLoopAgent`. */
   instructions: string
   /** User messages sent to `ToolLoopAgent.generate`. */
@@ -107,8 +115,27 @@ export interface RunToolAgentOptions {
 export async function runToolAgent<TOutput>(
   options: RunToolAgentOptions
 ): Promise<TOutput> {
-  const { abortSignal, agentLabel, instructions, messages, toolName, tools } =
-    options
+  const {
+    abortSignal,
+    agentLabel,
+    agentProvider,
+    instructions,
+    messages,
+    toolName,
+    tools,
+  } = options
+
+  if (resolveAgentProvider(agentProvider) === "codex") {
+    return runCodexToolAgent<TOutput>({
+      abortSignal,
+      agentLabel,
+      instructions,
+      maxSteps: AGENT_MAX_STEPS,
+      messages,
+      toolName,
+      tools,
+    })
+  }
 
   const agent = new ToolLoopAgent({
     instructions,

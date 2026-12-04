@@ -30,6 +30,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const report = await runSceneCameraAnalystAgent({
       abortSignal: request.signal,
+      agentProvider: parsed.data.agentProvider,
       sceneStillDataUri: parsed.data.sceneStillDataUri,
     })
     return NextResponse.json({ report })

@@ -10,10 +10,13 @@ import {
 import { getSkillTool } from "@/lib/skill-cache"
 
 import { toImageParts } from "./agent-runner"
+import { runCodexDirectorChat } from "./codex-adapter"
 import {
-  resolveAgentModelId,
+  type AgentProviderId,
   DIRECTOR_CHAT_HISTORY_LIMIT,
   DIRECTOR_CHAT_MAX_STEPS,
+  resolveAgentModelId,
+  resolveAgentProvider,
   resolveCharacterLabel,
   ToolName,
 } from "./constants"
@@ -45,6 +48,8 @@ export interface DirectorChatHistoryMessage {
 export interface RunDirectorChatOptions {
   /** Optional abort signal that stops the reply when the user presses Stop. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Optional creative brief the drafts were directed from. */
   brief?: string
   /** Optional Camera Report read from the scene still. */
@@ -171,6 +176,7 @@ export async function runDirectorChat(
 ): Promise<void> {
   const {
     abortSignal,
+    agentProvider,
     brief,
     cameraReport,
     characterSheets,
@@ -188,28 +194,50 @@ export async function runDirectorChat(
     ])
 
   const proposeRevision = createProposeRevisionTool({ emit })
+  const systemPrompt = buildDirectorChatSystemPrompt({
+    brief,
+    cameraReport,
+    characterLabels: characterSheets.map((sheet) =>
+      resolveCharacterLabel(sheet.variantNumber, sheet.label)
+    ),
+    durationSeconds,
+    frames,
+    skillInstructions: instructions,
+    takes,
+    voicedLabels: voices.map((voice) => voice.label),
+  })
+  const modelMessages = buildModelMessages(messages, orderedReferenceImages)
+  const chatTools = { [ToolName.ProposeRevision]: proposeRevision, skill }
+
+  if (resolveAgentProvider(agentProvider) === "codex") {
+    const progress = await runCodexDirectorChat({
+      abortSignal,
+      instructions: systemPrompt,
+      maxSteps: DIRECTOR_CHAT_MAX_STEPS,
+      messages: modelMessages,
+      onProposalToolSuccess: () => undefined,
+      onTextDelta: (text) => emit({ text, type: "chat.delta" }),
+      proposalToolName: ToolName.ProposeRevision,
+      tools: chatTools,
+    })
+
+    if (!progress.hasText && !progress.hasProposal) {
+      throw new Error("The director did not reply. Try sending it again.")
+    }
+    return
+  }
+
   const agent = new ToolLoopAgent({
-    instructions: buildDirectorChatSystemPrompt({
-      brief,
-      cameraReport,
-      characterLabels: characterSheets.map((sheet) =>
-        resolveCharacterLabel(sheet.variantNumber, sheet.label)
-      ),
-      durationSeconds,
-      frames,
-      skillInstructions: instructions,
-      takes,
-      voicedLabels: voices.map((voice) => voice.label),
-    }),
+    instructions: systemPrompt,
     maxRetries: 0,
     model: openai(resolveAgentModelId()),
     stopWhen: stepCountIs(DIRECTOR_CHAT_MAX_STEPS),
-    tools: { [ToolName.ProposeRevision]: proposeRevision, skill },
+    tools: chatTools,
   })
 
   const result = await agent.stream({
     abortSignal,
-    messages: buildModelMessages(messages, orderedReferenceImages),
+    messages: modelMessages,
   })
 
   const reply = {

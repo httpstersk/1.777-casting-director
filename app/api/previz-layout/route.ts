@@ -26,6 +26,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const layout = await runPrevizLayoutAgent({
       abortSignal: request.signal,
+      agentProvider: parsed.data.agentProvider,
       sceneBrief: parsed.data.sceneBrief,
       sceneStillDataUri: parsed.data.sceneStillDataUri,
       subjects: parsed.data.subjects,

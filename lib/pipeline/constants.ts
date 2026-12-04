@@ -29,10 +29,82 @@ export const AGENT_MAX_STEPS = 10
 /** Default OpenAI model identifier used for studio agents (override via `OPENAI_AGENT_MODEL`). */
 export const AGENT_MODEL_ID = "gpt-5.6-terra" as const
 
+/** Default studio agent backend provider (`openai` direct API). */
+export const DEFAULT_AGENT_PROVIDER = "openai" as const
+
+/** Selectable studio agent backend providers. */
+export const AGENT_PROVIDER_IDS = [DEFAULT_AGENT_PROVIDER, "codex"] as const
+
+/** Studio agent backend provider identifier selectable via env or the top-bar switch. */
+export type AgentProviderId = (typeof AGENT_PROVIDER_IDS)[number]
+
+/** Display option for one segment of the agent-provider segmented control. */
+export interface AgentProviderOption {
+  /** Stable identifier sent to the agent API routes. */
+  id: AgentProviderId
+  /** Short label rendered inside the segmented control. */
+  label: string
+  /** Longer label used in tooltips and diagnostics. */
+  longLabel: string
+}
+
+/** Options for the global studio agent provider switch. */
+export const AGENT_PROVIDER_OPTIONS: readonly AgentProviderOption[] = [
+  {
+    id: "openai",
+    label: "OpenAI",
+    longLabel: "OpenAI API (OPENAI_API_KEY)",
+  },
+  {
+    id: "codex",
+    label: "Codex",
+    longLabel: "Local Codex App Server (ChatGPT subscription)",
+  },
+] as const
+
+/** Type guard for persisted or untrusted {@link AgentProviderId} values. */
+export function isAgentProviderId(value: unknown): value is AgentProviderId {
+  return (
+    typeof value === "string" &&
+    (AGENT_PROVIDER_IDS as readonly string[]).includes(value)
+  )
+}
+
+/** Resolves the server default agent provider from `AGENT_PROVIDER`, defaulting to {@link DEFAULT_AGENT_PROVIDER}. */
+export function resolveDefaultAgentProvider(): AgentProviderId {
+  const configured = process.env.AGENT_PROVIDER?.trim().toLowerCase()
+  return isAgentProviderId(configured) ? configured : DEFAULT_AGENT_PROVIDER
+}
+
+/** Resolves the effective agent provider from an optional per-request override or `AGENT_PROVIDER`. */
+export function resolveAgentProvider(requested?: unknown): AgentProviderId {
+  return isAgentProviderId(requested)
+    ? requested
+    : resolveDefaultAgentProvider()
+}
+
 /** Returns `OPENAI_AGENT_MODEL` when set, otherwise falls back to {@link AGENT_MODEL_ID}. */
 export function resolveAgentModelId(): string {
   const override = process.env.OPENAI_AGENT_MODEL?.trim()
   return override || AGENT_MODEL_ID
+}
+
+/** Returns `CODEX_BIN` when set, otherwise falls back to `"codex"` on `PATH`. */
+export function resolveCodexBinaryPath(): string {
+  const override = process.env.CODEX_BIN?.trim()
+  return override || "codex"
+}
+
+/** Returns `CODEX_AGENT_MODEL` when set, or `undefined` to use Codex's subscription default model. */
+export function resolveCodexModelId(): string | undefined {
+  const override = process.env.CODEX_AGENT_MODEL?.trim()
+  return override || undefined
+}
+
+/** Returns `CODEX_REASONING_EFFORT` when set, or `undefined` to use Codex's default effort. */
+export function resolveCodexReasoningEffort(): string | undefined {
+  const override = process.env.CODEX_REASONING_EFFORT?.trim()
+  return override || undefined
 }
 
 /** Remote hostname suffixes trusted as sources for `https:` media references. */
@@ -239,10 +311,7 @@ export const CHARACTER_SHEET_WIDTH = 2048
 export const DEFAULT_IMAGE_MODEL = "seedream" as const
 
 /** Selectable image model identifiers (face variants + character sheets). */
-export const IMAGE_MODEL_IDS = [
-  DEFAULT_IMAGE_MODEL,
-  "sunburst",
-] as const
+export const IMAGE_MODEL_IDS = [DEFAULT_IMAGE_MODEL, "sunburst"] as const
 
 /** Image model identifier selectable from the top-bar segmented control. */
 export type ImageModelId = (typeof IMAGE_MODEL_IDS)[number]

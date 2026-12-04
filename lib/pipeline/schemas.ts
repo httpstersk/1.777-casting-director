@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import {
+  AGENT_PROVIDER_IDS,
   BURST_IDS,
   BURST_PROMPT_CONTEXT_MAX_LENGTH,
   BURST_PROMPT_MAX_LENGTH,
@@ -73,6 +74,12 @@ const threadIdFieldSchema = z
   .describe(
     "Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping."
   )
+
+/** Optional studio agent provider override (`openai` API or local `codex` app-server). */
+const agentProviderFieldSchema = z
+  .enum(AGENT_PROVIDER_IDS)
+  .optional()
+  .describe("Studio agent backend provider override (`openai` or `codex`).")
 
 /** Optional image model selector shared by the face-variant and character-sheet routes. */
 const imageModelFieldSchema = z
@@ -190,6 +197,7 @@ export const burstVideoItemSchema = z.object({
 
 /** Schema for `POST /api/burst-frames` request body. */
 export const burstFramesRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   burst: burstVideoItemSchema.extend({
     prompt: z
       .string()
@@ -213,6 +221,7 @@ export const burstFramesRequestSchema = z.object({
 
 /** Schema for `POST /api/burst-videos` request body. */
 export const burstVideosRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   burstIds: z
     .array(z.enum(BURST_IDS))
     .min(1)
@@ -240,6 +249,7 @@ export const burstVideosRequestSchema = z.object({
 
 /** Schema for `POST /api/casting-variants` request body. */
 export const castingVariantsRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   imageModel: imageModelFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded user selfie."
@@ -411,6 +421,7 @@ export const directorVideoItemSchema = z.object({
 
 /** Schema for `POST /api/director-videos` request body. */
 export const directorVideosRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   shotList: z
     .array(directorShotSchema)
     .min(1)
@@ -529,6 +540,7 @@ const directorChatMessageSchema = z.object({
 
 /** Schema for `POST /api/director-chat` request body. */
 export const directorChatRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   brief: z.string().max(DIRECTOR_BRIEF_MAX_LENGTH).optional(),
   cameraReport: directorCameraReportSchema.optional(),
   characterSheets: directorCastFieldSchema,
@@ -580,7 +592,9 @@ export const generateBurstVideosInputSchema = z.object({
         new Set(bursts.map((burst) => burst.burstId)).size === bursts.length,
       { message: "Each requested burstId must appear at most once." }
     )
-    .describe("Ordered 5-second burst video specifications (1 to 6, A through F)."),
+    .describe(
+      "Ordered 5-second burst video specifications (1 to 6, A through F)."
+    ),
 })
 
 /**
@@ -632,7 +646,9 @@ export const generateFaceVariantsInputSchema = z.object({
   coherenceNote: z
     .string()
     .min(1)
-    .describe("1-line summary of what is held constant and how the 10 looks diverge."),
+    .describe(
+      "1-line summary of what is held constant and how the 10 looks diverge."
+    ),
   identityAnchor: z
     .string()
     .min(IDENTITY_ANCHOR_MIN_LENGTH)
@@ -757,6 +773,7 @@ export const renameThreadMediaRequestSchema = z.object({
 
 /** Schema for `POST /api/scene-camera-report` request body. */
 export const sceneCameraReportRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   sceneStillDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
   ),
@@ -764,6 +781,7 @@ export const sceneCameraReportRequestSchema = z.object({
 
 /** Schema for `POST /api/wardrobe-description` request body. */
 export const wardrobeDescriptionRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   wardrobeImages: z
     .array(mediaRefFieldSchema)
     .min(1)
@@ -909,6 +927,7 @@ export type SubmitPrevizLayoutInput = z.infer<
 
 /** Schema for `POST /api/previz-layout` request body. */
 export const previzLayoutRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   sceneBrief: z.string().max(SCENE_BRIEF_MAX_LENGTH).optional(),
   sceneStillDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
@@ -972,6 +991,7 @@ const shotListSlotSchema = z.object({
 
 /** Schema for `POST /api/shot-list` request body. */
 export const shotListRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
   slots: z
     .array(shotListSlotSchema)
     .min(1)

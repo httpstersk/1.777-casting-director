@@ -36,6 +36,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const shotList = await runShotListPlannerAgent({
       abortSignal: request.signal,
+      agentProvider: parsed.data.agentProvider,
       characterSheets: parsed.data.characterSheets,
       durationSeconds: parsed.data.durationSeconds,
       frames: parsed.data.frames,

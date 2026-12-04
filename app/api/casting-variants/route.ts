@@ -40,6 +40,7 @@ export async function POST(request: Request): Promise<Response> {
     async (emit, signal) => {
       await runFaceVariationCastingAgent({
         abortSignal: signal,
+        agentProvider: parsed.data.agentProvider,
         emit,
         imageModel: parsed.data.imageModel,
         selfieDataUri: parsed.data.selfieDataUri,

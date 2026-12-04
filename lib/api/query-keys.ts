@@ -12,6 +12,8 @@ export const castingMutationKeys = {
  * Centralized TanStack Query key factory for the 1.777 Casting Studio.
  */
 export const castingQueryKeys = {
+  /** Query key for the local agent provider availability check (`GET /api/agent-provider`). */
+  agentProvider: ["casting", "agent-provider"] as const,
   /** Root namespace key for all casting queries. */
   all: ["casting"] as const,
   /** Query key for a single variant's GPT Image 2.6 Sunburst character sheet scoped to a thread. */

@@ -7,7 +7,8 @@
 Built-in local hardening includes:
 
 - **Server-side API keys**: `OPENAI_API_KEY` and `FAL_API_KEY` are read only in Next.js server routes and never sent to the browser.
-- **Host, Origin, and Content-Type checks**: Every JSON API route validates `Content-Type: application/json`, `Host` against loopback (or `ALLOWED_HOSTS`), `Sec-Fetch-Site`, and `Origin` to block cross-site requests and DNS rebinding.
+- **Isolated optional `codex app-server` subprocess**: When the optional `codex` provider is used, `CODEX_BIN` is resolved strictly server-side (`shell: false`), launched in an empty `0700` temporary working directory with external MCP servers and built-in shell tools disabled (`mcp_servers={}`, `features.shell_tool=false`, `features.unified_exec=false`), ephemeral `read-only` threads (`approvalPolicy: "never"`), automatic denial of any unexpected host approval/elicitation requests, per-turn temp image cleanup, and fail-fast error handling without exposing credentials or filesystem paths to the client.
+- **Host, Origin, and Content-Type checks**: Every JSON API route validates `Content-Type: application/json`, `Host` against loopback (or `ALLOWED_HOSTS`), `Sec-Fetch-Site`, and `Origin` to block cross-site requests and DNS rebinding (and `GET /api/agent-provider` enforces the same `Host`, `Sec-Fetch-Site`, and `Origin` checks).
 - **Media SSRF allowlist**: Remote media downloads and client media rendering are restricted to trusted fal.ai hosts (`fal.ai`, `fal.media`) plus local `/generated/` files.
 - **Security headers**: Responses include a Content Security Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and a restrictive `Permissions-Policy`.
 

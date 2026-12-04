@@ -58,7 +58,7 @@ flowchart LR
 ### Prerequisites
 
 - [Bun](https://bun.sh) 1.2+ (recommended; lockfile is `bun.lock`) or Node.js 20.9+
-- An [OpenAI API key](https://platform.openai.com/api-keys) for the studio agents
+- Either an [OpenAI API key](https://platform.openai.com/api-keys) **or** a locally installed Rust [`@openai/codex`](https://github.com/openai/codex) CLI signed into a ChatGPT/Codex subscription (`codex login`) for the studio agents
 - A [fal.ai API key](https://fal.ai/dashboard/keys) for image, 3D mesh, and video generation
 
 ### Install and run
@@ -82,16 +82,28 @@ Open [http://localhost:3000](http://localhost:3000). On your first visit, the St
 
 | Variable | Required | Description |
 | :--- | :--- | :--- |
-| `OPENAI_API_KEY` | Yes | OpenAI key used by casting, wardrobe analysis, camera report, previz layout, frame selects, shot list, and director agents. |
+| `OPENAI_API_KEY` | Unless using `codex` | OpenAI key used by casting, wardrobe analysis, camera report, previz layout, frame selects, shot list, and director agents when the OpenAI provider is active. |
 | `FAL_API_KEY` | Yes | fal.ai key for image, 3D mesh, and video generation (`FAL_KEY` is also accepted). |
-| `OPENAI_AGENT_MODEL` | No | Overrides the default OpenAI model ID (`gpt-5.6-terra`) used by studio agents. |
+| `AGENT_PROVIDER` | No | Default studio agent backend: `openai` (default) or `codex` (local `codex app-server`). Can also be toggled live in the top-right bar (`OpenAI \| Codex`). |
+| `OPENAI_AGENT_MODEL` | No | Overrides the default OpenAI model ID (`gpt-5.6-terra`) used when the OpenAI provider is active. |
+| `CODEX_BIN` | No | Path to the local Rust `codex` CLI binary supporting `codex app-server` (defaults to `codex` on `PATH`). |
+| `CODEX_AGENT_MODEL` | No | Overrides the model ID used by Codex subscription runs (omit to use your Codex account's default model). |
+| `CODEX_REASONING_EFFORT` | No | Optional reasoning effort override (`low`, `medium`, `high`, etc.) forwarded to Codex turns. |
 | `ALLOWED_HOSTS` | No | Comma-separated extra hostnames (without port) allowed to call local API routes, e.g. `studio.local` for LAN access. Loopback hosts are always allowed. |
+
+### Optional: Local Codex subscription (`codex app-server`)
+
+Instead of supplying `OPENAI_API_KEY`, you can run all studio LLM agents against your local ChatGPT/Codex subscription:
+
+1. Install a Rust `@openai/codex` release that supports `codex app-server` and sign in with `codex login`.
+2. Either set `AGENT_PROVIDER=codex` in `.env.local` or flip the top-right **OpenAI | Codex** switch to **Codex**.
+3. When **Codex** is selected, requests fail fast if the CLI is missing, outdated, signed out, or hits subscription usage limits—it never silently falls back to `OPENAI_API_KEY`. Note that `FAL_API_KEY` is still required for images, 3D meshes, and videos.
 
 ## Models and providers
 
 | Stage | Provider | Model / endpoint |
 | :--- | :--- | :--- |
-| Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) | `gpt-5.6-terra` (configurable via `OPENAI_AGENT_MODEL`) |
+| Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
 | Casting portraits & character sheets | fal.ai (`@ai-sdk/fal`) | `bytedance/seedream/v5.5/edit` or `openai/gpt-image-2.6/sunburst/edit` (toggleable in top bar) |
 | High-fidelity 3D previz meshes | fal.ai | `fal-ai/hunyuan3d-v3/image-to-3d` |
 | Multi-camera burst clips (5s) | fal.ai | `bytedance/seedance-2.5/reference-to-video` (with `seedance-2.0/fast` fallback) |

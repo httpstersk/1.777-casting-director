@@ -3,6 +3,7 @@ import { getDefaultStore } from "jotai"
 
 import {
   activeThreadIdAtom,
+  agentProviderAtom,
   facialWireframeAtom,
   imageModelAtom,
   sceneStillImageAtom,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/atoms"
 import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
+  AgentProviderId,
   CastingVividness,
   CATEGORY_SUBDIRECTORY_MAP,
   DirectorDraftModelId,
@@ -49,6 +51,7 @@ import type {
 } from "@/lib/pipeline/types"
 import {
   deleteJson,
+  getJson,
   patchJson,
   postJson,
   postNdjsonStream,
@@ -68,6 +71,8 @@ export type DirectorCastRequestRef = BurstCharacterSheetRef & {
 
 /** Request payload for Step 7 (`POST /api/burst-videos`). */
 export interface FetchBurstVideosInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Selected burst method identifiers (`A`–`F`) to shoot. */
   burstIds?: readonly BurstId[]
   /** Ordered character sheets (`@Image 2`, `@Image 3`, ...) for the selected cast. */
@@ -86,6 +91,8 @@ export interface FetchBurstVideosInput {
 
 /** Request payload for Step 10 (`POST /api/director-videos`). */
 export interface FetchDirectorVideosInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Optional concept brief for the Epic Director. */
   brief?: string
   /** Optional Camera Report read from the scene still, possibly edited by the user. */
@@ -106,6 +113,8 @@ export interface FetchDirectorVideosInput {
 
 /** Request payload for talking with the Epic Director about the drafts (`POST /api/director-chat`). */
 export interface FetchDirectorChatInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Optional concept brief the drafts were directed from. */
   brief?: string
   /** Optional Camera Report read from the scene still. */
@@ -126,18 +135,24 @@ export interface FetchDirectorChatInput {
 
 /** Request payload for reading the scene still's camera details (`POST /api/scene-camera-report`). */
 export interface FetchSceneCameraReportInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Base64 data URI or local `/generated/...` path of the uploaded Scene Visual Still. */
   sceneStillDataUri: string
 }
 
 /** Request payload for analyzing uploaded wardrobe photo(s) (`POST /api/wardrobe-description`). */
 export interface FetchWardrobeDescriptionInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Ordered wardrobe reference image data URIs or `/generated/...` paths. */
   wardrobeImages: readonly string[]
 }
 
 /** Request payload for laying out the previz world (`POST /api/previz-layout`). */
 export interface FetchPrevizLayoutInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   sceneBrief?: string
   /** Base64 data URI or local `/generated/...` path of the Scene Visual Still. */
   sceneStillDataUri: string
@@ -155,6 +170,8 @@ export interface FetchPrevizModelInput {
 
 /** Request payload for drafting the shot list (`POST /api/shot-list`). */
 export interface FetchShotListInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Slot mode: one entry per frame; the planner writes one shot per slot. */
   slots?: readonly {
     durationSeconds: number
@@ -196,6 +213,64 @@ export interface FetchDirectorVideoUpscaleInput {
   variationNumber: DirectorVariationNumber
 }
 
+/** Payload returned by `GET /api/agent-provider`. */
+export interface AgentProviderStatus {
+  codex: {
+    available: boolean
+    configuredModel?: string
+    defaultModel?: string
+    planType?: string
+    reason?: string
+  }
+  defaultProvider: AgentProviderId
+  openai: {
+    available: boolean
+    model: string
+  }
+}
+
+/**
+ * Reads the client's explicit studio agent provider selection (top-bar switch),
+ * or `undefined` when no override is stored so the server default applies.
+ */
+function currentAgentProvider(): AgentProviderId | undefined {
+  return getDefaultStore().get(agentProviderAtom) ?? undefined
+}
+
+function withAgentProvider<
+  TPayload extends { agentProvider?: AgentProviderId },
+>(payload: TPayload): TPayload {
+  const provider = payload.agentProvider ?? currentAgentProvider()
+  return provider ? { ...payload, agentProvider: provider } : payload
+}
+
+/**
+ * Fetches which studio agent providers are ready on the local server
+ * (`GET /api/agent-provider`).
+ */
+export function fetchAgentProviderStatus(
+  signal?: AbortSignal
+): Promise<AgentProviderStatus> {
+  return getJson<AgentProviderStatus>(
+    "/api/agent-provider",
+    "Failed to check agent provider status",
+    signal
+  )
+}
+
+/**
+ * Reusable TanStack Query `queryOptions` for probing `GET /api/agent-provider`.
+ */
+export function agentProviderQueryOptions() {
+  return queryOptions({
+    queryFn: ({ signal }) => fetchAgentProviderStatus(signal),
+    queryKey: castingQueryKeys.agentProvider,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 30_000,
+  })
+}
+
 /** Reads the globally selected image model at request time (top-right switch). */
 function currentImageModel(): ImageModelId {
   return getDefaultStore().get(imageModelAtom)
@@ -216,15 +291,15 @@ function currentSceneLightingImageUrl(threadId?: string): string | undefined {
     if (!store.get(sheetInheritSceneLightingAtom)) return undefined
     return store.get(sceneStillImageAtom) ?? undefined
   }
-  const thread = store
-    .get(threadsListAtom)
-    .find((item) => item.id === threadId)
+  const thread = store.get(threadsListAtom).find((item) => item.id === threadId)
   if (!thread?.sheetInheritSceneLighting) return undefined
   return thread.sceneStillImage ?? undefined
 }
 
 /** Request payload for Step 2 (`POST /api/casting-variants`). */
 export interface FetchCastingVariantsInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Image model override. Defaults to the global top-bar selection. */
   imageModel?: ImageModelId
   /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
@@ -273,6 +348,8 @@ export interface RegenerateBurstVideoInput {
 
 /** Request payload for picking a burst clip's selects (`POST /api/burst-frames`). */
 export interface SelectBurstFramesInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
   /** Burst specification the clip was generated from. */
   burst: BurstVideoInputItem
   /** Character sheets used to judge whether frames are on-model. */
@@ -399,7 +476,7 @@ export function streamBurstVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchBurstVideosInput, BurstStreamEvent>(
     "/api/burst-videos",
-    payload,
+    withAgentProvider(payload),
     "Burst Shooting Director failed",
     onEvent,
     signal
@@ -421,7 +498,7 @@ export function streamDirectorVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchDirectorVideosInput, DirectorStreamEvent>(
     "/api/director-videos",
-    payload,
+    withAgentProvider(payload),
     "Epic Director failed",
     onEvent,
     signal
@@ -443,7 +520,7 @@ export function streamDirectorChat(
 ): Promise<void> {
   return postNdjsonStream<FetchDirectorChatInput, DirectorChatStreamEvent>(
     "/api/director-chat",
-    payload,
+    withAgentProvider(payload),
     "Epic Director chat failed",
     onEvent,
     signal
@@ -463,7 +540,12 @@ export async function fetchSceneCameraReport(
   const { report } = await postJson<
     FetchSceneCameraReportInput,
     { report: SceneCameraReport }
-  >("/api/scene-camera-report", payload, "Scene camera analysis failed", signal)
+  >(
+    "/api/scene-camera-report",
+    withAgentProvider(payload),
+    "Scene camera analysis failed",
+    signal
+  )
   return report
 }
 
@@ -478,7 +560,12 @@ export async function fetchWardrobeDescription(
   const { description } = await postJson<
     FetchWardrobeDescriptionInput,
     { description: string }
-  >("/api/wardrobe-description", payload, "Wardrobe analysis failed", signal)
+  >(
+    "/api/wardrobe-description",
+    withAgentProvider(payload),
+    "Wardrobe analysis failed",
+    signal
+  )
   return description
 }
 
@@ -490,7 +577,12 @@ export async function fetchPrevizLayout(
   const { layout } = await postJson<
     FetchPrevizLayoutInput,
     { layout: PrevizLayout }
-  >("/api/previz-layout", payload, "Previz layout failed", signal)
+  >(
+    "/api/previz-layout",
+    withAgentProvider(payload),
+    "Previz layout failed",
+    signal
+  )
   return layout
 }
 
@@ -524,7 +616,12 @@ export async function fetchShotList(
   const { shotList } = await postJson<
     FetchShotListInput,
     { shotList: ShotListDraft }
-  >("/api/shot-list", payload, "Shot list drafting failed", signal)
+  >(
+    "/api/shot-list",
+    withAgentProvider(payload),
+    "Shot list drafting failed",
+    signal
+  )
   return shotList
 }
 
@@ -575,7 +672,7 @@ export function streamCastingVariants(
 ): Promise<void> {
   return postNdjsonStream<FetchCastingVariantsInput, CastingStreamEvent>(
     "/api/casting-variants",
-    { imageModel: currentImageModel(), ...payload },
+    withAgentProvider({ imageModel: currentImageModel(), ...payload }),
     "Face Variation Casting Director failed",
     onEvent,
     signal
@@ -621,7 +718,7 @@ export function selectBurstFrames(
 ): Promise<BurstFrameSet> {
   return postJson<SelectBurstFramesInput, BurstFrameSet>(
     "/api/burst-frames",
-    payload,
+    withAgentProvider(payload),
     "Frame selection failed",
     signal
   )

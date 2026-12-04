@@ -8,6 +8,7 @@ import {
 } from "./agent-runner"
 import { resolveBurstReferenceImages } from "./burst-references"
 import {
+  type AgentProviderId,
   BURST_DEFINITIONS,
   type CastingVividness,
   DEFAULT_CASTING_VIVIDNESS,
@@ -70,6 +71,8 @@ import type {
 export interface RunBurstShootingDirectorAgentOptions {
   /** Optional abort signal to cancel the agent and its video jobs. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Ordered burst method IDs requested for this run (`A`–`F`). Defaults to Framing (`E`). */
   burstIds?: readonly BurstId[]
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
@@ -96,6 +99,8 @@ export interface RunBurstShootingDirectorAgentOptions {
 export interface RunEpicDirectorAgentOptions {
   /** Optional abort signal to cancel the agent and its video jobs. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Optional creative brief from the user. */
   brief?: string
   /** Optional Camera Report read from the scene still, possibly edited by the user. */
@@ -120,6 +125,8 @@ export interface RunEpicDirectorAgentOptions {
 export interface RunShotListPlannerAgentOptions {
   /** Optional abort signal to cancel the agent. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Target total duration of the shots in seconds. */
@@ -137,6 +144,8 @@ export interface RunShotListPlannerAgentOptions {
 export interface RunSceneCameraAnalystAgentOptions {
   /** Optional abort signal to cancel the agent. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Data URI or public URL of the uploaded Scene Visual Still (`Image 1`). */
   sceneStillDataUri: string
 }
@@ -145,6 +154,8 @@ export interface RunSceneCameraAnalystAgentOptions {
 export interface RunPrevizLayoutAgentOptions {
   /** Optional abort signal to cancel the agent. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Optional scene description or dramatic action brief. */
   sceneBrief?: string
   /** Data URI or public URL of the uploaded Scene Visual Still (`Image 1`). */
@@ -157,6 +168,8 @@ export interface RunPrevizLayoutAgentOptions {
 export interface RunFaceVariationCastingAgentOptions {
   /** Optional abort signal to cancel the agent and its image jobs. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Optional stream event emitter for progressive NDJSON updates. */
   emit?: EmitEvent<CastingStreamEvent>
   /** Image model for the 10 portraits. Defaults to Seedream 5.5. */
@@ -198,8 +211,8 @@ export async function runBurstShootingDirectorAgent(
   } = options
 
   const requestedBurstIds = normalizeBurstIds(burstIds)
-  const requestedBurstDefs = requestedBurstIds.map(
-    (id) => BURST_DEFINITIONS.find((def) => def.burstId === id)!
+  const requestedBurstDefs = requestedBurstIds.map((id) =>
+    BURST_DEFINITIONS.find((def) => def.burstId === id)!
   )
   const burstCount = requestedBurstDefs.length
   const burstNoun = burstCount === 1 ? "burst" : "bursts"
@@ -301,6 +314,7 @@ export async function runBurstShootingDirectorAgent(
   return runToolAgent<BurstVideosBatchOutput>({
     abortSignal,
     agentLabel: "Burst Shooting Director",
+    agentProvider: options.agentProvider,
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateBurstVideos,
@@ -397,6 +411,7 @@ export async function runEpicDirectorAgent(
   return runToolAgent<DirectorVideosBatchOutput>({
     abortSignal,
     agentLabel: "Epic Director",
+    agentProvider: options.agentProvider,
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateDirectorVideos,
@@ -473,6 +488,7 @@ export async function runShotListPlannerAgent(
   return runToolAgent<ShotListDraft>({
     abortSignal,
     agentLabel: "Shot List Planner",
+    agentProvider: options.agentProvider,
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitShotList,
@@ -515,6 +531,7 @@ export async function runSceneCameraAnalystAgent(
   return runToolAgent<SceneCameraReport>({
     abortSignal,
     agentLabel: "Scene Camera Analyst",
+    agentProvider: options.agentProvider,
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitCameraReport,
@@ -574,6 +591,7 @@ export async function runPrevizLayoutAgent(
   const raw = await runToolAgent<SubmitPrevizLayoutInput>({
     abortSignal,
     agentLabel: "Previz Layout Artist",
+    agentProvider: options.agentProvider,
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitPrevizLayout,
@@ -590,6 +608,8 @@ export async function runPrevizLayoutAgent(
 export interface RunFrameSelectsAgentOptions {
   /** Optional abort signal to cancel extraction and the agent. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Burst specification the clip was generated from. */
   burst: BurstVideoInputItem
   /** Character sheets used to judge whether frames are on-model. */
@@ -665,6 +685,7 @@ export async function runFrameSelectsAgent(
   return runToolAgent<BurstFrameSelect[]>({
     abortSignal,
     agentLabel: "Frame Selects Editor",
+    agentProvider: options.agentProvider,
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SelectBurstFrames,
@@ -759,6 +780,7 @@ export async function runFaceVariationCastingAgent(
   return runToolAgent<FaceVariantsBatchOutput>({
     abortSignal,
     agentLabel: "Face Variation Casting Director",
+    agentProvider: options.agentProvider,
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateFaceVariants,

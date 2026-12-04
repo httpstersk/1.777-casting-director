@@ -39,6 +39,7 @@ export async function POST(request: Request): Promise<Response> {
     async (emit, signal) => {
       await runEpicDirectorAgent({
         abortSignal: signal,
+        agentProvider: parsed.data.agentProvider,
         brief: parsed.data.brief,
         cameraReport: parsed.data.cameraReport,
         characterSheets: parsed.data.characterSheets,

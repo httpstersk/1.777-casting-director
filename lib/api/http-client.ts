@@ -28,6 +28,29 @@ async function fetchJson<TRequest>(
 }
 
 /**
+ * Executes a typed JSON `GET` request and throws a descriptive `Error` if the
+ * response status is not OK (`2xx`).
+ */
+export async function getJson<TResponse>(
+  url: string,
+  fallbackErrorLabel: string,
+  signal?: AbortSignal
+): Promise<TResponse> {
+  const response = await fetch(url, {
+    method: "GET",
+    signal,
+  })
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessageFromResponse(response, fallbackErrorLabel)
+    )
+  }
+
+  return (await response.json()) as TResponse
+}
+
+/**
  * Executes a typed JSON `DELETE` request and throws a descriptive `Error` if
  * the response status is not OK (`2xx`).
  */

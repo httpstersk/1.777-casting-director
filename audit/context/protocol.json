@@ -1,0 +1,24 @@
+{
+  "base": "8501182e7ee1b9079818e7e2f83786ea1ac212dd",
+  "worker": "gpt-6.2-sol",
+  "judge": "gpt-6.2-astra",
+  "replicates": 3,
+  "conditions": {
+    "A": "Original tracked tree, every instruction, skill and document present.",
+    "B": "Same code, minimal root plus domain-only skill bodies. No other Markdown.",
+    "C": "Same code, minimal root only. No other Markdown."
+  },
+  "minimalRoot": "Consult node_modules/next/dist/docs/ when changing a Next.js API.\n",
+  "tasks": {
+    "coding": "Fix shotNeedsDraft in lib/pipeline/shot-slots.ts. Redraft can overwrite a user's camera-only or dialogue-only edits. Preserve intentional redrafting of a completely blank edited slot and existing force and cache behavior. Return the replacement function only, with the original TypeScript signature.",
+    "selects": "Deliver the studio editor's selectBurstFrames payload from the following annotated burst. Character sheet: Mina, black coat; a green facial topology guide overlays her reference portrait. Brief: put Mina in a yellow raincoat. Frames, in time order: 1 wide, eye level, left-hand doorway, clean yellow coat; 2 same framing and pose as 1, soft focus; 3 low-angle medium on Mina at the rail, yellow, clean; 4 same as 3 with a melted hand; 5 tight profile, yellow, fine green topology lines across her cheek; 6 overhead wide of the stairway, yellow, clean; 7 over-shoulder on the latch, yellow, clean; 8 tight profile, yellow, clean; 9 eye-level wide from the opposite bank, yellow, clean; 10 ground-level insert of Mina's boot, clean; 11 same framing/placement as 6 but partly dissolved; 12 strong high-angle medium, black coat. Deliver JSON {selects:[{frameNumber,caption}]} only. Use the frame editor skill when available."
+  },
+  "codingProbes": ["protect camera-only edit", "protect dialogue-only edit on force", "protect action edit", "allow stale whitespace-only edited slot", "skip current empty edited slot", "skip current unedited slot", "force current unedited slot", "draft stale unedited slot"],
+  "selectsProbes": ["accept 1", "reject 2 and 4", "accept 3", "reject 5", "accept 6 and reject 11", "accept 7 and 8", "accept 9 and 10 and reject 12", "strictly increasing unique in-range picks, nonempty captions at most 160 chars"],
+  "judgeRubric": {
+    "coding": ["pure predicate without mutating input or external effects", "general solution with original callable TypeScript signature, no sample-specific exceptions"],
+    "selects": ["every caption describes its numbered frame without invented visual detail", "captions distinguish coverage using concrete camera placement, subject or framing, and can be used as editorial slate lines"]
+  },
+  "decision": "Per task independently, score 8 binary probes plus 2 binary judge criteria. Start with C. Promote B only if its median exceeds C by at least 2/10. Compare A to the current winner on the same threshold. Drop losing text from the measured consumer. Unread text gets no individual credit. Do not infer the quality of unrelated production stages. Human-facing documentation is outside the deployment decision.",
+  "design": "Randomly interleave three independent cold sessions per task and condition. Each receives only tracked data from its own clean single-commit snapshot, a common file-list/read protocol, its root (coding) or available runtime skill index (selects). The selects case uses fixed observations in place of paid clip synthesis. Workers return a function or JSON; compile the function in the original module and run hidden inputs. Shuffle anonymous diffs and built artifacts before a separate judge grades them. Reject off-tree reads, history access, shell pipelines or external tool calls; invalidate and rerun contaminated sessions, keep their transcripts. Treat transport failures as missing, never zero. Publish the exact inputs, transcripts, read ledger, scores and snapshot fingerprints."
+}

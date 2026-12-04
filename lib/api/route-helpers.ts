@@ -1,20 +1,26 @@
 import { NextResponse } from "next/server"
 import type { z } from "zod"
 
+import { isCodexProviderError } from "@/lib/pipeline/codex-app-server"
+
 /**
  * Logs the full error server-side and returns a generic 500 JSON response,
  * so upstream failure detail (stack traces, file paths, provider payloads)
- * never reaches the client.
+ * never reaches the client. Safe, user-actionable {@link CodexProviderError}
+ * instances preserve their public message and HTTP status (fail-fast).
  *
  * @param error - Error caught from a route handler.
  * @param fallbackMessage - Generic message returned to the client and used for logging.
- * @returns A 500 JSON `Response`.
+ * @returns A JSON error `Response`.
  */
 export function handleRouteError(
   error: unknown,
   fallbackMessage: string
 ): Response {
   console.error(fallbackMessage, error)
+  if (isCodexProviderError(error)) {
+    return jsonError(error.httpStatus, error.publicMessage)
+  }
   return jsonError(500, fallbackMessage)
 }
 
@@ -66,19 +72,11 @@ function originHostOf(origin: string): string | null {
 }
 
 /**
- * Returns a 4xx `Response` when the request could be a cross-site or
- * DNS-rebinding attempt against this unauthenticated local API, else `null`.
- *
- * Requires a JSON `Content-Type` (so a cross-origin "simple" `text/plain`
- * POST cannot reach `request.json()`), a trusted `Host`, and, when the browser
- * sends one, an `Origin` matching that `Host`.
+ * Validates `Host`, `Sec-Fetch-Site`, and `Origin` against the loopback /
+ * `ALLOWED_HOSTS` policy. Exported for local read-only `GET` routes that do
+ * not carry a JSON body.
  */
-function rejectUntrustedRequest(request: Request): Response | null {
-  const contentType = request.headers.get("content-type") ?? ""
-  if (!/^application\/json\s*(;|$)/i.test(contentType)) {
-    return jsonError(415, "Content-Type must be application/json.")
-  }
-
+export function rejectUntrustedHostOrOrigin(request: Request): Response | null {
   const host = request.headers.get("host")
   const hostname = host ? hostnameOf(host) : null
   if (!host || !hostname || !isAllowedHostname(hostname)) {
@@ -96,6 +94,23 @@ function rejectUntrustedRequest(request: Request): Response | null {
   }
 
   return null
+}
+
+/**
+ * Returns a 4xx `Response` when the request could be a cross-site or
+ * DNS-rebinding attempt against this unauthenticated local API, else `null`.
+ *
+ * Requires a JSON `Content-Type` (so a cross-origin "simple" `text/plain`
+ * POST cannot reach `request.json()`), a trusted `Host`, and, when the browser
+ * sends one, an `Origin` matching that `Host`.
+ */
+function rejectUntrustedRequest(request: Request): Response | null {
+  const contentType = request.headers.get("content-type") ?? ""
+  if (!/^application\/json\s*(;|$)/i.test(contentType)) {
+    return jsonError(415, "Content-Type must be application/json.")
+  }
+
+  return rejectUntrustedHostOrOrigin(request)
 }
 
 /** Discriminated parse result returned by {@link parseJsonBody}. */

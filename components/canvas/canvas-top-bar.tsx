@@ -1,5 +1,6 @@
 "use client"
 
+import { useQuery } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
@@ -15,6 +16,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
+  agentProviderQueryOptions,
+  type AgentProviderStatus,
+} from "@/lib/api/casting-api"
+import {
+  agentProviderAtom,
   type CanvasStepId,
   canvasFocusRequestAtom,
   directorChatOpenAtom,
@@ -33,8 +39,86 @@ import {
   resolveStepDimmed,
 } from "@/lib/canvas/step-status"
 import { AddIcon, DiscussIcon, HelpIcon, ResetIcon } from "@/lib/icons"
-import { IMAGE_MODEL_OPTIONS } from "@/lib/pipeline/constants"
+import {
+  AGENT_PROVIDER_OPTIONS,
+  type AgentProviderId,
+  DEFAULT_AGENT_PROVIDER,
+  IMAGE_MODEL_OPTIONS,
+} from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
+
+function formatAgentProviderTooltip(
+  id: AgentProviderId,
+  fallback: string,
+  status?: AgentProviderStatus
+): string {
+  if (!status) return fallback
+  if (id === "openai") {
+    return status.openai.available
+      ? `OpenAI API (${status.openai.model})`
+      : "OpenAI API (OPENAI_API_KEY not configured)"
+  }
+
+  if (status.codex.available) {
+    const model = status.codex.configuredModel ?? status.codex.defaultModel
+    const details = [status.codex.planType, model].filter(Boolean).join(" · ")
+    return details
+      ? `Local Codex App Server (${details})`
+      : "Local Codex App Server (ready)"
+  }
+
+  return status.codex.reason
+    ? `Local Codex unavailable: ${status.codex.reason}`
+    : "Local Codex unavailable"
+}
+
+const AgentProviderSwitch = memo(function AgentProviderSwitch() {
+  const [storedProvider, setStoredProvider] = useAtom(agentProviderAtom)
+  const { data: status } = useQuery(agentProviderQueryOptions())
+
+  const activeProvider: AgentProviderId =
+    storedProvider ?? status?.defaultProvider ?? DEFAULT_AGENT_PROVIDER
+
+  const activeUnavailable =
+    status !== undefined &&
+    (activeProvider === "codex"
+      ? !status.codex.available
+      : !status.openai.available)
+
+  const unavailableMessage =
+    activeProvider === "codex"
+      ? (status?.codex.reason ?? "Local Codex unavailable")
+      : "OPENAI_API_KEY is not configured"
+
+  return (
+    <div className="relative">
+      <SegmentedControl
+        aria-label="Studio agent provider"
+        onValueChange={setStoredProvider}
+        options={AGENT_PROVIDER_OPTIONS.map((option) => ({
+          label: option.label,
+          title: formatAgentProviderTooltip(
+            option.id,
+            option.longLabel,
+            status
+          ),
+          value: option.id,
+        }))}
+        value={activeProvider}
+      />
+      {activeUnavailable && (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-destructive"
+            title={unavailableMessage}
+          />
+          <span className="sr-only">({unavailableMessage})</span>
+        </>
+      )}
+    </div>
+  )
+})
 
 /** Props for {@link CanvasTopBar}. */
 export interface CanvasTopBarProps {
@@ -80,7 +164,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       {/* Top-left: wordmark + active thread title, directly on the frame */}
       <div
         className={cn(
-          "absolute top-4 left-[calc(var(--chrome-left,0px)+1rem)] hidden h-9 sm:flex max-w-[60vw] items-center gap-2 text-xs",
+          "absolute top-4 left-[calc(var(--chrome-left,0px)+1rem)] hidden h-9 max-w-[60vw] items-center gap-2 text-xs sm:flex",
           STUDIO_CHROME_MOTION
         )}
       >
@@ -90,13 +174,14 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         <span className="truncate text-frame-muted">{activeThreadTitle}</span>
       </div>
 
-      {/* Top-right: global image model switch (portraits + character sheets) */}
+      {/* Top-right: global studio agent provider + image model switches */}
       <div
         className={cn(
-          "pointer-events-auto absolute top-4 right-[calc(var(--chrome-right,0px)+1rem)]",
+          "pointer-events-auto absolute top-4 right-[calc(var(--chrome-right,0px)+1rem)] flex items-center gap-2",
           STUDIO_CHROME_MOTION
         )}
       >
+        <AgentProviderSwitch />
         <SegmentedControl
           aria-label="AI image model"
           onValueChange={setImageModel}

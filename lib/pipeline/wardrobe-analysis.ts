@@ -2,7 +2,13 @@ import { openai } from "@ai-sdk/openai"
 import { generateText } from "ai"
 
 import { toImageParts } from "./agent-runner"
-import { resolveAgentModelId, WARDROBE_NOTES_MAX_LENGTH } from "./constants"
+import { runCodexVisionText } from "./codex-adapter"
+import {
+  type AgentProviderId,
+  resolveAgentModelId,
+  resolveAgentProvider,
+  WARDROBE_NOTES_MAX_LENGTH,
+} from "./constants"
 import { resolveMediaToDataUri } from "./media-storage"
 import { buildWardrobeAnalysisSystemPrompt } from "./prompts"
 
@@ -10,6 +16,8 @@ import { buildWardrobeAnalysisSystemPrompt } from "./prompts"
 export interface AnalyzeWardrobeImagesOptions {
   /** Optional abort signal to cancel the vision request. */
   abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
   /** Ordered wardrobe reference image data URIs or local `/generated/...` URLs. */
   wardrobeImages: readonly string[]
 }
@@ -47,7 +55,7 @@ export function sanitizeWardrobeDescription(raw: string): string {
 export async function analyzeWardrobeImages(
   options: AnalyzeWardrobeImagesOptions
 ): Promise<string> {
-  const { abortSignal, wardrobeImages } = options
+  const { abortSignal, agentProvider, wardrobeImages } = options
   if (wardrobeImages.length === 0) {
     throw new Error("At least one wardrobe image is required for analysis.")
   }
@@ -56,29 +64,44 @@ export async function analyzeWardrobeImages(
     wardrobeImages.map((image) => resolveMediaToDataUri(image))
   )
 
-  const { text } = await generateText({
-    abortSignal,
-    maxRetries: 0,
-    messages: [
-      {
-        content: [
-          ...toImageParts(resolvedDataUris),
-          {
-            text:
-              resolvedDataUris.length === 1
-                ? "Describe the clothing and wardrobe shown in this reference image."
-                : `Describe the complete outfit combining the clothing shown across these ${resolvedDataUris.length} wardrobe reference images.`,
-            type: "text" as const,
-          },
-        ],
-        role: "user",
-      },
-    ],
-    model: openai(resolveAgentModelId()),
-    system: buildWardrobeAnalysisSystemPrompt(resolvedDataUris.length),
-  })
+  const promptText =
+    resolvedDataUris.length === 1
+      ? "Describe the clothing and wardrobe shown in this reference image."
+      : `Describe the complete outfit combining the clothing shown across these ${resolvedDataUris.length} wardrobe reference images.`
+  const systemPrompt = buildWardrobeAnalysisSystemPrompt(
+    resolvedDataUris.length
+  )
 
-  const description = sanitizeWardrobeDescription(text)
+  const rawText =
+    resolveAgentProvider(agentProvider) === "codex"
+      ? await runCodexVisionText({
+          abortSignal,
+          imageDataUris: resolvedDataUris,
+          prompt: promptText,
+          system: systemPrompt,
+        })
+      : (
+          await generateText({
+            abortSignal,
+            maxRetries: 0,
+            messages: [
+              {
+                content: [
+                  ...toImageParts(resolvedDataUris),
+                  {
+                    text: promptText,
+                    type: "text" as const,
+                  },
+                ],
+                role: "user",
+              },
+            ],
+            model: openai(resolveAgentModelId()),
+            system: systemPrompt,
+          })
+        ).text
+
+  const description = sanitizeWardrobeDescription(rawText)
   if (!description) {
     throw new Error("Wardrobe analysis returned an empty description.")
   }

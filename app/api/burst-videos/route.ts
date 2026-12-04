@@ -39,6 +39,7 @@ export async function POST(request: Request): Promise<Response> {
     async (emit, signal) => {
       await runBurstShootingDirectorAgent({
         abortSignal: signal,
+        agentProvider: parsed.data.agentProvider,
         burstIds: parsed.data.burstIds,
         characterSheets: parsed.data.characterSheets,
         emit,

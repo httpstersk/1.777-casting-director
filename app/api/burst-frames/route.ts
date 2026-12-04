@@ -27,11 +27,13 @@ export async function POST(request: Request): Promise<Response> {
   )
   if (parsed.response) return parsed.response
 
-  const { burst, characterSheets, threadId, videoUrl } = parsed.data
+  const { agentProvider, burst, characterSheets, threadId, videoUrl } =
+    parsed.data
 
   try {
     const frames = await runFrameSelectsAgent({
       abortSignal: request.signal,
+      agentProvider,
       burst,
       characterSheets,
       threadId,

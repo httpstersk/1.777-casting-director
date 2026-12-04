@@ -6,6 +6,7 @@ import {
   resolveDirectorFrames,
 } from "@/lib/director-frames"
 import {
+  type AgentProviderId,
   BURST_DEFINITIONS,
   type CastingVividness,
   DEFAULT_CASTING_VIVIDNESS,
@@ -15,6 +16,7 @@ import {
   FACE_VARIANT_COUNT,
   IMAGE_MODEL_IDS,
   type ImageModelId,
+  isAgentProviderId,
   MAX_CAST_SIZE,
   MAX_DIRECTOR_FRAMES,
   resolveCharacterLabel,
@@ -99,7 +101,9 @@ export const activeThreadIdAtom = atom<string>("default-thread")
 export const burstRunAtom = atom<BurstRun | null>(null)
 
 /** Enabled burst method IDs (`A`–`F`) selected in Step 04 · Scene. Only Framing (`E`) is active by default. */
-export const enabledBurstIdsAtom = atom<BurstId[]>([...DEFAULT_ENABLED_BURST_IDS])
+export const enabledBurstIdsAtom = atom<BurstId[]>([
+  ...DEFAULT_ENABLED_BURST_IDS,
+])
 
 /** Toggles one burst method (`A`–`F`) on or off while keeping canonical alphabetical order. */
 export const toggleBurstMethodAtom = atom(
@@ -279,6 +283,46 @@ export type DirectorChatStatus = "idle" | "streaming"
 /** Lifecycle of the director chat's current reply. */
 export const directorChatStatusAtom = atom<DirectorChatStatus>((get) =>
   get(directorChatReplyAtom) ? "streaming" : "idle"
+)
+
+/**
+ * Optional client-side override for the studio agent backend (`openai` API vs.
+ * local `codex` app-server), persisted in `localStorage`. `null` defers to the
+ * server's `AGENT_PROVIDER` default.
+ */
+export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
+  "casting-director:agent-provider",
+  null,
+  {
+    getItem: (key, initialValue) => {
+      try {
+        const stored = globalThis.localStorage?.getItem(key)
+        if (typeof stored === "string") {
+          const parsed: unknown = JSON.parse(stored)
+          if (parsed === null || isAgentProviderId(parsed)) {
+            return parsed
+          }
+        }
+      } catch {
+        // Unavailable storage or malformed JSON: defer to server default.
+      }
+      return initialValue
+    },
+    setItem: (key, value) => {
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+    removeItem: (key) => {
+      try {
+        globalThis.localStorage?.removeItem(key)
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+  }
 )
 
 /**
