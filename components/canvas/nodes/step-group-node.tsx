@@ -98,7 +98,18 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         />
       )}
 
-      <div className="flex h-9 items-center justify-between gap-3 px-2.5">
+      <div
+        className="flex h-9 items-center justify-between gap-3 px-2.5"
+        onDoubleClick={(event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest("button, label, input, [role='switch']")
+          ) {
+            return
+          }
+          focusStep(stepId)
+        }}
+      >
         <div className="flex min-w-0 items-baseline gap-2.5">
           <h2
             className={cn(

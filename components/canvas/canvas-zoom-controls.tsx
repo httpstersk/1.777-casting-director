@@ -1,6 +1,13 @@
 "use client"
 
-import { useReactFlow, useStore } from "@xyflow/react"
+import {
+  type ReactFlowState,
+  useOptionsStore,
+  useReactFlow,
+  useShallow,
+  useViewportStore,
+  type ViewportStore,
+} from "@xyflow/react"
 import { memo } from "react"
 
 import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
@@ -8,8 +15,18 @@ import { Button } from "@/components/ui/button"
 import { ZoomInIcon, ZoomOutIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
 
-const selectZoomPercent = (state: { transform: [number, number, number] }) =>
+import {
+  getCanvasMotionDuration,
+  useCanvasFitPadding,
+} from "./use-canvas-viewport"
+
+const selectZoomPercent = (state: ViewportStore) =>
   Math.round(state.transform[2] * 100)
+
+const selectZoomLimits = (state: ReactFlowState) => ({
+  maxZoom: state.maxZoom,
+  minZoom: state.minZoom,
+})
 
 /**
  * Floating bottom-right zoom control: one dark pill with minus, the live zoom
@@ -17,7 +34,12 @@ const selectZoomPercent = (state: { transform: [number, number, number] }) =>
  */
 export const CanvasZoomControls = memo(function CanvasZoomControls() {
   const { fitView, zoomIn, zoomOut } = useReactFlow()
-  const zoomPercent = useStore(selectZoomPercent)
+  const zoomPercent = useViewportStore(selectZoomPercent)
+  const { maxZoom, minZoom } = useOptionsStore(useShallow(selectZoomLimits))
+  const getFitPadding = useCanvasFitPadding()
+
+  const isAtMinZoom = zoomPercent <= Math.round(minZoom * 100)
+  const isAtMaxZoom = zoomPercent >= Math.round(maxZoom * 100)
 
   return (
     <div
@@ -28,9 +50,12 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
     >
       <Button
         aria-label="Zoom out"
-        onClick={() => void zoomOut({ duration: 200 })}
+        disabled={isAtMinZoom}
+        onClick={() =>
+          void zoomOut({ duration: getCanvasMotionDuration(200) })
+        }
         size="icon-sm"
-        title="Zoom out"
+        title="Zoom out (-)"
         variant="hud"
       >
         <ZoomOutIcon aria-hidden="true" />
@@ -39,7 +64,12 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
       <Button
         aria-label="Fit entire pipeline in view"
         className="min-w-11 px-2"
-        onClick={() => void fitView({ duration: 450, padding: 0.08 })}
+        onClick={() =>
+          void fitView({
+            duration: getCanvasMotionDuration(450),
+            padding: getFitPadding("overview"),
+          })
+        }
         size="sm"
         title="Fit entire pipeline (F)"
         variant="hud"
@@ -49,9 +79,10 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
 
       <Button
         aria-label="Zoom in"
-        onClick={() => void zoomIn({ duration: 200 })}
+        disabled={isAtMaxZoom}
+        onClick={() => void zoomIn({ duration: getCanvasMotionDuration(200) })}
         size="icon-sm"
-        title="Zoom in"
+        title="Zoom in (+)"
         variant="hud"
       >
         <ZoomInIcon aria-hidden="true" />

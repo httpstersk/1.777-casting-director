@@ -1,6 +1,6 @@
 "use client"
 
-import { useStore } from "@xyflow/react"
+import { useViewportStore, type ViewportStore } from "@xyflow/react"
 import { createContext, use } from "react"
 
 import type { CanvasStepId } from "@/lib/atoms"
@@ -172,15 +172,15 @@ export function useCanvasActions(): CanvasActionsContextValue {
 }
 
 const DETAIL_ZOOM_THRESHOLD = 0.42
-const selectIsDetailVisible = (state: {
-  transform: [number, number, number]
-}) => state.transform[2] >= DETAIL_ZOOM_THRESHOLD
+const selectIsDetailVisible = (state: ViewportStore) =>
+  state.transform[2] >= DETAIL_ZOOM_THRESHOLD
 
 /**
  * Level-of-detail hook that returns `true` when the canvas zoom is `>= 0.42`.
- * Uses a boolean selector on the React Flow store so custom nodes only re-render
- * when crossing the threshold, not on every zoom frame.
+ * Subscribes to React Flow v13's isolated viewport store with a boolean selector
+ * so custom nodes only re-render when crossing the threshold, and never evaluate
+ * on node, edge, or options store updates.
  */
 export function useCanvasDetailVisible(): boolean {
-  return useStore(selectIsDetailVisible)
+  return useViewportStore(selectIsDetailVisible)
 }

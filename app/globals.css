@@ -1,7 +1,8 @@
+@layer theme, base, xyflow, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@xyflow/react/dist/base.css";
+@import "@xyflow/react/base.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -326,9 +327,14 @@ dialog.studio-dialog[open] {
  * React Flow canvas overrides & compositor-only shimmer / spinner animations
  * -------------------------------------------------------------------------- */
 
+.react-flow {
+  /* Let body's tonal --background and --noise-texture show through, and prevent
+     stacked <Background> layers from occluding one another in dark mode. */
+  --xy-background-color: transparent;
+}
+
 .react-flow__node {
   cursor: default;
-  pointer-events: all !important;
 }
 
 .react-flow__handle {

@@ -147,6 +147,12 @@ type ChildNodeInput = Pick<Node, "id"> & {
   width: number
 }
 
+/**
+ * Shared style reference so non-draggable, non-selectable nodes keep pointer
+ * events for their interactive controls without allocating a style object per node.
+ */
+const NODE_POINTER_STYLE = { pointerEvents: "all" } as const
+
 function childNode({
   className,
   data = {},
@@ -161,9 +167,11 @@ function childNode({
     data,
     draggable: false,
     extent: "parent",
+    height,
     position,
     selectable: false,
-    style: { height, pointerEvents: "all", width },
+    style: NODE_POINTER_STYLE,
+    width,
     zIndex: 1,
   }
 }
@@ -216,15 +224,13 @@ export function buildCanvasGraph({
         width: spec.width,
       } satisfies StepGroupNodeData,
       draggable: false,
+      height,
       id: spec.groupId,
       position: { x: spec.x, y: spec.y },
       selectable: false,
-      style: {
-        height,
-        pointerEvents: "all",
-        width: spec.width,
-      },
+      style: NODE_POINTER_STYLE,
       type: "stepGroup",
+      width: spec.width,
       zIndex: 0,
     }
   })

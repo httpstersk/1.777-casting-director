@@ -586,3 +586,91 @@ export function getBurstTilePosition(burstIndex: number): {
     y: GROUP_HEADER_OFFSET_Y + row * (BURST_TILE_HEIGHT + TILE_GAP),
   }
 }
+
+/** Framing density for React Flow `fitBounds` / `fitView` transitions. */
+export type CanvasFitMode = "overview" | "step"
+
+/** Open-chrome and viewport measurements used to frame steps clear of HUD overlays. */
+export interface CanvasFitPaddingInput {
+  /** True when the desktop Threads sidebar is overlaying the left edge. */
+  leftSidebarOpen?: boolean
+  /** Framing mode: `"step"` for single-step focus, `"overview"` for full-pipeline fit. */
+  mode: CanvasFitMode
+  /** True when the desktop Director Chat sidebar is overlaying the right edge. */
+  rightSidebarOpen?: boolean
+  /** Current React Flow viewport height in pixels (0 when not yet measured). */
+  viewportHeight?: number
+  /** Current React Flow viewport width in pixels (0 when not yet measured). */
+  viewportWidth?: number
+}
+
+const CHROME_TOP_INSET = 68
+const CHROME_BOTTOM_INSET = 80
+/** Matches `SIDEBAR_PANEL_EDGE` (`22rem - 0.5rem` = 344px) in `studio-shell.tsx`. */
+const CHROME_SIDEBAR_INSET = 344
+const MIN_USABLE_FIT_WIDTH = 240
+const MIN_USABLE_FIT_HEIGHT = 200
+
+const FIT_MARGIN_BY_MODE: Record<CanvasFitMode, { x: number; y: number }> = {
+  overview: { x: 28, y: 20 },
+  step: { x: 40, y: 24 },
+}
+
+function clampAxisPadding(
+  start: number,
+  end: number,
+  viewportSpan: number | undefined,
+  minUsableSpan: number
+): [number, number] {
+  if (!viewportSpan || viewportSpan <= 0) return [start, end]
+  const total = start + end
+  const maxTotal = Math.max(
+    0,
+    viewportSpan - Math.min(minUsableSpan, viewportSpan * 0.5)
+  )
+  if (total <= maxTotal || total === 0) return [start, end]
+  const scale = maxTotal / total
+  return [Math.floor(start * scale), Math.floor(end * scale)]
+}
+
+/** Asymmetric pixel padding compatible with React Flow v13 `fitBounds` and `fitView`. */
+export interface CanvasFitPadding {
+  bottom: number
+  left: number
+  right: number
+  top: number
+}
+
+/**
+ * Computes asymmetric pixel padding for React Flow v13 `fitBounds` / `fitView`
+ * so focused steps and pipeline overviews stay clear of the floating header,
+ * bottom dock, and open desktop sidebars.
+ */
+export function getCanvasFitPadding({
+  leftSidebarOpen = false,
+  mode,
+  rightSidebarOpen = false,
+  viewportHeight,
+  viewportWidth,
+}: CanvasFitPaddingInput): CanvasFitPadding {
+  const margin = FIT_MARGIN_BY_MODE[mode]
+  const rawLeft = margin.x + (leftSidebarOpen ? CHROME_SIDEBAR_INSET : 0)
+  const rawRight = margin.x + (rightSidebarOpen ? CHROME_SIDEBAR_INSET : 0)
+  const rawTop = CHROME_TOP_INSET + margin.y
+  const rawBottom = CHROME_BOTTOM_INSET + margin.y
+
+  const [left, right] = clampAxisPadding(
+    rawLeft,
+    rawRight,
+    viewportWidth,
+    MIN_USABLE_FIT_WIDTH
+  )
+  const [top, bottom] = clampAxisPadding(
+    rawTop,
+    rawBottom,
+    viewportHeight,
+    MIN_USABLE_FIT_HEIGHT
+  )
+
+  return { bottom, left, right, top }
+}

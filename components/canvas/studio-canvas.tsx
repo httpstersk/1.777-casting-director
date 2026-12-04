@@ -1,15 +1,27 @@
 "use client"
 
 import {
-  type ColorMode,
   ReactFlow,
   ReactFlowProvider,
+  type ReactFlowState,
+  useOptionsStore,
   useReactFlow,
 } from "@xyflow/react"
-import { useAtomValue, useSetAtom } from "jotai"
-import { useTheme } from "next-themes"
-import { memo, useEffect, useEffectEvent, useRef, useState } from "react"
+import {
+  useAtomValue,
+  useSetAtom,
+  useStore as useJotaiStore,
+} from "jotai"
+import {
+  memo,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react"
 
+import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import {
   type CanvasStepId,
   canvasFocusRequestAtom,
@@ -29,7 +41,6 @@ import {
   STEP_GROUP_SPECS,
 } from "@/lib/canvas/layout"
 import { CANVAS_EDGE_TYPES, CANVAS_NODE_TYPES } from "@/lib/canvas/node-types"
-import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import { isGlobalShortcutEvent } from "@/lib/utils"
 
 import {
@@ -37,60 +48,79 @@ import {
   nextCanvasBackgroundVariantId,
 } from "./canvas-background"
 import { CanvasZoomControls } from "./canvas-zoom-controls"
+import {
+  getCanvasMotionDuration,
+  useCanvasFitPadding,
+} from "./use-canvas-viewport"
 
 const USER_PAN_GUARD_MS = 4_000
 const PRO_OPTIONS = { hideAttribution: true } as const
+const selectIsPanZoomReady = (state: ReactFlowState) => Boolean(state.panZoom)
 
-function StudioCanvasInner() {
-  const { resolvedTheme } = useTheme()
-  const { fitBounds, fitView } = useReactFlow()
+interface CanvasViewportControllerProps {
+  lastUserMoveAtRef: RefObject<number>
+}
 
-  const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
-  const isDirectCast = useAtomValue(directCastModeAtom)
-  const extraCharacters = useAtomValue(extraCharacterSlotsAtom)
-  const uploadedCharacterSheets = useAtomValue(uploadedCharacterSheetSlotsAtom)
-  const propSheetIds = useAtomValue(propSheetIdsAtom)
-  const directorTakes = useAtomValue(directorTakeSlotsAtom)
-  const selectBurstIds = useAtomValue(selectRowBurstIdsAtom)
+/**
+ * Isolated viewport & background controller mounted inside `<ReactFlow>`.
+ * Keeps focus transitions, keyboard shortcuts, and background pattern cycling
+ * out of `StudioCanvasInner` so none of them re-render `<ReactFlow>` or
+ * rebuild the node/edge graph.
+ */
+const CanvasViewportController = memo(function CanvasViewportController({
+  lastUserMoveAtRef,
+}: CanvasViewportControllerProps) {
+  const { fitBounds, fitView, zoomIn, zoomOut } = useReactFlow()
+  const isPanZoomReady = useOptionsStore(selectIsPanZoomReady)
+  const jotaiStore = useJotaiStore()
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
+  const getFitPadding = useCanvasFitPadding()
 
   const [backgroundVariantId, setBackgroundVariantId] = useState(1)
 
-  const lastUserMoveAtRef = useRef(0)
+  // Read live structural counts and chrome insets on demand when a focus
+  // request fires, without re-running the glide effect on sidebar or count changes.
+  const runStepFocus = useEffectEvent(
+    (stepId: CanvasStepId, directorTakeRow: number | undefined) => {
+      const selectedVariantsCount = jotaiStore.get(
+        selectedVariantNumbersAtom
+      ).length
+      const extraCharactersCount = jotaiStore.get(
+        extraCharacterSlotsAtom
+      ).length
+      const uploadedSheetsCount = jotaiStore.get(
+        uploadedCharacterSheetSlotsAtom
+      ).length
+      const propSheetsCount = jotaiStore.get(propSheetIdsAtom).length
+      const directorTakesCount = jotaiStore.get(directorTakeSlotsAtom).length
+      const selectBurstsCount = jotaiStore.get(selectRowBurstIdsAtom).length
 
-  // An Effect Event reads the latest counts when a focus request arrives
-  // without the glide effect re-running every time a count changes.
-  const getFocusRect = useEffectEvent(
-    (stepId: CanvasStepId, directorTakeRow: number | undefined) =>
-      stepId === "director" && directorTakeRow !== undefined
-        ? getDirectorTakeRowRect(directorTakeRow)
-        : getStepGroupRect(
-            stepId,
-            selectedVariantNumbers.length +
-              extraCharacters.length +
-              uploadedCharacterSheets.length,
-            propSheetIds.length,
-            extraCharacters.length,
-            directorTakes.length,
-            selectBurstIds.length,
-            uploadedCharacterSheets.length
-          )
+      const rect =
+        stepId === "director" && directorTakeRow !== undefined
+          ? getDirectorTakeRowRect(directorTakeRow)
+          : getStepGroupRect(
+              stepId,
+              selectedVariantsCount +
+                extraCharactersCount +
+                uploadedSheetsCount,
+              propSheetsCount,
+              extraCharactersCount,
+              directorTakesCount,
+              selectBurstsCount,
+              uploadedSheetsCount
+            )
+
+      void fitBounds(rect, {
+        duration: getCanvasMotionDuration(550),
+        padding: getFitPadding("step"),
+      })
+    }
   )
 
-  const { edges, nodes } = buildCanvasGraph({
-    directorTakes,
-    extraCharacters,
-    isDirectCast,
-    propSheetIds,
-    selectBurstIds,
-    selectedVariantNumbers,
-    uploadedCharacterSheets,
-  })
-
-  // Glide camera when a step focus request arrives.
+  // Glide camera when a step focus request arrives and panZoom is initialized.
   useEffect(() => {
-    if (!focusRequest) return
+    if (!focusRequest || !isPanZoomReady) return
 
     const recentlyMovedByUser =
       Date.now() - lastUserMoveAtRef.current < USER_PAN_GUARD_MS
@@ -98,20 +128,16 @@ function StudioCanvasInner() {
       return
     }
 
-    const rect = getFocusRect(focusRequest.stepId, focusRequest.directorTakeRow)
-
     const rafId = window.requestAnimationFrame(() => {
-      void fitBounds(rect, {
-        duration: 550,
-        padding: 0.14,
-      })
+      runStepFocus(focusRequest.stepId, focusRequest.directorTakeRow)
     })
 
     return () => window.cancelAnimationFrame(rafId)
-  }, [fitBounds, focusRequest])
+  }, [focusRequest, isPanZoomReady, lastUserMoveAtRef])
 
   // Keyboard shortcuts: Shift + P cycles the background field,
-  // top-row 1–9 and 0 focus steps 01–10, F fits the entire pipeline.
+  // top-row 1–9 and 0 focus steps 01–10, F fits the entire pipeline,
+  // and +/- zoom smoothly.
   useWindowKeydown((event) => {
     if (!isGlobalShortcutEvent(event)) return
 
@@ -123,7 +149,22 @@ function StudioCanvasInner() {
 
     if (event.key.toLowerCase() === "f") {
       event.preventDefault()
-      void fitView({ duration: 450, padding: 0.08 })
+      void fitView({
+        duration: getCanvasMotionDuration(450),
+        padding: getFitPadding("overview"),
+      })
+      return
+    }
+
+    if (event.key === "=" || event.key === "+") {
+      event.preventDefault()
+      void zoomIn({ duration: getCanvasMotionDuration(200) })
+      return
+    }
+
+    if (event.key === "-" || event.key === "_") {
+      event.preventDefault()
+      void zoomOut({ duration: getCanvasMotionDuration(200) })
       return
     }
 
@@ -142,36 +183,59 @@ function StudioCanvasInner() {
     }
   })
 
-  // "dark" is the app's default theme, so it is also the SSR default here;
-  // treating only an explicit "light" as light avoids a hydration class
-  // mismatch before next-themes has mounted.
-  const colorMode: ColorMode = resolvedTheme === "light" ? "light" : "dark"
+  return <CanvasBackground variantId={backgroundVariantId} />
+})
+
+function StudioCanvasInner() {
+  const selectedVariantNumbers = useAtomValue(selectedVariantNumbersAtom)
+  const isDirectCast = useAtomValue(directCastModeAtom)
+  const extraCharacters = useAtomValue(extraCharacterSlotsAtom)
+  const uploadedCharacterSheets = useAtomValue(uploadedCharacterSheetSlotsAtom)
+  const propSheetIds = useAtomValue(propSheetIdsAtom)
+  const directorTakes = useAtomValue(directorTakeSlotsAtom)
+  const selectBurstIds = useAtomValue(selectRowBurstIdsAtom)
+
+  const lastUserMoveAtRef = useRef(0)
+
+  const { edges, nodes } = buildCanvasGraph({
+    directorTakes,
+    extraCharacters,
+    isDirectCast,
+    propSheetIds,
+    selectBurstIds,
+    selectedVariantNumbers,
+    uploadedCharacterSheets,
+  })
 
   return (
     <div className="relative h-full w-full flex-1 overflow-hidden">
       <ReactFlow
-        colorMode={colorMode}
         edges={edges}
+        edgesFocusable={false}
+        edgesReconnectable={false}
         edgeTypes={CANVAS_EDGE_TYPES}
         elementsSelectable={false}
+        elevateEdgesOnSelect={false}
         maxZoom={1.75}
         minZoom={0.15}
         nodes={nodes}
         nodesConnectable={false}
         nodesDraggable={false}
+        nodesFocusable={false}
         nodeTypes={CANVAS_NODE_TYPES}
         onMoveStart={(event) => {
           if (event) {
             lastUserMoveAtRef.current = Date.now()
           }
         }}
+        paneDragThreshold={4}
         panOnDrag
         panOnScroll
         proOptions={PRO_OPTIONS}
         zoomOnDoubleClick={false}
         zoomOnPinch
       >
-        <CanvasBackground variantId={backgroundVariantId} />
+        <CanvasViewportController lastUserMoveAtRef={lastUserMoveAtRef} />
         <CanvasZoomControls />
       </ReactFlow>
     </div>
