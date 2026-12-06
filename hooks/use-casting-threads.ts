@@ -11,6 +11,7 @@ import {
 } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  burstResolutionAtom,
   burstRunAtom,
   cameraLookLineAtom,
   canvasFocusRequestAtom,
@@ -92,6 +93,7 @@ export interface UseCastingThreadsOptions {
  */
 type ThreadContentSignature = Pick<
   CastingThread,
+  | "burstResolution"
   | "burstRun"
   | "cameraLookLine"
   | "castingRun"
@@ -139,6 +141,7 @@ function isSameThreadContent(
 ): boolean {
   if (!synced) return false
   return (
+    synced.burstResolution === current.burstResolution &&
     synced.burstRun === current.burstRun &&
     synced.cameraLookLine === current.cameraLookLine &&
     synced.castingRun === current.castingRun &&
@@ -322,6 +325,7 @@ export function useCastingThreads({
   const [previzHighFidelity, setPrevizHighFidelity] = useAtom(
     previzHighFidelityAtom
   )
+  const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
   const [burstRun, setBurstRun] = useAtom(burstRunAtom)
   const [enabledBurstIds, setEnabledBurstIds] = useAtom(enabledBurstIdsAtom)
   const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
@@ -410,6 +414,7 @@ export function useCastingThreads({
         : thread.previz
     )
     setPrevizHighFidelity(thread.previzHighFidelity)
+    setBurstResolution(thread.burstResolution)
     setBurstRun(thread.burstRun)
     setEnabledBurstIds(thread.enabledBurstIds)
     setDirectorRun(thread.directorRun)
@@ -475,6 +480,7 @@ export function useCastingThreads({
   // only once it already knows, from this comparison, that a save is needed.
   const activeThreadContent = useMemo(
     (): ThreadContentSignature => ({
+      burstResolution,
       burstRun,
       cameraLookLine,
       castingRun,
@@ -508,6 +514,7 @@ export function useCastingThreads({
     }),
     [
       activeThreadId,
+      burstResolution,
       burstRun,
       cameraLookLine,
       castingRun,

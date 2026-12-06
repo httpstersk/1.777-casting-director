@@ -5,30 +5,142 @@ import { useAtom } from "jotai"
 import { memo, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import {
+  StepAction,
+  StepActionBar,
+} from "@/components/canvas/step-action/step-action"
 import { StepCanvasHint } from "@/components/canvas/step-hint/step-canvas-hint"
 import { StepHintPopover } from "@/components/canvas/step-hint/step-hint-popover"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  StepAction,
-  StepActionBar,
-} from "@/components/canvas/step-action/step-action"
+import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
-import { sheetInheritSceneLightingAtom } from "@/lib/atoms"
+import {
+  burstResolutionAtom,
+  type CanvasStepId,
+  sheetInheritSceneLightingAtom,
+} from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import {
   GROUP_HEADER_OFFSET_Y,
   hasStepFooter,
   STEP_FOOTER_ACTION_HEIGHT,
 } from "@/lib/canvas/layout"
-import { PauseIcon, PlayIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
+import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 import {
   canSkipToSheets,
   resolveStepGroupStatus,
 } from "@/lib/canvas/step-status"
+import { PauseIcon, PlayIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
+import { BURST_VIDEO_RESOLUTION_OPTIONS } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
+
+const HEADER_INTERACTIVE_SELECTOR =
+  "button, label, input, [role='switch'], [role='radio'], [role='radiogroup']"
+
+const BURST_RESOLUTION_SEGMENT_OPTIONS = BURST_VIDEO_RESOLUTION_OPTIONS.map(
+  (option) => ({
+    label: option.label,
+    title: `${option.title}. Applies to the next shoot or clip regeneration.`,
+    value: option.id,
+  })
+)
+
+/** Step 03 header toggle for inheriting lighting from the uploaded scene still. */
+function SheetSceneLightingSwitch({
+  hasSceneStill,
+}: {
+  hasSceneStill: boolean
+}) {
+  const [sheetInheritSceneLighting, setSheetInheritSceneLighting] = useAtom(
+    sheetInheritSceneLightingAtom
+  )
+
+  return (
+    <label
+      className={cn(
+        "nodrag nopan flex shrink-0 items-center gap-1.5 text-xs",
+        hasSceneStill
+          ? "cursor-pointer text-muted-foreground"
+          : "cursor-not-allowed text-muted-foreground/50"
+      )}
+      title={
+        hasSceneStill
+          ? "Inherit lighting, color temperature, and contrast from the uploaded scene image instead of Cinematic Studio lighting. Applies the next time a sheet is generated."
+          : "Upload a scene image in Step 04 · Scene to inherit its lighting."
+      }
+    >
+      <span>Scene lighting</span>
+      <Switch
+        aria-label="Inherit lighting from uploaded scene image"
+        checked={hasSceneStill && sheetInheritSceneLighting}
+        disabled={!hasSceneStill}
+        onCheckedChange={setSheetInheritSceneLighting}
+      />
+    </label>
+  )
+}
+
+/** Step 07 header segmented control for switching burst output resolution (`720p` / `1080p` / `4K`). */
+function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
+  const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
+
+  return (
+    <SegmentedControl
+      aria-label="Burst video resolution"
+      className="nodrag nopan"
+      disabled={disabled}
+      itemClassName="tabular-nums"
+      onValueChange={setBurstResolution}
+      options={BURST_RESOLUTION_SEGMENT_OPTIONS}
+      size="xs"
+      value={burstResolution}
+      variant="surface"
+    />
+  )
+}
+
+/** Step-specific inline control rendered to the left of the header hint button. */
+function StepHeaderControl({
+  counts,
+  isBusy,
+  onFocusStep,
+  stepId,
+}: {
+  counts: PipelineCounts
+  isBusy: boolean
+  onFocusStep: (stepId: CanvasStepId) => void
+  stepId: CanvasStepId
+}) {
+  switch (stepId) {
+    case "reference":
+      if (!canSkipToSheets(counts)) return null
+      return (
+        <Button
+          className="nodrag nopan"
+          onClick={() => onFocusStep("sheets")}
+          size="xs"
+          title="Skip Reference and Casting and upload your own character sheet in Step 03"
+          variant="ghost"
+        >
+          <SkipIcon aria-hidden="true" />
+          <span>Skip to Sheets</span>
+        </Button>
+      )
+    case "sheets":
+      return (
+        <SheetSceneLightingSwitch
+          hasSceneStill={Boolean(counts.sceneStillImage)}
+        />
+      )
+    case "bursts":
+      return <BurstResolutionSwitch disabled={isBusy} />
+    default:
+      return null
+  }
+}
 
 /**
  * Container node framing one of the 10 pipeline steps on the React Flow canvas.
@@ -47,9 +159,6 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   } = useCanvasActions()
 
   const counts = usePipelineCounts()
-  const [sheetInheritSceneLighting, setSheetInheritSceneLighting] = useAtom(
-    sheetInheritSceneLightingAtom
-  )
   const [isHintOpen, setIsHintOpen] = useState(false)
   const { isBusy, isDimmed, isUnlocked, statusPill } = resolveStepGroupStatus(
     stepId,
@@ -57,9 +166,6 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   )
 
   const isActiveSurface = isUnlocked && !isDimmed
-  const showSkipToSheets = stepId === "reference" && canSkipToSheets(counts)
-  const showSceneLightingSwitch = stepId === "sheets"
-  const hasSceneStill = Boolean(counts.sceneStillImage)
 
   const canStageSceneFromCasting =
     stepId === "casting" && counts.mainSelectedCount > 0 && !counts.isDirectCast
@@ -103,7 +209,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         onDoubleClick={(event) => {
           if (
             event.target instanceof Element &&
-            event.target.closest("button, label, input, [role='switch']")
+            event.target.closest(HEADER_INTERACTIVE_SELECTOR)
           ) {
             return
           }
@@ -138,42 +244,12 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {showSkipToSheets && (
-            <Button
-              className="nodrag nopan"
-              onClick={() => focusStep("sheets")}
-              size="xs"
-              title="Skip Reference and Casting and upload your own character sheet in Step 03"
-              variant="ghost"
-            >
-              <SkipIcon aria-hidden="true" />
-              <span>Skip to Sheets</span>
-            </Button>
-          )}
-
-          {showSceneLightingSwitch && (
-            <label
-              className={cn(
-                "nodrag nopan flex shrink-0 items-center gap-1.5 text-xs",
-                hasSceneStill
-                  ? "cursor-pointer text-muted-foreground"
-                  : "cursor-not-allowed text-muted-foreground/50"
-              )}
-              title={
-                hasSceneStill
-                  ? "Inherit lighting, color temperature, and contrast from the uploaded scene image instead of Cinematic Studio lighting. Applies the next time a sheet is generated."
-                  : "Upload a scene image in Step 04 · Scene to inherit its lighting."
-              }
-            >
-              <span>Scene lighting</span>
-              <Switch
-                aria-label="Inherit lighting from uploaded scene image"
-                checked={hasSceneStill && sheetInheritSceneLighting}
-                disabled={!hasSceneStill}
-                onCheckedChange={setSheetInheritSceneLighting}
-              />
-            </label>
-          )}
+          <StepHeaderControl
+            counts={counts}
+            isBusy={isBusy}
+            onFocusStep={focusStep}
+            stepId={stepId}
+          />
 
           <StepHintPopover
             counts={counts}

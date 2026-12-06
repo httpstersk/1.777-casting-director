@@ -1,5 +1,7 @@
 import {
   BURST_DEFINITIONS,
+  BURST_VIDEO_DURATION_SECONDS,
+  type BurstVideoResolution,
   type CastingVividness,
   DEFAULT_ENABLED_BURST_IDS,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
@@ -7,9 +9,11 @@ import {
   FIRST_EXTRA_CHARACTER_SLOT,
   FIRST_UPLOADED_SHEET_SLOT,
   formatCharacterLabel,
+  isBurstVideoResolution,
   isCastingVividness,
   MAX_CAST_SIZE,
   MAX_WARDROBE_IMAGES,
+  resolveBurstVideoResolution,
   resolveCastingVividness,
   resolveCharacterLabel,
   sortBurstIds,
@@ -52,6 +56,7 @@ interface LegacyV1Burst extends Omit<BurstVideoResultItem, "status"> {
 }
 
 export interface LegacyOrV2ThreadRecord {
+  burstResolution?: BurstVideoResolution
   burstResult?: {
     bursts: LegacyV1Burst[]
   } | null
@@ -277,15 +282,19 @@ function resolveCanonicalBurstId(
 
 function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   const burstId = resolveCanonicalBurstId(item.burstId, item.grammar)
+  const resolution = isBurstVideoResolution(item.resolution)
+    ? item.resolution
+    : undefined
   const isReady =
     (item.status === "ready" || item.success === true) && Boolean(item.videoUrl)
 
   if (isReady) {
     return {
       burstId,
-      durationSeconds: item.durationSeconds ?? 5,
+      durationSeconds: item.durationSeconds ?? BURST_VIDEO_DURATION_SECONDS,
       grammar: item.grammar,
       prompt: item.prompt,
+      ...(resolution ? { resolution } : {}),
       status: "ready",
       title: item.title,
       videoUrl: item.videoUrl,
@@ -294,7 +303,7 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
 
   return {
     burstId,
-    durationSeconds: item.durationSeconds ?? 5,
+    durationSeconds: item.durationSeconds ?? BURST_VIDEO_DURATION_SECONDS,
     error:
       item.error ??
       (item.status === "generating"
@@ -302,6 +311,7 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
         : "Burst video generation failed."),
     grammar: item.grammar,
     prompt: item.prompt,
+    ...(resolution ? { resolution } : {}),
     status: "error",
     title: item.title,
   }
@@ -585,6 +595,13 @@ function restoreBurstRun(raw: LegacyOrV2ThreadRecord): BurstRun | null {
                 ),
               }
             : {}),
+          ...(raw.burstRun.inputs.resolution !== undefined
+            ? {
+                resolution: resolveBurstVideoResolution(
+                  raw.burstRun.inputs.resolution
+                ),
+              }
+            : {}),
         }
       : undefined
     return {
@@ -639,6 +656,9 @@ export function migrateThreadRecord(
   )
 
   return {
+    burstResolution: resolveBurstVideoResolution(
+      raw.burstResolution ?? burstRun?.inputs?.resolution
+    ),
     burstRun,
     cameraLookLine: raw.cameraLookLine ?? "",
     castingRun: restoreCastingRun(raw),

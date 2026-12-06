@@ -19,6 +19,7 @@ import {
 } from "@/lib/atoms"
 import type { BurstTileNodeData } from "@/lib/canvas/build-graph"
 import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
+import { formatBurstVideoResolution } from "@/lib/pipeline/constants"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
 import { isBurstReady } from "@/lib/runs/asset-machine"
 import { isRunPrePlan } from "@/lib/runs/run-machine"
@@ -105,7 +106,11 @@ function BurstTilePlaceholder({
           code={burstId}
           mode="generating"
           startedAt={burst?.startedAt}
-          subtitle={defaultSubtitle}
+          subtitle={
+            burst?.resolution
+              ? `${defaultSubtitle} · ${formatBurstVideoResolution(burst.resolution)}`
+              : defaultSubtitle
+          }
           title={title}
         />
       )
@@ -163,6 +168,10 @@ function BurstTileReadyBody({
   sceneStillImage,
   title,
 }: BurstTileReadyBodyProps) {
+  const resolutionLabel = burst.resolution
+    ? formatBurstVideoResolution(burst.resolution)
+    : null
+
   return (
     <>
       <TileNode.Media>
@@ -173,6 +182,12 @@ function BurstTileReadyBody({
             <span>{burstId}</span>
             <span className="opacity-45">·</span>
             <span>{grammar}</span>
+            {resolutionLabel && (
+              <>
+                <span className="opacity-45">·</span>
+                <span className="tabular-nums">{resolutionLabel}</span>
+              </>
+            )}
           </TileNode.Badge>
         </div>
 

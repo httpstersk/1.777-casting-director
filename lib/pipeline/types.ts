@@ -1,4 +1,5 @@
 import type {
+  BurstVideoResolution,
   CastingVividness,
   ImageModelId,
   PREVIZ_SET_KINDS,
@@ -37,6 +38,8 @@ export interface BurstVideoResultItem extends BurstVideoInputItem {
   durationSeconds: number
   /** Error message if generation failed for this burst. */
   error?: string
+  /** Output resolution rendered for this clip (`720p`, `1080p`, or `4k`). */
+  resolution?: BurstVideoResolution
   /** Epoch milliseconds when generation of this clip started (client-side). */
   startedAt?: number
   /** Lifecycle status of this burst clip. */
@@ -309,6 +312,8 @@ export interface BurstRunInputs {
   propSheets?: BurstPropSheetRef[]
   /** Previz blocking frame, appended after the prop sheets when the user turned it on. */
   previzImage?: string
+  /** Output resolution requested for this run (`720p`, `1080p`, or `4k`). */
+  resolution?: BurstVideoResolution
   /** Optional scene brief. */
   sceneBrief?: string
   /** Scene Visual Still (`@Image 1`). */

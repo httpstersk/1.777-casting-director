@@ -1,4 +1,5 @@
 import {
+  DEFAULT_BURST_VIDEO_RESOLUTION,
   DEFAULT_CASTING_VIVIDNESS,
   DEFAULT_ENABLED_BURST_IDS,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
@@ -347,6 +348,7 @@ export function createEmptyThread(id?: string): CastingThread {
   const threadId = id ?? createReadableThreadId(new Date(now))
 
   return {
+    burstResolution: DEFAULT_BURST_VIDEO_RESOLUTION,
     burstRun: null,
     cameraLookLine: "",
     castingRun: null,

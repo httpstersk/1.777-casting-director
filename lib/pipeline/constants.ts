@@ -213,8 +213,78 @@ export const BURST_VIDEO_POLL_INTERVAL_MS = 5_000
 /** Maximum polling timeout in milliseconds for a single Seedance 2.5 burst video. */
 export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
 
-/** Draft output resolution passed to Seedance 2.5 for rapid multi-camera coverage. */
-export const BURST_VIDEO_RESOLUTION = "1080p" as const
+/** Default output resolution passed to Seedance 2.5 for multi-camera burst coverage. */
+export const DEFAULT_BURST_VIDEO_RESOLUTION = "1080p" as const
+
+/** Ordered output resolutions selectable in Step 07 · Bursts (`4k` matches fal.ai's enum). */
+export const BURST_VIDEO_RESOLUTIONS = [
+  "720p",
+  DEFAULT_BURST_VIDEO_RESOLUTION,
+  "4k",
+] as const
+
+/** Output resolution tier sent to Seedance 2.5 for 5-second burst clips. */
+export type BurstVideoResolution = (typeof BURST_VIDEO_RESOLUTIONS)[number]
+
+/** Display option for one segment of the Step 07 Bursts resolution switcher. */
+export interface BurstVideoResolutionOption {
+  /** Stable identifier sent to fal.ai Seedance 2.5 (`720p`, `1080p`, or `4k`). */
+  id: BurstVideoResolution
+  /** Short label rendered inside the segmented control and tile badge. */
+  label: string
+  /** Concise tooltip explaining the speed and quality trade-off. */
+  title: string
+}
+
+/** Options for the Step 07 · Bursts resolution segmented control. */
+export const BURST_VIDEO_RESOLUTION_OPTIONS: readonly BurstVideoResolutionOption[] =
+  [
+    {
+      id: "720p",
+      label: "720p",
+      title: "720p — Faster generation, balanced quality",
+    },
+    {
+      id: "1080p",
+      label: "1080p",
+      title: "1080p — High quality (default)",
+    },
+    {
+      id: "4k",
+      label: "4K",
+      title: "4K — Highest quality, slower generation",
+    },
+  ] as const
+
+const BURST_VIDEO_RESOLUTION_LABEL_BY_ID: Readonly<
+  Record<BurstVideoResolution, string>
+> = Object.fromEntries(
+  BURST_VIDEO_RESOLUTION_OPTIONS.map((option) => [option.id, option.label])
+) as Record<BurstVideoResolution, string>
+
+/** Type guard for persisted or untrusted {@link BurstVideoResolution} values. */
+export function isBurstVideoResolution(
+  value: unknown
+): value is BurstVideoResolution {
+  return (
+    typeof value === "string" &&
+    (BURST_VIDEO_RESOLUTIONS as readonly string[]).includes(value)
+  )
+}
+
+/** Resolves a persisted or optional burst resolution, falling back to {@link DEFAULT_BURST_VIDEO_RESOLUTION}. */
+export function resolveBurstVideoResolution(
+  value: unknown
+): BurstVideoResolution {
+  return isBurstVideoResolution(value) ? value : DEFAULT_BURST_VIDEO_RESOLUTION
+}
+
+/** Formats a {@link BurstVideoResolution} for display (e.g. `"4k"` → `"4K"`). */
+export function formatBurstVideoResolution(
+  resolution: BurstVideoResolution
+): string {
+  return BURST_VIDEO_RESOLUTION_LABEL_BY_ID[resolution]
+}
 
 /** Maximum character length permitted for the Camera Report look line sent to the Epic Director. */
 export const CAMERA_LOOK_LINE_MAX_LENGTH = 800

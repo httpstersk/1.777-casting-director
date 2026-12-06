@@ -10,6 +10,7 @@ import {
 } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  burstResolutionAtom,
   burstRunAtom,
   enabledBurstIdsAtom,
   imageModelAtom,
@@ -21,6 +22,8 @@ import {
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import {
+  BURST_VIDEO_DURATION_SECONDS,
+  formatBurstVideoResolution,
   FRAME_SELECTS_CONCURRENCY,
   resolveImageModelOption,
   sortBurstIds,
@@ -215,22 +218,28 @@ export function useBurstVideosMutation({
         label: prop.label.trim() || "Prop",
       }))
     const trimmedBrief = sceneBrief.trim() || undefined
-    const previz = getDefaultStore().get(previzAtom)
+    const store = getDefaultStore()
+    const resolution = store.get(burstResolutionAtom)
+    const previz = store.get(previzAtom)
     const previzImage =
       previz?.useInBursts && previz.snapshotUrl ? previz.snapshotUrl : undefined
+    const baseInputs = {
+      burstIds: requestedBurstIds,
+      previzImage,
+      propSheets: includedPropSheets,
+      resolution,
+      sceneBrief: trimmedBrief,
+      sceneStillImage,
+    }
 
     const startedAt = Date.now()
     setBurstRun({
       bursts: [],
       inputs: {
-        burstIds: requestedBurstIds,
+        ...baseInputs,
         characterSheets: [],
-        previzImage,
-        propSheets: includedPropSheets,
-        sceneBrief: trimmedBrief,
-        sceneStillImage,
       },
-      message: `Synchronizing background ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} character sheets…`,
+      message: `Synchronizing background ${resolveImageModelOption(store.get(imageModelAtom)).longLabel} character sheets…`,
       startedAt,
       status: "waiting",
     })
@@ -250,12 +259,8 @@ export function useBurstVideosMutation({
       }))
 
       const inputs = {
-        burstIds: requestedBurstIds,
+        ...baseInputs,
         characterSheets,
-        previzImage,
-        propSheets: includedPropSheets,
-        sceneBrief: trimmedBrief,
-        sceneStillImage,
       }
 
       writeThreadField(threadId, "burstRun", () => ({
@@ -275,6 +280,7 @@ export function useBurstVideosMutation({
           characterSheets,
           previzImage,
           propSheets: includedPropSheets,
+          resolution,
           sceneBrief: trimmedBrief,
           sceneStillDataUri: sceneStillImage,
           threadId,
@@ -292,15 +298,17 @@ export function useBurstVideosMutation({
           if (event.type === "burst.plan") {
             const clipStart = Date.now()
             const plannedCount = event.bursts.length
+            const resolutionLabel = formatBurstVideoResolution(resolution)
             writeThreadField(threadId, "burstRun", (prev) => ({
               bursts: event.bursts.map((spec) => ({
                 ...spec,
-                durationSeconds: 5,
+                durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+                resolution,
                 startedAt: clipStart,
                 status: "generating",
               })),
               inputs: prev?.inputs ?? inputs,
-              message: `Rendering ${plannedCount} × 5s Seedance 2.5 Draft ${plannedCount === 1 ? "burst" : "bursts in parallel"}…`,
+              message: `Rendering ${plannedCount} × ${BURST_VIDEO_DURATION_SECONDS}s Seedance 2.5 ${resolutionLabel} ${plannedCount === 1 ? "burst" : "bursts in parallel"}…`,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
             }))
@@ -384,6 +392,7 @@ export function useBurstVideosMutation({
     if (!resolvedSceneStill || resolvedSheets.length === 0) return
 
     const threadId = activeThreadId
+    const resolution = getDefaultStore().get(burstResolutionAtom)
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     setBurstRun((prev) => {
@@ -394,7 +403,7 @@ export function useBurstVideosMutation({
           prev.bursts,
           (item) => item.burstId,
           burstId,
-          (item) => markGenerating(item, startedAt)
+          (item) => ({ ...markGenerating(item, startedAt), resolution })
         ),
       }
     })
@@ -410,6 +419,7 @@ export function useBurstVideosMutation({
         characterSheets: resolvedSheets,
         previzImage: burstRun.inputs?.previzImage,
         propSheets: resolvedPropSheets,
+        resolution,
         sceneStillDataUri: resolvedSceneStill,
         threadId,
       })

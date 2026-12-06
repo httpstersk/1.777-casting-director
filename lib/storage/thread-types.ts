@@ -1,4 +1,7 @@
-import type { CastingVividness } from "@/lib/pipeline/constants"
+import type {
+  BurstVideoResolution,
+  CastingVividness,
+} from "@/lib/pipeline/constants"
 import type {
   BurstId,
   BurstRun,
@@ -20,6 +23,8 @@ export const DEFAULT_THREAD_TITLE = "Untitled Casting"
 
 /** Persisted generation thread stored in IndexedDB (`threads` object store, schema v2). */
 export interface CastingThread {
+  /** Output resolution (`720p`, `1080p`, or `4k`) selected in Step 07 · Bursts. */
+  burstResolution: BurstVideoResolution
   /** Progressive or completed Burst Shooting Director run (`Burst A`–`Burst F`). */
   burstRun: BurstRun | null
   /** Progressive or completed Face Variation Casting Director run (10 variants). */

@@ -13,6 +13,7 @@ import {
 import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
   AgentProviderId,
+  BurstVideoResolution,
   CastingVividness,
   CATEGORY_SUBDIRECTORY_MAP,
   DirectorDraftModelId,
@@ -81,6 +82,8 @@ export interface FetchBurstVideosInput {
   previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
+  /** Output resolution for generated burst clips (`720p`, `1080p`, or `4k`). */
+  resolution?: BurstVideoResolution
   /** Optional dramatic brief or dialogue direction for the scene. */
   sceneBrief?: string
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
@@ -340,6 +343,8 @@ export interface RegenerateBurstVideoInput {
   previzImage?: string
   /** Prop sheets used by the original run, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
+  /** Output resolution for the regenerated clip (`720p`, `1080p`, or `4k`). */
+  resolution?: BurstVideoResolution
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */

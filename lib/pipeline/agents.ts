@@ -10,6 +10,7 @@ import { resolveBurstReferenceImages } from "./burst-references"
 import {
   type AgentProviderId,
   BURST_DEFINITIONS,
+  type BurstVideoResolution,
   type CastingVividness,
   DEFAULT_CASTING_VIVIDNESS,
   type ImageModelId,
@@ -87,6 +88,8 @@ export interface RunBurstShootingDirectorAgentOptions {
   previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
+  /** Output resolution for generated burst clips (`720p`, `1080p`, or `4k`). */
+  resolution?: BurstVideoResolution
   /** Optional scene description or dramatic action brief. */
   sceneBrief?: string
   /** Data URI or public URL of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
@@ -267,6 +270,7 @@ export async function runBurstShootingDirectorAgent(
     emit,
     previzImageDataUri: resolvedPrevizDataUri,
     propSheetDataUris: resolvedPropDataUris,
+    resolution: options.resolution,
     sceneStillDataUri: resolvedSceneStillDataUri,
     threadId: options.threadId,
   })

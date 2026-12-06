@@ -17,6 +17,7 @@ const segmentedControlGroupVariants = cva(
       size: {
         default: "p-1",
         sm: "p-0.5",
+        xs: "p-0.5",
       },
       variant: {
         hud: "bg-hud",
@@ -38,6 +39,7 @@ const segmentedControlItemVariants = cva(
       size: {
         default: "min-h-7 min-w-7 px-3",
         sm: "min-h-7 min-w-7 px-2.5",
+        xs: "h-5 min-w-5 px-2",
       },
       variant: {
         hud: "text-hud-foreground/55 hover:text-hud-foreground focus-ring-hud data-checked:bg-hud-active data-checked:text-hud-foreground",
@@ -96,7 +98,7 @@ export type SegmentedControlProps<Value extends string> =
  *
  * - `hud` lives on the dark floating frame chrome (top bar).
  * - `raised` sits directly on a grey `studio-tile` (`bg-secondary`).
- * - `surface` sits inside a near-white `bg-raised` panel (e.g. Director toolbar).
+ * - `surface` sits on `bg-raised` or `bg-card` surfaces (e.g. Director toolbar, step group header).
  */
 export function SegmentedControl<Value extends string>({
   "aria-label": ariaLabel,

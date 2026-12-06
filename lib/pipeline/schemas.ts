@@ -7,6 +7,7 @@ import {
   BURST_PROMPT_MAX_LENGTH,
   BURST_PROMPT_MIN_LENGTH,
   BURST_VIDEO_COUNT,
+  BURST_VIDEO_RESOLUTIONS,
   CAMERA_LOOK_LINE_MAX_LENGTH,
   CASTING_VIVIDNESS_LEVELS,
   DEFAULT_MEDIA_CATEGORY,
@@ -173,6 +174,14 @@ const previzImageFieldSchema = mediaRefFieldSchema
   .optional()
   .describe("Optional previz blocking frame, appended after the prop sheets.")
 
+/** Reusable schema for the Seedance 2.5 burst output resolution (`720p`, `1080p`, or `4k`). */
+const burstResolutionFieldSchema = z
+  .enum(BURST_VIDEO_RESOLUTIONS)
+  .optional()
+  .describe(
+    "Output resolution for Seedance 2.5 burst clips (720p, 1080p, or 4k). Defaults to 1080p."
+  )
+
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
 export const burstVideoItemSchema = z.object({
   burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
@@ -236,6 +245,7 @@ export const burstVideosRequestSchema = z.object({
   characterSheets: characterSheetsFieldSchema,
   previzImage: previzImageFieldSchema,
   propSheets: propSheetsFieldSchema,
+  resolution: burstResolutionFieldSchema,
   sceneBrief: z
     .string()
     .max(SCENE_BRIEF_MAX_LENGTH)
@@ -726,6 +736,7 @@ export const regenerateBurstVideoRequestSchema = z.object({
   characterSheets: characterSheetsFieldSchema,
   previzImage: previzImageFieldSchema,
   propSheets: propSheetsFieldSchema,
+  resolution: burstResolutionFieldSchema,
   sceneStillDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
   ),

@@ -45,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
         emit,
         previzImage: parsed.data.previzImage,
         propSheets: parsed.data.propSheets ?? [],
+        resolution: parsed.data.resolution,
         sceneBrief: parsed.data.sceneBrief,
         sceneStillDataUri: parsed.data.sceneStillDataUri,
         threadId: parsed.data.threadId,
@@ -80,6 +81,7 @@ export async function PUT(request: Request): Promise<Response> {
       abortSignal: request.signal,
       burst: parsed.data.burst,
       orderedReferenceImages,
+      resolution: parsed.data.resolution,
       threadId: parsed.data.threadId,
     })
 

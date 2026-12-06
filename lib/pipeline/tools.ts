@@ -19,7 +19,7 @@ import {
   BURST_VIDEO_FALLBACK_MODEL_IDS,
   BURST_VIDEO_POLL_INTERVAL_MS,
   BURST_VIDEO_POLL_TIMEOUT_MS,
-  BURST_VIDEO_RESOLUTION,
+  type BurstVideoResolution,
   CHARACTER_SHEET_HEIGHT,
   CHARACTER_SHEET_QUALITY,
   CHARACTER_SHEET_WIDTH,
@@ -37,6 +37,7 @@ import {
   type ImageModelId,
   MediaCategory,
   normalizeBurstIds,
+  resolveBurstVideoResolution,
   resolveCharacterLabel,
   resolveImageModelOption,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
@@ -107,6 +108,8 @@ export interface CreateGenerateBurstVideosToolOptions {
   propSheetDataUris?: readonly string[]
   /** Previz blocking frame data URI, appended last, after the prop sheets. */
   previzImageDataUri?: string
+  /** Output resolution for generated burst clips (`720p`, `1080p`, or `4k`). Defaults to `1080p`. */
+  resolution?: BurstVideoResolution
   /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -149,6 +152,8 @@ export interface GenerateBurstClipOptions {
   burst: BurstVideoInputItem
   /** Ordered reference images: `@Image 1` scene still, then character sheets, then prop sheets. */
   orderedReferenceImages: readonly string[]
+  /** Output resolution for this burst clip (`720p`, `1080p`, or `4k`). Defaults to `1080p`. */
+  resolution?: BurstVideoResolution
   /** Optional thread identifier for folder scoping. */
   threadId?: string
 }
@@ -316,10 +321,15 @@ export async function generateBurstClip(
   options: GenerateBurstClipOptions
 ): Promise<BurstVideoResultItem> {
   const { abortSignal, burst, orderedReferenceImages } = options
+  const resolution = resolveBurstVideoResolution(options.resolution)
   const normalizedPrompt = normalizeSeedanceReferences(
     burst.prompt,
     orderedReferenceImages.length
   )
+
+  const canFallbackToSeedance20 =
+    orderedReferenceImages.length <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES &&
+    resolution === "720p"
 
   const result = await renderSeedanceReferenceVideo({
     abortSignal,
@@ -327,14 +337,14 @@ export async function generateBurstClip(
     candidateModelIds: BURST_VIDEO_FALLBACK_MODEL_IDS.filter(
       (modelId) =>
         !modelId.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX) ||
-        orderedReferenceImages.length <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES
+        canFallbackToSeedance20
     ),
     category: MediaCategory.Bursts,
     falOptions: {
       draft: false,
       duration: String(BURST_VIDEO_DURATION_SECONDS),
       generate_audio: false,
-      resolution: BURST_VIDEO_RESOLUTION,
+      resolution,
     },
     orderedReferenceImages,
     pollTimeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
@@ -348,6 +358,7 @@ export async function generateBurstClip(
       ...burst,
       durationSeconds: BURST_VIDEO_DURATION_SECONDS,
       prompt: normalizedPrompt,
+      resolution,
       status: "ready",
       videoUrl: result.videoUrl,
     }
@@ -358,6 +369,7 @@ export async function generateBurstClip(
     durationSeconds: BURST_VIDEO_DURATION_SECONDS,
     error: getErrorMessage(result.error, "Burst video generation failed."),
     prompt: normalizedPrompt,
+    resolution,
     status: "error",
   }
 }
@@ -631,6 +643,7 @@ export function createGenerateBurstVideosTool(
     emit,
     previzImageDataUri,
     propSheetDataUris = [],
+    resolution,
     sceneStillDataUri,
   } = options
   const requestedBurstIds = normalizeBurstIds(burstIds) as [
@@ -665,6 +678,7 @@ export function createGenerateBurstVideosTool(
             abortSignal,
             burst,
             orderedReferenceImages,
+            resolution,
             threadId: options.threadId,
           })
           emit?.({ burst: result, type: "burst.video" })
