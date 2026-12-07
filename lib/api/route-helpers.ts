@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import type { z } from "zod"
 
 import { isCodexProviderError } from "@/lib/pipeline/codex-app-server"
+import { isFalApiKeyMissingError } from "@/lib/pipeline/fal-credentials"
 
 /**
  * Logs the full error server-side and returns a generic 500 JSON response,
@@ -19,6 +20,9 @@ export function handleRouteError(
 ): Response {
   console.error(fallbackMessage, error)
   if (isCodexProviderError(error)) {
+    return jsonError(error.httpStatus, error.publicMessage)
+  }
+  if (isFalApiKeyMissingError(error)) {
     return jsonError(error.httpStatus, error.publicMessage)
   }
   return jsonError(500, fallbackMessage)

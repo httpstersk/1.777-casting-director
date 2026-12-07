@@ -274,6 +274,63 @@ export function agentProviderQueryOptions() {
   })
 }
 
+/** Where the active server-side fal.ai API key comes from. */
+export type FalKeySource = "env" | "none" | "ui"
+
+/** Safe, non-secret status payload returned by `/api/fal-key`. */
+export interface FalKeyStatus {
+  available: boolean
+  hasEnvKey: boolean
+  hasUiKey: boolean
+  maskedKey?: string
+  source: FalKeySource
+}
+
+/** Fetches the server-side fal.ai API key status (`GET /api/fal-key`). */
+export function fetchFalKeyStatus(
+  signal?: AbortSignal
+): Promise<FalKeyStatus> {
+  return getJson<FalKeyStatus>(
+    "/api/fal-key",
+    "Failed to check fal.ai API key status",
+    signal
+  )
+}
+
+/** Reusable TanStack Query `queryOptions` for probing `GET /api/fal-key`. */
+export function falKeyQueryOptions() {
+  return queryOptions({
+    queryFn: ({ signal }) => fetchFalKeyStatus(signal),
+    queryKey: castingQueryKeys.falKey,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 30_000,
+  })
+}
+
+/** Saves a local fal.ai API key override on the server (`PUT /api/fal-key`). */
+export function saveFalApiKey(
+  apiKey: string,
+  signal?: AbortSignal
+): Promise<FalKeyStatus> {
+  return putJson<{ apiKey: string }, FalKeyStatus>(
+    "/api/fal-key",
+    { apiKey },
+    "Failed to save fal.ai API key",
+    signal
+  )
+}
+
+/** Removes any UI-saved fal.ai API key override (`DELETE /api/fal-key`). */
+export function clearFalApiKey(signal?: AbortSignal): Promise<FalKeyStatus> {
+  return deleteJson<Record<string, never>, FalKeyStatus>(
+    "/api/fal-key",
+    {},
+    "Failed to remove fal.ai API key",
+    signal
+  )
+}
+
 /** Reads the globally selected image model at request time (top-right switch). */
 function currentImageModel(): ImageModelId {
   return getDefaultStore().get(imageModelAtom)

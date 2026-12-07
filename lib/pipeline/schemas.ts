@@ -25,6 +25,7 @@ import {
   DIRECTOR_VIDEO_COUNT,
   type DirectorDraftModelId,
   EXTRA_CHARACTER_LABEL_MAX_LENGTH,
+  FAL_API_KEY_MAX_LENGTH,
   IMAGE_MODEL_IDS,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
@@ -1100,6 +1101,22 @@ export const submitCameraReportInputSchema = z.object({
 export type SubmitCameraReportInput = z.infer<
   typeof submitCameraReportInputSchema
 >
+
+/** Schema for saving a local fal.ai API key (`PUT /api/fal-key`). */
+export const saveFalKeyRequestSchema = z.object({
+  apiKey: z
+    .string()
+    .trim()
+    .min(1, "Enter your fal.ai API key.")
+    .max(FAL_API_KEY_MAX_LENGTH, "fal.ai API key is too long.")
+    .refine(
+      (value) => !/[\u0000-\u0020\u007F]/.test(value),
+      "fal.ai API key cannot contain spaces or line breaks."
+    ),
+})
+
+/** Schema for removing the UI-saved fal.ai API key override (`DELETE /api/fal-key`). */
+export const clearFalKeyRequestSchema = z.object({}).strict()
 
 /** Schema for completing one Epic Director draft at 1080p (`POST /api/director-videos/upscale`). */
 export const upscaleDirectorVideoRequestSchema = z.object({

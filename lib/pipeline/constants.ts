@@ -26,6 +26,9 @@ const MEDIA_CATEGORY_VALUES = {
 /** Maximum number of tool-loop steps permitted per agent invocation. */
 export const AGENT_MAX_STEPS = 10
 
+/** Maximum permitted character length for a user-supplied fal.ai API key. */
+export const FAL_API_KEY_MAX_LENGTH = 512
+
 /** Default OpenAI model identifier used for studio agents (override via `OPENAI_AGENT_MODEL`). */
 export const AGENT_MODEL_ID = "gpt-5.6-terra" as const
 

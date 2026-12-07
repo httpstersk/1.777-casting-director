@@ -2,6 +2,7 @@ import { createFal, type FalProvider } from "@ai-sdk/fal"
 import { createDownload } from "ai"
 
 import { MAX_VIDEO_DOWNLOAD_BYTES } from "./constants"
+import { FalApiKeyMissingError, resolveFalApiKey } from "./fal-credentials"
 
 const FAL_QUEUE_BYTEDANCE_WRONG_PREFIX =
   "https://queue.fal.run/fal-ai/bytedance/"
@@ -273,24 +274,25 @@ export function createRecordingFalClient(): RecordingFalClient {
   }
 
   return {
-    client: createFal({ fetch: capturingFetch }),
+    client: createFal({
+      apiKey: () => getFalApiKey(),
+      fetch: capturingFetch,
+    }),
     getDraftId: () => observed.draftId,
     getRequestPayload: () => observed.requestPayload,
   }
 }
 
 /**
- * Resolves the fal.ai API key the same way `@ai-sdk/fal` does
- * (`FAL_API_KEY`, then `FAL_KEY`).
+ * Resolves the active fal.ai API key (UI-saved local override first, then
+ * `FAL_API_KEY`, then `FAL_KEY`).
  *
- * @throws When neither environment variable is set.
+ * @throws {@link FalApiKeyMissingError} When no fal.ai API key is configured.
  */
 export function getFalApiKey(): string {
-  const apiKey = process.env.FAL_API_KEY || process.env.FAL_KEY
+  const apiKey = resolveFalApiKey()
   if (!apiKey) {
-    throw new Error(
-      "fal.ai API key is missing. Set the FAL_API_KEY or FAL_KEY environment variable."
-    )
+    throw new FalApiKeyMissingError()
   }
   return apiKey
 }
