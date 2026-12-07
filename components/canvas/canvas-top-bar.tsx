@@ -5,6 +5,7 @@ import { memo } from "react"
 
 import { AgentProviderSwitch } from "@/components/canvas/top-bar/agent-provider-switch"
 import { FalApiKeyControl } from "@/components/canvas/top-bar/fal-api-key-control"
+import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
@@ -34,6 +35,7 @@ import {
   resolveStepBusy,
   resolveStepDimmed,
 } from "@/lib/canvas/step-status"
+import { FAL_HOME_URL } from "@/lib/fal-links"
 import { AddIcon, DiscussIcon, HelpIcon, ResetIcon } from "@/lib/icons"
 import { IMAGE_MODEL_OPTIONS } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
@@ -112,6 +114,22 @@ export const CanvasTopBar = memo(function CanvasTopBar({
           value={imageModel}
         />
       </div>
+
+      {/* Bottom-left: quiet fal.ai attribution balancing the bottom-right zoom pill */}
+      <a
+        aria-label="Powered by fal.ai"
+        className={cn(
+          "focus-ring pointer-events-auto absolute bottom-4 left-[calc(var(--chrome-left,0px)+1rem)] hidden h-9 items-center gap-1.5 rounded-full px-1 text-xs text-frame-muted transition-colors hover:text-frame-foreground md:inline-flex",
+          STUDIO_CHROME_MOTION
+        )}
+        href={FAL_HOME_URL}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <span>Powered by</span>
+        <FalLogo />
+        <span className="font-medium text-frame-foreground/85">fal</span>
+      </a>
 
       {/* Bottom center: the dock */}
       <div

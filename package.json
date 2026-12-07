@@ -13,16 +13,19 @@
     "url": "https://github.com/httpstersk/1.777-casting-director/issues"
   },
   "keywords": [
+    "ai-filmmaking",
     "ai-video",
     "casting",
     "storyboard",
     "previz",
+    "3d-previz",
     "nextjs",
     "react-flow",
     "ai-sdk",
     "fal-ai",
     "seedance",
-    "seedream"
+    "seedream",
+    "hunyuan3d"
   ],
   "engines": {
     "bun": ">=1.2.0",

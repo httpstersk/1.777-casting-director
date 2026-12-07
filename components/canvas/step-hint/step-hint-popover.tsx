@@ -1,9 +1,10 @@
 "use client"
 
-import { useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,19 +15,25 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { type CanvasStepId, openStudioGuideAtom } from "@/lib/atoms"
+import {
+  type CanvasStepId,
+  imageModelAtom,
+  openStudioGuideAtom,
+} from "@/lib/atoms"
 import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 import {
   getAdjacentStepIds,
   resolveStepLiveHint,
   STEP_HINTS,
 } from "@/lib/canvas/step-hints"
+import { resolveStepFalModel } from "@/lib/fal-links"
 import {
   CloseIcon,
   GuideIcon,
   HintIcon,
   NextStepIcon,
   PreviousStepIcon,
+  ProceedIcon,
 } from "@/lib/icons"
 
 /** Props for {@link StepHintPopover}. */
@@ -53,10 +60,12 @@ export const StepHintPopover = memo(function StepHintPopover({
   stepId,
 }: StepHintPopoverProps) {
   const { focusStep } = useCanvasActions()
+  const imageModel = useAtomValue(imageModelAtom)
   const openStudioGuide = useSetAtom(openStudioGuideAtom)
 
   const hint = STEP_HINTS[stepId]
   const liveHint = resolveStepLiveHint(stepId, counts)
+  const falModel = resolveStepFalModel(stepId, imageModel)
   const { next, previous } = getAdjacentStepIds(stepId)
 
   function jumpToStep(target: CanvasStepId) {
@@ -142,6 +151,29 @@ export const StepHintPopover = memo(function StepHintPopover({
             </li>
           ))}
         </ul>
+
+        {falModel && (
+          <a
+            className="focus-ring flex items-center justify-between gap-2 rounded-field bg-secondary/70 px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            href={falModel.url}
+            rel="noopener noreferrer"
+            target="_blank"
+            title={`Open ${falModel.endpointId} on fal.ai`}
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <FalLogo />
+              <span className="truncate font-medium text-foreground">
+                {falModel.label}
+              </span>
+              {falModel.note && (
+                <span className="truncate text-muted-foreground">
+                  · {falModel.note}
+                </span>
+              )}
+            </span>
+            <ProceedIcon aria-hidden="true" className="size-3 shrink-0" />
+          </a>
+        )}
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div className="flex items-center gap-1">

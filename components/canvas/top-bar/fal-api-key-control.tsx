@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useAtom } from "jotai"
 import { type FormEvent, memo, useId, useRef, useState } from "react"
 
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +22,8 @@ import {
   saveFalApiKey,
 } from "@/lib/api/casting-api"
 import { castingQueryKeys } from "@/lib/api/query-keys"
+import { falKeyPopoverOpenAtom } from "@/lib/atoms"
+import { FAL_KEYS_URL } from "@/lib/fal-links"
 import { CloseIcon, HideIcon, ProceedIcon, ShowIcon } from "@/lib/icons"
 import { FAL_API_KEY_MAX_LENGTH } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
@@ -41,7 +44,7 @@ function formatFalTooltip(status?: FalKeyStatus): string {
       ? `fal API (from server env · ${status.maskedKey})`
       : "fal API (from server env)"
   }
-  return "fal API (FAL_API_KEY not configured)"
+  return "Add your fal.ai API key to enable image, 3D, and video generation"
 }
 
 function formatFalBadgeLabel(status?: FalKeyStatus): string {
@@ -86,7 +89,7 @@ export const FalApiKeyControl = memo(function FalApiKeyControl() {
   const queryClient = useQueryClient()
   const { data: status } = useQuery(falKeyQueryOptions())
 
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useAtom(falKeyPopoverOpenAtom)
   const [draftKey, setDraftKey] = useState("")
   const [isRevealed, setIsRevealed] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -327,7 +330,7 @@ export const FalApiKeyControl = memo(function FalApiKeyControl() {
               ) : (
                 <a
                   className="inline-flex items-center gap-1 rounded-full px-1 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-ring"
-                  href="https://fal.ai/dashboard/keys"
+                  href={FAL_KEYS_URL}
                   rel="noopener noreferrer"
                   target="_blank"
                 >

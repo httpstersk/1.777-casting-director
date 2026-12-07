@@ -442,6 +442,9 @@ export const canvasHintsVisibleAtom = atomWithStorage<boolean>(
   }
 )
 
+/** Whether the top-bar fal.ai API key settings popover is currently open. */
+export const falKeyPopoverOpenAtom = atom<boolean>(false)
+
 /** Whether the Studio Guide modal is currently open. */
 export const studioGuideOpenAtom = atom<boolean>(false)
 

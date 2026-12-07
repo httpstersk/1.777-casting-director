@@ -1,12 +1,13 @@
 # 1.777 Casting Director
 
 [![CI](https://github.com/httpstersk/1.777-casting-director/actions/workflows/ci.yml/badge.svg)](https://github.com/httpstersk/1.777-casting-director/actions/workflows/ci.yml)
+[![Powered by fal.ai](https://img.shields.io/badge/Powered%20by-fal.ai-6e40ff)](https://fal.ai)
 [![License: MIT](https://img.shields.io/badge/License-MIT-neutral.svg)](./LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![React 19](https://img.shields.io/badge/React-19-149eca)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6)](https://www.typescriptlang.org)
 
-A local-first AI filmmaking studio on an infinite canvas. Start with one portrait photo and a 16:9 location still, and move through casting, character turnaround sheets, optional 3D scene blocking, multi-camera burst clips, cut extraction, storyboarding, and directed 1080p video drafts.
+A local-first AI filmmaking studio on an infinite canvas, with all image, 3D mesh, and video generation powered by [fal.ai](https://fal.ai). Start with one portrait photo and a 16:9 location still, and move through casting, character turnaround sheets, optional 3D scene blocking, multi-camera burst clips, cut extraction, storyboarding, and directed 1080p video drafts.
 
 ![1.777 Casting Director canvas with per-step hints](./docs/assets/studio-canvas.png)
 
@@ -37,10 +38,24 @@ flowchart LR
 | `04` | **Scene** | Core | Upload a 16:9 location still (`@Image 1`), add an optional dramatic brief, and pick which burst camera methods to shoot. Automatically reads the still's camera, lens, and stock look for Step 10. |
 | `05` | **Props** | Optional | Upload and name up to 6 prop sheets and toggle each in or out of Bursts and Previz. |
 | `06` | **Previz** | Optional | Interactive Three.js 3D blocking stage laid out from your scene still, cast, and props. Orbit, move/rotate/scale objects, optionally build 3D meshes, and lock a blocking frame for Bursts. |
-| `07` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) with synced Play all / Pause all preview. |
+| `07` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `720p`, `1080p`, or `4K` with synced Play all / Pause all preview. |
 | `08` | **Selects** | Core | Runs ffmpeg cut detection and an editor agent on each finished burst clip. Scroll sideways and click `+` to pin up to 8 reference stills. |
 | `09` | **Shot List** | Core | Auto-drafts a timed storyboard (`15s`, `20s`, or `30s`) from your pinned stills with editable action, dialogue, camera, and duration. Hand-edited shots are never overwritten on redraft. |
 | `10` | **Director** | Output | Directs two 480p drafts (`V1` continuous shot and `V2` multi-shot cut), exports prompt files in `Prompts only` mode, upscales drafts to 1080p, and lets you iterate on new takes in Director chat (`⌘J`). |
+
+## Powered by fal.ai
+
+Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.fal.run`, chaining four model families in a single studio workflow—from 10-way concurrent portrait casting and 3D GLB meshing to voice-bound reference-to-video and `draft_id` → `draft/complete` 1080p upscaling.
+
+| Stage | Provider | Model / endpoint |
+| :--- | :--- | :--- |
+| Casting portraits & character sheets | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit) or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) (toggleable in top bar) |
+| High-fidelity 3D previz meshes | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) |
+| Multi-camera burst clips (`5s`, `720p`/`1080p`/`4K`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (with `seedance-2.5` and `seedance-2.0/fast` fallbacks) |
+| Directed drafts (`480p`, `15–30s`) & `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) + `bytedance/seedance-2.5/us/draft/complete` |
+| Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
+
+See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency settings, compute profile per run, partner queue routing, `draft_id` completion pairing, and media security details.
 
 ## Highlights
 
@@ -70,20 +85,24 @@ bun install
 cp .env.example .env.local
 ```
 
-Add your API keys to `.env.local`, then start the dev server:
+Start the dev server:
 
 ```bash
 bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). On your first visit, the Studio Guide opens automatically to walk through the flow.
+Open [http://localhost:3000](http://localhost:3000):
+
+1. Click **fal API** in the top-right bar to paste your [fal.ai API key](https://fal.ai/dashboard/keys) directly in the UI (saved server-side with `0600` permissions), or set `FAL_API_KEY` in `.env.local`.
+2. Add `OPENAI_API_KEY` to `.env.local`, or flip the top-right **OpenAI API | Codex** switch to **Codex** to use your local `codex login` session.
+3. On your first visit, the Studio Guide opens automatically to walk through the 10-step flow.
 
 ## Environment variables
 
 | Variable | Required | Description |
 | :--- | :--- | :--- |
+| `FAL_API_KEY` | Unless set in UI | fal.ai key for image, 3D mesh, and video generation (`FAL_KEY` is also accepted). Can also be entered or overridden from the top-right **fal API** popover. |
 | `OPENAI_API_KEY` | Unless using `codex` | OpenAI key used by casting, wardrobe analysis, camera report, previz layout, frame selects, shot list, and director agents when the OpenAI provider is active. |
-| `FAL_API_KEY` | Yes | fal.ai key for image, 3D mesh, and video generation (`FAL_KEY` is also accepted). |
 | `AGENT_PROVIDER` | No | Default studio agent backend: `openai` (default) or `codex` (local `codex app-server`). Can also be toggled live in the top-right bar (`OpenAI \| Codex`). |
 | `OPENAI_AGENT_MODEL` | No | Overrides the default OpenAI model ID (`gpt-5.6-terra`) used when the OpenAI provider is active. |
 | `CODEX_BIN` | No | Path to the local Rust `codex` CLI binary supporting `codex app-server` (defaults to `codex` on `PATH`). |
@@ -97,17 +116,7 @@ Instead of supplying `OPENAI_API_KEY`, you can run all studio LLM agents against
 
 1. Install a Rust `@openai/codex` release that supports `codex app-server` and sign in with `codex login`.
 2. Either set `AGENT_PROVIDER=codex` in `.env.local` or flip the top-right **OpenAI | Codex** switch to **Codex**.
-3. When **Codex** is selected, requests fail fast if the CLI is missing, outdated, signed out, or hits subscription usage limits—it never silently falls back to `OPENAI_API_KEY`. Note that `FAL_API_KEY` is still required for images, 3D meshes, and videos.
-
-## Models and providers
-
-| Stage | Provider | Model / endpoint |
-| :--- | :--- | :--- |
-| Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
-| Casting portraits & character sheets | fal.ai (`@ai-sdk/fal`) | `bytedance/seedream/v5.5/edit` or `openai/gpt-image-2.6/sunburst/edit` (toggleable in top bar) |
-| High-fidelity 3D previz meshes | fal.ai | `fal-ai/hunyuan3d-v3/image-to-3d` |
-| Multi-camera burst clips (5s) | fal.ai | `bytedance/seedance-2.5/reference-to-video` (with `seedance-2.0/fast` fallback) |
-| Directed drafts (480p) & 1080p upscale | fal.ai | `bytedance/seedance-2.5/reference-to-video` + `bytedance/seedance-2.5/draft/complete` |
+3. When **Codex** is selected, requests fail fast if the CLI is missing, outdated, signed out, or hits subscription usage limits—it never silently falls back to `OPENAI_API_KEY`. Note that a fal.ai API key (in the top-right **fal API** popover or `FAL_API_KEY`) is still required for images, 3D meshes, and videos.
 
 ## Keyboard shortcuts
 
@@ -154,6 +163,12 @@ This app is built to run locally on your machine (or on a private LAN via `ALLOW
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) before opening a pull request.
+
+## Sponsors
+
+1.777 Casting Director is open source under the MIT License and actively maintained by [1.777 Studio](https://1777.studio). Sponsorships and compute grants directly fund model testing, new endpoint integrations, public showcase films, and open-source maintenance.
+
+Interested in sponsoring? Reach out at [hello@1777.studio](mailto:hello@1777.studio).
 
 ## License
 

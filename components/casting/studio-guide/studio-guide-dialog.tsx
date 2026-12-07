@@ -1,18 +1,22 @@
 "use client"
 
-import { useAtom, useAtomValue } from "jotai"
+import { useQuery } from "@tanstack/react-query"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { memo, useId, useRef, useState } from "react"
 
 import { StepAction } from "@/components/canvas/step-action/step-action"
+import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
 import { useMountEffect } from "@/hooks/use-mount-effect"
+import { falKeyQueryOptions } from "@/lib/api/casting-api"
 import {
   canvasHintsVisibleAtom,
   type CanvasStepId,
+  falKeyPopoverOpenAtom,
   studioGuideModeAtom,
   studioGuideOpenAtom,
 } from "@/lib/atoms"
@@ -26,6 +30,7 @@ import {
   canSkipToSheets,
   resolveStepGroupStatus,
 } from "@/lib/canvas/step-status"
+import { FAL_HOME_URL, FAL_KEYS_URL } from "@/lib/fal-links"
 import { CloseIcon, NextStepIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
 import {
   STUDIO_OVERVIEW_STAGES,
@@ -106,12 +111,16 @@ function StudioGuideModalBody({
   onFocusStep,
 }: StudioGuideModalBodyProps) {
   const counts = usePipelineCounts()
+  const { data: falKeyStatus } = useQuery(falKeyQueryOptions())
   const [hintsVisible, setHintsVisible] = useAtom(canvasHintsVisibleAtom)
+  const setFalKeyPopoverOpen = useSetAtom(falKeyPopoverOpenAtom)
   const [tab, setTab] = useState<GuideTab>("overview")
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const titleId = useId()
   const hintsSwitchId = useId()
 
+  const isFalKeyMissing =
+    falKeyStatus !== undefined && !falKeyStatus.available
   const nextStepId = resolveRecommendedNextStepId(counts)
   const nextStepHint = STEP_HINTS[nextStepId]
   const showSkipToSheets = mode === "first-time" && canSkipToSheets(counts)
@@ -179,6 +188,12 @@ function StudioGuideModalBody({
     onClose()
   }
 
+  function handleOpenFalKeySettings() {
+    dialogRef.current?.close()
+    onClose()
+    setFalKeyPopoverOpen(true)
+  }
+
   return (
     <dialog
       aria-labelledby={titleId}
@@ -232,6 +247,48 @@ function StudioGuideModalBody({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {tab === "overview" && (
           <div className="space-y-3">
+            {isFalKeyMissing && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-tile bg-raised p-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <FalLogo />
+                    <span>Connect your fal.ai API key</span>
+                  </p>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    Portraits, character sheets, 3D previz meshes, bursts, and
+                    directed videos run on fal.ai. Paste your key locally or set{" "}
+                    <code className="font-mono text-foreground/85">
+                      FAL_API_KEY
+                    </code>{" "}
+                    in{" "}
+                    <code className="font-mono text-foreground/85">
+                      .env.local
+                    </code>
+                    .
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <a
+                    className="focus-ring inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    href={FAL_KEYS_URL}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    <span>Get a key</span>
+                    <ProceedIcon aria-hidden="true" className="size-3" />
+                  </a>
+                  <Button
+                    onClick={handleOpenFalKeySettings}
+                    size="sm"
+                    type="button"
+                  >
+                    Add fal key
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {STUDIO_OVERVIEW_STAGES.map((stage) => (
                 <button
@@ -274,6 +331,23 @@ function StudioGuideModalBody({
                   </li>
                 ))}
               </ul>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-secondary/60 px-3 py-2.5 text-xs text-muted-foreground">
+              <a
+                className="focus-ring inline-flex items-center gap-1.5 rounded-full font-medium text-foreground transition-opacity hover:opacity-80"
+                href={FAL_HOME_URL}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <FalLogo />
+                <span>Powered by fal.ai</span>
+                <ProceedIcon
+                  aria-hidden="true"
+                  className="size-3 text-muted-foreground"
+                />
+              </a>
+              <span>Seedream 5.5 · Hunyuan3D v3 · Seedance 2.5</span>
             </div>
           </div>
         )}

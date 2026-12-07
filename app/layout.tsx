@@ -33,6 +33,7 @@ export const metadata: Metadata = {
     "fal.ai",
     "Next.js",
   ],
+  metadataBase: new URL("https://1777.studio"),
   openGraph: {
     description:
       "Turn a reference portrait and a location still into character sheets, 3D previz, multi-camera burst clips, a storyboard, and directed 1080p video drafts.",
