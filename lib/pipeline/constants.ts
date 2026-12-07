@@ -52,7 +52,7 @@ export interface AgentProviderOption {
 export const AGENT_PROVIDER_OPTIONS: readonly AgentProviderOption[] = [
   {
     id: "openai",
-    label: "OpenAI",
+    label: "OpenAI API",
     longLabel: "OpenAI API (OPENAI_API_KEY)",
   },
   {

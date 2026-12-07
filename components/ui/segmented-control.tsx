@@ -3,6 +3,7 @@
 import { Radio } from "@base-ui/react/radio"
 import { RadioGroup } from "@base-ui/react/radio-group"
 import { cva, type VariantProps } from "class-variance-authority"
+import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -29,7 +30,7 @@ const segmentedControlGroupVariants = cva(
 )
 
 const segmentedControlItemVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-medium whitespace-nowrap transition-[background-color,color,scale] duration-150 select-none active:scale-97 data-disabled:cursor-not-allowed motion-reduce:transition-none",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-[background-color,color,scale] duration-150 select-none active:scale-97 data-disabled:cursor-not-allowed motion-reduce:transition-none",
   {
     defaultVariants: {
       size: "default",
@@ -54,6 +55,8 @@ const segmentedControlItemVariants = cva(
 
 /** One selectable segment of a {@link SegmentedControl}. */
 export interface SegmentedControlOption<Value extends string> {
+  /** Optional leading icon rendered next to the label. */
+  icon?: ReactNode
   /** Text rendered inside the segment. */
   label: string
   /** Optional tooltip for the segment. */
@@ -131,6 +134,7 @@ export function SegmentedControl<Value extends string>({
           title={option.title}
           value={option.value}
         >
+          {option.icon}
           {option.label}
         </Radio.Root>
       ))}
