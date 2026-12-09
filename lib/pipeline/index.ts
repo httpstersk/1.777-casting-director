@@ -56,6 +56,7 @@ export {
   BURST_PROMPT_CONTEXT_MAX_LENGTH,
   BURST_PROMPT_MAX_LENGTH,
   BURST_PROMPT_MIN_LENGTH,
+  BURST_UPSCALE_RESOLUTION,
   BURST_VIDEO_ASPECT_RATIO,
   BURST_VIDEO_CONCURRENCY,
   BURST_VIDEO_COUNT,
@@ -130,6 +131,7 @@ export {
   type ImageModelId,
   type ImageModelOption,
   isAgentProviderId,
+  isBurstVideoDraftResolution,
   isBurstVideoResolution,
   isCastingVividness,
   LIGHT_LOCK_MIN_LENGTH,
@@ -199,8 +201,10 @@ export type {
   PipelineCommonEvent,
 } from "./events"
 export {
+  type CompleteBurstDraftOptions,
   type CompleteDirectorDraftOptions,
   type CompleteDirectorDraftResult,
+  completeBurstDraft,
   completeDirectorDraft,
 } from "./draft-completion"
 export {
@@ -304,6 +308,7 @@ export {
   submitSlotShotListInputSchema,
   type SubmitShotListInput,
   uploadCharacterVoiceRequestSchema,
+  upscaleBurstVideoRequestSchema,
   upscaleDirectorVideoRequestSchema,
   wardrobeDescriptionRequestSchema,
 } from "./schemas"
@@ -315,6 +320,7 @@ export {
 export { buildPrevizModel, type BuildPrevizModelOptions } from "./previz-models"
 export { createNdjsonResponse } from "./stream"
 export {
+  buildBurstVideoRequest,
   createGenerateBurstVideosTool,
   type CreateGenerateBurstVideosToolOptions,
   createGenerateDirectorVideosTool,

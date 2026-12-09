@@ -82,7 +82,7 @@ export interface FetchBurstVideosInput {
   previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
-  /** Output resolution for generated burst clips (`720p`, `1080p`, or `4k`). */
+  /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
   /** Optional dramatic brief or dialogue direction for the scene. */
   sceneBrief?: string
@@ -202,6 +202,18 @@ export interface RegenerateDirectorVideoInput {
   threadId?: string
   /** Stored variation specification to re-run on Seedance 2.5. */
   video: DirectorVideoInputItem
+}
+
+/** Request payload for completing a 480p burst draft at 1080p (`POST /api/burst-videos/upscale`). */
+export interface FetchBurstVideoUpscaleInput {
+  /** Burst identifier (`A`–`F`) being completed. */
+  burstId: BurstId
+  /** fal.ai `draft_id` captured when the 480p burst draft was rendered. */
+  draftId: string
+  /** fal.ai endpoint that rendered the burst draft. */
+  draftModelId: DirectorDraftModelId
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
 }
 
 /** Request payload for completing a Director draft at 1080p (`POST /api/director-videos/upscale`). */
@@ -400,7 +412,7 @@ export interface RegenerateBurstVideoInput {
   previzImage?: string
   /** Prop sheets used by the original run, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
-  /** Output resolution for the regenerated clip (`720p`, `1080p`, or `4k`). */
+  /** Output resolution for the regenerated clip (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
   /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
@@ -698,6 +710,23 @@ export function regenerateDirectorVideo(
     "/api/director-videos",
     payload,
     "Director draft regeneration failed",
+    signal
+  )
+}
+
+/**
+ * Calls `POST /api/burst-videos/upscale` to complete a 480p burst draft at 1080p.
+ *
+ * @returns The local `/generated/...` URL of the persisted 1080p video.
+ */
+export function fetchBurstVideoUpscale(
+  payload: FetchBurstVideoUpscaleInput,
+  signal?: AbortSignal
+): Promise<{ videoUrl: string }> {
+  return postJson<FetchBurstVideoUpscaleInput, { videoUrl: string }>(
+    "/api/burst-videos/upscale",
+    payload,
+    "Burst 1080p upscale failed",
     signal
   )
 }

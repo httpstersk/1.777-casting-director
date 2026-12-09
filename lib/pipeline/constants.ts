@@ -216,11 +216,15 @@ export const BURST_VIDEO_POLL_INTERVAL_MS = 5_000
 /** Maximum polling timeout in milliseconds for a single Seedance 2.5 burst video. */
 export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
 
+/** Output resolution produced when a 480p Seedance 2.5 burst draft is completed. */
+export const BURST_UPSCALE_RESOLUTION = "1080p" as const
+
 /** Default output resolution passed to Seedance 2.5 for multi-camera burst coverage. */
 export const DEFAULT_BURST_VIDEO_RESOLUTION = "1080p" as const
 
-/** Ordered output resolutions selectable in Step 07 · Bursts (`4k` matches fal.ai's enum). */
+/** Ordered output resolutions selectable in Step 07 · Bursts (`480p` uses Seedance 2.5 draft mode; `4k` matches fal.ai's enum). */
 export const BURST_VIDEO_RESOLUTIONS = [
+  "480p",
   "720p",
   DEFAULT_BURST_VIDEO_RESOLUTION,
   "4k",
@@ -231,7 +235,9 @@ export type BurstVideoResolution = (typeof BURST_VIDEO_RESOLUTIONS)[number]
 
 /** Display option for one segment of the Step 07 Bursts resolution switcher. */
 export interface BurstVideoResolutionOption {
-  /** Stable identifier sent to fal.ai Seedance 2.5 (`720p`, `1080p`, or `4k`). */
+  /** Whether this tier enables Seedance 2.5 draft mode (`draft: true`). */
+  draft: boolean
+  /** Stable identifier sent to fal.ai Seedance 2.5 (`480p`, `720p`, `1080p`, or `4k`). */
   id: BurstVideoResolution
   /** Short label rendered inside the segmented control and tile badge. */
   label: string
@@ -243,27 +249,36 @@ export interface BurstVideoResolutionOption {
 export const BURST_VIDEO_RESOLUTION_OPTIONS: readonly BurstVideoResolutionOption[] =
   [
     {
+      draft: true,
+      id: "480p",
+      label: "480p Draft",
+      title: "480p Draft — Fastest Seedance 2.5 draft mode",
+    },
+    {
+      draft: false,
       id: "720p",
       label: "720p",
       title: "720p — Faster generation, balanced quality",
     },
     {
+      draft: false,
       id: "1080p",
       label: "1080p",
       title: "1080p — High quality (default)",
     },
     {
+      draft: false,
       id: "4k",
       label: "4K",
       title: "4K — Highest quality, slower generation",
     },
   ] as const
 
-const BURST_VIDEO_RESOLUTION_LABEL_BY_ID: Readonly<
-  Record<BurstVideoResolution, string>
+const BURST_VIDEO_RESOLUTION_OPTION_BY_ID: Readonly<
+  Record<BurstVideoResolution, BurstVideoResolutionOption>
 > = Object.fromEntries(
-  BURST_VIDEO_RESOLUTION_OPTIONS.map((option) => [option.id, option.label])
-) as Record<BurstVideoResolution, string>
+  BURST_VIDEO_RESOLUTION_OPTIONS.map((option) => [option.id, option])
+) as Record<BurstVideoResolution, BurstVideoResolutionOption>
 
 /** Type guard for persisted or untrusted {@link BurstVideoResolution} values. */
 export function isBurstVideoResolution(
@@ -275,6 +290,13 @@ export function isBurstVideoResolution(
   )
 }
 
+/** Returns `true` when the burst resolution runs Seedance 2.5 in draft mode (`draft: true`). */
+export function isBurstVideoDraftResolution(
+  resolution: BurstVideoResolution
+): boolean {
+  return BURST_VIDEO_RESOLUTION_OPTION_BY_ID[resolution].draft
+}
+
 /** Resolves a persisted or optional burst resolution, falling back to {@link DEFAULT_BURST_VIDEO_RESOLUTION}. */
 export function resolveBurstVideoResolution(
   value: unknown
@@ -282,11 +304,11 @@ export function resolveBurstVideoResolution(
   return isBurstVideoResolution(value) ? value : DEFAULT_BURST_VIDEO_RESOLUTION
 }
 
-/** Formats a {@link BurstVideoResolution} for display (e.g. `"4k"` → `"4K"`). */
+/** Formats a {@link BurstVideoResolution} for display (e.g. `"480p"` → `"480p Draft"`, `"4k"` → `"4K"`). */
 export function formatBurstVideoResolution(
   resolution: BurstVideoResolution
 ): string {
-  return BURST_VIDEO_RESOLUTION_LABEL_BY_ID[resolution]
+  return BURST_VIDEO_RESOLUTION_OPTION_BY_ID[resolution].label
 }
 
 /** Maximum character length permitted for the Camera Report look line sent to the Epic Director. */

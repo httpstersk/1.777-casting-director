@@ -10,7 +10,10 @@ import {
   useCanvasDetailVisible,
 } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
+import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import {
   burstRunAtom,
   getBurstEnabledAtom,
@@ -19,9 +22,20 @@ import {
 } from "@/lib/atoms"
 import type { BurstTileNodeData } from "@/lib/canvas/build-graph"
 import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
-import { formatBurstVideoResolution } from "@/lib/pipeline/constants"
+import { UpscaleIcon } from "@/lib/icons"
+import {
+  BURST_UPSCALE_RESOLUTION,
+  formatBurstVideoResolution,
+} from "@/lib/pipeline/constants"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
-import { isBurstReady } from "@/lib/runs/asset-machine"
+import {
+  canUpscaleDraftAsset,
+  getBurstPlaybackUrl,
+  hasAssetUpscaleError,
+  isAssetUpscaleReady,
+  isAssetUpscaling,
+  isBurstReady,
+} from "@/lib/runs/asset-machine"
 import { isRunPrePlan } from "@/lib/runs/run-machine"
 import { cn, getCodeShimmerDelayMs } from "@/lib/utils"
 
@@ -153,43 +167,90 @@ interface BurstTileReadyBodyProps {
   burstId: string
   defaultSubtitle: string
   grammar: string
+  isDetailVisible: boolean
   onRetry: () => void
+  onUpscale: () => void
   sceneStillImage: string | null
   title: string
 }
 
-/** Ready-state video + footer for a burst monitor tile. */
+/**
+ * Ready-state video + footer for a burst monitor tile. When a burst was
+ * generated in 480p draft mode, the 480p clip plays with an overlay button to
+ * complete it at 1080p; once finished, the 1080p clip replaces it in place.
+ */
 function BurstTileReadyBody({
   burst,
   burstId,
   defaultSubtitle,
   grammar,
+  isDetailVisible,
   onRetry,
+  onUpscale,
   sceneStillImage,
   title,
 }: BurstTileReadyBodyProps) {
-  const resolutionLabel = burst.resolution
-    ? formatBurstVideoResolution(burst.resolution)
-    : null
+  const isUpscaling = isAssetUpscaling(burst)
+  const isUpscaled = isAssetUpscaleReady(burst)
+  const hasUpscaleError = hasAssetUpscaleError(burst)
+  const canUpscale = canUpscaleDraftAsset(burst)
+  const playbackUrl = getBurstPlaybackUrl(burst) ?? ""
+  const resolutionLabel = isUpscaled
+    ? BURST_UPSCALE_RESOLUTION
+    : burst.resolution
+      ? formatBurstVideoResolution(burst.resolution)
+      : null
 
   return (
     <>
       <TileNode.Media>
-        <CanvasVideo posterUrl={sceneStillImage} src={burst.videoUrl ?? ""} />
+        <CanvasVideo posterUrl={sceneStillImage} src={playbackUrl} />
 
         <div className="pointer-events-none absolute top-2.5 left-2.5">
           <TileNode.Badge variant="solid">
             <span>{burstId}</span>
             <span className="opacity-45">·</span>
             <span>{grammar}</span>
-            {resolutionLabel && (
+            {isUpscaling ? (
               <>
                 <span className="opacity-45">·</span>
-                <span className="tabular-nums">{resolutionLabel}</span>
+                <Spinner
+                  label={`Upscaling to ${BURST_UPSCALE_RESOLUTION}`}
+                  size="xs"
+                />
+                <span className="text-shimmer">Upscaling</span>
               </>
+            ) : (
+              resolutionLabel && (
+                <>
+                  <span className="opacity-45">·</span>
+                  <span className="tabular-nums">{resolutionLabel}</span>
+                </>
+              )
             )}
           </TileNode.Badge>
         </div>
+
+        {canUpscale && isDetailVisible && (
+          <Button
+            aria-label={`${hasUpscaleError ? "Retry upscaling" : "Upscale"} Burst ${burstId} to ${BURST_UPSCALE_RESOLUTION}`}
+            className="nodrag nopan absolute bottom-2.5 left-2.5"
+            onClick={(event) => {
+              event.stopPropagation()
+              onUpscale()
+            }}
+            size="xs"
+            title={`${hasUpscaleError ? "Retry upscale" : "Upscale"} to ${BURST_UPSCALE_RESOLUTION}`}
+            variant="raised"
+          >
+            <UpscaleIcon aria-hidden="true" />
+            <span>
+              {hasUpscaleError
+                ? `Retry ${BURST_UPSCALE_RESOLUTION}`
+                : `Upscale ${BURST_UPSCALE_RESOLUTION}`}
+            </span>
+          </Button>
+        )}
 
         <TileNode.Actions>
           <TileNode.RegenerateAction
@@ -202,7 +263,25 @@ function BurstTileReadyBody({
       <TileNode.Footer>
         <div className="min-w-0">
           <TileNode.Title>{title}</TileNode.Title>
-          <TileNode.Subtitle>{defaultSubtitle}</TileNode.Subtitle>
+          {isUpscaling ? (
+            <TileNode.Subtitle>
+              Rendering {BURST_UPSCALE_RESOLUTION} ·{" "}
+              <ElapsedTimer startedAt={burst.upscaleStartedAt} />
+            </TileNode.Subtitle>
+          ) : hasUpscaleError ? (
+            isDetailVisible && (
+              <p
+                className="truncate text-xs text-destructive"
+                role="alert"
+                title={burst.upscaleError}
+              >
+                {BURST_UPSCALE_RESOLUTION} upscale failed:{" "}
+                {burst.upscaleError ?? "Try again."}
+              </p>
+            )
+          ) : (
+            <TileNode.Subtitle>{defaultSubtitle}</TileNode.Subtitle>
+          )}
         </div>
       </TileNode.Footer>
     </>
@@ -220,7 +299,7 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
   const { burstId, defaultGrammar, defaultSubtitle, defaultTitle } =
     data as BurstTileNodeData
 
-  const { retryBurstVideo } = useCanvasActions()
+  const { retryBurstVideo, upscaleBurstVideo } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
 
   const isEnabled = useAtomValue(getBurstEnabledAtom(burstId))
@@ -237,7 +316,10 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
     isPrePlan &&
     (requestedBurstIds ? requestedBurstIds.includes(burstId) : isEnabled)
   const status = resolveBurstTileStatus({ burst, isPrePlan: isPrePlanForTile })
-  const isGenerating = status === "directing" || status === "generating"
+  const isGenerating =
+    status === "directing" ||
+    status === "generating" ||
+    (status === "ready" && isAssetUpscaling(burst))
   const isDimmed = !isEnabled && !isGenerating
   const grammar = burst?.grammar ?? defaultGrammar
   const title = burst?.title ?? defaultTitle
@@ -258,7 +340,9 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
           burstId={burstId}
           defaultSubtitle={defaultSubtitle}
           grammar={grammar}
+          isDetailVisible={isDetailVisible}
           onRetry={() => void retryBurstVideo(burstId)}
+          onUpscale={() => void upscaleBurstVideo(burstId)}
           sceneStillImage={sceneStillImage}
           title={title}
         />

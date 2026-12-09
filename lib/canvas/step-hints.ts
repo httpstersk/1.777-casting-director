@@ -137,7 +137,8 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     summary:
       "Shoots 5-second reference-to-video clips for each burst method you enabled in 04—Scene to explore angles, focal lengths, and framing.",
     tips: [
-      "Switch between 720p, 1080p, and 4K in the header before shooting or regenerating a clip.",
+      "Switch between 480p Draft, 720p, 1080p, and 4K in the header before shooting or regenerating a clip.",
+      "Clips shot in 480p Draft mode show an Upscale 1080p button over the video once finished.",
       "Use Play all and Pause all at the bottom to compare active bursts side by side.",
       "Hover any finished clip to regenerate just that burst method.",
       "Finished bursts are automatically sent to 08—Selects to extract distinct cuts.",

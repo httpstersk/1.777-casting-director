@@ -102,7 +102,7 @@ export const activeThreadIdAtom = atom<string>("default-thread")
 /** Progressive state of the Burst Shooting Director run (`Burst A`–`Burst F`). */
 export const burstRunAtom = atom<BurstRun | null>(null)
 
-/** Output resolution (`720p`, `1080p`, or `4k`) selected in Step 07 · Bursts. */
+/** Output resolution (`480p`, `720p`, `1080p`, or `4k`) selected in Step 07 · Bursts. */
 export const burstResolutionAtom = atom<BurstVideoResolution>(
   DEFAULT_BURST_VIDEO_RESOLUTION
 )

@@ -147,6 +147,8 @@ export interface CanvasActionsContextValue {
   toggleVariantSelection: (variant: FaceVariantResultItem) => void
   /** Converts an MP3, WAV, or M4A and makes it the voice of the character in `slot`. */
   uploadCharacterVoice: (slot: number, file: File) => Promise<void>
+  /** Completes a ready 480p Step 07 burst draft at 1080p and swaps the finished clip into its tile. */
+  upscaleBurstVideo: (burstId: BurstId) => Promise<void>
   /** Completes a ready Step 10 draft at 1080p and swaps the finished clip into its tile; `takeId` is `null` for the original run. */
   upscaleDirectorVideo: (
     takeId: string | null,

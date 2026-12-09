@@ -102,6 +102,7 @@ export function CastingStudioRoot() {
     transformPrevizObject,
     undoPreviz,
     uploadCharacterVoice,
+    upscaleBurstVideo,
     upscaleDirectorVideo,
   } = useCastingWorkflow()
 
@@ -192,6 +193,7 @@ export function CastingStudioRoot() {
     transformPrevizObject,
     undoPreviz,
     uploadCharacterVoice,
+    upscaleBurstVideo,
     upscaleDirectorVideo,
   }
 

@@ -190,6 +190,7 @@ export function useCastingWorkflow() {
     },
     toggleVariantSelection: characterSheets.toggleVariantSelection,
     uploadCharacterVoice: characterVoices.uploadVoice,
+    upscaleBurstVideo: burstVideos.upscaleBurstVideo,
     upscaleDirectorVideo: directorVideos.upscaleDirectorVideo,
   }
 }

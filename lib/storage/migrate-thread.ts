@@ -280,6 +280,43 @@ function resolveCanonicalBurstId(
   return mapped ?? burstId
 }
 
+/**
+ * Restores a draft's 1080p completion state (shared by burst and director
+ * drafts). A completion that was still running when the page closed is surfaced
+ * as an error so it can be retried, since its result can no longer be delivered
+ * to this session.
+ */
+function sanitizeRestoredUpscale(
+  item: Pick<
+    DirectorVideoResultItem,
+    "upscaledVideoUrl" | "upscaleError" | "upscaleStatus"
+  >,
+  fallbackError: string
+): Pick<
+  DirectorVideoResultItem,
+  "upscaledVideoUrl" | "upscaleError" | "upscaleStatus"
+> {
+  if (item.upscaleStatus === "ready" && item.upscaledVideoUrl) {
+    return { upscaledVideoUrl: item.upscaledVideoUrl, upscaleStatus: "ready" }
+  }
+
+  if (item.upscaleStatus === "generating") {
+    return {
+      upscaleError: "Upscale interrupted before completion.",
+      upscaleStatus: "error",
+    }
+  }
+
+  if (item.upscaleStatus === "error") {
+    return {
+      upscaleError: item.upscaleError ?? fallbackError,
+      upscaleStatus: "error",
+    }
+  }
+
+  return {}
+}
+
 function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   const burstId = resolveCanonicalBurstId(item.burstId, item.grammar)
   const resolution = isBurstVideoResolution(item.resolution)
@@ -291,10 +328,13 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   if (isReady) {
     return {
       burstId,
+      ...(item.draftId ? { draftId: item.draftId } : {}),
+      ...(item.draftModelId ? { draftModelId: item.draftModelId } : {}),
       durationSeconds: item.durationSeconds ?? BURST_VIDEO_DURATION_SECONDS,
       grammar: item.grammar,
       prompt: item.prompt,
       ...(resolution ? { resolution } : {}),
+      ...sanitizeRestoredUpscale(item, "Burst 1080p upscale failed."),
       status: "ready",
       title: item.title,
       videoUrl: item.videoUrl,
@@ -317,38 +357,6 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   }
 }
 
-/**
- * Restores a draft's 1080p completion state. A completion that was still
- * running when the page closed is surfaced as an error so it can be retried,
- * since its result can no longer be delivered to this session.
- */
-function sanitizeRestoredDirectorUpscale(
-  item: DirectorVideoResultItem
-): Pick<
-  DirectorVideoResultItem,
-  "upscaledVideoUrl" | "upscaleError" | "upscaleStatus"
-> {
-  if (item.upscaleStatus === "ready" && item.upscaledVideoUrl) {
-    return { upscaledVideoUrl: item.upscaledVideoUrl, upscaleStatus: "ready" }
-  }
-
-  if (item.upscaleStatus === "generating") {
-    return {
-      upscaleError: "Upscale interrupted before completion.",
-      upscaleStatus: "error",
-    }
-  }
-
-  if (item.upscaleStatus === "error") {
-    return {
-      upscaleError: item.upscaleError ?? "Director 1080p upscale failed.",
-      upscaleStatus: "error",
-    }
-  }
-
-  return {}
-}
-
 function sanitizeRestoredDirectorVideo(
   item: DirectorVideoResultItem,
   fallbackDurationSeconds: number
@@ -368,7 +376,7 @@ function sanitizeRestoredDirectorVideo(
       draftModelId: item.draftModelId,
       promptJsonUrl: item.promptJsonUrl,
       promptTxtUrl: item.promptTxtUrl,
-      ...sanitizeRestoredDirectorUpscale(item),
+      ...sanitizeRestoredUpscale(item, "Director 1080p upscale failed."),
       status: "ready",
       videoUrl: item.videoUrl,
     }
@@ -526,7 +534,10 @@ export function restoreInterruptedThreadRuns(
     castingRun?.variants.some((variant) => variant.status === "generating")
   const recoverBursts =
     isRunInFlight(burstRun) ||
-    burstRun?.bursts.some((burst) => burst.status === "generating") ||
+    burstRun?.bursts.some(
+      (burst) =>
+        burst.status === "generating" || burst.upscaleStatus === "generating"
+    ) ||
     Object.values(burstRun?.selects ?? {}).some(
       (set) => set?.status === "generating"
     )

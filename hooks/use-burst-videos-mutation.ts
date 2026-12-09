@@ -4,6 +4,7 @@ import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useRef } from "react"
 
 import {
+  fetchBurstVideoUpscale,
   regenerateBurstVideo,
   selectBurstFrames,
   streamBurstVideos,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/atoms"
 import {
   BURST_VIDEO_DURATION_SECONDS,
+  type DirectorDraftModelId,
   formatBurstVideoResolution,
   FRAME_SELECTS_CONCURRENCY,
   resolveImageModelOption,
@@ -39,10 +41,17 @@ import type {
 } from "@/lib/pipeline/types"
 import {
   beginThreadJob,
+  canUpscaleDraftAsset,
+  clearDraftUpscale,
   failPendingItems,
+  getBurstPlaybackUrl,
+  isBurstReady,
   isRunInFlight,
   markError,
   markGenerating,
+  markUpscaleError,
+  markUpscaleGenerating,
+  markUpscaleReady,
   resolveAttempt,
   settleRun,
   UNFINISHED_ITEM_MESSAGE,
@@ -107,14 +116,15 @@ export function useBurstVideosMutation({
     burst: BurstVideoResultItem,
     characterSheets: readonly BurstCharacterSheetRef[]
   ): Promise<void> {
-    const { burstId, videoUrl } = burst
-    if (burst.status !== "ready" || !videoUrl) return
+    const { burstId } = burst
+    const videoUrl = getBurstPlaybackUrl(burst)
+    if (!isBurstReady(burst) || !videoUrl) return
     const endJob = beginThreadJob(threadId)
 
     writeThreadField(threadId, "burstRun", (prev) => {
       if (!prev) return prev
       const current = prev.bursts.find((item) => item.burstId === burstId)
-      if (current?.videoUrl !== videoUrl) return prev
+      if (getBurstPlaybackUrl(current) !== videoUrl) return prev
       return withBurstSelects(prev, {
         burstId,
         frames: [],
@@ -149,7 +159,7 @@ export function useBurstVideosMutation({
       writeThreadField(threadId, "burstRun", (prev) => {
         if (!prev) return prev
         const current = prev.bursts.find((item) => item.burstId === burstId)
-        if (current?.videoUrl !== videoUrl) return prev
+        if (getBurstPlaybackUrl(current) !== videoUrl) return prev
         return withBurstSelects(prev, result)
       })
     } finally {
@@ -403,7 +413,10 @@ export function useBurstVideosMutation({
           prev.bursts,
           (item) => item.burstId,
           burstId,
-          (item) => ({ ...markGenerating(item, startedAt), resolution })
+          (item) => ({
+            ...markGenerating(clearDraftUpscale(item), startedAt),
+            resolution,
+          })
         ),
       }
     })
@@ -458,6 +471,79 @@ export function useBurstVideosMutation({
     }
   }
 
+  /**
+   * Completes a finished 480p burst draft at 1080p from its fal `draft_id` and
+   * stores the result beside the 480p draft, which keeps playing until the
+   * 1080p clip lands.
+   */
+  async function upscaleBurstVideo(burstId: BurstId): Promise<void> {
+    const target = burstRun?.bursts.find((item) => item.burstId === burstId)
+    if (!canUpscaleDraftAsset(target)) return
+
+    const threadId = activeThreadId
+    const endJob = beginThreadJob(threadId)
+    const { draftId, draftModelId } = target
+    const startedAt = Date.now()
+
+    writeThreadField(threadId, "burstRun", (prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        bursts: updateItemBy(
+          prev.bursts,
+          (item) => item.burstId,
+          burstId,
+          (item) => markUpscaleGenerating(item, startedAt)
+        ),
+      }
+    })
+
+    // A clip regeneration or upscale retry can supersede this attempt.
+    const isStillSameDraft = (item: BurstVideoResultItem) =>
+      item.draftId === draftId && item.upscaleStartedAt === startedAt
+
+    try {
+      const { videoUrl } = await fetchBurstVideoUpscale({
+        burstId,
+        draftId,
+        draftModelId: draftModelId as DirectorDraftModelId,
+        threadId,
+      })
+
+      writeThreadField(threadId, "burstRun", (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          bursts: updateItemBy(
+            prev.bursts,
+            (item) => item.burstId,
+            burstId,
+            (item) =>
+              isStillSameDraft(item) ? markUpscaleReady(item, videoUrl) : item
+          ),
+        }
+      })
+    } catch (error) {
+      const message = getErrorMessage(error, "Burst 1080p upscale failed.")
+
+      writeThreadField(threadId, "burstRun", (prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          bursts: updateItemBy(
+            prev.bursts,
+            (item) => item.burstId,
+            burstId,
+            (item) =>
+              isStillSameDraft(item) ? markUpscaleError(item, message) : item
+          ),
+        }
+      })
+    } finally {
+      endJob()
+    }
+  }
+
   return {
     burstError: burstRun?.status === "error" ? (burstRun.error ?? null) : null,
     burstRun,
@@ -472,6 +558,7 @@ export function useBurstVideosMutation({
     sceneStillFileName,
     sceneStillImage,
     setSceneBrief,
+    upscaleBurstVideo,
   }
 }
 

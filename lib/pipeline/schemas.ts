@@ -175,12 +175,12 @@ const previzImageFieldSchema = mediaRefFieldSchema
   .optional()
   .describe("Optional previz blocking frame, appended after the prop sheets.")
 
-/** Reusable schema for the Seedance 2.5 burst output resolution (`720p`, `1080p`, or `4k`). */
+/** Reusable schema for the Seedance 2.5 burst output resolution (`480p` draft, `720p`, `1080p`, or `4k`). */
 const burstResolutionFieldSchema = z
   .enum(BURST_VIDEO_RESOLUTIONS)
   .optional()
   .describe(
-    "Output resolution for Seedance 2.5 burst clips (720p, 1080p, or 4k). Defaults to 1080p."
+    "Output resolution for Seedance 2.5 burst clips (480p draft mode, 720p, 1080p, or 4k). Defaults to 1080p."
   )
 
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
@@ -1117,6 +1117,25 @@ export const saveFalKeyRequestSchema = z.object({
 
 /** Schema for removing the UI-saved fal.ai API key override (`DELETE /api/fal-key`). */
 export const clearFalKeyRequestSchema = z.object({}).strict()
+
+/** Schema for completing one 480p Seedance 2.5 burst draft at 1080p (`POST /api/burst-videos/upscale`). */
+export const upscaleBurstVideoRequestSchema = z.object({
+  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
+  draftId: z
+    .string()
+    .min(1)
+    .max(4096)
+    .describe("fal.ai draft_id returned when the burst draft was rendered."),
+  draftModelId: z
+    .enum(
+      Object.keys(DIRECTOR_DRAFT_COMPLETE_MODEL_IDS) as [
+        DirectorDraftModelId,
+        ...DirectorDraftModelId[],
+      ]
+    )
+    .describe("fal.ai endpoint that rendered the burst draft."),
+  threadId: threadIdFieldSchema,
+})
 
 /** Schema for completing one Epic Director draft at 1080p (`POST /api/director-videos/upscale`). */
 export const upscaleDirectorVideoRequestSchema = z.object({

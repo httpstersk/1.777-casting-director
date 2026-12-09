@@ -83,7 +83,7 @@ function SheetSceneLightingSwitch({
   )
 }
 
-/** Step 07 header segmented control for switching burst output resolution (`720p` / `1080p` / `4K`). */
+/** Step 07 header segmented control for switching burst output resolution (`480p Draft` / `720p` / `1080p` / `4K`). */
 function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
   const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
 

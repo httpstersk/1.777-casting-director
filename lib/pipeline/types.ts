@@ -34,16 +34,28 @@ export interface BurstVideoInputItem {
 
 /** Output item returned for one of the 5-second burst videos. */
 export interface BurstVideoResultItem extends BurstVideoInputItem {
+  /** fal.ai `draft_id` used to complete a 480p draft clip at 1080p. Present only on 480p draft clips. */
+  draftId?: string
+  /** fal.ai endpoint that rendered the 480p draft; its region decides which completion endpoint accepts `draftId`. */
+  draftModelId?: string
   /** Clip duration in seconds (always 5). */
   durationSeconds: number
   /** Error message if generation failed for this burst. */
   error?: string
-  /** Output resolution rendered for this clip (`720p`, `1080p`, or `4k`). */
+  /** Output resolution rendered for this clip (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
   /** Epoch milliseconds when generation of this clip started (client-side). */
   startedAt?: number
   /** Lifecycle status of this burst clip. */
   status: AssetStatus
+  /** Public `/generated/...` URL of the 1080p MP4 completed from a 480p draft. */
+  upscaledVideoUrl?: string
+  /** Error message if completing the 480p draft at 1080p failed. */
+  upscaleError?: string
+  /** Epoch milliseconds when the 1080p completion started (client-side). */
+  upscaleStartedAt?: number
+  /** Lifecycle status of the 1080p completion; unset until the user requests it. */
+  upscaleStatus?: AssetStatus
   /** Public or data-URI video URL for playback. */
   videoUrl?: string
 }
@@ -312,7 +324,7 @@ export interface BurstRunInputs {
   propSheets?: BurstPropSheetRef[]
   /** Previz blocking frame, appended after the prop sheets when the user turned it on. */
   previzImage?: string
-  /** Output resolution requested for this run (`720p`, `1080p`, or `4k`). */
+  /** Output resolution requested for this run (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
   /** Optional scene brief. */
   sceneBrief?: string

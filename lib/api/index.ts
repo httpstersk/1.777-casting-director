@@ -11,6 +11,8 @@ export {
   fetchAgentProviderStatus,
   fetchFalKeyStatus,
   type FetchBurstVideosInput,
+  type FetchBurstVideoUpscaleInput,
+  fetchBurstVideoUpscale,
   type FetchCastingVariantsInput,
   fetchCharacterSheet,
   type FetchDirectorChatInput,

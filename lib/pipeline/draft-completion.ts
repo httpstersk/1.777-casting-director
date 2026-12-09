@@ -1,9 +1,11 @@
 import {
+  BURST_UPSCALE_RESOLUTION,
   BURST_VIDEO_POLL_INTERVAL_MS,
   DIRECTOR_DRAFT_COMPLETE_MODEL_IDS,
   DIRECTOR_UPSCALE_POLL_TIMEOUT_MS,
   DIRECTOR_UPSCALE_RESOLUTION,
   type DirectorDraftModelId,
+  type GeneratedMediaCategory,
   MediaCategory,
 } from "./constants"
 import {
@@ -13,9 +15,23 @@ import {
 } from "./fal-client"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { persistGeneratedMedia } from "./media-storage"
-import type { DirectorVariationNumber } from "./types"
+import type { BurstId, DirectorVariationNumber } from "./types"
 
 const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
+
+/** Options for {@link completeBurstDraft}. */
+export interface CompleteBurstDraftOptions {
+  /** Optional abort signal to cancel the completion request. */
+  abortSignal?: AbortSignal
+  /** Burst letter (`A`–`F`), used to name the persisted file. */
+  burstId: BurstId
+  /** fal.ai `draft_id` returned when the 480p burst draft was rendered. */
+  draftId: string
+  /** fal.ai endpoint that rendered the burst draft; selects the matching completion endpoint. */
+  draftModelId: DirectorDraftModelId
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
 
 /** Options for {@link completeDirectorDraft}. */
 export interface CompleteDirectorDraftOptions {
@@ -31,10 +47,20 @@ export interface CompleteDirectorDraftOptions {
   variationNumber: DirectorVariationNumber
 }
 
-/** Result of {@link completeDirectorDraft}. */
+/** Result of completing a Seedance 2.5 draft at 1080p. */
 export interface CompleteDirectorDraftResult {
   /** Public `/generated/...` URL of the persisted 1080p MP4. */
   videoUrl: string
+}
+
+interface CompleteSeedanceDraftOptions {
+  abortSignal?: AbortSignal
+  category: GeneratedMediaCategory
+  draftId: string
+  draftModelId: DirectorDraftModelId
+  prefix: string
+  resolution: typeof BURST_UPSCALE_RESOLUTION | typeof DIRECTOR_UPSCALE_RESOLUTION
+  threadId?: string
 }
 
 interface FalQueueSubmitPayload {
@@ -116,28 +142,32 @@ async function waitForQueueCompletion(options: {
 
 /**
  * Completes a Seedance 2.5 draft at 1080p through fal's `draft/complete`
- * endpoint and persists the finished clip under the thread's Director folder.
+ * endpoint and persists the finished clip under the requested media category.
  *
  * Calls the queue directly rather than through `@ai-sdk/fal`: the endpoint
  * accepts only `draft_id`, `resolution`, and `codec`, while the SDK always adds
  * prompt and aspect-ratio fields. Throws on any failure (expired draft, wrong
  * account, timeout), including when `abortSignal` aborts.
- *
- * @param options - Draft id, the endpoint that issued it, and file naming context.
- * @returns The local URL of the 1080p video.
  */
-export async function completeDirectorDraft(
-  options: CompleteDirectorDraftOptions
+async function completeSeedanceDraft(
+  options: CompleteSeedanceDraftOptions
 ): Promise<CompleteDirectorDraftResult> {
-  const { abortSignal, draftId, draftModelId, threadId, variationNumber } =
-    options
+  const {
+    abortSignal,
+    category,
+    draftId,
+    draftModelId,
+    prefix,
+    resolution,
+    threadId,
+  } = options
 
   const authorization = { Authorization: `Key ${getFalApiKey()}` }
   const completeModelId = DIRECTOR_DRAFT_COMPLETE_MODEL_IDS[draftModelId]
 
   const payload = {
     draft_id: draftId,
-    resolution: DIRECTOR_UPSCALE_RESOLUTION,
+    resolution,
   }
   const submitResponse = await fetch(`${FAL_QUEUE_ORIGIN}/${completeModelId}`, {
     body: JSON.stringify(payload),
@@ -181,13 +211,60 @@ export async function completeDirectorDraft(
 
   const videoUrl = await persistGeneratedMedia({
     bytes: data,
-    category: MediaCategory.Director,
+    category,
     extension: "mp4",
     falPayload: payload,
     mediaType: mediaType || "video/mp4",
-    prefix: `director-v${variationNumber}-${DIRECTOR_UPSCALE_RESOLUTION}`,
+    prefix,
     threadId,
   })
 
   return { videoUrl }
+}
+
+/**
+ * Completes a 480p Seedance 2.5 burst draft at 1080p through fal's
+ * `draft/complete` endpoint and persists the finished clip under the thread's
+ * Bursts folder.
+ *
+ * @param options - Draft id, the endpoint that issued it, and burst file naming context.
+ * @returns The local URL of the 1080p video.
+ */
+export function completeBurstDraft(
+  options: CompleteBurstDraftOptions
+): Promise<CompleteDirectorDraftResult> {
+  const { abortSignal, burstId, draftId, draftModelId, threadId } = options
+  return completeSeedanceDraft({
+    abortSignal,
+    category: MediaCategory.Bursts,
+    draftId,
+    draftModelId,
+    prefix: `burst-${burstId.toLowerCase()}-${BURST_UPSCALE_RESOLUTION}`,
+    resolution: BURST_UPSCALE_RESOLUTION,
+    threadId,
+  })
+}
+
+/**
+ * Completes a Seedance 2.5 Director draft at 1080p through fal's
+ * `draft/complete` endpoint and persists the finished clip under the thread's
+ * Director folder.
+ *
+ * @param options - Draft id, the endpoint that issued it, and file naming context.
+ * @returns The local URL of the 1080p video.
+ */
+export function completeDirectorDraft(
+  options: CompleteDirectorDraftOptions
+): Promise<CompleteDirectorDraftResult> {
+  const { abortSignal, draftId, draftModelId, threadId, variationNumber } =
+    options
+  return completeSeedanceDraft({
+    abortSignal,
+    category: MediaCategory.Director,
+    draftId,
+    draftModelId,
+    prefix: `director-v${variationNumber}-${DIRECTOR_UPSCALE_RESOLUTION}`,
+    resolution: DIRECTOR_UPSCALE_RESOLUTION,
+    threadId,
+  })
 }

@@ -88,7 +88,7 @@ export interface RunBurstShootingDirectorAgentOptions {
   previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
-  /** Output resolution for generated burst clips (`720p`, `1080p`, or `4k`). */
+  /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
   /** Optional scene description or dramatic action brief. */
   sceneBrief?: string

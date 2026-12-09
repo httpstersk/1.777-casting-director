@@ -109,7 +109,10 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     ),
     ...thread.uploadedCharacterSheets.map((sheet) => sheet.sheetImageUrl),
     ...Object.values(thread.characterVoices).map((voice) => voice.audioUrl),
-    ...(thread.burstRun?.bursts ?? []).map((burst) => burst.videoUrl),
+    ...(thread.burstRun?.bursts ?? []).flatMap((burst) => [
+      burst.videoUrl,
+      burst.upscaledVideoUrl,
+    ]),
     ...Object.values(thread.burstRun?.selects ?? {}).flatMap((set) =>
       (set?.frames ?? []).map((frame) => frame.imageUrl)
     ),
@@ -231,6 +234,7 @@ export function rebaseThreadMediaUrls(
           ...thread.burstRun,
           bursts: thread.burstRun.bursts.map((burst) => ({
             ...burst,
+            upscaledVideoUrl: rebase(burst.upscaledVideoUrl),
             videoUrl: rebase(burst.videoUrl),
           })),
           inputs: thread.burstRun.inputs && {

@@ -38,7 +38,7 @@ flowchart LR
 | `04` | **Scene** | Core | Upload a 16:9 location still (`@Image 1`), add an optional dramatic brief, and pick which burst camera methods to shoot. Automatically reads the still's camera, lens, and stock look for Step 10. |
 | `05` | **Props** | Optional | Upload and name up to 6 prop sheets and toggle each in or out of Bursts and Previz. |
 | `06` | **Previz** | Optional | Interactive Three.js 3D blocking stage laid out from your scene still, cast, and props. Orbit, move/rotate/scale objects, optionally build 3D meshes, and lock a blocking frame for Bursts. |
-| `07` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `720p`, `1080p`, or `4K` with synced Play all / Pause all preview. |
+| `07` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `480p Draft`, `720p`, `1080p`, or `4K` with synced Play all / Pause all preview. |
 | `08` | **Selects** | Core | Runs ffmpeg cut detection and an editor agent on each finished burst clip. Scroll sideways and click `+` to pin up to 8 reference stills. |
 | `09` | **Shot List** | Core | Auto-drafts a timed storyboard (`15s`, `20s`, or `30s`) from your pinned stills with editable action, dialogue, camera, and duration. Hand-edited shots are never overwritten on redraft. |
 | `10` | **Director** | Output | Directs two 480p drafts (`V1` continuous shot and `V2` multi-shot cut), exports prompt files in `Prompts only` mode, upscales drafts to 1080p, and lets you iterate on new takes in Director chat (`⌘J`). |
@@ -51,7 +51,7 @@ Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.
 | :--- | :--- | :--- |
 | Casting portraits & character sheets | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit) or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) (toggleable in top bar) |
 | High-fidelity 3D previz meshes | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) |
-| Multi-camera burst clips (`5s`, `720p`/`1080p`/`4K`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (with `seedance-2.5` and `seedance-2.0/fast` fallbacks) |
+| Multi-camera burst clips (`5s`, `480p Draft`/`720p`/`1080p`/`4K`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (with `seedance-2.5` and `seedance-2.0/fast` fallbacks) |
 | Directed drafts (`480p`, `15–30s`) & `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) + `bytedance/seedance-2.5/us/draft/complete` |
 | Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
 

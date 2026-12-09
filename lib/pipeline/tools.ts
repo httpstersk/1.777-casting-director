@@ -35,6 +35,7 @@ import {
   formatCharacterLabel,
   type GeneratedMediaCategory,
   type ImageModelId,
+  isBurstVideoDraftResolution,
   MediaCategory,
   normalizeBurstIds,
   resolveBurstVideoResolution,
@@ -108,7 +109,7 @@ export interface CreateGenerateBurstVideosToolOptions {
   propSheetDataUris?: readonly string[]
   /** Previz blocking frame data URI, appended last, after the prop sheets. */
   previzImageDataUri?: string
-  /** Output resolution for generated burst clips (`720p`, `1080p`, or `4k`). Defaults to `1080p`. */
+  /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). Defaults to `1080p`. */
   resolution?: BurstVideoResolution
   /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
@@ -152,7 +153,7 @@ export interface GenerateBurstClipOptions {
   burst: BurstVideoInputItem
   /** Ordered reference images: `@Image 1` scene still, then character sheets, then prop sheets. */
   orderedReferenceImages: readonly string[]
-  /** Output resolution for this burst clip (`720p`, `1080p`, or `4k`). Defaults to `1080p`. */
+  /** Output resolution for this burst clip (`480p`, `720p`, `1080p`, or `4k`). Defaults to `1080p`. */
   resolution?: BurstVideoResolution
   /** Optional thread identifier for folder scoping. */
   threadId?: string
@@ -307,7 +308,40 @@ async function renderSeedanceReferenceVideo(
 }
 
 /**
- * Generates a single 5-second Seedance 2.5 Draft burst clip with
+ * Resolves the fal candidate endpoints and options for a 5-second Seedance
+ * burst clip. `"480p"` runs Seedance 2.5 in draft mode (`draft: true`) and
+ * excludes the Seedance 2.0 fallback; Seedance 2.0 is only eligible at
+ * `"720p"` within its 9-image reference ceiling.
+ */
+export function buildBurstVideoRequest(options: {
+  orderedReferenceImageCount: number
+  resolution?: BurstVideoResolution
+}) {
+  const resolution = resolveBurstVideoResolution(options.resolution)
+  const draft = isBurstVideoDraftResolution(resolution)
+  const canFallbackToSeedance20 =
+    !draft &&
+    options.orderedReferenceImageCount <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES &&
+    resolution === "720p"
+
+  return {
+    candidateModelIds: BURST_VIDEO_FALLBACK_MODEL_IDS.filter(
+      (modelId) =>
+        !modelId.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX) ||
+        canFallbackToSeedance20
+    ),
+    falOptions: {
+      draft,
+      duration: String(BURST_VIDEO_DURATION_SECONDS),
+      generate_audio: false,
+      resolution,
+    },
+    resolution,
+  }
+}
+
+/**
+ * Generates a single 5-second Seedance 2.5 burst clip with
  * `experimental_generateVideo` (`@ai-sdk/fal`), falling back across
  * {@link BURST_VIDEO_FALLBACK_MODEL_IDS} when an endpoint is unavailable.
  *
@@ -321,31 +355,22 @@ export async function generateBurstClip(
   options: GenerateBurstClipOptions
 ): Promise<BurstVideoResultItem> {
   const { abortSignal, burst, orderedReferenceImages } = options
-  const resolution = resolveBurstVideoResolution(options.resolution)
   const normalizedPrompt = normalizeSeedanceReferences(
     burst.prompt,
     orderedReferenceImages.length
   )
-
-  const canFallbackToSeedance20 =
-    orderedReferenceImages.length <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES &&
-    resolution === "720p"
+  const { candidateModelIds, falOptions, resolution } = buildBurstVideoRequest({
+    orderedReferenceImageCount: orderedReferenceImages.length,
+    resolution: options.resolution,
+  })
 
   const result = await renderSeedanceReferenceVideo({
     abortSignal,
     aspectRatio: BURST_VIDEO_ASPECT_RATIO,
-    candidateModelIds: BURST_VIDEO_FALLBACK_MODEL_IDS.filter(
-      (modelId) =>
-        !modelId.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX) ||
-        canFallbackToSeedance20
-    ),
+    candidateModelIds,
+    captureDraftId: falOptions.draft,
     category: MediaCategory.Bursts,
-    falOptions: {
-      draft: false,
-      duration: String(BURST_VIDEO_DURATION_SECONDS),
-      generate_audio: false,
-      resolution,
-    },
+    falOptions,
     orderedReferenceImages,
     pollTimeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
     prefix: `burst-${burst.burstId.toLowerCase()}`,
@@ -356,6 +381,9 @@ export async function generateBurstClip(
   if (result.videoUrl) {
     return {
       ...burst,
+      ...(falOptions.draft
+        ? { draftId: result.draftId, draftModelId: result.modelId }
+        : {}),
       durationSeconds: BURST_VIDEO_DURATION_SECONDS,
       prompt: normalizedPrompt,
       resolution,
