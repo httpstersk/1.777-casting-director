@@ -83,11 +83,11 @@ const agentProviderFieldSchema = z
   .optional()
   .describe("Studio agent backend provider override (`openai` or `codex`).")
 
-/** Optional image model selector shared by the face-variant and character-sheet routes. */
+/** Optional image model selector shared by the casting, sheet, and previz routes. */
 const imageModelFieldSchema = z
   .enum(IMAGE_MODEL_IDS)
   .optional()
-  .describe("Image model for generation. Defaults to Seedream 5.5.")
+  .describe("Image model for generation. Defaults to Nano Banana 3.")
 
 /** Optional vividness / avant-gardeness tier for Step 02 Face Variation Casting. */
 const castingVividnessFieldSchema = z
@@ -197,7 +197,7 @@ export const burstVideoItemSchema = z.object({
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete 5-second Seedance 2.5 prompt with @Image 1+ references (scene, character sheets, and any prop sheets), 5 timed stages (0–1s through 4–5s), and Audio block."
+      "Complete 5-second Seedance 2.5 prompt opening with the locked-off motor-drive Camera Block (never handheld) and 'DO NOT DEVIATE:' Look Block, followed by @Image 1+ references (scene, character sheets, and any prop sheets), brief with subject light landing, 5 timed stages (0–1s through 4–5s), and consistency/Audio tail."
     ),
   title: z
     .string()
@@ -412,7 +412,7 @@ export const directorVideoItemSchema = z.object({
     .min(DIRECTOR_PROMPT_MIN_LENGTH)
     .max(DIRECTOR_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete paste-ready Seedance 2.5 prompt on the Shotcaller v2 spine, slots 1 to 16 in order (HEADER through LOCKS), with every reference tagged inline as @ImageN."
+      "Complete paste-ready Seedance 2.5 prompt on the Shotcaller v2 16-slot spine, opening with CAMERA (Slot 1) and LOOK ('DO NOT DEVIATE:', Slot 2) through LOCKS (Slot 16), with every reference tagged inline as @ImageN."
     ),
   stageArchitecture: z
     .string()
@@ -572,7 +572,7 @@ export const faceVariantItemSchema = z.object({
     .string()
     .min(FACE_VARIANT_PROMPT_MIN_LENGTH)
     .describe(
-      "Complete copy-ready Seedream 5.5 image generation prompt embedding the Identity Anchor verbatim."
+      "Complete copy-ready image generation prompt embedding the Identity Anchor verbatim."
     ),
   transformation: z
     .string()

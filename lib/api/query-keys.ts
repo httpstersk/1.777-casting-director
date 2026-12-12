@@ -18,7 +18,7 @@ export const castingQueryKeys = {
   all: ["casting"] as const,
   /** Query key for the local fal.ai API key status (`GET /api/fal-key`). */
   falKey: ["casting", "fal-key"] as const,
-  /** Query key for a single variant's GPT Image 2.6 Sunburst character sheet scoped to a thread. */
+  /** Query key for a single variant's character sheet scoped to a thread. */
   characterSheet: (threadId: string, variantNumber: number) =>
     ["casting", "character-sheet", threadId, variantNumber] as const,
   /** Prefix key matching all background character sheet queries (optionally scoped to a thread). */

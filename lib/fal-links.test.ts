@@ -17,6 +17,18 @@ describe("fal.ai attribution links and step models", () => {
   })
 
   test("resolves active image model for casting and sheets steps", () => {
+    expect(resolveStepFalModel("casting", "nano-banana-3")).toEqual({
+      endpointId: "google/nano-banana-3/edit",
+      label: "Nano Banana 3",
+      note: "10× portrait casting",
+      url: "https://fal.ai/models/google/nano-banana-3/edit",
+    })
+    expect(resolveStepFalModel("sheets", "nano-banana-3")).toEqual({
+      endpointId: "google/nano-banana-3/edit",
+      label: "Nano Banana 3",
+      note: "16:9 turnaround",
+      url: "https://fal.ai/models/google/nano-banana-3/edit",
+    })
     expect(resolveStepFalModel("casting", "seedream")).toEqual({
       endpointId: "bytedance/seedream/v5.5/edit",
       label: "Seedream 5.5",

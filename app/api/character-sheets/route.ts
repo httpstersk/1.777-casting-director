@@ -18,8 +18,8 @@ export const runtime = "nodejs"
  *
  * Generates a 16:9 Three-Panel Body Composite character reference sheet
  * (`Body Front` headless, `Rear` full-body, `Portrait` chest-up) from a selected
- * 3:4 variant portrait on the requested image model (Seedream 5.5 or
- * GPT Image 2.6 Sunburst).
+ * 3:4 variant portrait on the requested image model (Nano Banana 3,
+ * Seedream 5.5, or GPT Image 2.6 Sunburst).
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(

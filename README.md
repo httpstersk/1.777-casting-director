@@ -49,7 +49,7 @@ Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.
 
 | Stage | Provider | Model / endpoint |
 | :--- | :--- | :--- |
-| Casting portraits & character sheets | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit) or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) (toggleable in top bar) |
+| Casting portraits & character sheets | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) (toggleable in top bar) |
 | High-fidelity 3D previz meshes | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) |
 | Multi-camera burst clips (`5s`, `480p Draft`/`720p`/`1080p`/`4K`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (with `seedance-2.5` and `seedance-2.0/fast` fallbacks) |
 | Directed drafts (`480p`, `15–30s`) & `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) + `bytedance/seedance-2.5/us/draft/complete` |

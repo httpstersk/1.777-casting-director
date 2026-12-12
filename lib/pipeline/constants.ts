@@ -393,25 +393,47 @@ export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   variants: MEDIA_CATEGORY_VALUES.Variants,
 }
 
-/** Pixel height for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
+/** Aspect ratio for the 16:9 Three-Panel Body Composite character sheet. */
+export const CHARACTER_SHEET_ASPECT_RATIO = "16:9" as const
+
+/** Pixel height for the 16:9 Three-Panel Body Composite rendered on pixel-dimension image models. */
 export const CHARACTER_SHEET_HEIGHT = 1152
 
-/** Quality tier passed to GPT Image 2.6 Sunburst. */
+/** Quality tier passed to image models that accept an explicit `quality` parameter (GPT Image 2.6 Sunburst). */
 export const CHARACTER_SHEET_QUALITY = "high" as const
 
-/** Pixel width for the 16:9 Three-Panel Body Composite rendered on GPT Image 2.6 Sunburst. */
+/** Resolution tier for the 16:9 Three-Panel Body Composite on aspect+resolution image models. */
+export const CHARACTER_SHEET_RESOLUTION = "2K" as const
+
+/** Pixel width for the 16:9 Three-Panel Body Composite rendered on pixel-dimension image models. */
 export const CHARACTER_SHEET_WIDTH = 2048
 
-/** Default image model used for casting portraits and character sheets. */
-export const DEFAULT_IMAGE_MODEL = "seedream" as const
+/** Aspect ratios supported by reference-guided image generation in the studio. */
+export type ImageAspectRatio = "1:1" | "3:4" | "16:9"
 
-/** Selectable image model identifiers (face variants + character sheets). */
-export const IMAGE_MODEL_IDS = [DEFAULT_IMAGE_MODEL, "sunburst"] as const
+/** File formats requested from fal.ai image edit models that honor `output_format`. */
+export type ImageOutputFormat = "jpeg" | "png"
+
+/** Resolution tiers forwarded to aspect+resolution fal.ai image models such as Nano Banana 3. */
+export type ImageResolutionTier = "1K" | "2K" | "4K"
+
+/** How a fal.ai image edit endpoint expresses output dimensions. */
+export type ImageModelSizingMode = "aspect-resolution" | "pixel-dimensions"
+
+/** Default image model used for casting portraits, character sheets, and 3D previz front renders. */
+export const DEFAULT_IMAGE_MODEL = "nano-banana-3" as const
+
+/** Selectable image model identifiers (face variants, character sheets, and previz front renders). */
+export const IMAGE_MODEL_IDS = [
+  DEFAULT_IMAGE_MODEL,
+  "seedream",
+  "sunburst",
+] as const
 
 /** Image model identifier selectable from the top-bar segmented control. */
 export type ImageModelId = (typeof IMAGE_MODEL_IDS)[number]
 
-/** Display option for one entry of the image-model segmented control. */
+/** Display and fal.ai request configuration for one selectable image model. */
 export interface ImageModelOption {
   /** fal.ai endpoint identifier for the model. */
   endpointId: string
@@ -419,33 +441,67 @@ export interface ImageModelOption {
   id: ImageModelId
   /** Short label rendered inside the segmented control. */
   label: string
-  /** Longer label used in step group badges and status messages. */
+  /** Longer label used in step group badges, tooltips, and status messages. */
   longLabel: string
+  /** Optional quality tier forwarded to endpoints that accept `quality`. */
+  quality?: typeof CHARACTER_SHEET_QUALITY
+  /** Whether the endpoint expects `aspect_ratio` + `resolution` or explicit `image_size` pixels. */
+  sizingMode: ImageModelSizingMode
+  /** Whether the endpoint honors `output_format` (`jpeg` / `png`). */
+  supportsOutputFormat: boolean
 }
 
 /**
  * Options for the global image-model switch. Applied to the 10 casting
- * portraits, single-portrait regeneration, and the 16:9 character sheets.
+ * portraits, single-portrait regeneration, 16:9 character sheets, and
+ * character full-body front renders for 3D previz.
  */
 export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
+  {
+    endpointId: "google/nano-banana-3/edit",
+    id: "nano-banana-3",
+    label: "Nano Banana 3",
+    longLabel: "Nano Banana 3",
+    sizingMode: "aspect-resolution",
+    supportsOutputFormat: true,
+  },
   {
     endpointId: "bytedance/seedream/v5.5/edit",
     id: "seedream",
     label: "Seedream 5.5",
     longLabel: "Seedream 5.5",
+    sizingMode: "pixel-dimensions",
+    supportsOutputFormat: true,
   },
   {
     endpointId: "openai/gpt-image-2.6/sunburst/edit",
     id: "sunburst",
     label: "GPT-2 Image",
     longLabel: "GPT Image 2.6 Sunburst",
+    quality: CHARACTER_SHEET_QUALITY,
+    sizingMode: "pixel-dimensions",
+    supportsOutputFormat: false,
   },
 ] as const
 
-/** Looks up the option for an image model id, defaulting to Seedream. */
-export function resolveImageModelOption(id: ImageModelId): ImageModelOption {
+/** Type guard for persisted or untrusted {@link ImageModelId} values. */
+export function isImageModelId(value: unknown): value is ImageModelId {
   return (
-    IMAGE_MODEL_OPTIONS.find((option) => option.id === id) ??
+    typeof value === "string" &&
+    (IMAGE_MODEL_IDS as readonly string[]).includes(value)
+  )
+}
+
+/** Resolves a persisted or optional image model value, falling back to {@link DEFAULT_IMAGE_MODEL}. */
+export function resolveImageModelId(value: unknown): ImageModelId {
+  return isImageModelId(value) ? value : DEFAULT_IMAGE_MODEL
+}
+
+/** Looks up the option for an image model id, defaulting to {@link DEFAULT_IMAGE_MODEL}. */
+export function resolveImageModelOption(id?: ImageModelId): ImageModelOption {
+  const resolvedId = resolveImageModelId(id)
+  return (
+    IMAGE_MODEL_OPTIONS.find((option) => option.id === resolvedId) ??
     IMAGE_MODEL_OPTIONS[0]
   )
 }
@@ -558,26 +614,29 @@ export const DIRECTOR_VIDEO_POLL_TIMEOUT_MS = 480_000
 /** Draft output resolution produced when fal's `draft` flag is on. */
 export const DIRECTOR_VIDEO_RESOLUTION = "480p" as const
 
-/** Portrait aspect ratio used for the 10 Seedream 5.5 casting variants. */
+/** Portrait aspect ratio used for the 10 casting portrait variants. */
 export const FACE_VARIANT_ASPECT_RATIO = "3:4" as const
 
-/** Maximum concurrent Seedream 5.5 / Sunburst image generation calls per batch. */
+/** Maximum concurrent image generation calls per casting batch. */
 export const FACE_VARIANT_CONCURRENCY = 10
 
 /** Exact number of character variants produced by the Face Variation Casting Director. */
 export const FACE_VARIANT_COUNT = 10
 
 /**
- * Pixel height for a 3:4 Seedream 5.5 casting portrait.
+ * Pixel height for a 3:4 casting portrait on pixel-dimension image models.
  * 1536×2048 is 3,145,728 pixels, inside Seedream's 921,600–4,624,220 range, with a 2048 long edge.
  */
 export const FACE_VARIANT_IMAGE_HEIGHT = 2048
 
 /**
- * Pixel width for a 3:4 Seedream 5.5 casting portrait.
+ * Pixel width for a 3:4 casting portrait on pixel-dimension image models.
  * Paired with {@link FACE_VARIANT_IMAGE_HEIGHT}.
  */
 export const FACE_VARIANT_IMAGE_WIDTH = 1536
+
+/** Resolution tier for 3:4 casting portraits on aspect+resolution image models. */
+export const FACE_VARIANT_RESOLUTION = "2K" as const
 
 /** Minimum character length required for a single face variant prompt. */
 export const FACE_VARIANT_PROMPT_MIN_LENGTH = 40
@@ -799,7 +858,9 @@ export const PREVIZ_POSES = ["standing", "sitting"] as const
 export const PREVIZ_SNAPSHOT_WIDTH = 1280
 export const PREVIZ_SNAPSHOT_HEIGHT = 720
 
-/** Pixel size of the full-body front render a character sheet is turned into before meshing. */
+/** Aspect ratio, resolution, and pixel size of the full-body front render a character sheet is turned into before meshing. */
+export const PREVIZ_FRONT_IMAGE_ASPECT_RATIO = "1:1" as const
+export const PREVIZ_FRONT_IMAGE_RESOLUTION = "1K" as const
 export const PREVIZ_FRONT_IMAGE_WIDTH = 1024
 export const PREVIZ_FRONT_IMAGE_HEIGHT = 1024
 

@@ -1,14 +1,14 @@
 "use client"
 
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
 import { AgentProviderSwitch } from "@/components/canvas/top-bar/agent-provider-switch"
 import { FalApiKeyControl } from "@/components/canvas/top-bar/fal-api-key-control"
+import { ImageModelSwitch } from "@/components/canvas/top-bar/image-model-switch"
 import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Button } from "@/components/ui/button"
-import { SegmentedControl } from "@/components/ui/segmented-control"
 import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
@@ -22,7 +22,6 @@ import {
   canvasFocusRequestAtom,
   directorChatOpenAtom,
   directorChatUnreadAtom,
-  imageModelAtom,
   openStudioGuideAtom,
   studioGuideOpenAtom,
   toggleDirectorChatAtom,
@@ -37,7 +36,6 @@ import {
 } from "@/lib/canvas/step-status"
 import { FAL_HOME_URL } from "@/lib/fal-links"
 import { AddIcon, DiscussIcon, HelpIcon, ResetIcon } from "@/lib/icons"
-import { IMAGE_MODEL_OPTIONS } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
 /** Props for {@link CanvasTopBar}. */
@@ -77,7 +75,6 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const toggleChat = useSetAtom(toggleDirectorChatAtom)
   const isGuideOpen = useAtomValue(studioGuideOpenAtom)
   const openStudioGuide = useSetAtom(openStudioGuideAtom)
-  const [imageModel, setImageModel] = useAtom(imageModelAtom)
 
   return (
     <header className="pointer-events-none absolute inset-0 z-20">
@@ -103,16 +100,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       >
         <AgentProviderSwitch />
         <FalApiKeyControl />
-        <SegmentedControl
-          aria-label="AI image model"
-          onValueChange={setImageModel}
-          options={IMAGE_MODEL_OPTIONS.map((option) => ({
-            label: option.label,
-            title: `${option.longLabel} (fal: ${option.endpointId})`,
-            value: option.id,
-          }))}
-          value={imageModel}
-        />
+        <ImageModelSwitch />
       </div>
 
       {/* Bottom-left: quiet fal.ai attribution balancing the bottom-right zoom pill */}

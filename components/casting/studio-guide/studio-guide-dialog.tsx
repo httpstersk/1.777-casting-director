@@ -17,6 +17,7 @@ import {
   canvasHintsVisibleAtom,
   type CanvasStepId,
   falKeyPopoverOpenAtom,
+  imageModelAtom,
   studioGuideModeAtom,
   studioGuideOpenAtom,
 } from "@/lib/atoms"
@@ -32,6 +33,7 @@ import {
 } from "@/lib/canvas/step-status"
 import { FAL_HOME_URL, FAL_KEYS_URL } from "@/lib/fal-links"
 import { CloseIcon, NextStepIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
+import { resolveImageModelOption } from "@/lib/pipeline/constants"
 import {
   STUDIO_OVERVIEW_STAGES,
   STUDIO_QUICK_NOTES,
@@ -113,7 +115,9 @@ function StudioGuideModalBody({
   const counts = usePipelineCounts()
   const { data: falKeyStatus } = useQuery(falKeyQueryOptions())
   const [hintsVisible, setHintsVisible] = useAtom(canvasHintsVisibleAtom)
+  const imageModel = useAtomValue(imageModelAtom)
   const setFalKeyPopoverOpen = useSetAtom(falKeyPopoverOpenAtom)
+  const activeImageModelLabel = resolveImageModelOption(imageModel).longLabel
   const [tab, setTab] = useState<GuideTab>("overview")
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const titleId = useId()
@@ -347,7 +351,7 @@ function StudioGuideModalBody({
                   className="size-3 text-muted-foreground"
                 />
               </a>
-              <span>Seedream 5.5 · Hunyuan3D v3 · Seedance 2.5</span>
+              <span>{activeImageModelLabel} · Hunyuan3D v3 · Seedance 2.5</span>
             </div>
           </div>
         )}

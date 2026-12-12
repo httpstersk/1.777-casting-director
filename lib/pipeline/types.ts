@@ -367,7 +367,7 @@ export interface DirectorFrameRef {
 
 /** Input item describing one of the two Epic Director videos (continuous shot or multi-shot cut). */
 export interface DirectorVideoInputItem {
-  /** Full paste-ready Seedance 2.5 prompt (Shotcaller v2 spine, HEADER through LOCKS) with `@Image` references and timed action. */
+  /** Full paste-ready Seedance 2.5 prompt (Shotcaller v2 16-slot spine, CAMERA and LOOK through LOCKS) with `@Image` references and timed action. */
   prompt: string
   /** Compact beat list (time, event, placement, end state) plus the Landing frame and Maintain consistency lines. */
   stageArchitecture: string
@@ -584,7 +584,7 @@ export interface CharacterSheetInput {
    * wireframe. Defaults to true.
    */
   facialWireframe?: boolean
-  /** Image model for the sheet render. Defaults to Seedream 5.5. */
+  /** Image model for the sheet render. Defaults to Nano Banana 3. */
   imageModel?: ImageModelId
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
@@ -608,7 +608,7 @@ export interface CharacterSheetInput {
 export interface CharacterSheetResult {
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
-  /** Exact prompt sent to GPT Image 2.6 Sunburst. */
+  /** Exact prompt sent to the selected image model. */
   prompt: string
   /** Public URL or data URI of the generated 16:9 Three-Panel Body Composite. */
   sheetImageUrl: string
@@ -626,7 +626,7 @@ export interface CharacterSheetStateEntry {
   prompt?: string
   /** Public URL or data URI of the completed 16:9 character sheet. */
   sheetImageUrl?: string
-  /** Lifecycle status of the background Sunburst generation request. */
+  /** Lifecycle status of the background character sheet generation request. */
   status: "error" | "idle" | "pending" | "ready"
   /** 1-based cast slot: `1` to `10` for casting variants, `11` to `15` for additional characters. */
   variantNumber: number
@@ -636,7 +636,7 @@ export interface CharacterSheetStateEntry {
 export interface FaceVariantInputItem {
   /** Canonical name assigned from `variantNumber`, never invented by the agent. */
   label: string
-  /** Complete copy-ready Seedream 5.5 image generation prompt. */
+  /** Complete copy-ready image generation prompt. */
   prompt: string
   /** Physical transformation summary (hair, facial hair, grooming, age/weight shift, skin). */
   transformation: string
@@ -646,7 +646,7 @@ export interface FaceVariantInputItem {
   wardrobe: string
 }
 
-/** Result item for a single generated Seedream 5.5 face variant. */
+/** Result item for a single generated face variant portrait. */
 export interface FaceVariantResultItem extends FaceVariantInputItem {
   /** Error message if generation failed for this variant. */
   error?: string

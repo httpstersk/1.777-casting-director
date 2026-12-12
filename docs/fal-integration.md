@@ -6,8 +6,8 @@ Every image, 3D mesh, and video generated in 1.777 Casting Director runs on [fal
 
 ```mermaid
 flowchart LR
-  S01["01 Reference + Wardrobe"] --> S02["02 Casting<br/>Seedream 5.5 / GPT Image 2.6"]
-  S02 --> S03["03 Character Sheets<br/>Seedream 5.5 / GPT Image 2.6"]
+  S01["01 Reference + Wardrobe"] --> S02["02 Casting<br/>Nano Banana 3 / Seedream 5.5 / GPT Image 2.6"]
+  S02 --> S03["03 Character Sheets<br/>Nano Banana 3 / Seedream 5.5 / GPT Image 2.6"]
   S03 --> S06["06 Previz Meshes (opt)<br/>Hunyuan3D v3 → GLB"]
   S03 --> S07["07 Multi-Cam Bursts<br/>Seedance 2.5 Ref-to-Video"]
   S06 -. "Blocking frame" .-> S07
@@ -19,9 +19,9 @@ flowchart LR
 
 | Stage | Modality | fal.ai endpoint | Transport | Key parameters |
 | :--- | :--- | :--- | :--- | :--- |
-| `02` Casting portraits (10×) | Multi-image edit | [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit) or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) | `@ai-sdk/fal` (`generateImage`) | `1536×2048` (`3:4`), up to 10 concurrent jobs, selfie + up to 3 wardrobe images (`useMultipleImages: true`) |
-| `03` Character sheets | Multi-image edit | [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit) or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) | `@ai-sdk/fal` (`generateImage`) | `2048×1152` (`16:9`) three-panel turnaround, optional scene lighting reference |
-| `06` 3D previz meshes (opt) | Image-to-3D (GLB) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) | Direct `queue.fal.run` | `generate_type: "LowPoly"`, `face_count: 40000`, `enable_pbr: false`; character sheets first get a `1024×1024` full-body front render |
+| `02` Casting portraits (10×) | Multi-image edit | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) | `@ai-sdk/fal` (`generateImage`) | `3:4` at `2K` (`1536×2048` on pixel-sized models), up to 10 concurrent jobs, selfie + up to 3 wardrobe images (`useMultipleImages: true`) |
+| `03` Character sheets | Multi-image edit | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) | `@ai-sdk/fal` (`generateImage`) | `16:9` at `2K` (`2048×1152` on pixel-sized models) three-panel turnaround, optional scene lighting reference |
+| `06` 3D previz meshes (opt) | Image-to-3D (GLB) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) | Direct `queue.fal.run` | `generate_type: "LowPoly"`, `face_count: 40000`, `enable_pbr: false`; character sheets first get a `1:1` `1K` (`1024×1024`) full-body front render |
 | `07` Multi-camera bursts (up to 6×) | Reference-to-video + optional draft completion | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) → `bytedance/seedance-2.5/reference-to-video` → `bytedance/seedance-2.0/fast/reference-to-video` (+ `draft/complete` for `480p` drafts) | `@ai-sdk/fal` (`experimental_generateVideo`) + direct `queue.fal.run` | `5s`, `16:9`, selectable `480p` (`draft: true`, upscalable to `1080p` via `draft/complete`) / `720p` / `1080p` / `4k`, concurrency 3, ordered `image_urls` (`@Image 1` scene still + sheets + props + previz frame) |
 | `10` Directed drafts (V1 + V2) | Reference-to-video + audio | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) → `bytedance/seedance-2.5/reference-to-video` | `@ai-sdk/fal` (`experimental_generateVideo`) | `15s` / `20s` / `30s`, `16:9`, `480p` draft mode (`draft: true`), concurrency 2, optional `audio_urls` (up to 10 voice clips within the 30s combined audio budget) |
 | `10` Draft upscale (1080p) | Draft completion | `bytedance/seedance-2.5/us/draft/complete` / `bytedance/seedance-2.5/draft/complete` | Direct `queue.fal.run` | `{ draft_id, resolution: "1080p" }` paired to the exact region endpoint that created the draft |

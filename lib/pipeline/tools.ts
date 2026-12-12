@@ -20,21 +20,26 @@ import {
   BURST_VIDEO_POLL_INTERVAL_MS,
   BURST_VIDEO_POLL_TIMEOUT_MS,
   type BurstVideoResolution,
+  CHARACTER_SHEET_ASPECT_RATIO,
   CHARACTER_SHEET_HEIGHT,
-  CHARACTER_SHEET_QUALITY,
+  CHARACTER_SHEET_RESOLUTION,
   CHARACTER_SHEET_WIDTH,
-  DEFAULT_IMAGE_MODEL,
   DIRECTOR_VIDEO_ASPECT_RATIO,
   DIRECTOR_VIDEO_CONCURRENCY,
   DIRECTOR_VIDEO_MODEL_IDS,
   DIRECTOR_VIDEO_POLL_TIMEOUT_MS,
   DIRECTOR_VIDEO_RESOLUTION,
+  FACE_VARIANT_ASPECT_RATIO,
   FACE_VARIANT_CONCURRENCY,
   FACE_VARIANT_IMAGE_HEIGHT,
   FACE_VARIANT_IMAGE_WIDTH,
+  FACE_VARIANT_RESOLUTION,
   formatCharacterLabel,
   type GeneratedMediaCategory,
+  type ImageAspectRatio,
   type ImageModelId,
+  type ImageOutputFormat,
+  type ImageResolutionTier,
   isBurstVideoDraftResolution,
   MediaCategory,
   normalizeBurstIds,
@@ -135,7 +140,7 @@ export interface CreateGenerateDirectorVideosToolOptions {
 export interface CreateGenerateFaceVariantsToolOptions {
   /** Optional callback invoked with the plan and with each portrait as it settles. */
   emit?: EmitEvent<CastingStreamEvent>
-  /** Image model for the 10 portraits. Defaults to Seedream 5.5. */
+  /** Image model for the 10 portraits. Defaults to Nano Banana 3. */
   imageModel?: ImageModelId
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
@@ -175,11 +180,11 @@ export interface GenerateDirectorClipOptions {
   video: DirectorVideoInputItem
 }
 
-/** Options for generating a single Seedream 5.5 face variant. */
+/** Options for generating a single face variant portrait. */
 export interface GenerateFaceVariantImageOptions {
   /** Optional abort signal to cancel the generation request. */
   abortSignal?: AbortSignal
-  /** Image model for the portrait. Defaults to Seedream 5.5. */
+  /** Image model for the portrait. Defaults to Nano Banana 3. */
   imageModel?: ImageModelId
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
@@ -550,45 +555,112 @@ async function saveDirectorPromptRecord(options: {
   }
 }
 
+/** Sizing and model parameters for {@link buildReferenceImageRequest}. */
+export interface ReferenceImageRequestOptions {
+  /** Target aspect ratio sent to aspect+resolution models (Nano Banana 3). */
+  aspectRatio: ImageAspectRatio
+  /** Target pixel height sent to pixel-dimension models (Seedream 5.5, GPT Image 2.6 Sunburst). */
+  imageHeight: number
+  /** Image model override; defaults to {@link DEFAULT_IMAGE_MODEL}. */
+  imageModel: ImageModelId | undefined
+  /** Target pixel width sent to pixel-dimension models (Seedream 5.5, GPT Image 2.6 Sunburst). */
+  imageWidth: number
+  /** File format requested from models that honor `output_format`. */
+  outputFormat?: ImageOutputFormat
+  /** Target resolution tier sent to aspect+resolution models (Nano Banana 3). */
+  resolution: ImageResolutionTier
+}
+
+/** Inputs for {@link generateReferenceImage}. */
+export interface GenerateReferenceImageOptions
+  extends ReferenceImageRequestOptions {
+  /** Optional abort signal to cancel the generation request. */
+  abortSignal?: AbortSignal
+  /** Ordered reference image data URIs forwarded via `image_urls`. */
+  images: readonly string[]
+  /** Text edit prompt describing the desired image output. */
+  prompt: string
+}
+
 /**
  * Resolves the fal endpoint and provider options for a reference-guided image
- * generation. Both Seedream 5.5 and GPT Image 2.6 Sunburst take `image_urls`
- * (populated by `@ai-sdk/fal` from `prompt.images` when `useMultipleImages`
- * is enabled). Sunburst additionally takes a `quality` tier. Seedream 5.5
- * defaults to PNG, so callers pass `outputFormat` and `@ai-sdk/fal` maps it
- * to `output_format`. Sunburst ignores that field.
+ * generation from the model's declared capabilities in {@link IMAGE_MODEL_OPTIONS}.
+ *
+ * All selectable models accept `image_urls` (populated by `@ai-sdk/fal` from
+ * `prompt.images` when `useMultipleImages` is enabled). Aspect+resolution
+ * models (Nano Banana 3) take `aspect_ratio` and `resolution`, while
+ * pixel-dimension models (Seedream 5.5, GPT Image 2.6 Sunburst) take
+ * `image_size: { width, height }`.
  */
-export function buildReferenceImageRequest(options: {
-  imageHeight: number
-  imageModel: ImageModelId | undefined
-  imageWidth: number
-  /** File format requested from Seedream 5.5. Sunburst ignores it. */
-  outputFormat?: "jpeg" | "png"
-}) {
-  const imageModel = options.imageModel ?? DEFAULT_IMAGE_MODEL
-  const sendsOutputFormat =
-    imageModel === "seedream" && options.outputFormat !== undefined
+export function buildReferenceImageRequest(
+  options: ReferenceImageRequestOptions
+) {
+  const modelOption = resolveImageModelOption(options.imageModel)
+  const sizingOptions =
+    modelOption.sizingMode === "aspect-resolution"
+      ? {
+          aspect_ratio: options.aspectRatio,
+          resolution: options.resolution,
+        }
+      : {
+          image_size: {
+            height: options.imageHeight,
+            width: options.imageWidth,
+          },
+        }
+
   return {
-    modelId: resolveImageModelOption(imageModel).endpointId,
+    modelId: modelOption.endpointId,
     providerOptions: {
       fal: {
-        image_size: {
-          height: options.imageHeight,
-          width: options.imageWidth,
-        },
+        ...sizingOptions,
         useMultipleImages: true,
-        ...(imageModel === "sunburst"
-          ? { quality: CHARACTER_SHEET_QUALITY }
+        ...(modelOption.quality ? { quality: modelOption.quality } : {}),
+        ...(modelOption.supportsOutputFormat &&
+        options.outputFormat !== undefined
+          ? { outputFormat: options.outputFormat }
           : {}),
-        ...(sendsOutputFormat ? { outputFormat: options.outputFormat } : {}),
       },
     },
   }
 }
 
 /**
+ * Runs a single reference-guided image generation on the selected fal.ai image
+ * model and returns the generated image alongside the recorded outbound payload.
+ */
+export async function generateReferenceImage(
+  options: GenerateReferenceImageOptions
+) {
+  const fal = createRecordingFalClient()
+  const request = buildReferenceImageRequest({
+    aspectRatio: options.aspectRatio,
+    imageHeight: options.imageHeight,
+    imageModel: options.imageModel,
+    imageWidth: options.imageWidth,
+    outputFormat: options.outputFormat,
+    resolution: options.resolution,
+  })
+  const { image } = await generateImage({
+    abortSignal: options.abortSignal,
+    maxRetries: 0,
+    model: fal.client.image(request.modelId),
+    prompt: {
+      images: [...options.images],
+      text: options.prompt,
+    },
+    providerOptions: request.providerOptions,
+  })
+
+  return {
+    falPayload: fal.getRequestPayload(),
+    image,
+  }
+}
+
+/**
  * Generates a single 3:4 portrait variant from the selfie reference on the
- * selected image model (Seedream 5.5 by default) and persists it locally.
+ * selected image model (Nano Banana 3 by default) and persists it locally.
  *
  * Never throws for generation failures (returns `status: "error"`), but
  * re-throws when `abortSignal` is aborted.
@@ -605,32 +677,26 @@ export async function generateFaceVariantImage(
     label: formatCharacterLabel(options.variant.variantNumber),
   }
   try {
-    const fal = createRecordingFalClient()
-    const request = buildReferenceImageRequest({
-      imageHeight: FACE_VARIANT_IMAGE_HEIGHT,
-      imageModel: options.imageModel,
-      imageWidth: FACE_VARIANT_IMAGE_WIDTH,
-      outputFormat: "jpeg",
-    })
     const promptText = applyFaceVariantLightingGuardrail(
       applyFaceVariantWardrobeBinding(variant.prompt, wardrobeDataUris.length)
     )
-    const { image } = await generateImage({
+    const { falPayload, image } = await generateReferenceImage({
       abortSignal,
-      maxRetries: 0,
-      model: fal.client.image(request.modelId),
-      prompt: {
-        images: [selfieDataUri, ...wardrobeDataUris],
-        text: promptText,
-      },
-      providerOptions: request.providerOptions,
+      aspectRatio: FACE_VARIANT_ASPECT_RATIO,
+      imageHeight: FACE_VARIANT_IMAGE_HEIGHT,
+      imageModel: options.imageModel,
+      imageWidth: FACE_VARIANT_IMAGE_WIDTH,
+      images: [selfieDataUri, ...wardrobeDataUris],
+      outputFormat: "jpeg",
+      prompt: promptText,
+      resolution: FACE_VARIANT_RESOLUTION,
     })
 
     const imageUrl = await persistGeneratedMedia({
       bytes: image.uint8Array,
       category: MediaCategory.Variants,
       extension: "jpg",
-      falPayload: fal.getRequestPayload(),
+      falPayload,
       mediaType: image.mediaType || "image/jpeg",
       prefix: `variant-${padTwoDigits(variant.variantNumber)}`,
       threadId: options.threadId,
@@ -998,7 +1064,7 @@ export function createProposeRevisionTool(
  * Creates the `generateFaceVariants` AI SDK tool for the Face Variation Casting Director agent.
  *
  * Emits a `casting.plan` event as soon as the agent submits its 10 specs, then
- * a `casting.variant` event as each Seedream 5.5 portrait settles.
+ * a `casting.variant` event as each portrait settles.
  *
  * @param options - Uploaded selfie data URI (`Image 1`) and `emit`.
  * @returns An AI SDK `tool` instance.
@@ -1007,9 +1073,7 @@ export function createGenerateFaceVariantsTool(
   options: CreateGenerateFaceVariantsToolOptions
 ) {
   const { emit, selfieDataUri, wardrobeDataUris = [] } = options
-  const modelOption = resolveImageModelOption(
-    options.imageModel ?? DEFAULT_IMAGE_MODEL
-  )
+  const modelOption = resolveImageModelOption(options.imageModel)
 
   return tool({
     description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference${wardrobeDataUris.length > 0 ? " and wardrobe reference(s)" : ""}. Call this tool exactly once with all 10 variants.`,
@@ -1068,8 +1132,8 @@ export function createGenerateFaceVariantsTool(
 /**
  * Generates a 16:9 Three-Panel Body Composite character reference sheet
  * (`Body Front` headless, `Rear` full-body, `Portrait` chest-up) from a
- * selected 3:4 portrait variant on the chosen image model (Seedream 5.5
- * or GPT Image 2.6 Sunburst) via fal.ai.
+ * selected 3:4 portrait variant on the chosen image model (Nano Banana 3,
+ * Seedream 5.5, or GPT Image 2.6 Sunburst) via fal.ai.
  *
  * @param options - Selected variant details, image model, optional wardrobe images, and optional abort signal.
  * @returns Generated character sheet URL, prompt, and variant metadata.
@@ -1105,32 +1169,27 @@ export async function generateCharacterSheet(
     wardrobeImageCount: wardrobeDataUris.length,
   })
 
-  const fal = createRecordingFalClient()
-  const request = buildReferenceImageRequest({
+  const { falPayload, image } = await generateReferenceImage({
+    abortSignal,
+    aspectRatio: CHARACTER_SHEET_ASPECT_RATIO,
     imageHeight: CHARACTER_SHEET_HEIGHT,
     imageModel: options.imageModel,
     imageWidth: CHARACTER_SHEET_WIDTH,
-  })
-  const { image } = await generateImage({
-    abortSignal,
-    maxRetries: 0,
-    model: fal.client.image(request.modelId),
-    prompt: {
-      images: [
-        variantDataUri,
-        ...wardrobeDataUris,
-        ...(sceneLightingDataUri ? [sceneLightingDataUri] : []),
-      ],
-      text: prompt,
-    },
-    providerOptions: request.providerOptions,
+    images: [
+      variantDataUri,
+      ...wardrobeDataUris,
+      ...(sceneLightingDataUri ? [sceneLightingDataUri] : []),
+    ],
+    outputFormat: "png",
+    prompt,
+    resolution: CHARACTER_SHEET_RESOLUTION,
   })
 
   const sheetImageUrl = await persistGeneratedMedia({
     bytes: image.uint8Array,
     category: MediaCategory.Sheets,
     extension: "png",
-    falPayload: fal.getRequestPayload(),
+    falPayload,
     mediaType: image.mediaType || "image/png",
     prefix: `sheet-variant-${padTwoDigits(variantNumber)}`,
     threadId: options.threadId,

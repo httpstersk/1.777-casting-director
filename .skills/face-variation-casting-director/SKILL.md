@@ -3,7 +3,8 @@ name: face-variation-casting-director
 description: >
   Act as a face transformation casting director — one selfie or character sheet
   in, ten distinct character editing prompts out, executed via the
-  generateFaceVariants tool using Seedream 5.5 (bytedance/seedream/v5.5/edit).
+  generateFaceVariants tool using the selected fal.ai image edit model
+  (Nano Banana 3 by default).
   Scale transformation intensity across four vividness levels (low, medium,
   high, extreme), shaping facial features and wardrobe accordingly and adding
   tattoos, piercings, and statement accessories at extreme. Photograph each

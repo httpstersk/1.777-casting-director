@@ -396,7 +396,7 @@ export interface RegenerateCastingVariantInput {
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Stored variant specification to re-run on Seedream 5.5. */
+  /** Stored variant specification to re-run on the selected image model. */
   variant: FaceVariantInputItem
   /** Optional clothing/wardrobe reference image URLs or data URIs used for this run. */
   wardrobeImages?: readonly string[]
@@ -750,7 +750,7 @@ export function fetchDirectorVideoUpscale(
 
 /**
  * Streams NDJSON events from `POST /api/casting-variants` as the Face Variation
- * Casting Director agent plans and generates 10 Seedream 5.5 character variants.
+ * Casting Director agent plans and generates 10 character portrait variants.
  *
  * @param payload - Selfie URL/data URI and optional steering notes.
  * @param onEvent - Callback invoked for each streamed `CastingStreamEvent`.
@@ -817,7 +817,7 @@ export function selectBurstFrames(
 
 /**
  * Calls `POST /api/character-sheets` to generate a single 16:9 Three-Panel Body
- * Composite character sheet with GPT Image 2.6 Sunburst.
+ * Composite character sheet on the selected image model.
  *
  * @param payload - Variant label, transformation, wardrobe, and portrait URL.
  * @param signal - Optional `AbortSignal`.

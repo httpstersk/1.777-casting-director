@@ -6,7 +6,6 @@ import {
   DEFAULT_ENABLED_BURST_IDS,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
-  MAX_DIRECTOR_FRAMES,
   MAX_EXTRA_CHARACTERS,
   MAX_PROP_SHEETS,
   MAX_UPLOADED_SHEETS,
@@ -20,8 +19,6 @@ export interface StepGroupLayoutSpec {
   defaultHeight: number
   /** React Flow group node ID. */
   groupId: string
-  /** Short model or capability label shown in the group header. */
-  modelLabel: string
   /** Step identifier. */
   stepId: CanvasStepId
   /** Short title shown in the group header and top navigation bar. */
@@ -318,7 +315,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "01",
     groupId: "group-reference",
-    modelLabel: "Portrait Input",
     stepId: "reference",
     title: "Reference",
     width: groupWidth(SELFIE_INPUT_WIDTH),
@@ -326,7 +322,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "02",
     groupId: "group-casting",
-    modelLabel: "Seedream 5.5 · 2K",
     stepId: "casting",
     title: "Casting",
     width: groupWidth(span(VARIANT_GRID_COLS, VARIANT_TILE_WIDTH)),
@@ -334,7 +329,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "03",
     groupId: "group-sheets",
-    modelLabel: "GPT Image 2.6 Sunburst",
     stepId: "sheets",
     title: "Sheets",
     width: groupWidth(SHEET_TILE_WIDTH),
@@ -342,7 +336,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "04",
     groupId: "group-scene",
-    modelLabel: "16:9 Visual Still",
     stepId: "scene",
     title: "Scene",
     width: groupWidth(SCENE_INPUT_WIDTH),
@@ -350,7 +343,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "05",
     groupId: "group-props",
-    modelLabel: `Optional · Up to ${MAX_PROP_SHEETS}`,
     stepId: "props",
     title: "Props",
     width: groupWidth(PROP_TILE_WIDTH),
@@ -358,7 +350,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "06",
     groupId: "group-previz",
-    modelLabel: "Hunyuan3D · Orbit & drag",
     stepId: "previz",
     title: "Previz",
     width: groupWidth(PREVIZ_NODE_WIDTH),
@@ -366,7 +357,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "07",
     groupId: "group-bursts",
-    modelLabel: `Seedance 2.5 · Up to ${BURST_VIDEO_COUNT} × 5s`,
     stepId: "bursts",
     title: "Bursts",
     width: groupWidth(span(BURST_GRID_COLS, BURST_TILE_WIDTH)),
@@ -374,7 +364,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "08",
     groupId: "group-selects",
-    modelLabel: "Every distinct cut",
     stepId: "selects",
     title: "Selects",
     width: groupWidth(SELECT_ROW_WIDTH),
@@ -382,7 +371,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "09",
     groupId: "group-shotlist",
-    modelLabel: "Action · Dialogue · Camera",
     stepId: "shotList",
     title: "Shot List",
     width: groupWidth(SHOT_LIST_WIDTH),
@@ -390,7 +378,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   {
     code: "10",
     groupId: "group-director",
-    modelLabel: `Seedance 2.5 · Draft 480p · Up to ${MAX_DIRECTOR_FRAMES} stills`,
     stepId: "director",
     title: "Director",
     width: groupWidth(

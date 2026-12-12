@@ -1,25 +1,21 @@
-import { generateImage } from "ai"
-
 import {
+  BURST_VIDEO_POLL_INTERVAL_MS,
   type ImageModelId,
   MAX_PERSISTED_MEDIA_BYTES,
   MediaCategory,
+  PREVIZ_FRONT_IMAGE_ASPECT_RATIO,
   PREVIZ_FRONT_IMAGE_HEIGHT,
+  PREVIZ_FRONT_IMAGE_RESOLUTION,
   PREVIZ_FRONT_IMAGE_WIDTH,
   PREVIZ_MODEL_ENDPOINT,
   PREVIZ_MODEL_FACE_COUNT,
   PREVIZ_MODEL_POLL_TIMEOUT_MS,
-  BURST_VIDEO_POLL_INTERVAL_MS,
 } from "./constants"
-import {
-  createRecordingFalClient,
-  getFalApiKey,
-  readFalQueueErrorMessage,
-} from "./fal-client"
+import { getFalApiKey, readFalQueueErrorMessage } from "./fal-client"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import { buildPrevizFrontImagePrompt } from "./prompts"
-import { buildReferenceImageRequest } from "./tools"
+import { generateReferenceImage } from "./tools"
 
 const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
 
@@ -91,22 +87,16 @@ async function renderCharacterFrontImage(options: {
   threadId?: string
 }): Promise<string> {
   const { abortSignal, imageModel, label, sheetDataUri, threadId } = options
-  const fal = createRecordingFalClient()
-  const request = buildReferenceImageRequest({
+  const { falPayload, image } = await generateReferenceImage({
+    abortSignal,
+    aspectRatio: PREVIZ_FRONT_IMAGE_ASPECT_RATIO,
     imageHeight: PREVIZ_FRONT_IMAGE_HEIGHT,
     imageModel,
     imageWidth: PREVIZ_FRONT_IMAGE_WIDTH,
+    images: [sheetDataUri],
     outputFormat: "png",
-  })
-  const { image } = await generateImage({
-    abortSignal,
-    maxRetries: 0,
-    model: fal.client.image(request.modelId),
-    prompt: {
-      images: [sheetDataUri],
-      text: buildPrevizFrontImagePrompt(label),
-    },
-    providerOptions: request.providerOptions,
+    prompt: buildPrevizFrontImagePrompt(label),
+    resolution: PREVIZ_FRONT_IMAGE_RESOLUTION,
   })
 
   const mediaType = image.mediaType || "image/png"
@@ -114,7 +104,7 @@ async function renderCharacterFrontImage(options: {
     bytes: image.uint8Array,
     category: MediaCategory.Previz,
     extension: mediaType.includes("jpeg") ? "jpg" : "png",
-    falPayload: fal.getRequestPayload(),
+    falPayload,
     mediaType,
     prefix: `previz-front-${label}`,
     threadId,

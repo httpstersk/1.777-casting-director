@@ -16,9 +16,9 @@ import {
   DEFAULT_IMAGE_MODEL,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   FACE_VARIANT_COUNT,
-  IMAGE_MODEL_IDS,
   type ImageModelId,
   isAgentProviderId,
+  isImageModelId,
   MAX_CAST_SIZE,
   MAX_DIRECTOR_FRAMES,
   resolveCharacterLabel,
@@ -70,7 +70,7 @@ export type CanvasStepId =
   | "sheets"
   | "shotList"
 
-/** Summary metrics for background GPT Image 2.6 Sunburst character sheet generation. */
+/** Summary metrics for background character sheet generation. */
 export interface CharacterSheetsProgress {
   /** Number of selected character sheets that have finished generating. */
   completed: number
@@ -333,9 +333,10 @@ export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
 )
 
 /**
- * Global image model for casting portraits and character sheets, persisted in
- * `localStorage`. Reads validate against `IMAGE_MODEL_IDS` so a stale or
- * tampered value falls back to the default instead of breaking requests.
+ * Global image model for casting portraits, character sheets, and 3D previz
+ * front renders, persisted in `localStorage`. Reads validate via
+ * {@link isImageModelId} so a stale or tampered value falls back to
+ * {@link DEFAULT_IMAGE_MODEL} instead of breaking requests.
  */
 export const imageModelAtom = atomWithStorage<ImageModelId>(
   "casting-director:image-model",
@@ -346,11 +347,8 @@ export const imageModelAtom = atomWithStorage<ImageModelId>(
         const stored = globalThis.localStorage?.getItem(key)
         if (typeof stored === "string") {
           const parsed: unknown = JSON.parse(stored)
-          if (
-            typeof parsed === "string" &&
-            (IMAGE_MODEL_IDS as readonly string[]).includes(parsed)
-          ) {
-            return parsed as ImageModelId
+          if (isImageModelId(parsed)) {
+            return parsed
           }
         }
       } catch {
@@ -359,10 +357,18 @@ export const imageModelAtom = atomWithStorage<ImageModelId>(
       return initialValue
     },
     setItem: (key, value) => {
-      globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      } catch {
+        // Ignore unavailable storage.
+      }
     },
     removeItem: (key) => {
-      globalThis.localStorage?.removeItem(key)
+      try {
+        globalThis.localStorage?.removeItem(key)
+      } catch {
+        // Ignore unavailable storage.
+      }
     },
   }
 )

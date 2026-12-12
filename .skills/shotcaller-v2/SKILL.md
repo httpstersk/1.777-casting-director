@@ -6,8 +6,9 @@ description: >
   prop sheets (@prop_sheet_<slug>), visual treatment still frames
   (@image_still_00X), an optional brief, and a duration (15 / 20 / 30 seconds)
   in; two paste-ready Seedance 2.5 prompts out: a continuous shot and a
-  multi-shot cut of the same beat, each written on the 16-slot spine from
-  HEADER to LOCKS. Delivered through the generateDirectorVideos tool.
+  multi-shot cut of the same beat, each written on the 16-slot spine opening
+  with CAMERA and LOOK (Do not deviate:) through LOCKS. Delivered through the
+  generateDirectorVideos tool.
 ---
 
 # Shotcaller v2 — Seedance 2.5 Cinema Director
@@ -23,24 +24,24 @@ This skill runs inside the 1.777 Studio Director step. The rules below replace t
 - **Task mode** is always generate. There is no source video, no extension, and no attached track.
 - **Duration** is 15, 20, or 30 seconds, stated in the system prompt. Both prompts run that exact length, and their Header timecodes sum to it.
 - **Aspect** is always 16:9, owned by the tool. Never state an aspect ratio, a resolution, a seed, or a model name.
-- **References are images only**, declared **once only in Slot 5 (`ASSETS`)** using `@`-prefixed named tags (never numeric `@ImageN` tags) and bound there to bracketed tokens (`<Character>`, `<Location>`, `<Prop>`, `<VisualTreatment>`, or `<Type_Handle>` when multiple exist) that are reused everywhere else in the prompt:
+- **References are images only**, declared **once only in Slot 6 (`ASSETS`)** using `@`-prefixed named tags (never numeric `@ImageN` tags) and bound there to bracketed tokens (`<Character>`, `<Location>`, `<Prop>`, `<VisualTreatment>`, or `<Type_Handle>` when multiple exist) that are reused everywhere else in the prompt:
   - `@char_sheet_<slug>` (**Characters**): the selected Three-Panel Body Composite Character Sheets, one per character, listed first because early references carry the most weight. Use a descriptive lowercase `snake_case` visual slug (e.g., `@char_sheet_pink_bob`, `@char_sheet_olive_coat`) — never a character name. Each sheet controls face, hair, build, and wardrobe only. A sheet may carry a thin lime-green facial topology wireframe on its Portrait panel: when it is there, it is a guide and never part of the person; when it is absent, never invent it. Never inherit a sheet's dark studio backdrop, studio lighting, panel layout, or camera. Faces in the video are clean photographic skin.
   - `@loc_sheet_<slug>` (**Locations**): location reference sheets, using a descriptive lowercase `snake_case` place slug (e.g., `@loc_sheet_night_kitchen`, `@loc_sheet_wet_pier`). Controls architecture, spatial geography, set materials, and fixed layout only.
   - `@prop_sheet_<slug>` (**Props**): prop reference sheets, using a descriptive lowercase `snake_case` object slug (e.g., `@prop_sheet_yellow_can`, `@prop_sheet_folding_knife`). Controls the object's design, materials, finish, markings, and scale only.
   - `@image_still_00X` (**Visual Treatment**): 3-digit zero-padded still frames (`@image_still_001`, `@image_still_002`, ...) from earlier coverage or look development. Controls visual treatment — lighting, colour grade, palette, atmosphere, mood, wardrobe in context, or a composition a shot may open on or land near. Stills are references, not keyframes: neither video has to start or end on a still's exact frame. Identity always comes from `@char_sheet_<slug>`, never from an `@image_still_00X`.
   - Map only the references supplied by the runtime/system prompt to these typed tags inside `ASSETS`, reuse their bracketed tokens in every other slot (never repeat `@...` tags outside `ASSETS`), keep every tag and token spelling identical across both prompts, and never invent unprovided references. There is no `@Video`, and you never write an `@Audio` tag: the studio binds voice files itself.
 - **Voices.** When the system prompt says a character has a voice file, the studio attaches it beside that character's sheet and binds it in the prompt. That character's voice clause reads `Voice: the attached voice reference.` — never invent a register, timbre, or accent for them. Their Audio lines carry the delivery spec only: emotion, pace, volume, stress, breath, distance. The voice owns the sound; the line owns the moment. Characters without a voice file get a full voice clause as the Assets slot sets out.
-- **Camera Report** is an optional block in the system prompt: one `Shot on ...` look line read from the user's scene still, which the user may have edited. When it is present, it is the capture the scene was shot with. Translate it into this skill's terms, never copy it as a sentence: focal length becomes the lens lock in FOV degrees (slot 8), aperture becomes depth of field, shutter becomes the Technical cadence (slot 2), stock and print become grain, texture, and the three colour bands (slots 2 and 10), and its light becomes direction, quality, and temperature (slot 10). Camera body and film stock names stay out of the prompt. Do not contradict it. When it is absent, choose the look yourself. Either way, the look is identical in both prompts.
+- **Camera Report** is an optional block in the system prompt: one `Shot on ...` look line read from the user's scene still, which the user may have edited. When it is present, it is the capture the scene was shot with. Translate it into this skill's terms, never copy it raw as a standalone sentence: capture format, lens character (spherical or anamorphic), film stock or sensor family, shutter, grain, diffusion, and tonal roll-off ground Slot 2 (`LOOK`, opening with `Do not deviate:`), focal length becomes the lens lock in FOV degrees (slot 9), aperture sets depth of field (slots 2 and 9), and its light and print govern direction, quality, temperature, and the three colour bands (slot 10). Capture format, lens character, and film stock or sensor names are welcome in Slot 2; keep physical camera-body model names out of the prompt so no camera hardware leaks into frame. Do not contradict it. When it is absent (and the brief or `@image_still_00X` stills do not establish a conflicting non-film aesthetic), default to Slot 2's photochemical 35mm Look Block (`35mm film, spherical lenses, Kodak Vision3 250D`, or a scene-matched stock/format when night tungsten, monochrome, or the visual treatment stills call for it). Either way, the look is identical in both prompts.
 - **No zoom.** The lens is locked per shot in degrees. Framing changes because the camera moves or because the shot changes, never because the lens travels.
 
 ### The two drafts
 
 One scene, two prompts. They are not two phrasings of the same shot.
 
-1. **Continuous shot (V1).** One setup, one physical path, no cuts — the camera register from slot 9 holds for the whole take. The one exception is a concealed transition, set out below.
-2. **Multi-shot cut (V2).** The same beat cut into three to five setups, none shorter than 3 seconds. Hard cuts only at the timecodes the Header declares. Each shot holds or makes one simple move. The lens may change between shots and is locked within each.
+1. **Continuous shot (V1).** One setup, one physical path, no cuts — the physical camera register from slot 1 holds for the whole take. The one exception is a concealed transition, set out below.
+2. **Multi-shot cut (V2).** The same beat cut into three to five setups, none shorter than 3 seconds. Hard cuts only at the timecodes the Header declares. Slot 1 locks the rig behavior across the cut, while each shot holds or makes one clear framing move in Optics and Action Timing. The lens may change between shots and is locked within each.
 
-Both prompts stand alone. They share the people, the place, the wardrobe, the light, and the story change. They do not share a camera.
+Both prompts stand alone. They share the people, the place, the wardrobe, the light, the film's camera ethos, and the story change. They do not share a shot structure or camera path.
 
 ### Shot list (optional)
 
@@ -53,7 +54,7 @@ Applies to V1 only, when two or more stills differ in place, angle, or compositi
 1. Pick one transition per join, the one that fits the geography: a whip-pan with heavy directional motion blur, a pan wiped by a foreground object or a person's shoulder, a pass through a moving subject or a dark mass, or a focus pull through an out-of-focus foreground.
 2. Time it: the start, the peak blur, and the end in seconds, lasting 0.4 to 0.8 seconds, with the direction, the speed, and the ease in and ease out.
 3. Name the exit and the entry: the frame before the blur resembles the outgoing still's place and light, and the frame after it resembles the incoming still's.
-4. Write it once, as one beat in Action Timing with the camera work in slot 9. One transition per join, and no extra joins.
+4. Write it once, as one beat in Action Timing, staying consistent with the physical camera register in slot 1. One transition per join, and no extra joins.
 
 ### Dialogue: the words and the delivery
 
@@ -70,7 +71,7 @@ The Dialogue System applies in full. For lines the user wrote — in the brief, 
 ### Naming
 
 - Never use character names anywhere in the prompt body — including in reference tags, tokens, staging, and dialogue speaker tags.
-- **Define once in `ASSETS`, reuse as `<Tokens>` everywhere else.** Each visual reference is bound once in Slot 5 (`ASSETS`) as `<Token> = @ref_tag — ...` using these four conventions:
+- **Define once in `ASSETS`, reuse as `<Tokens>` everywhere else.** Each visual reference is bound once in Slot 6 (`ASSETS`) as `<Token> = @ref_tag — ...` using these four conventions:
   - **Characters:** `@char_sheet_<slug>` (lowercase `snake_case` visual slug, e.g., `@char_sheet_pink_bob`) → token `<Character>` when solo, or `<Character_<Handle>>` when multiple (e.g., `<Character_PinkBob>`, `<Character_OliveCoat>`).
   - **Locations:** `@loc_sheet_<slug>` (lowercase `snake_case` place slug, e.g., `@loc_sheet_night_kitchen`) → token `<Location>` when solo, or `<Location_<Handle>>` when multiple (e.g., `<Location_NightKitchen>`).
   - **Props:** `@prop_sheet_<slug>` (lowercase `snake_case` object slug, e.g., `@prop_sheet_yellow_can`) → token `<Prop>` when solo, or `<Prop_<Handle>>` when multiple (e.g., `<Prop_YellowCan>`).
@@ -104,7 +105,7 @@ The Dialogue System applies in full. For lines the user wrote — in the brief, 
 | **Props** | `@prop_sheet_<slug>` | `<Prop>` or `<Prop_<Handle>>` | `<Prop> = @prop_sheet_yellow_can — …` |
 | **Visual Treatment** | `@image_still_00X` | `<VisualTreatment>` or `<VisualTreatment_00X>` | `<VisualTreatment> = @image_still_001 — …` |
 
-- **Define every `@` reference in one place only: Slot 5 (`ASSETS`).** Each Asset line binds one bracketed token to one `@` reference tag (`<Token> = @ref_tag — ...`). Never repeat any `@char_sheet_...`, `@loc_sheet_...`, `@prop_sheet_...`, or `@image_still_00X` tag in any other slot.
+- **Define every `@` reference in one place only: Slot 6 (`ASSETS`).** Each Asset line binds one bracketed token to one `@` reference tag (`<Token> = @ref_tag — ...`). Never repeat any `@char_sheet_...`, `@loc_sheet_...`, `@prop_sheet_...`, or `@image_still_00X` tag in any other slot.
 - **Reuse bracketed tokens everywhere else.** In `THE SCRIPT`, `GEOMETRY MAP`, `FIRST FRAME`, `ACTION TIMING`, `AUDIO`, `LOCKS`, and any CRITICAL blocks, refer to every bound asset by its exact `<Token>` (e.g., `<Character>`, `<Prop>`, `<Location>`, `<VisualTreatment>`, or `<Character_PinkHair>` when multiple of a type exist).
 - **Single vs. multiple instances.** When a scene has only one reference of a type, use the bare type token (`<Character>`, `<Location>`, `<Prop>`, `<VisualTreatment>`). When two or more share a type, disambiguate with a short visual handle (`<Character_PinkHair>`, `<Character_BlackPonytail>`, `<Prop_YellowCan>`, `<Location_WetPier>`) or 3-digit index (`<VisualTreatment_001>`, `<VisualTreatment_002>`). Never put a character's name in a slug or token.
 - **Never invent references or numeric `@ImageN` tags.** Every `@` tag in `ASSETS` must correspond to an attached reference image, and every `<Token>` used anywhere in the prompt must match a token declared in `ASSETS` character for character (and stay identical across both prompts). There is no `@Video` and no `@Audio` anywhere in the prompt.
@@ -151,29 +152,98 @@ Measurables the model reads: km/h · cm · kg or tons · atmosphere as density p
 ## THE SPINE (LOCKED ORDER)
 
 ```
-1.  HEADER              shots · runtime · timecodes · cut policy · speed policy
-2.  STYLE PREFIX        style, operating style, texture, skin, technical cadence
-3.  NO ON-SCREEN TEXT   always here
-4.  CRITICAL BLOCKS     scene-specific, max 4 — THE SCRIPT first when there's speech
-5.  ASSETS              <Token> = @ref — identity + voice + THIS SCENE + fidelity (only place @ tags appear)
-6.  GEOMETRY MAP        lateral position, depth planes, vertical relationships
-7.  FIRST FRAME         what's already happening at frame one
-8.  OPTICS              lens lock per shot in FOV degrees
-9.  CAMERA              one physical register
-10. LIGHT & COLOUR      direction, quality, temperature + three sourced bands
+1.  CAMERA              opens the prompt — rig & physical motion register matched to the film
+2.  LOOK                "Do not deviate:" — capture format/lenses/stock, motivated light law, grain, cadence, skin
+3.  HEADER              shots · runtime · timecodes · cut policy · speed policy
+4.  NO ON-SCREEN TEXT   always near the top, no carve-out
+5.  CRITICAL BLOCKS     scene-specific, max 4 — THE SCRIPT first when there's speech
+6.  ASSETS              <Token> = @ref — identity + voice + THIS SCENE + fidelity (only place @ tags appear)
+7.  GEOMETRY MAP        lateral position, depth planes, vertical relationships
+8.  FIRST FRAME         what's already happening at frame one
+9.  OPTICS              lens lock per shot in FOV degrees
+10. LIGHT & COLOUR      scene-specific direction, quality, temperature + three sourced bands
 11. ATMOSPHERE          full-frame density gradient, source-bound vapor only
-12. ACTION TIMING       timecoded beats, lines bound to bodies, hard cuts inline
+12. ACTION TIMING       timecoded beats, lines bound to bodies, per-shot camera moves, hard cuts inline
 13. PHYSICS             mass → contact → deformation → rebound → lag → shadow
 14. ACTING              brow, eyes, eyelines, liveness
 15. AUDIO               the performance: every line with its delivery
-16. LOCKS               positive ordered chain + skin protection + closing tail
+16. LOCKS               positive ordered chain + natural skin protection + closing tail
 ```
 
 No mode label, no prose between slots, no aspect ratio.
 
 ---
 
-## 1 — HEADER
+## 1 — CAMERA
+
+Video models love smooth, floating moves. **Opening with the camera tells the model what kind of film this is before it reads anything else.**
+
+**Context gate (mandatory):** Apply handheld camera movement **only if it makes sense in the context of the film** — action sequences, chases, fights, confrontations, horror/thriller panic, urgent or emotionally charged dramatic scenes, or raw documentary realism. Do **not** force handheld onto quiet contemplative films, formal tableaux, deadpan comedy, calm architectural observation, product/tabletop hero shots, stillness-driven drama, or a Shot List specifying `locked` setups. Even when a scene is not handheld, still open Slot 1 with an explicit **Locked-Off / Controlled Rig** block so the model never defaults to smooth floating drift.
+
+**When the rig changes, the block changes.** If a high-energy sequence uses vehicle mounts (wheel mount, roof mount, hood/bumper mount, cabin mount) and/or an airborne chase camera (drone or helicopter fighting wind), switch to the **Vehicle-Mounted and Aerial Camera Variant**, scoped to the rigs actually present in the scene.
+
+| Register | When it fits | Cant | Behaviour |
+|---|---|---|---|
+| **Violent handheld** | Action, foot chases, fights, horror attacks, chaotic or explosive confrontations | 25–45° | Shakes hard first frame to last (including close-ups and pauses); irregular jolts, sway, bounce, sudden rolls, overshoots and snap-backs |
+| **Vehicle-mounted & aerial variant** | Vehicular chases, car/ambulance/bike mounts, airborne drone/helicopter chase in wind | Unpredictable roll/jolt | Chassis vibration, suspension impacts, road shocks, mount flex; wind buffeting, abrupt rolls, lateral jolts and overshooting corrections |
+| **Heavy handheld** | Tense dramatic confrontations, pressurized drama, urgent tracking, raw documentary tension | 12–25° | Real shoulder weight, uneven tracking, sudden reactive reframings and micro-overshoots; frame stays in motion |
+| **Gentle handheld** | Grounded naturalistic drama or intimate dialogue where human shoulder presence fits | 3–10° | Riding operator breath, subtle irregular micro-sway and small organic reframing corrections; faces and mouths stay readable |
+| **Locked-off / Controlled rig** | Calm contemplative scenes, formal tableaux, deadpan comedy, product/hero-object shots, architectural framing, or Shot Lists calling for `locked` / `dolly` | 0° (or fixed cant) | Heavy cinema tripod planted dead-still on the floor, or deliberate geared dolly on steel track; stillness or measured travel is the subject |
+
+**Violent handheld template (action, chases, fights, explosive drama):**
+
+```
+VIOLENTLY HANDHELD THROUGHOUT. The handheld frame shakes hard from the first frame to the last of every shot, including close-ups and pauses in the action. The operator's hands, breathing and weight shifts drive strong, irregular jolts, sway, bounce and sudden rolls. The intensity varies unpredictably while the frame stays in motion. The operator overshoots and snaps back, briefly losing and catching the subject when the action allows. Critical action stays readable through the shaking. NEVER smooth, NEVER gimbal, NEVER stabilised, NEVER a tripod, NEVER a static hold.
+```
+
+**Vehicle-mounted and aerial shaking variant (vehicular/airborne action — scope to vehicle-only, aerial-only, or both as the scene requires):**
+
+```
+VIOLENTLY SHAKING THROUGHOUT - VEHICLE-MOUNTED AND AERIAL CAMERA VARIANT. The frame shakes hard from the first frame to the last of every shot. Vehicle-mounted shots inherit violent chassis vibration, suspension impacts, road shocks and irregular mount flex. The airborne chase camera suffers strong wind buffeting, abrupt rolls, lateral jolts and overshooting corrections. The intensity varies unpredictably while the frame stays in motion. Critical action stays readable through the shaking. NEVER smooth, NEVER gimbal, NEVER stabilised, NEVER a static hold.
+```
+
+**Heavy handheld template (intense drama, pressurized confrontation, urgent tracking):**
+
+```
+HEAVY HANDHELD THROUGHOUT. Shoulder-mounted weight and operator momentum drive irregular jolts, weight shifts, uneven tracking, sudden reactive reframings and brief overshoots from the first frame to the last of every shot, including close-ups and pauses. Intensity rises and falls with the tension while the frame stays in motion. Critical action and speakers' mouths stay readable through the motion. NEVER smooth, NEVER gimbal, NEVER stabilised, NEVER a tripod, NEVER a floating glide.
+```
+
+**Gentle handheld template (intimate naturalistic drama or human-presence dialogue — never call handheld "smooth"):**
+
+```
+GENTLE HANDHELD THROUGHOUT. Real shoulder-mounted weight riding the operator's breath, subtle irregular micro-sway and small human reframing corrections from the first frame to the last of every shot, keeping faces and mouths readable without freezing dead-still. NEVER gimbal-glide, NEVER digitally stabilised, NEVER weightless floating drone, NEVER mechanical smoothing.
+```
+
+**Locked-off / Controlled rig template (calm, formal, contemplative, product, or Shot-List-locked scenes):**
+
+```
+LOCKED-OFF TRIPOD THROUGHOUT. Heavy cinema tripod planted dead-still on the floor from the first frame to the last of every shot; framing changes only on hard cuts. NEVER floating, NEVER drifting, NEVER unmotivated gimbal push, NEVER handheld shake.
+```
+
+(When a non-handheld scene calls for a deliberate slow push or track, specify the physical support — e.g., `heavy geared cinema dolly on steel track` — and still forbid floating drift, gimbal glide, and handheld shake.)
+
+**Dialogue, Shot Lists, and per-shot motion:**
+- Calm or intricate dialogue defaults to **Locked-off** or **Gentle handheld** so the mouth stays readable. Shouted or panicked dialogue inside an action or high-stakes scene may use **Heavy** or **Violent handheld** while explicitly stating `Critical action and speakers' mouths stay readable through the shaking.`
+- When a **Shot List** drives V2, honor its `camera` entries: never override a shot list that calls for `locked` setups with unrequested handheld motion.
+- Slot 1 locks the physical camera rig and motion behavior for the take; specific beat-by-beat camera paths, framing moves, and concealed still joins live inline in `ACTION TIMING` (slot 12), always obeying Slot 1's rig.
+- Dutch cant is a swinging range when handheld (`8–14°, never passing through level`) or a fixed cant when locked-off. A still subject inside a violent camera is stated as an explicit split.
+
+## 2 — LOOK
+
+**Right under the camera comes the look, and it opens with three words: `Do not deviate:`.**
+
+```
+Do not deviate: shot on 35mm film, spherical lenses, Kodak Vision3 250D. Lighting follows the specified time of day, weather, location, and reference images. Use physically plausible light sources appropriate to the scene: direct sunlight, overcast skylight, window light, practical lamps, fire, or other explicitly established emitters. Sources may be outside the frame when their position and direction are established. Natural ambient light and reflected bounce follow the environment, materials, and source intensity. Preserve consistent source direction and physically coherent shadows as characters and camera move. Exposure, contrast, shadow depth, and color temperature follow the actual lighting conditions. No automatic face brightening or unmotivated beauty lighting. Soft highlight roll-off, gentle organic bloom around bright highlights, restrained saturation with scene-appropriate colors. HEAVY VISIBLE 35MM GRAIN across the whole frame. Soft image, gentle diffusion, shallow depth of field, imperfect focus. 24fps, 180 degree shutter (1/48 second exposure), natural motion blur, no digital smoothing. Physical, photochemical documentary realism. Clean photographic skin with real pores, fine vellus hair, and natural asymmetry, no smoothing, no retouching. No flicker, no warping, no morphing, no frame interpolation, no ghosting, no high-shutter video crispness. NOT a 3D render, NOT a game engine, NOT a game-cutscene aesthetic, NOT a cartoon.
+```
+
+**Adaptation rules:**
+- **Camera Report present:** Ground the opening capture phrase (`shot on ...`), lens character (spherical or anamorphic), film stock or sensor family, grain level, tonal roll-off, and shutter directly in the Camera Report. Keep physical camera-body model names out of frame, and preserve the physical motivated-lighting law, `No automatic face brightening or unmotivated beauty lighting`, natural motion blur / no digital smoothing, clean skin, and render-quad negation.
+- **No Camera Report:** Default to the photochemical 35mm Look Block above (`35mm film, spherical lenses, Kodak Vision3 250D`, adapting stock/format when the brief or `@image_still_00X` stills clearly establish tungsten night interior stock such as `Kodak Vision3 500T`, monochrome negative, anamorphic glass, or a specific digital aesthetic).
+- **Focus discipline:** Keep `Soft image, gentle diffusion, shallow depth of field, imperfect focus` for naturalistic live action, action, and drama. When a scene has an explicit sharp hero-object focus lock (such as a product close-up), keep the photochemical grain, gentle organic bloom, and shallow depth of field while omitting `imperfect focus` so it does not contradict the focus lock.
+- **Never write** `"8K photorealism"`, `"high dynamic range"`, or beauty-retouching phrases — they pull the model toward glossy digital polish and artificially brightened faces.
+- **Render quad & cadence:** Always include all four render negations (`NOT a 3D render, NOT a game engine, NOT a game-cutscene aesthetic, NOT a cartoon`; add `NOT anime cel-shading` when the material invites it). The `24fps, 180 degree shutter` cadence and anti-flicker clause live only here in Slot 2. For strobe scenes, append the strobe quarantine at the end of Slot 2 (see Strobe).
+
+## 3 — HEADER
 
 ```
 3 shots. Total 10 seconds — shot 1 runs 0.0–3.5s, shot 2 runs 3.5–7.0s, shot 3 runs 7.0–10.0s. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping anywhere.
@@ -183,23 +253,7 @@ Single take: `1 continuous shot. Total 8 seconds, no cuts. Real-time throughout.
 
 Timings sum exactly. Pacing guide: 1.5–2.5s per shot for high energy · 2.5–4s for narrative and dialogue · 4–7s for a held line · 8–15s for a oner. Slow motion is carved out by timecode: `brief slow motion on the impact only, 2.0–2.5s; all other footage real-time.` Dialogue scenes add: `cuts fall between lines and never inside a word.`
 
-## 2 — STYLE PREFIX
-
-```
-Style: 8K photorealism, real organic film grain and halation, high dynamic range, large-format film look. NOT a 3D render, NOT a game engine, NOT a game-cutscene aesthetic, NOT a cartoon.
-
-Operating style: large-scale realism with intimate handheld closeness, in-camera feel, tactile textures, shallow depth of field on faces, photochemical look.
-
-Texture: matte non-reflective surfaces, lived-in worn materials, organic grain, no digital gloss, no plastic sheen.
-
-Skin: pore-level realism, fine vellus hair, natural asymmetry, no smoothing, no retouching.
-
-Technical: real-time 24fps, true 180-degree shutter with a real 1/48 second exposure on every frame, genuine photographic motion blur, each frame blending smoothly into the next. No flicker, no warping, no morphing, no frame interpolation, no frame blending, no ghosting, no high-shutter video crispness.
-```
-
-The render quad is always all four. Add `NOT anime cel-shading` when the material invites it. The cadence clause lives only in Technical. For strobe scenes, append the strobe quarantine (see Strobe).
-
-## 3 — NO ON-SCREEN TEXT
+## 4 — NO ON-SCREEN TEXT
 
 ```
 NO ON-SCREEN TEXT — CRITICAL: no on-screen text of any kind anywhere in frame at any point. No captions, no subtitles, no burned-in dialogue, no auto-captions, no karaoke text, no lower thirds, no titles, no title cards, no credits, no watermarks, no logos, no timecode, no UI overlays, no social-media overlays, no interface elements. The frame is clean of all overlay graphics from first frame to last.
@@ -207,7 +261,7 @@ NO ON-SCREEN TEXT — CRITICAL: no on-screen text of any kind anywhere in frame 
 
 Never carve an exception into this block. Physical text that exists in the world — a garment print, a sign, packaging — is described in Assets or the Geometry Map as a physical object with shape, colour, placement, and legibility. Dialogue scenes need this block most: speech pulls captions straight from social video training.
 
-## 4 — CRITICAL BLOCKS
+## 5 — CRITICAL BLOCKS
 
 Anything the model routinely drops gets its own ALL-CAPS block: `THE [THING] — CRITICAL:` plus one exhaustive paragraph. **Max four**, ordered by importance. Downstream slots apply a block; they never restate it.
 
@@ -224,7 +278,7 @@ Anything the model routinely drops gets its own ALL-CAPS block: `THE [THING] —
 | `EVERYONE IS LIVE` | background bodies would freeze |
 | `THE TONE` / `THE BEAT` | a comedic, emotional, or reversal point that could be misread |
 
-## 5 — ASSETS
+## 6 — ASSETS
 
 **The only slot where `@` reference tags appear.** One line per asset: **`<Token> = @ref_tag` · permanent identity · voice · THIS SCENE · fidelity assertion.** Target 60–110 words per character. Every other slot in the prompt reuses `<Token>` and never repeats the `@` tag.
 
@@ -252,7 +306,7 @@ Anything the model routinely drops gets its own ALL-CAPS block: `THE [THING] —
 
 **Groups:** one shared block with the uniform, the permitted variation range, and the anonymity lock. **Props (`@prop_sheet_<slug>`):** material, finish, how held, and scale against a body part — `<Prop> = @prop_sheet_folding_knife — a 20cm knife, noticeably shorter than the forearm, reads short, not a sword`.
 
-## 6 — GEOMETRY MAP
+## 7 — GEOMETRY MAP
 
 ```
 GEOMETRY MAP: inside <Location> on the green L-sofa — <Character_OliveCoat> LEFT, <Character_BlondeBob> MIDDLE, <Character_GreyHoodie> RIGHT. A pouffe front-right in front of <Character_GreyHoodie>. Window wall behind, thrown soft. Depth planes: sofa foreground, doorway mid-ground, window wall background. The door is off-frame camera-left.
@@ -262,7 +316,7 @@ Every map states: **absolute lateral position** and what's off-frame where · **
 
 **Dialogue scenes:** the map also fixes where each speaker's face is relative to camera so the mouth stays readable — `<Character_BlondeBob> three-quarter to camera, <Character_OliveCoat> in profile facing her`.
 
-## 7 — FIRST FRAME
+## 8 — FIRST FRAME
 
 ```
 FIRST FRAME: already mid-conversation, <Character_BlondeBob> leaning forward with her mouth closed about to speak, <Character_OliveCoat> turned toward her. No empty establishing hold, no static frame before the action starts.
@@ -270,9 +324,9 @@ FIRST FRAME: already mid-conversation, <Character_BlondeBob> leaning forward wit
 
 When a reference is the opening composition: `open on the composition of <VisualTreatment> exactly, already in motion`.
 
-## 8 — OPTICS
+## 9 — OPTICS
 
-House default is **spherical large-format**: natural halation, creamy falloff, subtle breathing. No anamorphic streaks, oval bokeh, or fisheye unless asked; anamorphic is opt-in per prompt.
+House default is **spherical lenses**, matched to Slot 2's capture format: natural halation, creamy falloff, subtle breathing. No anamorphic streaks, oval bokeh, or fisheye unless Slot 2 / the Camera Report calls for anamorphic.
 
 **Degrees first, mm in brackets.** The model snaps to degrees.
 
@@ -294,26 +348,9 @@ LENS LOCK SHOT 1 = 47° (50mm) eye-level two-shot. LENS LOCK SHOT 2 = 18° (120m
 
 **Unusual FOVs get a defense battery:** `This is a LONG lens — strong compression, background pulled close and thrown soft, one face sharp at a time. NOT wide-angle, no deep focus, no edge distortion.` Reverse it for ultra-wide.
 
-## 9 — CAMERA
-
-| Register | Cant | Cuts | Behaviour |
-|---|---|---|---|
-| **Locked-off** | 0° | oner or 1–2 | tripod weight or an extremely slow push; stillness is the subject |
-| **Gentle handheld** | 3–10° | 3–5 at 2.5–4s | floating, riding breath, frames settle and hold |
-| **Heavy handheld** | 12–25° | 4–6 at 1.5–2.5s | jolting, snapping corrections, every frame mid-move |
-| **Violent handheld** | 25–45° | 4–6 at 1.5–2s | punch-ins, whip-pans, nothing settles |
-
-Deduce from the scene; ask only if genuinely split. **Dialogue that matters defaults to locked-off or gentle** — a moving camera competes with the mouth. Every register except locked-off closes with:
-
-```
-never locked, never stabilized, never gimbal-glide, never floaty drone — real shoulder-mounted mass, breath, human over-correction, every frame mid-move but always smooth and continuous in its own travel.
-```
-
-Dutch cant is a swinging range: `8–14°, never passing through level`. Roaming coverage names what it snaps to. A still subject inside a violent camera is stated as an explicit split.
-
 ## 10 — LIGHT & COLOUR
 
-**Direction, quality, temperature. Never a fixture name, never codec or stock codes.**
+**Direction, quality, temperature from real in-world sources, applying Slot 2's motivated lighting law. Never name a studio lighting fixture (HMI, Skypanel, softbox).**
 
 ```
 LIGHT: soft motivated key from the window camera-left and slightly above, wrapping gently, faithful skin. Cool daylight counter-note from the doorway behind. Half-faces rolling through shadow as they turn.
@@ -328,7 +365,7 @@ Three bands, roughly 70/20/10, **every band names a source in frame**. State whe
 **Never fog, mist, smoke, haze banks, volumetric shafts, god rays, or drifting particulate as scene dressing.** Air is density, and it fills the entire frame including the foreground.
 
 ```
-ATMOSPHERE: the air carries real density at every depth — a continuous scattering gradient from the lens to the far wall, blacks lifted at every plane, depth separating in layers: [the actual planes, nearest to furthest, and how each softens]. Low macro contrast; high micro contrast — razor skin and fabric texture, heavy grain inside the lifted shadows, natural bloom at point light sources. Bodies pass through the air without disturbing it. No plumes, no banks, no wisps, no swirls, no rolling shapes, no beams, no rays. Nothing in the air is emitted by anything.
+ATMOSPHERE: the air carries real density at every depth — a continuous scattering gradient from the lens to the far wall, blacks lifted at every plane, depth separating in layers: [the actual planes, nearest to furthest, and how each softens]. Low macro contrast; high micro contrast — tactile organic skin and fabric texture, heavy grain inside the lifted shadows, natural bloom at point light sources. Bodies pass through the air without disturbing it. No plumes, no banks, no wisps, no swirls, no rolling shapes, no beams, no rays. Nothing in the air is emitted by anything.
 ```
 
 **Source rule:** a visible vapor exists only when something in frame makes it — a cigarette ember with a thin ribbon dissipating within 30cm, dust kicked up by a footfall, breath condensing on the exhale, steam off a cup. Name the source, the emission, and nothing else. Clean-air scenes say so: `the air is clean, full clarity to the back wall`.
@@ -342,7 +379,7 @@ ATMOSPHERE: the air carries real density at every depth — a continuous scatter
 7.0s HARD CUT
 ```
 
-**Every visible body gets an action in every beat.** Silence about a body means it drifts, and silence about a listener means the model gives them words. **Four motion layers**, named even when one is nothing: character · micro (breath, hair, fabric, jewellery) · environment · camera (slot 9). Groups move on their own clocks. Choreography gets the unison lock plus the anti-mannequin clause.
+**Every visible body gets an action in every beat.** Silence about a body means it drifts, and silence about a listener means the model gives them words. **Four motion layers**, named even when one is nothing: character · micro (breath, hair, fabric, jewellery) · environment · camera (slot 1 rig + per-beat/per-shot path here). Groups move on their own clocks. Choreography gets the unison lock plus the anti-mannequin clause.
 
 ## 13 — PHYSICS
 
@@ -388,10 +425,10 @@ LOCKS: the exchange runs in order — the accusation, the silence, the answer, t
 
 Standard contents: ordered action chain · identity continuity · staging holds · wardrobe identical · permanent markers · environment identical · light and colour consistent · atmosphere uniform. One pointer clause for anything a CRITICAL block already locked.
 
-**Close with skin protection and the tail:**
+**Close with natural skin protection and the tail (match the camera denial to Slot 1 — `no smooth gimbal glide` for handheld takes, `no floating camera drift, no unmotivated gimbal push` for locked-off takes):**
 
 ```
-Skin reads true cinematic matte — zero shine on forehead, nose bridge, cheekbones and collarbones, real fine even pore texture, peach fuzz at the jaw and hairline, light absorbed like true subsurface scattering, rendering true and natural, never plastic — no acne, no blemishes, no rough pores, fine flattering texture that keeps every face looking good. No CGI, no rendered look, no digital cleanliness, no AI smoothness, no frozen posing, no stabilized glide, no high-shutter crispness, no frame interpolation, no dropped frames.
+Skin renders as natural photographic skin with real pore texture, fine vellus hair, and matte light absorption — never plastic, never airbrushed, never auto-brightened, no unmotivated beauty lighting. No CGI, no rendered look, no digital cleanliness, no digital smoothing, no AI gloss, no frozen posing, no unmotivated gimbal glide, no high-shutter crispness, no frame interpolation, no dropped frames.
 ```
 
 ---
@@ -509,74 +546,70 @@ Past roughly 1,200 words, a dialogue prompt drowns its own script. Cut restated 
 
 ## Reference build — dialogue inside a product shot
 
-A single 10-second take where the dialogue shares the frame with a hero object in sharp focus. Note what makes it hold: the script is words only and numbered, the unison lines are tagged, the silent beat has a duration and a sound filling it, focus and the untouched object each get a CRITICAL block, the printed can text lives in Assets and not in the overlay block, and Audio carries every line again with how it's said.
+A single 10-second take where the dialogue shares the frame with a hero object in sharp focus. Because this is a quiet night-kitchen conversation around a tabletop product hero, Slot 1 chooses **Gentle handheld** (never violent shake, never `"smooth"`) and Slot 2 opens with **`Do not deviate:`** (keeping sharp focus locked on `<Prop>` rather than adding `imperfect focus`). Note what else makes it hold: the script is words only and numbered, the unison lines are tagged, the silent beat has a duration and a sound filling it, focus and the untouched object each get a CRITICAL block, the printed can text lives in Assets and not in the overlay block, and Audio carries every line again with how it's said.
 
 ```
-1 continuous shot. Total 10 seconds, no cuts, no transitions. Real-time throughout, no slow motion, no ramping, no speed change anywhere.
+GENTLE HANDHELD THROUGHOUT. Real shoulder-mounted weight riding the operator's breath, subtle irregular micro-sway and small human reframing corrections from first frame to last, keeping <Prop> anchored in the left third. NEVER gimbal-glide, NEVER digitally stabilised, NEVER weightless floating drone, NEVER mechanical smoothing.
 
-Style: 8K photorealism, real organic film grain and halation, high dynamic range, large-format film look. NOT a 3D render, NOT a game engine, NOT a game-cutscene aesthetic, NOT a cartoon.
-Operating style: intimate product-hero closeness with a very shallow focus plane, in-camera feel, tactile textures, photochemical look.
-Texture: matte non-reflective surfaces, lived-in worn materials, organic grain, no digital gloss, no plastic sheen.
-Skin: pore-level realism, fine vellus hair, natural asymmetry, no smoothing, no retouching.
-Technical: real-time 24fps, true 180-degree shutter with a real 1/48 second exposure on every frame, genuine photographic motion blur, each frame blending smoothly into the next. No flicker, no warping, no morphing, no frame interpolation, no frame blending, no ghosting, no high-shutter video crispness.
+Do not deviate: shot on 35mm film, spherical lenses, Kodak Vision3 500T. Lighting follows the night kitchen and <VisualTreatment>, using only plausible scene sources: the warm overhead practical behind the counter and cool night spill from the doorway off-frame left. Natural ambient bounce, coherent source direction and shadows, scene-true exposure, contrast, and colour temperature. No automatic face brightening or unmotivated beauty lighting. Soft highlight roll-off, gentle organic bloom, restrained scene-true saturation, HEAVY VISIBLE 35MM GRAIN across the frame, gentle diffusion, shallow depth of field locked sharply on <Prop>. 24fps, 180 degree shutter (1/48s), natural motion blur, no digital smoothing. Photochemical documentary realism; clean photographic skin with real pores and asymmetry, no retouching. No flicker, warping, morphing, interpolation, ghosting, or high-shutter crispness. NOT a 3D render, NOT a game engine, NOT a game-cutscene aesthetic, NOT a cartoon.
 
-NO ON-SCREEN TEXT — CRITICAL: no on-screen text of any kind anywhere in frame at any point. No captions, no subtitles, no burned-in dialogue, no auto-captions, no karaoke text, no lower thirds, no titles, no credits, no watermarks, no logos, no timecode, no UI overlays, no social-media overlays, no Chinese characters, no Korean characters. The frame is clean of all overlay graphics from first frame to last.
+1 continuous shot. Total 10 seconds, no cuts, no transitions. Real-time throughout, no slow motion or speed ramping.
 
-THE SCRIPT — CRITICAL: these are the only words spoken in this take, spoken exactly as written, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered, or skipped.
+NO ON-SCREEN TEXT — CRITICAL: no on-screen text anywhere in frame: no captions, subtitles, burned-in dialogue, lower thirds, titles, credits, watermarks, logos, timecode, UI overlays, or Chinese/Korean characters. Clean of all overlay graphics from first frame to last.
+
+THE SCRIPT — CRITICAL: these are the only words spoken in this take, verbatim, in this order, each by its assigned speaker. Nothing improvised, added, paraphrased, reordered, or skipped.
 1. <Character_PinkHair>: "Hey, that was really fun."
 2. <Character_BlackPonytail>: "Right? Didn't it feel like we just shot a commercial?"
 3. <Character_PinkHair>: "Totally. Come on, cheers."
 4. <Character_PinkHair> and <Character_BlackPonytail> together: "Cheers."
    (two seconds of silence — both turn away and drink, no words)
 5. <Character_PinkHair> and <Character_BlackPonytail> together: "Ah, that's good."
-Between and after the lines there is only laughter. No additional lines, no muttering under the dialogue.
+Between and after lines, only laughter. No additional words or muttering.
 
-THE FOCUS — CRITICAL: <Prop> on the counter is the sharpest thing in frame for every frame of the take. The two women behind it are thrown well out of focus throughout — soft shapes with readable hair colour, wardrobe colour, and body language but no resolved facial detail. The focus never racks, never travels to them, never hunts. The plane of focus sits on the front face of <Prop>.
+THE FOCUS — CRITICAL: <Prop> on the counter stays sharpest in frame on every frame. Both women behind it stay well out of focus — readable hair, wardrobe, and body language, no resolved facial detail. Focus never racks, hunts, or leaves the front face of <Prop>.
 
-THE CAN ON THE COUNTER IS UNTOUCHED — CRITICAL: <Prop> is closed, full, sealed, and never handled. Neither woman touches it, reaches for it, or knocks it. It stands still on the stone for the entire take, sweating. The cans they open are separate cans held in their own hands, behind it.
+THE CAN ON THE COUNTER IS UNTOUCHED — CRITICAL: <Prop> stays closed, sealed, untouched, and still on the stone counter, sweating steadily. The cans they open and drink are separate cans in their own hands behind it.
 
 ASSETS:
-<Prop> = @prop_sheet_yellow_can — a tall slim aluminium beverage can standing upright and sealed, pull tab intact. Vertical butter-yellow gradient dissolving through pale cream into frosted white at the base, the printed label lettering in white heavy condensed uppercase exactly as shown on the reference, the printing physically on the metal. 100% match to the reference — the print never redrawn, restyled, or re-lettered. THIS SCENE: standing sealed and untouched on the stone counter in the sharp foreground, sweating steadily.
-<Character_PinkHair> = @char_sheet_pink_hair — slim build, warm fair skin rendering true and natural, never cool-shifted. Long soft pink hair worn down and loose. Cropped butter-yellow jersey tee with a slack wide neckline off both shoulders, medium indigo denim shorts with a frayed high hem, white low-top sneakers with slouched crew socks. Small silver hoops. Clean clear face, no markings. Voice: warm, low, easy. THIS SCENE: leaned back against the counter behind <Prop>, out of focus, talking, cracking her own can, toasting, turning away to drink, laughing. 100% match to the reference.
-<Character_BlackPonytail> = @char_sheet_black_ponytail — slim build, warm fair skin rendering true and natural, never cool-shifted. Long jet-black hair in a high ponytail with a blunt fringe level across the brow, permanent and present in every frame. Black ribbed short-sleeve bodysuit, enormously baggy charcoal denim, translucent smoke-grey sneakers. Small silver hoops, a loose chain bracelet on the left wrist. Clean clear face, no markings. Voice: lower register, clean, realistic. THIS SCENE: leaned back against the counter beside <Character_PinkHair>, out of focus, talking, cracking her own can, toasting, turning away to drink, laughing. 100% match to the reference.
-<Location> = @loc_sheet_night_kitchen — location reference only — pale cabinetry, stone island and rear counter, worn floorboards. Controls architecture, spatial layout, and set materials only.
-<VisualTreatment> = @image_still_001 — visual treatment reference only — warm dark night-kitchen grade, lifted blacks, soft amber key and cool shadow fill. Controls light direction, colour temperature, palette, and grade only.
+<Prop> = @prop_sheet_yellow_can — tall slim sealed aluminium beverage can, intact pull tab, vertical butter-yellow gradient fading to frosted white base, printed white heavy condensed uppercase label physically on the metal, 100% match to reference, never redrawn or re-lettered. THIS SCENE: standing sealed and untouched on the stone counter in sharp foreground, sweating.
+<Character_PinkHair> = @char_sheet_pink_hair — slim build, warm fair skin (never cool-shifted), long loose soft pink hair, cropped butter-yellow off-shoulder jersey tee, frayed indigo denim shorts, white low-top sneakers with slouched crew socks, small silver hoops, clean clear face. Voice: warm, low, easy. THIS SCENE: leaning against the rear counter behind <Prop>, out of focus, talking, opening her own can, toasting, drinking, laughing. 100% match to reference.
+<Character_BlackPonytail> = @char_sheet_black_ponytail — slim build, warm fair skin (never cool-shifted), long jet-black high ponytail with permanent level blunt fringe across the brow, black ribbed short-sleeve bodysuit, baggy charcoal denim, smoke-grey sneakers, small silver hoops, loose left-wrist chain bracelet, clean clear face. Voice: lower register, clean, realistic. THIS SCENE: leaning beside <Character_PinkHair>, out of focus, talking, opening her own can, toasting, drinking, laughing. 100% match to reference.
+<Location> = @loc_sheet_night_kitchen — location reference only: pale cabinetry, stone island and rear counter, worn floorboards. Controls architecture, layout, and materials only.
+<VisualTreatment> = @image_still_001 — visual treatment reference only: warm dark night-kitchen grade, lifted blacks, soft amber key and cool shadow fill. Controls light direction, colour temperature, palette, and grade only.
 
-GEOMETRY MAP: inside <Location>, a low camera close to the stone counter top, lens at can height looking slightly upward along the surface. The sealed <Prop> stands alone in the FOREGROUND on the LEFT third, clear empty stone around it. Behind and above, both women lean against a second counter several feet deeper — <Character_PinkHair> LEFT, <Character_BlackPonytail> RIGHT of her, facing each other in three-quarter, cropped at mid-thigh by the bottom of frame. Depth planes: <Prop> and stone sharp in the foreground, the women soft in the mid-ground, the back wall dissolved into bloom behind.
+GEOMETRY MAP: inside <Location>, low camera at stone-counter height looking slightly upward along the surface. Sealed <Prop> stands alone FOREGROUND LEFT third on clear empty stone. Behind and above, both women lean against the rear counter — <Character_PinkHair> LEFT, <Character_BlackPonytail> RIGHT, three-quarter to each other, cropped at mid-thigh. Depth planes: <Prop> and stone sharp in foreground, women soft mid-ground, back wall dissolved into bloom.
 
-FIRST FRAME: already mid-conversation — <Character_PinkHair> already speaking, both holding their own unopened cans at their sides, the hero <Prop> already sweating with condensation running. No empty establishing hold.
+FIRST FRAME: already mid-conversation — <Character_PinkHair> beginning to speak, both holding their own unopened cans at their sides, <Prop> already sweating. No empty establishing hold.
 
-LENS LOCK = 29° (80mm) portrait compression throughout, wide open, extremely shallow depth of field locked on the front face of <Prop>. This is a LONG lens — strong compression, background pulled close and thrown far soft, only <Prop> sharp. NOT wide-angle, no deep focus, no edge distortion. No focal drift, no rack focus.
+LENS LOCK = 29° (80mm) wide open, extremely shallow depth of field locked on <Prop>'s front face. This is a LONG lens — strong compression, background pulled close and thrown far soft, only <Prop> sharp. NOT wide-angle, no deep focus, no edge distortion, no focal drift or rack focus.
 
-CAMERA: gentle handheld — floating, riding breath, small organic corrections, <Prop> staying anchored in the left third. Never locked, never stabilized, never gimbal-glide — real shoulder-mounted mass, every frame mid-move but smooth and continuous in its own travel.
+LIGHT: matched to <VisualTreatment> — warm overhead practical behind the two women spills forward onto the counter and skims <Prop>'s wet shoulder as a warm rim; cool counter-note from off-frame camera-left fills <Prop>'s shadow side. Both women rim-lit from behind, faces in soft warm shadow. Blacks lifted, soft highlight roll-off.
+COLOUR: ~70% warm amber and dark room tone on stone, cabinetry, skin, and hair; ~20% butter yellow from <Prop> and their cans; ~10% cool blue-grey filling <Prop>'s shadow side.
 
-LIGHT: matched to <VisualTreatment> — warm low source from above and behind the two women, spilling forward onto the counter and skimming the wet shoulder of <Prop> as a soft warm rim down one side. A cool counter-note from off-frame camera-left fills the shadow side of <Prop> and keeps the frosted base clean. The women rim-lit from behind, faces in soft warm shadow. Blacks lifted, highlights rolled off softly.
-COLOUR: ~70% warm amber and dark room tone from the light on stone, cabinetry, skin, and hair; ~20% butter yellow from <Prop> and the cans in their hands; ~10% cool blue-grey filling the shadow side of <Prop>.
-
-ATMOSPHERE: the air carries real density at every depth — a continuous scattering gradient from the lens to the back wall, blacks lifted at every plane: <Prop> and stone razor sharp in front, the women soft in the mid-ground, the back of the room dissolved into bloom. Razor metal, water, and stone texture up close, heavy grain in the lifted shadows, natural bloom at the point sources. Low macro contrast, high micro contrast. No plumes, no wisps, no beams, no rays. Nothing in the air is emitted by anything.
+ATMOSPHERE: continuous scattering density gradient from lens to back wall, blacks lifted at every plane: <Prop> and stone sharp in front, women soft mid-ground, back wall dissolved into bloom. Tactile organic metal, water, stone, and fabric texture, heavy shadow grain, natural bloom at point sources. No plumes, wisps, beams, or rays; nothing emitted into the air.
 
 ACTION TIMING:
-0.0–2.5s: <Prop> stands sealed, sweating — fine beading on the shoulder, fatter drops merging and running down the barrel, a small ring of moisture pooling at its base. Behind it and soft, <Character_PinkHair> says "Hey, that was really fun." with one hand lifting off the counter in a loose gesture. <Character_BlackPonytail> says nothing in this beat: she leans back on her elbows, nodding.
-2.5–5.0s: <Character_BlackPonytail> straightens off her elbows and says "Right? Didn't it feel like we just shot a commercial?" Both bring their own cans up and crack them open. <Character_PinkHair> says "Totally. Come on, cheers." and raises her can. Neither goes near <Prop>.
-5.0–6.5s: both knock their cans together, and together they say "Cheers." — the cans rocking in their hands afterward.
-6.5–8.5s: no words. Both turn away from each other — <Character_PinkHair> to her OWN left, <Character_BlackPonytail> to her OWN right — and drink, chins tipping up, throats working. Held for a real beat.
-8.5–10.0s: both lower their cans, turn back, and together say "Ah, that's good." through easy laughter, shoulders dropping. In the foreground another drop breaks loose and runs the length of <Prop> into the pooled ring.
-Motion layers: character motion as above; micro-motion — condensation beading and running, the pool widening, loose pink hair swinging, the ponytail swinging with real decay, hoops moving against jaws; environment — nothing else in the room moves; camera as specified. Nobody else is in frame.
+0.0–2.5s: <Prop> sweats — fine beading, fatter drops merging down the barrel into a small moisture ring. Behind it soft, <Character_PinkHair> lifts one hand and says "Hey, that was really fun." <Character_BlackPonytail> says nothing in this beat: leaning on her elbows, nodding.
+2.5–5.0s: <Character_BlackPonytail> straightens and says "Right? Didn't it feel like we just shot a commercial?" Both raise and crack open their own cans. <Character_PinkHair> says "Totally. Come on, cheers." raising her can. Neither goes near <Prop>.
+5.0–6.5s: both clink cans and say together "Cheers." — cans rocking after impact.
+6.5–8.5s: no words. Both turn away — <Character_PinkHair> to her OWN left, <Character_BlackPonytail> to her OWN right — and drink, chins tipping up, throats working.
+8.5–10.0s: both lower cans, turn back, and say together "Ah, that's good." through easy laughter, shoulders dropping. Another drop runs down <Prop> into the pooled ring.
+Motion layers: character motion above; micro-motion — condensation beading/running, loose hair and ponytail swinging with real decay, hoops shifting; environment static; camera per Slot 1. Nobody else is in frame.
 
-PHYSICS: real gravity and mass. Water beads, merges, and runs down under true gravity, the pool spreading on the stone. The tabs lift against real resistance; the cans rock after the clink and settle. Bodies push off the counter with real weight transfer. Hair lags every head turn and settles through decaying swings. Contact shadows where <Prop> meets the stone and hands meet the counter edge. Nothing floats, nothing slides.
+PHYSICS: true gravity and mass. Condensation beads, merges, and runs into the widening pool; pull tabs lift against real resistance; cans rock after the clink and settle; bodies transfer real weight off the counter; hair lags head turns; grounded contact shadows under <Prop> and hands. Nothing floats or slides.
 
-ACTING: natural blinking, active brows on both, no frozen mask-face — readable through the defocus in the carriage of their heads. Brows lift on the question, drop on the agreement, both faces opening into real laughter at the end. They look at each other for the conversation and the toast, never into the lens. The listener nods and shifts her weight throughout.
+ACTING: natural blinking and active brows readable through defocus — brows lift on the question, drop on agreement, faces opening into genuine laughter. They look at each other, never into the lens; listener nods and shifts weight.
 
-AUDIO: fully diegetic, recorded in a small hard-surfaced kitchen at night, close and warm with a short bright reflection.
-Line 1 — <Character_PinkHair>: "Hey, that was really fun." — warm, unhurried, a smile in the voice, the end of the line lifting.
-Line 2 — <Character_BlackPonytail>: "Right? Didn't it feel like we just shot a commercial?" — dry agreement on the first word, a small pause, then amused and lifting into the question.
-Line 3 — <Character_PinkHair>: "Totally. Come on, cheers." — quick and bright, the last word a playful call to toast.
-Line 4 — <Character_PinkHair> and <Character_BlackPonytail> together: "Cheers." — both voices on the same word at the same instant as the cans clink.
-Silence 6.5–8.5s — carried by two swallows and low night room tone. Nobody speaks.
-Line 5 — <Character_PinkHair> and <Character_BlackPonytail> together: "Ah, that's good." — exhaled and satisfied, laughing through it.
-Plus two tabs cracking with a short carbonation hiss, the bright clink, aluminium rocking on stone, fabric shifting against the counter edge, a sneaker scuffing floorboard. These are the only words spoken, by the assigned speakers, in this order — no invented dialogue, no substituted words, no extra sentences. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no voices off-frame, no added foley beyond what is physically in frame.
+AUDIO: fully diegetic, small hard-surfaced night kitchen, close and warm with short bright reflection.
+Line 1 — <Character_PinkHair>: "Hey, that was really fun." — warm, unhurried, smile in the voice, lifting at the end.
+Line 2 — <Character_BlackPonytail>: "Right? Didn't it feel like we just shot a commercial?" — dry agreement on "Right?", brief pause, amused lift into the question.
+Line 3 — <Character_PinkHair>: "Totally. Come on, cheers." — quick and bright, playful call on "cheers."
+Line 4 — <Character_PinkHair> and <Character_BlackPonytail> together: "Cheers." — unison on the exact clink.
+Silence 6.5–8.5s — two swallows and low night room tone. Nobody speaks.
+Line 5 — <Character_PinkHair> and <Character_BlackPonytail> together: "Ah, that's good." — exhaled, satisfied, laughing through it.
+Plus two tab cracks with carbonation hiss, bright aluminium clink, can rocking, fabric shifting on stone, sneaker scuff. These are the only words spoken, by the assigned speakers, in this order — no invented or substituted lines. No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no off-frame voices, no added foley beyond what is physically in frame.
 
-LOCKS: the sequence runs in order — conversation, both cans cracked, the toast, both turning away to drink in silence, turning back laughing. One continuous take. The hero can stays sharp, still, and untouched in the foreground every frame, and the focus never leaves it. Both women stay soft behind it, two distinct people each identical to her own reference, never merging. The loose pink hair; the black ponytail with the level fringe in every frame. The can print matches its reference exactly. Light direction and temperature identical throughout. The air holds uniform density. Skin reads true cinematic matte — zero shine, real fine even pore texture, peach fuzz at the jaw and hairline, rendering true and natural, never plastic, no blemishes, fine flattering texture. No CGI, no rendered look, no AI smoothness, no frozen posing, no stabilized glide, no frame interpolation, no dropped frames.
+LOCKS: ordered sequence holds — conversation, cans cracked, toast, silent drink, laughing return. One continuous take. <Prop> stays sharp, untouched, and printed exactly per reference; both women stay soft, distinct, and true to sheets (loose pink hair; black ponytail with level fringe). Light direction, colour temperature, and air density stay uniform. Skin renders as natural photographic skin with real pores, fine vellus hair, and matte absorption — never plastic, never airbrushed, never auto-brightened. No CGI, no digital smoothing, no AI gloss, no frozen posing, no unmotivated gimbal glide, no high-shutter crispness, no frame interpolation, no dropped frames.
 ```
 
 ---
@@ -587,10 +620,10 @@ LOCKS: the sequence runs in order — conversation, both cans cracked, the toast
 THE STROBE IS THE DEFINING FEATURE — CRITICAL: the space is lit by hard white flashes firing on a fast [BPM] pulse — flash, black, flash, black, with occasional double and triple stutters. Each flash is instantaneous and brilliant, freezing the scene hard-edged; each black drops to near-darkness. No fades, every transition a hard snap. Bodies move continuously but appear to jump between frozen positions because they're only visible in the flashes.
 ```
 
-Always pair with: a dim constant secondary glow so forms read in the black · a continuous-motion clause (`nothing is ever frozen between flashes, only the light stops them`) · this quarantine in Technical:
+Always pair with: a dim constant secondary glow so forms read in the black · a continuous-motion clause (`nothing is ever frozen between flashes, only the light stops them`) · this quarantine at the end of Slot 2 (`LOOK`):
 
 ```
-The stepped quality of this sequence comes entirely from the strobe lighting, never from broken footage. Camera motion between flashes stays continuous and smooth.
+The stepped quality of this sequence comes entirely from the strobe lighting, never from broken footage. Camera motion between flashes stays continuous in its physical travel.
 ```
 
 Choppy output with a per-beat light pulse: soften to a slow swell first, then go constant.
@@ -607,7 +640,7 @@ Choppy output with a per-beat light pulse: soften to a slow swell first, then go
 - **Age-blind.**
 - **English only in the prompt**, except non-English dialogue written verbatim under THE LANGUAGE.
 - **Written text is verbatim and physical** — shape, colour, placement, legibility.
-- **Light by direction, quality, temperature.** Never a fixture.
+- **Light by direction, quality, temperature.** Never a studio lighting fixture.
 - **No negative prompt block, ever.** Negations stay inline.
 - **When the `shot-list-format` skill is active,** it supplies the multi-shot cut's setups; this skill supplies how they are shot. Shot list material enters only as observable action, dialogue, and camera.
 
@@ -618,23 +651,23 @@ Choppy output with a per-beat light pulse: soften to a slow swell first, then go
 - [ ] People, place, wardrobe, light, and the story change match across the two prompts; the cameras do not
 - [ ] Every `@` reference tag (`@char_sheet_<slug>`, `@loc_sheet_<slug>`, `@prop_sheet_<slug>`, `@image_still_00X`) is defined **once only in `ASSETS`** and bound to a bracketed `<Token>`; all other slots reuse only those `<Tokens>` (no repeated `@` tags outside `ASSETS`, no `@ImageN`, no `@Video`, no `@Audio`)
 - [ ] Silent check done; flags and assumptions on the first line of `stageArchitecture`
-- [ ] Header timings sum; speed policy stated; cuts fall between lines on dialogue
-- [ ] Style Prefix with render quad and cadence clause; NO ON-SCREEN TEXT third, no carve-out
-- [ ] Max four CRITICAL blocks; THE SCRIPT first when there's generated speech
-- [ ] Every character has an Asset line: handle, identity, voice clause, THIS SCENE, fidelity
+- [ ] Both prompts open with Slot 1 `CAMERA` matched to the film's genre and rig (handheld / violent handheld / vehicle-aerial variant ONLY when the scene calls for it; locked-off or controlled rig otherwise, and never overriding a locked Shot List) with explicit anti-float/anti-stabilization denials and never calling handheld "smooth"
+- [ ] Slot 2 `LOOK` sits directly under Slot 1 and opens with `Do not deviate:`, locking format/lenses/stock (grounded in Camera Report when present, photochemical 35mm default otherwise), physical motivated lighting, `No automatic face brightening or unmotivated beauty lighting`, visible grain, 24fps / 180° shutter cadence, no digital smoothing, clean skin, and the render quad (no `"8K photorealism"`, `"high dynamic range"`, or flattering beauty-retouching wording)
+- [ ] Slot 3 `HEADER` timings sum; speed policy stated; cuts fall between lines on dialogue; Slot 4 `NO ON-SCREEN TEXT` has no carve-out
+- [ ] Max four CRITICAL blocks (Slot 5); THE SCRIPT first when there's generated speech
+- [ ] Every character has an Asset line in Slot 6 (`ASSETS`): handle, identity, voice clause, THIS SCENE, fidelity
 - [ ] Sheet panels, studio backdrop, and any green wireframe never reproduced; faces are clean skin
-- [ ] Geometry Map: lateral, depth, vertical; directions labelled; speakers' faces readable
-- [ ] First Frame kills the empty hold
-- [ ] Lens lock per shot in degrees, no zoom; unusual FOVs defended
-- [ ] One camera register, never-settles clause where needed
-- [ ] Three colour bands, all sourced; no fixture names; Camera Report translated, never copied
-- [ ] Atmosphere as full-frame density with named planes; no fog or shafts; vapor only with a source
+- [ ] Geometry Map (Slot 7): lateral, depth, vertical; directions labelled; speakers' faces readable
+- [ ] First Frame (Slot 8) kills the empty hold
+- [ ] Lens lock per shot in degrees in Slot 9 (`OPTICS`), no zoom; unusual FOVs defended
+- [ ] Three colour bands in Slot 10 (`LIGHT & COLOUR`), all sourced; no studio lighting fixture names; Camera Report respected, never contradicted
+- [ ] Atmosphere (Slot 11) as full-frame density with named planes; no fog or shafts; vapor only with a source; no `"razor"` digital sharpness contradicting Slot 2
 - [ ] Physics chain complete; every body acting in every beat
 - [ ] Brow matched to lines; eyeline targets stated
 - [ ] **Dialogue:** user lines verbatim, at most one spoken touch where allowed; lines identical in Script, Action Timing, and Audio; each line numbered and assigned; every listener silent per beat; every silence timed and filled; delivery only in Audio; no mouth mechanics; the word budget fits or is flagged
 - [ ] Voiced characters: the voice clause defers to the attached voice; Audio lines carry delivery only
 - [ ] Music suppression tail closes every prompt
-- [ ] Locks as a positive chain; skin protection and the tail close the prompt
+- [ ] Locks (Slot 16) as a positive chain; natural anti-plastic skin protection (no beauty retouching) and camera-matched closing tail
 - [ ] No character names, no aspect ratio, no model names, no negative block
 - [ ] Each `prompt` under 12,000 characters; each `stageArchitecture` under 2,500
 
@@ -642,6 +675,9 @@ Choppy output with a per-beat light pulse: soften to a slow swell first, then go
 
 | Symptom | Fix |
 |---|---|
+| Camera floats smoothly / feels like a gimbal or tripod when raw energy was wanted | Put the Camera Block at Slot 1 with concrete operator/chassis/wind physics, remove any `"smooth"` wording, and keep the full `NEVER smooth, NEVER gimbal, NEVER stabilised...` denial chain |
+| Handheld shake disrupts a calm/formal scene or unreadable dialogue | Switch Slot 1 from violent/heavy handheld to Locked-Off Tripod or Gentle Handheld; use violent/heavy handheld only when the film's action or dramatic context justifies it |
+| Faces look artificially lit, smoothed, or digitally glossy | Strengthen Slot 2's `Do not deviate:` Look Block with `No automatic face brightening or unmotivated beauty lighting`, visible film grain, soft highlight roll-off, and `no digital smoothing`; strip any `"8K"`, `"HDR"`, `"razor"`, or `"flattering texture"` wording |
 | Model invents lines | THE SCRIPT isn't first, or Audio didn't restate every line verbatim with the anti-invention clause |
 | Words changed or paraphrased | The three appearances don't match character for character, or delivery notes are sitting inside THE SCRIPT |
 | Wrong person says the line | Add ONE MOUTH SPEAKS AT A TIME; give each listener "says nothing in this beat" plus an action |
@@ -653,7 +689,7 @@ Choppy output with a per-beat light pulse: soften to a slow swell first, then go
 | Captions on screen | NO ON-SCREEN TEXT moved lower or given an exception |
 | Music or underscore appears | Suppression tail shortened — restore pad, swell, drone, humming by name |
 | Wardrobe drifting | Restate every garment in the Asset |
-| Choppy output | Cadence clause out of Technical, or a per-beat light pulse — soften it |
+| Choppy output | Cadence clause missing from Slot 2 (`LOOK`), or a per-beat light pulse — soften it |
 | Bodies drifting between cuts | Tighten the Geometry Map with depth planes and a favours line |
 | Geometry inverting | Promote to a CRITICAL block |
 | Air reads as fog | A vapor has no source — bind it or cut it |

@@ -61,7 +61,6 @@ import {
 export interface StepGroupNodeData extends Record<string, unknown> {
   code: string
   height: number
-  modelLabel: string
   stepId: CanvasStepId
   title: string
   width: number
@@ -218,7 +217,6 @@ export function buildCanvasGraph({
       data: {
         code: spec.code,
         height,
-        modelLabel: spec.modelLabel,
         stepId: spec.stepId,
         title: spec.title,
         width: spec.width,

@@ -195,8 +195,8 @@ export function buildBurstShootingSystemPrompt(
     ),
     ...(hasPreviz
       ? [
-          `- \`@Image ${previzImageIndex}\` -> Previz Blocking Frame (untextured 3D mock-up of where the cast and props stand).`,
-        ]
+        `- \`@Image ${previzImageIndex}\` -> Previz Blocking Frame (untextured 3D mock-up of where the cast and props stand).`,
+      ]
       : []),
   ].join("\n")
 
@@ -224,7 +224,8 @@ ${briefSection}
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
    - Anchor every burst prompt to \`@Image 1\` for the environment/lighting/staging and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and default wardrobe/appearance. If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on \`@Image 2+\`, narrow that character's \`@Image\` Asset Map binding to facial identity and unaltered traits, state the alteration explicitly while excluding the overridden trait on \`@Image 2+\`, reflect the altered look in the brief and visual treatment, and lock it in Maintain Consistency so Seedance does not revert to the sheet. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
    - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\` by default — or, when the Scene Brief specifies a wardrobe change, visual alteration, or keeping \`@Image 1\`'s outfit, narrow \`@Image 2+\` to facial identity and unaltered traits and state the override explicitly — adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.
-   - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, and colour temperature as the set, with contact shadows, matching cast shadows, and the scene's atmosphere. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock)" in the skill.
+   - OPENING CAMERA BLOCK & LOOK BLOCK: Open every burst prompt with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER smooth camera drift, floating glide, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block (anchoring photographic look to \`@Image 1\`, physical motivated lighting from scene sources only, no automatic face brightening or unmotivated beauty lighting, crisp optical focus with zero motion blur, no digital smoothing, and the verbatim gaffer Light Lock; in Burst B note that only taking-system capture texture varies per cut).
+   - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, and colour temperature as the set, with contact shadows, matching cast shadows, and the scene's atmosphere. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock)" in the skill, landing it on each bound character before the timed stages.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. REQUESTED BURSTS ONLY (${requestedBurstDefs.length}):
    - Generate ONLY these ${requestedBurstDefs.length} ${burstNoun} in order: ${requestedBurstSummary}. Do not include any unselected burst.
@@ -282,8 +283,8 @@ function buildDirectorCameraReportSection(
   cameraReport: DirectorCameraReport | undefined
 ): string {
   return cameraReport?.lookLine.trim()
-    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Translate it into the skill's terms in both prompts: its focal length becomes the lens lock in FOV degrees, its aperture the depth of field, its shutter the Technical cadence, its stock and print the grain and colour bands, and its light the direction, quality, and temperature. Do not contradict it, do not copy it as a sentence of its own, and keep camera body and stock names out of the prompt.`
-    : "\nCAMERA REPORT:\nNone provided: choose the look yourself and keep it identical in both prompts."
+    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Translate it into the skill's terms in both prompts: its capture format, lens character (spherical/anamorphic), film stock or sensor family, shutter, grain, diffusion, and tonal roll-off ground Slot 2 (\`LOOK\`, opening with \`DO NOT DEVIATE:\`), its focal length becomes the lens lock in FOV degrees (Slot 9), its aperture sets depth of field (Slots 2 and 9), and its light and print govern direction, quality, temperature, and the three colour bands (Slot 10). Capture format, lens character, and film stock or sensor names are welcome in Slot 2; keep physical camera-body model names out of the prompt so no camera hardware appears in frame. Do not contradict it and do not copy it raw as a standalone sentence.`
+    : "\nCAMERA REPORT:\nNone provided: default to Slot 2's photochemical 35mm `DO NOT DEVIATE:` Look Block (adapting stock/format only if the brief or stills clearly establish another capture look) and keep it identical in both prompts."
 }
 
 /** Renders the user's shot list for an Epic Director prompt; it binds the multi-shot cut only. */
@@ -303,8 +304,8 @@ function buildDirectorShotListSection(
         `  Camera: ${shot.camera}`,
         ...(shot.referenceImage
           ? [
-              `  Storyboard still: @Image ${shot.referenceImage} (the intended look of this shot's opening frame)`,
-            ]
+            `  Storyboard still: @Image ${shot.referenceImage} (the intended look of this shot's opening frame)`,
+          ]
           : []),
       ].join("\n")
       return { elapsed, lines: [...lines, line] }
@@ -312,11 +313,10 @@ function buildDirectorShotListSection(
     { elapsed: 0, lines: [] as string[] }
   )
 
-  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Keep every shot's dialogue verbatim — a line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text — and write each line's delivery (emotion, pace, volume, stress, breaths) in the Audio slot. Follow "Shot list (optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${
-    elapsed === durationSeconds
+  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Keep every shot's dialogue verbatim — a line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text — and write each line's delivery (emotion, pace, volume, stress, breaths) in the Audio slot. Follow "Shot list (optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${elapsed === durationSeconds
       ? ""
       : `\nThe list totals ${elapsed}s but the target is ${durationSeconds}s. Keep every shot, in order, and stretch or trim the durations of the last shots so the multi-shot cut sums to exactly ${durationSeconds}s, with none under 3s.`
-  }`
+    }`
 }
 
 /**
@@ -334,12 +334,12 @@ export function buildShotListPlannerSystemPrompt(
   const slotProtocol = slots
     ? `3. STORYBOARD SLOTS. Slot N belongs to still N of the stills listed above, and there are ${slots.length}. Write exactly one shot per slot, in slot order, based on that slot's still: its place, light, framing, and subject placement. Shots read as one continuous scene in this order.
 ${slots
-  .map((slot, index) =>
-    slot.locked
-      ? `   Slot ${index + 1} (${slot.durationSeconds}s) is HAND-WRITTEN by the user. Do not rewrite it. Copy it back verbatim in your submission and write the neighbouring shots so they follow from it:\n     Action: ${slot.locked.action}\n     Dialogue: ${slot.locked.dialogue || "none"}\n     Camera: ${slot.locked.camera}`
-      : `   Slot ${index + 1} (${slot.durationSeconds}s): write this shot.`
-  )
-  .join("\n")}
+      .map((slot, index) =>
+        slot.locked
+          ? `   Slot ${index + 1} (${slot.durationSeconds}s) is HAND-WRITTEN by the user. Do not rewrite it. Copy it back verbatim in your submission and write the neighbouring shots so they follow from it:\n     Action: ${slot.locked.action}\n     Dialogue: ${slot.locked.dialogue || "none"}\n     Camera: ${slot.locked.camera}`
+          : `   Slot ${index + 1} (${slot.durationSeconds}s): write this shot.`
+      )
+      .join("\n")}
 4. The total runtime is ${durationSeconds} seconds. Each slot's duration is fixed as given; set \`durationSeconds\` to it.`
     : `3. THE SELECTED STILLS ARE THE COVERAGE. The user chose exactly these ${frames.length} still${frames.length === 1 ? "" : "s"} for this draft, in this order, and may have changed the selection since an earlier draft. Plan from these stills only. Each shot's place, light, framing, and subject placement come from a still it is based on, and every still is used by at least one shot where the shot count allows. Do not carry over assumptions from any earlier list.
 4. TARGET DURATION: ${durationSeconds} seconds. The shots' \`durationSeconds\` sum to exactly ${durationSeconds}, and no shot is shorter than 3 seconds.`
@@ -396,11 +396,12 @@ MANDATORY EXECUTION PROTOCOL:
 ${imageMappingLines}
 ${briefSection}
 ${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels)}
-3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Header timecodes of each prompt sum to exactly ${durationSeconds} seconds.
-4. In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags. Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
-5. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`. Each \`prompt\` stays under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters and each \`stageArchitecture\` under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}.
-6. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining stills in the continuous shot" in the skill.
-7. DIALOGUE: the user's lines stay verbatim — no synonyms, no reordering, punctuation kept. A line in quotation marks gets nothing added; any other user line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text. Lines you invent are written as natural speech. Every line's delivery (emotion, pace, volume, stress, breaths) lives in the Audio slot, never inside the words. The final wording is identical in THE SCRIPT, Action Timing, and Audio.
+3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Header timecodes (Slot 3) of each prompt sum to exactly ${durationSeconds} seconds.
+4. OPENING CAMERA & LOOK BLOCKS: Open every prompt with Slot 1 (\`CAMERA\`) matched to the film's genre, tone, and rig — apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film (action sequences, chases, fights, confrontations, intense/urgent drama, horror/thriller tension, vehicular/aerial pursuits); for calm, formal, contemplative, product, or Shot-List-locked scenes, open with a Locked-Off / Controlled Rig block instead, and never call handheld motion "smooth". Follow immediately with Slot 2 (\`LOOK\`), opening with \`DO NOT DEVIATE:\` to lock capture format/lenses/stock, physically plausible motivated light sources only, \`No automatic face brightening or unmotivated beauty lighting\`, grain, natural 24fps 180-degree shutter motion blur, no digital smoothing, and clean photographic skin.
+5. In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags. Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
+6. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`. Each \`prompt\` stays under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters and each \`stageArchitecture\` under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}.
+7. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining stills in the continuous shot" in the skill.
+8. DIALOGUE: the user's lines stay verbatim — no synonyms, no reordering, punctuation kept. A line in quotation marks gets nothing added; any other user line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text. Lines you invent are written as natural speech. Every line's delivery (emotion, pace, volume, stress, breaths) lives in the Audio slot, never inside the words. The final wording is identical in THE SCRIPT, Action Timing, and Audio.
 
 ${skillInstructions}`
 }
@@ -499,7 +500,7 @@ HOW TO TALK
 
 HOW TO REVISE
 1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${SkillName.Shotcaller}"\` and follow its prompt format.
-2. A revised prompt is a complete, paste-ready prompt, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the look, and the Maintain consistency lines. Older drafts may use the previous 16-heading sheet format; when you revise one, rewrite it into the skill's 16-slot spine (HEADER through LOCKS). Keep the clean-face lock. The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
+2. A revised prompt is a complete, paste-ready prompt, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the look, and the Maintain consistency lines. Older drafts may use the previous HEADER-first or 16-heading sheet format; when you revise one, rewrite it into the skill's 16-slot spine opening with CAMERA (Slot 1 — using handheld, violent handheld, or the vehicle/aerial shaking variant only when the scene or user calls for it, and locked-off / controlled rig otherwise) and LOOK (Slot 2, opening with \`DO NOT DEVIATE:\`), through LOCKS. Keep the clean-face lock. The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
 3. Use only \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
 4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
 5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters, and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a slot.
@@ -525,11 +526,11 @@ export function buildFrameSelectsSystemPrompt(
   const sheetLines =
     characterLabels.length > 0
       ? characterLabels
-          .map(
-            (label, index) =>
-              `- Image ${index + 1} -> Character sheet for "${label}" (reference only, never selectable).`
-          )
-          .join("\n")
+        .map(
+          (label, index) =>
+            `- Image ${index + 1} -> Character sheet for "${label}" (reference only, never selectable).`
+        )
+        .join("\n")
       : "- No character sheets attached; judge consistency across the frames themselves."
 
   return `You are the 1.777 Studio Frame Selects Editor agent.
@@ -674,13 +675,13 @@ export function buildFaceVariationSystemPrompt(
 
   const wardrobeBlock = hasWardrobeLock
     ? [
-        "\nWARDROBE LOCK (OVERRIDES VARIED CLOTHING):",
-        wardrobeImageSummary,
-        wardrobeBrief ? `User wardrobe note: "${wardrobeBrief}"` : "",
-        `Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's \`prompt\` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's \`wardrobe\` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 03's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from \`Image 1\`. Keep all 10 characters distinct from each other through ${wardrobeLockDistinction}.`,
-      ]
-        .filter(Boolean)
-        .join("\n")
+      "\nWARDROBE LOCK (OVERRIDES VARIED CLOTHING):",
+      wardrobeImageSummary,
+      wardrobeBrief ? `User wardrobe note: "${wardrobeBrief}"` : "",
+      `Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's \`prompt\` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's \`wardrobe\` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 03's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from \`Image 1\`. Keep all 10 characters distinct from each other through ${wardrobeLockDistinction}.`,
+    ]
+      .filter(Boolean)
+      .join("\n")
     : ""
 
   const variationDirection = hasWardrobeLock
@@ -748,14 +749,15 @@ export function applyFaceVariantLightingGuardrail(prompt: string): string {
 }
 
 /**
- * Builds the prompt for GPT Image 2.6 Sunburst (`openai/gpt-image-2.6/sunburst/edit`)
- * to generate a 16:9 Three-Panel Body Composite character reference sheet from a
- * selected 3:4 portrait variant. When `facialWireframe` is on, the Portrait
- * panel carries a thin lime-green facial topology wireframe over the face.
- * Body Front and Rear stay clean either way.
+ * Builds the prompt for the selected image edit model (Nano Banana 3,
+ * Seedream 5.5, or GPT Image 2.6 Sunburst) to generate a 16:9 Three-Panel Body
+ * Composite character reference sheet from a selected 3:4 portrait variant.
+ * When `facialWireframe` is on, the Portrait panel carries a thin lime-green
+ * facial topology wireframe over the face. Body Front and Rear stay clean
+ * either way.
  *
  * @param options - Canonical character label, transformation notes, wardrobe, wireframe flag, and optional wardrobe image count.
- * @returns Copy-ready prompt for GPT Image 2.6 Sunburst.
+ * @returns Copy-ready prompt for the character sheet image edit request.
  */
 export function buildThreePanelCharacterSheetPrompt(
   options: BuildThreePanelCharacterSheetPromptOptions

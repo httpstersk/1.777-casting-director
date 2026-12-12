@@ -127,9 +127,9 @@ export interface CanvasActionsContextValue {
   retryBurstFrames: (burstId: BurstId) => Promise<void>
   /** Regenerates a single 5s Seedance burst video in place. */
   retryBurstVideo: (burstId: BurstId) => Promise<void>
-  /** Regenerates a single 3:4 Seedream 5.5 portrait in place. */
+  /** Regenerates a single 3:4 casting portrait in place. */
   retryCastingVariant: (variantNumber: number) => Promise<void>
-  /** Retries a failed GPT Image 2.6 Sunburst character sheet query. */
+  /** Retries a failed character sheet query. */
   retryCharacterSheet: (variantNumber: number) => void
   /** Launches Step 07 Burst Shooting Director streaming run. */
   runBurstShooting: () => Promise<void>

@@ -28,6 +28,7 @@ export const metadata: Metadata = {
     "AI filmmaking",
     "storyboard",
     "3D previz",
+    "Nano Banana 3",
     "Seedream",
     "Seedance",
     "fal.ai",
