@@ -13,9 +13,11 @@ A local-first AI filmmaking studio on an infinite canvas, with all image, 3D mes
 
 ## Demo walkthrough
 
-[![Watch the 1.777 Casting Director end-to-end walkthrough (1:15)](./docs/assets/casting-director-demo-poster.jpg)](https://raw.githubusercontent.com/httpstersk/1.777-casting-director/main/docs/assets/casting-director-demo-video.mp4)
+https://github.com/user-attachments/assets/2ee04448-97f0-41f3-a906-1eba179ed2b9
 
 *75-second walkthrough from reference portrait through 3D previz blocking, multi-camera bursts, cut selects, auto-drafted shot list, and directed drafts — [watch MP4](https://raw.githubusercontent.com/httpstersk/1.777-casting-director/main/docs/assets/casting-director-demo-video.mp4) or [view file in repo](./docs/assets/casting-director-demo-video.mp4).*
+
+
 
 ## The 10-step pipeline
 
