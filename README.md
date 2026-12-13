@@ -9,7 +9,13 @@
 
 A local-first AI filmmaking studio on an infinite canvas, with all image, 3D mesh, and video generation powered by [fal.ai](https://fal.ai). Start with one portrait photo and a 16:9 location still, and move through casting, character turnaround sheets, optional 3D scene blocking, multi-camera burst clips, cut extraction, storyboarding, and directed 1080p video drafts.
 
-![1.777 Casting Director canvas with per-step hints](./docs/assets/studio-canvas.png)
+![1.777 Casting Director canvas showing Reference, 10-portrait Casting, and Character Sheet turnaround](./docs/assets/casting-director-demo-image.jpg)
+
+## Demo walkthrough
+
+[![Watch the 1.777 Casting Director end-to-end walkthrough (1:15)](./docs/assets/casting-director-demo-poster.jpg)](https://raw.githubusercontent.com/httpstersk/1.777-casting-director/main/docs/assets/casting-director-demo-video.mp4)
+
+*75-second walkthrough from reference portrait through 3D previz blocking, multi-camera bursts, cut selects, auto-drafted shot list, and directed drafts — [watch MP4](https://raw.githubusercontent.com/httpstersk/1.777-casting-director/main/docs/assets/casting-director-demo-video.mp4) or [view file in repo](./docs/assets/casting-director-demo-video.mp4).*
 
 ## The 10-step pipeline
 
@@ -66,7 +72,9 @@ See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency setting
 - **Local-first persistence.** Multi-thread history lives in browser IndexedDB (`⌘B`), generated media saves under `public/generated/`, and active media runs finish in the background even when you switch threads.
 - **Dark and light studio schemes.** Press `D` to switch schemes or `Shift + P` to cycle 10 subtle canvas grid patterns.
 
-![Built-in Studio Guide modal](./docs/assets/studio-guide.png)
+| Contextual per-step hints | Built-in Studio Guide (`?`) |
+| :---: | :---: |
+| ![1.777 Casting Director canvas with per-step hints](./docs/assets/studio-canvas.png) | ![Built-in Studio Guide modal](./docs/assets/studio-guide.png) |
 
 ## Quick start
 
