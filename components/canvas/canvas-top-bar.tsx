@@ -79,30 +79,32 @@ export const CanvasTopBar = memo(function CanvasTopBar({
 
   return (
     <header className="pointer-events-none absolute inset-0 z-20">
-      {/* Top-left: wordmark + active thread title, directly on the frame */}
+      {/* Top band: wordmark + thread title on the left, unified 36px engine HUD bar on the right */}
       <div
         className={cn(
-          "absolute top-4 left-[calc(var(--chrome-left,0px)+1rem)] hidden h-9 max-w-[60vw] items-center gap-2 text-xs sm:flex",
+          "@container absolute inset-x-0 top-4 flex h-9 items-center justify-between gap-3 pr-[calc(var(--chrome-right,0px)+1rem)] pl-[calc(var(--chrome-left,0px)+1rem)]",
           STUDIO_CHROME_MOTION
         )}
       >
-        <span className="shrink-0 font-medium text-frame-foreground">
-          Casting Director
-        </span>
-        <span className="truncate text-frame-muted">{activeThreadTitle}</span>
-      </div>
+        <div className="hidden min-w-0 items-center gap-2 text-xs sm:flex">
+          <span className="shrink-0 font-medium text-frame-foreground">
+            Casting Director
+          </span>
+          <span className="truncate text-frame-muted">{activeThreadTitle}</span>
+        </div>
 
-      {/* Top-right: global studio agent provider, fal API key, image model, and video model switches */}
-      <div
-        className={cn(
-          "pointer-events-auto absolute top-4 right-[calc(var(--chrome-right,0px)+1rem)] flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2",
-          STUDIO_CHROME_MOTION
-        )}
-      >
-        <AgentProviderSwitch />
-        <FalApiKeyControl />
-        <ImageModelSwitch />
-        <VideoModelSwitch />
+        <div
+          aria-label="Studio models and providers"
+          className="no-scrollbar pointer-events-auto ml-auto flex max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-hud p-1"
+          role="toolbar"
+        >
+          <AgentProviderSwitch />
+          <span aria-hidden="true" className="hud-divider" />
+          <ImageModelSwitch />
+          <VideoModelSwitch />
+          <span aria-hidden="true" className="hud-divider" />
+          <FalApiKeyControl />
+        </div>
       </div>
 
       {/* Bottom-left: quiet fal.ai attribution balancing the bottom-right zoom pill */}

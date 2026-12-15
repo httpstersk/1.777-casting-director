@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query"
 import { useAtom } from "jotai"
 import { memo } from "react"
 
-import { SegmentedControl } from "@/components/ui/segmented-control"
 import {
   agentProviderQueryOptions,
   type AgentProviderStatus,
@@ -16,37 +15,59 @@ import {
   DEFAULT_AGENT_PROVIDER,
 } from "@/lib/pipeline/constants"
 
+import { HudPickerPopover, type HudPickerOption } from "./hud-picker-popover"
 import { CodexLogo, OpenAILogo } from "./provider-logos"
 
-function formatAgentProviderTooltip(
+function describeAgentProvider(
   id: AgentProviderId,
   fallback: string,
   status?: AgentProviderStatus
-): string {
-  if (!status) return fallback
+): {
+  badge?: string
+  badgeTone?: "destructive" | "quiet"
+  description: string
+  meta?: string
+} {
+  if (!status) {
+    return { description: fallback }
+  }
+
   if (id === "openai") {
     return status.openai.available
-      ? `OpenAI API (${status.openai.model})`
-      : "OpenAI API (OPENAI_API_KEY not configured)"
+      ? {
+          badge: "Ready",
+          badgeTone: "quiet",
+          description: "Direct OpenAI API using OPENAI_API_KEY.",
+          meta: status.openai.model,
+        }
+      : {
+          badge: "Not set",
+          badgeTone: "destructive",
+          description: "Set OPENAI_API_KEY in .env.local to enable.",
+        }
   }
 
   if (status.codex.available) {
     const model = status.codex.configuredModel ?? status.codex.defaultModel
-    const details = [status.codex.planType, model].filter(Boolean).join(" · ")
-    return details
-      ? `Local Codex App Server (${details})`
-      : "Local Codex App Server (ready)"
+    return {
+      badge: status.codex.planType ?? "Ready",
+      badgeTone: "quiet",
+      description: "Local Codex App Server via your ChatGPT subscription.",
+      meta: model,
+    }
   }
 
-  return status.codex.reason
-    ? `Local Codex unavailable: ${status.codex.reason}`
-    : "Local Codex unavailable"
+  return {
+    badge: "Unavailable",
+    badgeTone: "destructive",
+    description:
+      status.codex.reason ?? "Local Codex App Server is not available.",
+  }
 }
 
 /**
- * Top-bar segmented switch between direct OpenAI API and the local Codex
- * App Server, with a quiet destructive status dot when the selected backend
- * is unavailable.
+ * Top-bar HUD picker for switching the studio agent backend between direct
+ * OpenAI API and the local Codex App Server.
  */
 export const AgentProviderSwitch = memo(function AgentProviderSwitch() {
   const [storedProvider, setStoredProvider] = useAtom(agentProviderAtom)
@@ -54,6 +75,10 @@ export const AgentProviderSwitch = memo(function AgentProviderSwitch() {
 
   const activeProvider: AgentProviderId =
     storedProvider ?? status?.defaultProvider ?? DEFAULT_AGENT_PROVIDER
+
+  const activeOption =
+    AGENT_PROVIDER_OPTIONS.find((option) => option.id === activeProvider) ??
+    AGENT_PROVIDER_OPTIONS[0]
 
   const activeUnavailable =
     status !== undefined &&
@@ -66,33 +91,39 @@ export const AgentProviderSwitch = memo(function AgentProviderSwitch() {
       ? (status?.codex.reason ?? "Local Codex unavailable")
       : "OPENAI_API_KEY is not configured"
 
+  const options: HudPickerOption<AgentProviderId>[] =
+    AGENT_PROVIDER_OPTIONS.map((option) => {
+      const details = describeAgentProvider(option.id, option.longLabel, status)
+      return {
+        badge: details.badge,
+        badgeTone: details.badgeTone,
+        description: details.description,
+        icon: option.id === "openai" ? <OpenAILogo /> : <CodexLogo />,
+        label: option.label,
+        meta: details.meta,
+        value: option.id,
+      }
+    })
+
   return (
-    <div className="relative">
-      <SegmentedControl
-        aria-label="Studio agent provider"
-        onValueChange={setStoredProvider}
-        options={AGENT_PROVIDER_OPTIONS.map((option) => ({
-          icon: option.id === "openai" ? <OpenAILogo /> : <CodexLogo />,
-          label: option.label,
-          title: formatAgentProviderTooltip(
-            option.id,
-            option.longLabel,
-            status
-          ),
-          value: option.id,
-        }))}
-        value={activeProvider}
-      />
-      {activeUnavailable && (
-        <>
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-destructive"
-            title={unavailableMessage}
-          />
-          <span className="sr-only">({unavailableMessage})</span>
-        </>
-      )}
-    </div>
+    <HudPickerPopover
+      activeLabel={activeOption.label}
+      alertMessage={unavailableMessage}
+      ariaLabel="Studio agent provider"
+      categoryLabel="Agent"
+      description="Powers casting, scene analysis, previz layout, shot planning, and director chat."
+      hasAlert={activeUnavailable}
+      icon={activeProvider === "openai" ? <OpenAILogo /> : <CodexLogo />}
+      onValueChange={setStoredProvider}
+      options={options}
+      scopeBadge="All agents"
+      title="Agent provider"
+      triggerTitle={
+        activeUnavailable
+          ? `Agent: ${activeOption.label} (${unavailableMessage})`
+          : `Agent: ${activeOption.longLabel}`
+      }
+      value={activeProvider}
+    />
   )
 })

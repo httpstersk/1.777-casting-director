@@ -3,28 +3,82 @@
 import { useAtom } from "jotai"
 import { memo } from "react"
 
-import { SegmentedControl } from "@/components/ui/segmented-control"
 import { videoModelAtom } from "@/lib/atoms"
-import { VIDEO_MODEL_OPTIONS } from "@/lib/pipeline/constants"
+import { buildFalModelUrl } from "@/lib/fal-links"
+import { ProceedIcon, VideoModelIcon } from "@/lib/icons"
+import {
+  DEFAULT_VIDEO_MODEL,
+  resolveVideoModelOption,
+  VIDEO_MODEL_OPTIONS,
+  type VideoModelId,
+  type VideoModelOption,
+} from "@/lib/pipeline/constants"
 
-const VIDEO_MODEL_SEGMENT_OPTIONS = VIDEO_MODEL_OPTIONS.map((option) => ({
-  label: option.label,
-  title: `${option.longLabel} (fal: ${option.endpointId})`,
-  value: option.id,
-}))
+import { HudPickerPopover, type HudPickerOption } from "./hud-picker-popover"
+import { FalLogo } from "./provider-logos"
+
+function describeVideoModel(option: VideoModelOption): string {
+  const mode =
+    option.inputMode === "image-to-video" ? "First-frame I2V" : "Multi-ref"
+  const voices = option.supportsVoiceReferences ? "Voices" : null
+  const delivery = option.supportsDraftUpscale
+    ? option.supportedBurstResolutions.includes("4k")
+      ? "480p Draft → 1080p & 4K"
+      : "480p Draft → 1080p"
+    : `Direct ${option.directorResolution}`
+  return [mode, voices, delivery].filter(Boolean).join(" · ")
+}
+
+const VIDEO_MODEL_PICKER_OPTIONS: readonly HudPickerOption<VideoModelId>[] =
+  VIDEO_MODEL_OPTIONS.map((option) => ({
+    badge:
+      option.id === DEFAULT_VIDEO_MODEL
+        ? "Default"
+        : option.supportsDraftUpscale
+          ? "Draft → 1080p"
+          : "Direct 1080p",
+    description: describeVideoModel(option),
+    label: option.longLabel,
+    meta: option.endpointId,
+    value: option.id,
+  }))
 
 /**
- * Top-bar segmented switch for the global fal.ai video model applied to
+ * Top-bar HUD picker for the global fal.ai video model applied to
  * Step 07 multi-camera bursts and Step 10 Epic Director renders.
  */
 export const VideoModelSwitch = memo(function VideoModelSwitch() {
   const [videoModel, setVideoModel] = useAtom(videoModelAtom)
+  const activeOption = resolveVideoModelOption(videoModel)
 
   return (
-    <SegmentedControl
-      aria-label="AI video model"
+    <HudPickerPopover
+      activeLabel={activeOption.label}
+      ariaLabel="AI video model"
+      categoryLabel="Video"
+      description="Renders Step 07 multi-camera bursts, Step 10 Director takes, and prompt exports."
+      footer={
+        <a
+          className="focus-ring flex items-center justify-between gap-2 rounded-field bg-secondary/60 px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          href={buildFalModelUrl(activeOption.endpointId)}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <FalLogo />
+            <span className="truncate">
+              View {activeOption.longLabel} on fal.ai
+            </span>
+          </span>
+          <ProceedIcon aria-hidden="true" className="size-3 shrink-0" />
+        </a>
+      }
+      icon={<VideoModelIcon aria-hidden="true" />}
       onValueChange={setVideoModel}
-      options={VIDEO_MODEL_SEGMENT_OPTIONS}
+      options={VIDEO_MODEL_PICKER_OPTIONS}
+      scopeBadge="Steps 07 · 10"
+      title="Video model"
+      triggerTitle={`Video model: ${activeOption.longLabel} (fal: ${activeOption.endpointId})`}
       value={videoModel}
     />
   )

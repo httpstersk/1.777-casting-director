@@ -187,13 +187,14 @@ export const FalApiKeyControl = memo(function FalApiKeyControl() {
   }
 
   return (
-    <div className="relative flex items-center rounded-full bg-hud p-1">
+    <div className="relative flex items-center">
       <Popover onOpenChange={handleOpenChange} open={isOpen}>
         <PopoverTrigger
           render={
             <Button
               aria-label="fal API key settings"
               className={cn(
+                "px-2.5",
                 !isOpen && status?.available && "text-hud-foreground/85"
               )}
               size="sm"
@@ -203,7 +204,7 @@ export const FalApiKeyControl = memo(function FalApiKeyControl() {
           }
         >
           <FalLogo />
-          <span>fal API</span>
+          <span className="hidden @min-[540px]:inline">fal API</span>
         </PopoverTrigger>
 
         <PopoverContent
@@ -211,7 +212,7 @@ export const FalApiKeyControl = memo(function FalApiKeyControl() {
           className="w-80 space-y-3"
           initialFocus={inputRef}
           side="bottom"
-          sideOffset={8}
+          sideOffset={10}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -355,7 +356,7 @@ export const FalApiKeyControl = memo(function FalApiKeyControl() {
         <>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-destructive"
+            className="pointer-events-none absolute top-1 right-1 size-1.5 rounded-full bg-destructive"
             title="FAL_API_KEY is not configured"
           />
           <span className="sr-only">(FAL_API_KEY is not configured)</span>

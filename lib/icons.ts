@@ -37,6 +37,8 @@ export {
   CheckIcon as CheckIcon,
   CoatHangerIcon as WardrobeIcon,
   FastForwardIcon as SkipIcon,
+  FilmStripIcon as VideoModelIcon,
+  ImageIcon as ImageModelIcon,
   InfoIcon as HintIcon,
   KeyboardIcon as ShortcutsIcon,
   QuestionIcon as HelpIcon,
