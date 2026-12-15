@@ -4,10 +4,18 @@ import { createDownload } from "ai"
 import { MAX_VIDEO_DOWNLOAD_BYTES } from "./constants"
 import { FalApiKeyMissingError, resolveFalApiKey } from "./fal-credentials"
 
-const FAL_QUEUE_BYTEDANCE_WRONG_PREFIX =
-  "https://queue.fal.run/fal-ai/bytedance/"
-const FAL_QUEUE_BYTEDANCE_ROOT_PREFIX = "https://queue.fal.run/bytedance/"
 const FAL_QUEUE_ORIGIN_PREFIX = "https://queue.fal.run/"
+const FAL_QUEUE_FAL_AI_PREFIX = "https://queue.fal.run/fal-ai/"
+
+/**
+ * Partner model namespaces mounted directly at `https://queue.fal.run/<partner>/...`
+ * rather than under `https://queue.fal.run/fal-ai/<partner>/...`.
+ */
+const FAL_QUEUE_PARTNER_PREFIXES = [
+  "alibaba/",
+  "bytedance/",
+  "kling/",
+] as const
 
 /**
  * Shared size-capped downloader (`MAX_VIDEO_DOWNLOAD_BYTES`) for retrieving
@@ -67,28 +75,29 @@ function formatFalQueueErrorMessage(
 }
 
 /**
- * Rewrites a misrouted `queue.fal.run/fal-ai/bytedance/...` URL to the
- * partner endpoint's actual mount point at `queue.fal.run/bytedance/...`.
+ * Rewrites a misrouted `queue.fal.run/fal-ai/<partner>/...` URL to the
+ * partner endpoint's actual mount point at `queue.fal.run/<partner>/...`.
  *
  * `@ai-sdk/fal`'s `FalVideoModel` unconditionally prefixes queue submission
  * URLs with `/fal-ai/`. Partner endpoints such as
- * `bytedance/seedance-2.5/us/reference-to-video` are mounted directly at
- * `https://queue.fal.run/bytedance/...`. Sending a POST to
- * `/fal-ai/bytedance/seedance-2.5/...` enqueues the job on the legacy
- * `fal-ai/bytedance` app (returning HTTP 200), which later fails in the
- * worker with `"Path /seedance-2.5/... not found"`.
+ * `bytedance/seedance-2.5/us/reference-to-video`,
+ * `alibaba/happy-wan/reference-to-video`, and
+ * `kling/v4.5-preview/image-to-video` are mounted directly at
+ * `https://queue.fal.run/<partner>/...`. Sending a POST to
+ * `/fal-ai/<partner>/...` enqueues the job on a legacy or nonexistent app.
  *
  * @param rawUrl - Request URL as dispatched by `@ai-sdk/fal`.
  * @returns The corrected URL, or `rawUrl` unchanged when no rewrite applies.
  */
-function rewriteFalQueueUrl(rawUrl: string): string {
-  if (!rawUrl.startsWith(FAL_QUEUE_BYTEDANCE_WRONG_PREFIX)) {
+export function rewriteFalQueueUrl(rawUrl: string): string {
+  if (!rawUrl.startsWith(FAL_QUEUE_FAL_AI_PREFIX)) {
     return rawUrl
   }
-  return rawUrl.replace(
-    FAL_QUEUE_BYTEDANCE_WRONG_PREFIX,
-    FAL_QUEUE_BYTEDANCE_ROOT_PREFIX
+  const rest = rawUrl.slice(FAL_QUEUE_FAL_AI_PREFIX.length)
+  const isPartnerRoute = FAL_QUEUE_PARTNER_PREFIXES.some((prefix) =>
+    rest.startsWith(prefix)
   )
+  return isPartnerRoute ? `${FAL_QUEUE_ORIGIN_PREFIX}${rest}` : rawUrl
 }
 
 /**

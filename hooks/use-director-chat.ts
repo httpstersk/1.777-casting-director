@@ -17,11 +17,13 @@ import {
   directorRunAtom,
   directorTakesAtom,
   requestCanvasFocusAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import {
   DIRECTOR_CHAT_HISTORY_LIMIT,
   DIRECTOR_CHAT_MAX_TAKES,
   DIRECTOR_CHAT_MESSAGE_MAX_LENGTH,
+  resolveVideoModelOption,
 } from "@/lib/pipeline/constants"
 import type { DirectorChatHistoryMessage } from "@/lib/pipeline/director-chat"
 import type { DirectorChatTakeContext } from "@/lib/pipeline/prompts"
@@ -343,6 +345,8 @@ export function useDirectorChat() {
     }
 
     const threadId = store.get(activeThreadIdAtom)
+    const videoModel = store.get(videoModelAtom)
+    const videoModelOption = resolveVideoModelOption(videoModel)
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     const videos = [...(editedVideos ?? proposal.videos)]
@@ -355,11 +359,13 @@ export function useDirectorChat() {
       videos: videos.map((video) => ({
         durationSeconds: inputs.durationSeconds,
         prompt: video.prompt,
+        resolution: videoModelOption.directorResolution,
         stageArchitecture: video.stageArchitecture,
         startedAt,
         status: "generating",
         styleLabel: video.styleLabel,
         variationNumber: video.variationNumber,
+        videoModel,
       })),
     }
 
@@ -392,6 +398,7 @@ export function useDirectorChat() {
                 styleLabel: video.styleLabel,
                 variationNumber,
               },
+              videoModel,
             })
             writeThreadField(threadId, "directorTakes", (prev) =>
               prev.map((item) =>

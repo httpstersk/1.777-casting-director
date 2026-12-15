@@ -18,4 +18,8 @@ export {
   truncateText,
 } from "./format"
 export { readErrorMessageFromResponse } from "./http-error"
-export { normalizeSeedanceReferences } from "./prompt-references"
+export {
+  type FormatVideoPromptOptions,
+  formatPromptForVideoModel,
+  normalizeSeedanceReferences,
+} from "./prompt-references"

@@ -19,6 +19,7 @@ import {
   type CanvasStepId,
   imageModelAtom,
   openStudioGuideAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 import {
@@ -61,11 +62,12 @@ export const StepHintPopover = memo(function StepHintPopover({
 }: StepHintPopoverProps) {
   const { focusStep } = useCanvasActions()
   const imageModel = useAtomValue(imageModelAtom)
+  const videoModel = useAtomValue(videoModelAtom)
   const openStudioGuide = useSetAtom(openStudioGuideAtom)
 
   const hint = STEP_HINTS[stepId]
   const liveHint = resolveStepLiveHint(stepId, counts)
-  const falModel = resolveStepFalModel(stepId, imageModel)
+  const falModel = resolveStepFalModel(stepId, imageModel, videoModel)
   const { next, previous } = getAdjacentStepIds(stepId)
 
   function jumpToStep(target: CanvasStepId) {

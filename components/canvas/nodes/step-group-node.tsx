@@ -1,7 +1,7 @@
 "use client"
 
 import { Handle, type NodeProps, Position } from "@xyflow/react"
-import { useAtom } from "jotai"
+import { useAtom, useAtomValue } from "jotai"
 import { memo, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
@@ -21,6 +21,7 @@ import {
   burstResolutionAtom,
   type CanvasStepId,
   sheetInheritSceneLightingAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import {
@@ -34,19 +35,14 @@ import {
   resolveStepGroupStatus,
 } from "@/lib/canvas/step-status"
 import { PauseIcon, PlayIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
-import { BURST_VIDEO_RESOLUTION_OPTIONS } from "@/lib/pipeline/constants"
+import {
+  getBurstVideoResolutionOptionsForModel,
+  resolveBurstVideoResolutionForModel,
+} from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
 const HEADER_INTERACTIVE_SELECTOR =
   "button, label, input, [role='switch'], [role='radio'], [role='radiogroup']"
-
-const BURST_RESOLUTION_SEGMENT_OPTIONS = BURST_VIDEO_RESOLUTION_OPTIONS.map(
-  (option) => ({
-    label: option.label,
-    title: `${option.title}. Applies to the next shoot or clip regeneration.`,
-    value: option.id,
-  })
-)
 
 /** Step 03 header toggle for inheriting lighting from the uploaded scene still. */
 function SheetSceneLightingSwitch({
@@ -83,9 +79,21 @@ function SheetSceneLightingSwitch({
   )
 }
 
-/** Step 07 header segmented control for switching burst output resolution (`480p Draft` / `720p` / `1080p` / `4K`). */
+/** Step 07 header segmented control for switching burst output resolution on the active video model. */
 function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
   const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
+  const videoModel = useAtomValue(videoModelAtom)
+  const effectiveResolution = resolveBurstVideoResolutionForModel(
+    burstResolution,
+    videoModel
+  )
+  const options = getBurstVideoResolutionOptionsForModel(videoModel).map(
+    (option) => ({
+      label: option.label,
+      title: `${option.title}. Applies to the next shoot or clip regeneration.`,
+      value: option.id,
+    })
+  )
 
   return (
     <SegmentedControl
@@ -94,9 +102,9 @@ function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
       disabled={disabled}
       itemClassName="tabular-nums"
       onValueChange={setBurstResolution}
-      options={BURST_RESOLUTION_SEGMENT_OPTIONS}
+      options={options}
       size="xs"
-      value={burstResolution}
+      value={effectiveResolution}
       variant="surface"
     />
   )

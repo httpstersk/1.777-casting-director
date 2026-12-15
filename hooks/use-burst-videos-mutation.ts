@@ -21,13 +21,16 @@ import {
   sceneBriefAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import {
   BURST_VIDEO_DURATION_SECONDS,
   type DirectorDraftModelId,
-  formatBurstVideoResolution,
+  formatBurstVideoResolutionForModel,
   FRAME_SELECTS_CONCURRENCY,
+  resolveBurstVideoResolutionForModel,
   resolveImageModelOption,
+  resolveVideoModelOption,
   sortBurstIds,
 } from "@/lib/pipeline/constants"
 import type {
@@ -229,7 +232,12 @@ export function useBurstVideosMutation({
       }))
     const trimmedBrief = sceneBrief.trim() || undefined
     const store = getDefaultStore()
-    const resolution = store.get(burstResolutionAtom)
+    const videoModel = store.get(videoModelAtom)
+    const videoModelOption = resolveVideoModelOption(videoModel)
+    const resolution = resolveBurstVideoResolutionForModel(
+      store.get(burstResolutionAtom),
+      videoModel
+    )
     const previz = store.get(previzAtom)
     const previzImage =
       previz?.useInBursts && previz.snapshotUrl ? previz.snapshotUrl : undefined
@@ -240,6 +248,7 @@ export function useBurstVideosMutation({
       resolution,
       sceneBrief: trimmedBrief,
       sceneStillImage,
+      videoModel,
     }
 
     const startedAt = Date.now()
@@ -294,6 +303,7 @@ export function useBurstVideosMutation({
           sceneBrief: trimmedBrief,
           sceneStillDataUri: sceneStillImage,
           threadId,
+          videoModel,
         },
         (event) => {
           if (controller.signal.aborted) return
@@ -308,7 +318,10 @@ export function useBurstVideosMutation({
           if (event.type === "burst.plan") {
             const clipStart = Date.now()
             const plannedCount = event.bursts.length
-            const resolutionLabel = formatBurstVideoResolution(resolution)
+            const resolutionLabel = formatBurstVideoResolutionForModel(
+              resolution,
+              videoModel
+            )
             writeThreadField(threadId, "burstRun", (prev) => ({
               bursts: event.bursts.map((spec) => ({
                 ...spec,
@@ -316,9 +329,10 @@ export function useBurstVideosMutation({
                 resolution,
                 startedAt: clipStart,
                 status: "generating",
+                videoModel,
               })),
               inputs: prev?.inputs ?? inputs,
-              message: `Rendering ${plannedCount} × ${BURST_VIDEO_DURATION_SECONDS}s Seedance 2.5 ${resolutionLabel} ${plannedCount === 1 ? "burst" : "bursts in parallel"}…`,
+              message: `Rendering ${plannedCount} × ${BURST_VIDEO_DURATION_SECONDS}s ${videoModelOption.longLabel} ${resolutionLabel} ${plannedCount === 1 ? "burst" : "bursts in parallel"}…`,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
             }))
@@ -402,7 +416,12 @@ export function useBurstVideosMutation({
     if (!resolvedSceneStill || resolvedSheets.length === 0) return
 
     const threadId = activeThreadId
-    const resolution = getDefaultStore().get(burstResolutionAtom)
+    const store = getDefaultStore()
+    const videoModel = store.get(videoModelAtom)
+    const resolution = resolveBurstVideoResolutionForModel(
+      store.get(burstResolutionAtom),
+      videoModel
+    )
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     setBurstRun((prev) => {
@@ -416,6 +435,7 @@ export function useBurstVideosMutation({
           (item) => ({
             ...markGenerating(clearDraftUpscale(item), startedAt),
             resolution,
+            videoModel,
           })
         ),
       }
@@ -435,6 +455,7 @@ export function useBurstVideosMutation({
         resolution,
         sceneStillDataUri: resolvedSceneStill,
         threadId,
+        videoModel,
       })
 
       writeThreadField(threadId, "burstRun", (prev) => {

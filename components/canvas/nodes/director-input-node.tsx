@@ -16,11 +16,15 @@ import {
   directorRunAtom,
   isStoryboardDisabledAtom,
   shotListAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { CheckIcon, ProceedIcon } from "@/lib/icons"
-import { DIRECTOR_DURATION_OPTIONS } from "@/lib/pipeline/constants"
+import {
+  DIRECTOR_DURATION_OPTIONS,
+  resolveVideoModelOption,
+} from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
 
@@ -63,6 +67,8 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const directorRun = useAtomValue(directorRunAtom)
   const [duration, setDuration] = useAtom(directorDurationAtom)
   const [promptsOnly, setPromptsOnly] = useAtom(directorPromptsOnlyAtom)
+  const videoModel = useAtomValue(videoModelAtom)
+  const videoModelOption = resolveVideoModelOption(videoModel)
 
   const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0
   const isLoading = isRunInFlight(directorRun)
@@ -84,7 +90,9 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
       ? "Run 07 · Bursts to unlock character sheets."
       : frames.length === 0
         ? "Pick stills in 08 · Selects. They show in 09 · Shot List."
-        : `References map to @Image 1–${sheetCount + frames.length}.`
+        : videoModelOption.inputMode === "image-to-video"
+          ? `${videoModelOption.longLabel} animates from the first selected still (@image_1); voices are omitted.`
+          : `References map to @Image 1–${sheetCount + frames.length}.`
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

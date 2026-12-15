@@ -16,8 +16,10 @@ import {
   type ImageModelId,
   normalizeBurstIds,
   resolveCharacterLabel,
+  resolveVideoModelOption,
   SkillName,
   ToolName,
+  type VideoModelId,
 } from "./constants"
 import { resolveDirectorReferences } from "./director-references"
 import type {
@@ -96,6 +98,8 @@ export interface RunBurstShootingDirectorAgentOptions {
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Video model for rendering burst clips. Defaults to Seedance 2.5. */
+  videoModel?: VideoModelId
 }
 
 /** Options for running the Epic Director agent. */
@@ -122,6 +126,8 @@ export interface RunEpicDirectorAgentOptions {
   shotList?: readonly ShotListItem[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Video model for rendering Director clips. Defaults to Seedance 2.5. */
+  videoModel?: VideoModelId
 }
 
 /** Options for running the Shot List Planner agent. */
@@ -273,6 +279,7 @@ export async function runBurstShootingDirectorAgent(
     resolution: options.resolution,
     sceneStillDataUri: resolvedSceneStillDataUri,
     threadId: options.threadId,
+    videoModel: options.videoModel,
   })
 
   emit?.({
@@ -376,16 +383,18 @@ export async function runEpicDirectorAgent(
     voicedLabels: references.voices.map((voice) => voice.label),
   })
 
+  const modelOption = resolveVideoModelOption(options.videoModel)
   const generateDirectorVideos = createGenerateDirectorVideosTool({
     durationSeconds,
     emit,
     promptsOnly,
     references,
     threadId: options.threadId,
+    videoModel: options.videoModel,
   })
 
   emit?.({
-    message: `Directing 2 ${durationSeconds}s Seedance 2.5 drafts (continuous + multi-shot)…`,
+    message: `Directing 2 ${durationSeconds}s ${modelOption.longLabel} ${modelOption.supportsDraftUpscale ? "drafts" : "videos"} (continuous + multi-shot)…`,
     type: "status",
   })
 

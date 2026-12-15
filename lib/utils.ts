@@ -5,6 +5,8 @@ export {
   cn,
   computeCharacterSheetsProgress,
   createConcurrencyLimiter,
+  type FormatVideoPromptOptions,
+  formatPromptForVideoModel,
   getCodeShimmerDelayMs,
   getErrorMessage,
   isGlobalShortcutEvent,

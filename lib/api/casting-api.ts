@@ -9,6 +9,7 @@ import {
   sceneStillImageAtom,
   sheetInheritSceneLightingAtom,
   threadsListAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
@@ -19,6 +20,7 @@ import type {
   DirectorDraftModelId,
   GeneratedMediaCategory,
   ImageModelId,
+  VideoModelId,
 } from "@/lib/pipeline/constants"
 import type {
   BurstStreamEvent,
@@ -90,6 +92,8 @@ export interface FetchBurstVideosInput {
   sceneStillDataUri: string
   /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
   threadId?: string
+  /** Video model override. Defaults to the global top-bar selection. */
+  videoModel?: VideoModelId
 }
 
 /** Request payload for Step 10 (`POST /api/director-videos`). */
@@ -112,6 +116,8 @@ export interface FetchDirectorVideosInput {
   shotList?: readonly Omit<ShotListItem, "id">[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Video model override. Defaults to the global top-bar selection. */
+  videoModel?: VideoModelId
 }
 
 /** Request payload for talking with the Epic Director about the drafts (`POST /api/director-chat`). */
@@ -200,8 +206,10 @@ export interface RegenerateDirectorVideoInput {
   promptsOnly?: boolean
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Stored variation specification to re-run on Seedance 2.5. */
+  /** Stored variation specification to re-run on the selected video model. */
   video: DirectorVideoInputItem
+  /** Video model override. Defaults to the global top-bar selection. */
+  videoModel?: VideoModelId
 }
 
 /** Request payload for completing a 480p burst draft at 1080p (`POST /api/burst-videos/upscale`). */
@@ -348,6 +356,11 @@ function currentImageModel(): ImageModelId {
   return getDefaultStore().get(imageModelAtom)
 }
 
+/** Reads the globally selected video model at request time (top-right switch). */
+function currentVideoModel(): VideoModelId {
+  return getDefaultStore().get(videoModelAtom)
+}
+
 /** Reads the Sheets wireframe switch at request time. */
 function currentFacialWireframe(): boolean {
   return getDefaultStore().get(facialWireframeAtom)
@@ -404,7 +417,7 @@ export interface RegenerateCastingVariantInput {
 
 /** Request payload for regenerating a single burst clip (`PUT /api/burst-videos`). */
 export interface RegenerateBurstVideoInput {
-  /** Stored burst specification to re-run on Seedance 2.5. */
+  /** Stored burst specification to re-run on the selected video model. */
   burst: BurstVideoInputItem
   /** Ordered character sheets (`@Image 2..N`). */
   characterSheets: readonly BurstCharacterSheetRef[]
@@ -418,6 +431,8 @@ export interface RegenerateBurstVideoInput {
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Video model override. Defaults to the global top-bar selection. */
+  videoModel?: VideoModelId
 }
 
 /** Request payload for picking a burst clip's selects (`POST /api/burst-frames`). */
@@ -550,7 +565,7 @@ export function streamBurstVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchBurstVideosInput, BurstStreamEvent>(
     "/api/burst-videos",
-    withAgentProvider(payload),
+    withAgentProvider({ videoModel: currentVideoModel(), ...payload }),
     "Burst Shooting Director failed",
     onEvent,
     signal
@@ -559,7 +574,7 @@ export function streamBurstVideos(
 
 /**
  * Streams NDJSON events from `POST /api/director-videos` as the Epic Director
- * agent writes a continuous shot and a multi-shot cut and renders them as Seedance 2.5 480p drafts.
+ * agent writes a continuous shot and a multi-shot cut and renders them on the selected video model.
  *
  * @param payload - Resolved character sheets, selected stills, duration, and optional brief.
  * @param onEvent - Callback invoked for each streamed `DirectorStreamEvent`.
@@ -572,7 +587,7 @@ export function streamDirectorVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchDirectorVideosInput, DirectorStreamEvent>(
     "/api/director-videos",
-    withAgentProvider(payload),
+    withAgentProvider({ videoModel: currentVideoModel(), ...payload }),
     "Epic Director failed",
     onEvent,
     signal
@@ -708,8 +723,8 @@ export function regenerateDirectorVideo(
 ): Promise<DirectorVideoResultItem> {
   return putJson<RegenerateDirectorVideoInput, DirectorVideoResultItem>(
     "/api/director-videos",
-    payload,
-    "Director draft regeneration failed",
+    { videoModel: currentVideoModel(), ...payload },
+    "Director video regeneration failed",
     signal
   )
 }
@@ -794,7 +809,7 @@ export function regenerateBurstVideo(
 ): Promise<BurstVideoResultItem> {
   return putJson<RegenerateBurstVideoInput, BurstVideoResultItem>(
     "/api/burst-videos",
-    payload,
+    { videoModel: currentVideoModel(), ...payload },
     "Burst video regeneration failed",
     signal
   )

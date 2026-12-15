@@ -7,6 +7,7 @@ import { AgentProviderSwitch } from "@/components/canvas/top-bar/agent-provider-
 import { FalApiKeyControl } from "@/components/canvas/top-bar/fal-api-key-control"
 import { ImageModelSwitch } from "@/components/canvas/top-bar/image-model-switch"
 import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
+import { VideoModelSwitch } from "@/components/canvas/top-bar/video-model-switch"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Button } from "@/components/ui/button"
 import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
@@ -91,16 +92,17 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         <span className="truncate text-frame-muted">{activeThreadTitle}</span>
       </div>
 
-      {/* Top-right: global studio agent provider, fal API key, and image model switches */}
+      {/* Top-right: global studio agent provider, fal API key, image model, and video model switches */}
       <div
         className={cn(
-          "pointer-events-auto absolute top-4 right-[calc(var(--chrome-right,0px)+1rem)] flex items-center gap-2",
+          "pointer-events-auto absolute top-4 right-[calc(var(--chrome-right,0px)+1rem)] flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-end gap-2",
           STUDIO_CHROME_MOTION
         )}
       >
         <AgentProviderSwitch />
         <FalApiKeyControl />
         <ImageModelSwitch />
+        <VideoModelSwitch />
       </div>
 
       {/* Bottom-left: quiet fal.ai attribution balancing the bottom-right zoom pill */}

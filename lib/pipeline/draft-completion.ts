@@ -5,6 +5,7 @@ import {
   DIRECTOR_UPSCALE_POLL_TIMEOUT_MS,
   DIRECTOR_UPSCALE_RESOLUTION,
   type DirectorDraftModelId,
+  DRAFT_COMPLETE_ACCEPTS_RESOLUTION,
   type GeneratedMediaCategory,
   MediaCategory,
 } from "./constants"
@@ -47,13 +48,13 @@ export interface CompleteDirectorDraftOptions {
   variationNumber: DirectorVariationNumber
 }
 
-/** Result of completing a Seedance 2.5 draft at 1080p. */
+/** Result of completing a 480p video draft at 1080p. */
 export interface CompleteDirectorDraftResult {
   /** Public `/generated/...` URL of the persisted 1080p MP4. */
   videoUrl: string
 }
 
-interface CompleteSeedanceDraftOptions {
+interface CompleteVideoDraftOptions {
   abortSignal?: AbortSignal
   category: GeneratedMediaCategory
   draftId: string
@@ -61,6 +62,18 @@ interface CompleteSeedanceDraftOptions {
   prefix: string
   resolution: typeof BURST_UPSCALE_RESOLUTION | typeof DIRECTOR_UPSCALE_RESOLUTION
   threadId?: string
+}
+
+/** Builds the fal.ai draft-completion request payload for `draftModelId`. */
+export function buildDraftCompletionPayload(options: {
+  draftId: string
+  draftModelId: DirectorDraftModelId
+  resolution: typeof BURST_UPSCALE_RESOLUTION | typeof DIRECTOR_UPSCALE_RESOLUTION
+}): Record<string, string> {
+  const { draftId, draftModelId, resolution } = options
+  return DRAFT_COMPLETE_ACCEPTS_RESOLUTION[draftModelId]
+    ? { draft_id: draftId, resolution }
+    : { draft_id: draftId }
 }
 
 interface FalQueueSubmitPayload {
@@ -141,16 +154,17 @@ async function waitForQueueCompletion(options: {
 }
 
 /**
- * Completes a Seedance 2.5 draft at 1080p through fal's `draft/complete`
- * endpoint and persists the finished clip under the requested media category.
+ * Completes a 480p video draft at 1080p through fal's draft completion
+ * endpoint (`draft/complete` for Seedance 2.5, `draft-to-video` for Kling 4.5)
+ * and persists the finished clip under the requested media category.
  *
- * Calls the queue directly rather than through `@ai-sdk/fal`: the endpoint
- * accepts only `draft_id`, `resolution`, and `codec`, while the SDK always adds
- * prompt and aspect-ratio fields. Throws on any failure (expired draft, wrong
- * account, timeout), including when `abortSignal` aborts.
+ * Calls the queue directly rather than through `@ai-sdk/fal`: draft completion
+ * endpoints accept only `draft_id` (and `resolution` for Seedance), while the
+ * SDK always adds prompt and aspect-ratio fields. Throws on any failure
+ * (expired draft, wrong account, timeout), including when `abortSignal` aborts.
  */
-async function completeSeedanceDraft(
-  options: CompleteSeedanceDraftOptions
+async function completeVideoDraft(
+  options: CompleteVideoDraftOptions
 ): Promise<CompleteDirectorDraftResult> {
   const {
     abortSignal,
@@ -165,10 +179,11 @@ async function completeSeedanceDraft(
   const authorization = { Authorization: `Key ${getFalApiKey()}` }
   const completeModelId = DIRECTOR_DRAFT_COMPLETE_MODEL_IDS[draftModelId]
 
-  const payload = {
-    draft_id: draftId,
+  const payload = buildDraftCompletionPayload({
+    draftId,
+    draftModelId,
     resolution,
-  }
+  })
   const submitResponse = await fetch(`${FAL_QUEUE_ORIGIN}/${completeModelId}`, {
     body: JSON.stringify(payload),
     headers: { ...authorization, "Content-Type": "application/json" },
@@ -234,7 +249,7 @@ export function completeBurstDraft(
   options: CompleteBurstDraftOptions
 ): Promise<CompleteDirectorDraftResult> {
   const { abortSignal, burstId, draftId, draftModelId, threadId } = options
-  return completeSeedanceDraft({
+  return completeVideoDraft({
     abortSignal,
     category: MediaCategory.Bursts,
     draftId,
@@ -246,8 +261,8 @@ export function completeBurstDraft(
 }
 
 /**
- * Completes a Seedance 2.5 Director draft at 1080p through fal's
- * `draft/complete` endpoint and persists the finished clip under the thread's
+ * Completes a 480p Director draft at 1080p through the matching fal draft
+ * completion endpoint and persists the finished clip under the thread's
  * Director folder.
  *
  * @param options - Draft id, the endpoint that issued it, and file naming context.
@@ -258,7 +273,7 @@ export function completeDirectorDraft(
 ): Promise<CompleteDirectorDraftResult> {
   const { abortSignal, draftId, draftModelId, threadId, variationNumber } =
     options
-  return completeSeedanceDraft({
+  return completeVideoDraft({
     abortSignal,
     category: MediaCategory.Director,
     draftId,

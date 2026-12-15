@@ -24,9 +24,11 @@ import {
   requestCanvasFocusAtom,
   shotListAtom,
   toggleDirectorFrameAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import {
   type DirectorDraftModelId,
+  resolveVideoModelOption,
   SHOT_MIN_DURATION_SECONDS,
 } from "@/lib/pipeline/constants"
 import type {
@@ -39,6 +41,7 @@ import type {
 import { dismissPendingProposal } from "@/lib/director/proposal-machine"
 import {
   beginThreadJob,
+  clearDraftUpscale,
   failPendingItems,
   isActiveThread,
   isRunInFlight,
@@ -167,12 +170,15 @@ export function useDirectorVideosMutation() {
     const isFirstRun = directorChat.length === 0
     const brief = directorBrief.trim() || undefined
     const lookLine = cameraLookLine.trim()
+    const videoModel = getDefaultStore().get(videoModelAtom)
+    const videoModelOption = resolveVideoModelOption(videoModel)
     const inputs: DirectorRunInputs = {
       brief,
       cameraReport: lookLine ? { lookLine } : undefined,
       characterSheets: [...characterSheets],
       durationSeconds: directorDuration,
       frames: [...directorFrames],
+      videoModel,
     }
 
     setDirectorRun({
@@ -217,19 +223,24 @@ export function useDirectorVideosMutation() {
 
           if (event.type === "director.plan") {
             const clipStart = Date.now()
+            const renderKind = videoModelOption.supportsDraftUpscale
+              ? "drafts"
+              : "videos"
             writeThreadField(threadId, "directorRun", (prev) => ({
               inputs: prev?.inputs ?? inputs,
               message: promptsOnly
                 ? "Saving prompt files…"
-                : `Rendering 2 × ${inputs.durationSeconds}s Seedance 2.5 drafts (480p) in parallel…`,
+                : `Rendering 2 × ${inputs.durationSeconds}s ${videoModelOption.longLabel} ${renderKind} (${videoModelOption.directorResolution}) in parallel…`,
               promptsOnly,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
               videos: event.videos.map((spec) => ({
                 ...spec,
                 durationSeconds: inputs.durationSeconds,
+                resolution: videoModelOption.directorResolution,
                 startedAt: clipStart,
                 status: "generating",
+                videoModel,
               })),
             }))
             return
@@ -367,17 +378,22 @@ export function useDirectorVideosMutation() {
     if (!inputs || !target || target.status === "generating") return
 
     const threadId = activeThreadId
+    const store = getDefaultStore()
+    const videoModel = store.get(videoModelAtom)
+    const videoModelOption = resolveVideoModelOption(videoModel)
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
-    patchDraft(threadId, takeId, variationNumber, (item) =>
-      markGenerating(item, startedAt)
-    )
+    patchDraft(threadId, takeId, variationNumber, (item) => ({
+      ...markGenerating(clearDraftUpscale(item), startedAt),
+      resolution: videoModelOption.directorResolution,
+      videoModel,
+    }))
 
     try {
       const refreshed = await regenerateDirectorVideo({
         characterSheets: withCastVoices(
           inputs.characterSheets,
-          getDefaultStore().get(characterVoicesAtom)
+          store.get(characterVoicesAtom)
         ),
         durationSeconds: inputs.durationSeconds,
         frames: inputs.frames,
@@ -389,6 +405,7 @@ export function useDirectorVideosMutation() {
           styleLabel: target.styleLabel,
           variationNumber: target.variationNumber,
         },
+        videoModel,
       })
 
       patchDraft(threadId, takeId, variationNumber, (item) =>

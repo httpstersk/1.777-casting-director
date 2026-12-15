@@ -20,6 +20,7 @@ import {
   imageModelAtom,
   studioGuideModeAtom,
   studioGuideOpenAtom,
+  videoModelAtom,
 } from "@/lib/atoms"
 import {
   ORDERED_STEP_HINTS,
@@ -33,7 +34,10 @@ import {
 } from "@/lib/canvas/step-status"
 import { FAL_HOME_URL, FAL_KEYS_URL } from "@/lib/fal-links"
 import { CloseIcon, NextStepIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
-import { resolveImageModelOption } from "@/lib/pipeline/constants"
+import {
+  resolveImageModelOption,
+  resolveVideoModelOption,
+} from "@/lib/pipeline/constants"
 import {
   STUDIO_OVERVIEW_STAGES,
   STUDIO_QUICK_NOTES,
@@ -116,8 +120,10 @@ function StudioGuideModalBody({
   const { data: falKeyStatus } = useQuery(falKeyQueryOptions())
   const [hintsVisible, setHintsVisible] = useAtom(canvasHintsVisibleAtom)
   const imageModel = useAtomValue(imageModelAtom)
+  const videoModel = useAtomValue(videoModelAtom)
   const setFalKeyPopoverOpen = useSetAtom(falKeyPopoverOpenAtom)
   const activeImageModelLabel = resolveImageModelOption(imageModel).longLabel
+  const activeVideoModelLabel = resolveVideoModelOption(videoModel).longLabel
   const [tab, setTab] = useState<GuideTab>("overview")
   const dialogRef = useRef<HTMLDialogElement | null>(null)
   const titleId = useId()
@@ -351,7 +357,9 @@ function StudioGuideModalBody({
                   className="size-3 text-muted-foreground"
                 />
               </a>
-              <span>{activeImageModelLabel} · Hunyuan3D v3 · Seedance 2.5</span>
+              <span>
+                {activeImageModelLabel} · Hunyuan3D v3 · {activeVideoModelLabel}
+              </span>
             </div>
           </div>
         )}

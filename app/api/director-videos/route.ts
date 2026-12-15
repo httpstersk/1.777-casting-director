@@ -53,6 +53,7 @@ export async function POST(request: Request): Promise<Response> {
           referenceImage: shot.referenceImage,
         })),
         threadId: parsed.data.threadId,
+        videoModel: parsed.data.videoModel,
       })
       emit({ type: "done" })
     }
@@ -86,6 +87,7 @@ export async function PUT(request: Request): Promise<Response> {
       references,
       threadId: parsed.data.threadId,
       video: parsed.data.video,
+      videoModel: parsed.data.videoModel,
     })
 
     return settledResultResponse(result, "Director draft generation failed.")

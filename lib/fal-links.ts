@@ -1,10 +1,11 @@
 import type { CanvasStepId } from "@/lib/atoms"
 import {
-  BURST_VIDEO_FALLBACK_MODEL_IDS,
-  DIRECTOR_VIDEO_MODEL_IDS,
+  DEFAULT_VIDEO_MODEL,
   type ImageModelId,
   PREVIZ_MODEL_ENDPOINT,
   resolveImageModelOption,
+  resolveVideoModelOption,
+  type VideoModelId,
 } from "@/lib/pipeline/constants"
 
 /** Canonical fal.ai homepage URL used for attribution links. */
@@ -36,7 +37,8 @@ export function buildFalModelUrl(endpointId: string): string {
  */
 export function resolveStepFalModel(
   stepId: CanvasStepId,
-  imageModel: ImageModelId
+  imageModel: ImageModelId,
+  videoModel: VideoModelId = DEFAULT_VIDEO_MODEL
 ): StepFalModelInfo | null {
   switch (stepId) {
     case "casting":
@@ -57,21 +59,26 @@ export function resolveStepFalModel(
         url: buildFalModelUrl(PREVIZ_MODEL_ENDPOINT),
       }
     case "bursts": {
-      const endpointId = BURST_VIDEO_FALLBACK_MODEL_IDS[0]
+      const option = resolveVideoModelOption(videoModel)
       return {
-        endpointId,
-        label: "Seedance 2.5",
-        note: "5s multi-cam bursts",
-        url: buildFalModelUrl(endpointId),
+        endpointId: option.endpointId,
+        label: option.longLabel,
+        note:
+          option.inputMode === "image-to-video"
+            ? "5s image-to-video bursts"
+            : "5s multi-cam bursts",
+        url: buildFalModelUrl(option.endpointId),
       }
     }
     case "director": {
-      const endpointId = DIRECTOR_VIDEO_MODEL_IDS[0]
+      const option = resolveVideoModelOption(videoModel)
       return {
-        endpointId,
-        label: "Seedance 2.5",
-        note: "480p drafts → 1080p",
-        url: buildFalModelUrl(endpointId),
+        endpointId: option.endpointId,
+        label: option.longLabel,
+        note: option.supportsDraftUpscale
+          ? "480p drafts → 1080p"
+          : `${option.directorResolution} reference-to-video`,
+        url: buildFalModelUrl(option.endpointId),
       }
     }
     default:

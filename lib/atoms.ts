@@ -14,15 +14,18 @@ import {
   DEFAULT_CASTING_VIVIDNESS,
   DEFAULT_ENABLED_BURST_IDS,
   DEFAULT_IMAGE_MODEL,
+  DEFAULT_VIDEO_MODEL,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   FACE_VARIANT_COUNT,
   type ImageModelId,
   isAgentProviderId,
   isImageModelId,
+  isVideoModelId,
   MAX_CAST_SIZE,
   MAX_DIRECTOR_FRAMES,
   resolveCharacterLabel,
   sortBurstIds,
+  type VideoModelId,
 } from "@/lib/pipeline/constants"
 import {
   characterAssetId,
@@ -348,6 +351,47 @@ export const imageModelAtom = atomWithStorage<ImageModelId>(
         if (typeof stored === "string") {
           const parsed: unknown = JSON.parse(stored)
           if (isImageModelId(parsed)) {
+            return parsed
+          }
+        }
+      } catch {
+        // Unavailable storage or malformed JSON: use the default.
+      }
+      return initialValue
+    },
+    setItem: (key, value) => {
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+    removeItem: (key) => {
+      try {
+        globalThis.localStorage?.removeItem(key)
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+  }
+)
+
+/**
+ * Global video model for Step 07 multi-camera bursts and Step 10 Epic Director
+ * renders, persisted in `localStorage`. Reads validate via {@link isVideoModelId}
+ * so a stale or tampered value falls back to {@link DEFAULT_VIDEO_MODEL}
+ * instead of breaking requests.
+ */
+export const videoModelAtom = atomWithStorage<VideoModelId>(
+  "casting-director:video-model",
+  DEFAULT_VIDEO_MODEL,
+  {
+    getItem: (key, initialValue) => {
+      try {
+        const stored = globalThis.localStorage?.getItem(key)
+        if (typeof stored === "string") {
+          const parsed: unknown = JSON.parse(stored)
+          if (isVideoModelId(parsed)) {
             return parsed
           }
         }

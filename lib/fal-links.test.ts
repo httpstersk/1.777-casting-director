@@ -53,6 +53,30 @@ describe("fal.ai attribution links and step models", () => {
     expect(resolveStepFalModel("director", "seedream")?.endpointId).toBe(
       "bytedance/seedance-2.5/us/reference-to-video"
     )
+    expect(resolveStepFalModel("bursts", "seedream", "happy-wan")).toEqual({
+      endpointId: "alibaba/happy-wan/reference-to-video",
+      label: "HappyWan",
+      note: "5s multi-cam bursts",
+      url: "https://fal.ai/models/alibaba/happy-wan/reference-to-video",
+    })
+    expect(resolveStepFalModel("director", "seedream", "happy-wan")).toEqual({
+      endpointId: "alibaba/happy-wan/reference-to-video",
+      label: "HappyWan",
+      note: "1080p reference-to-video",
+      url: "https://fal.ai/models/alibaba/happy-wan/reference-to-video",
+    })
+    expect(resolveStepFalModel("bursts", "seedream", "kling-4.5")).toEqual({
+      endpointId: "kling/v4.5-preview/image-to-video",
+      label: "Kling 4.5",
+      note: "5s image-to-video bursts",
+      url: "https://fal.ai/models/kling/v4.5-preview/image-to-video",
+    })
+    expect(resolveStepFalModel("director", "seedream", "kling-4.5")).toEqual({
+      endpointId: "kling/v4.5-preview/image-to-video",
+      label: "Kling 4.5",
+      note: "480p drafts → 1080p",
+      url: "https://fal.ai/models/kling/v4.5-preview/image-to-video",
+    })
   })
 
   test("returns null for non-fal steps", () => {

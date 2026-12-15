@@ -3,6 +3,7 @@ import type {
   CastingVividness,
   ImageModelId,
   PREVIZ_SET_KINDS,
+  VideoModelId,
 } from "./constants"
 
 /** Identifier for one of the six 5-second Seedance 2.5 bursts (A through F, alphabetical). */
@@ -56,6 +57,8 @@ export interface BurstVideoResultItem extends BurstVideoInputItem {
   upscaleStartedAt?: number
   /** Lifecycle status of the 1080p completion; unset until the user requests it. */
   upscaleStatus?: AssetStatus
+  /** Video model that rendered this clip. Defaults to Seedance 2.5 when omitted. */
+  videoModel?: VideoModelId
   /** Public or data-URI video URL for playback. */
   videoUrl?: string
 }
@@ -330,6 +333,8 @@ export interface BurstRunInputs {
   sceneBrief?: string
   /** Scene Visual Still (`@Image 1`). */
   sceneStillImage: string
+  /** Video model requested for this run. */
+  videoModel?: VideoModelId
 }
 
 /** Progressive client-side state of a Burst Shooting Director run. */
@@ -391,6 +396,8 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   promptJsonUrl?: string
   /** Public URL of the saved prompt TXT, set when the run only wrote prompts. */
   promptTxtUrl?: string
+  /** Output resolution rendered for this clip (`480p` draft on Seedance/Kling, `1080p` direct on HappyWan). */
+  resolution?: BurstVideoResolution
   /** Epoch milliseconds when generation of this clip started (client-side). */
   startedAt?: number
   /** Lifecycle status of this draft. */
@@ -403,7 +410,9 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   upscaleStartedAt?: number
   /** Lifecycle status of the 1080p completion; unset until the user requests it. */
   upscaleStatus?: AssetStatus
-  /** Public `/generated/...` URL of the 480p draft MP4. */
+  /** Video model that rendered this clip. Defaults to Seedance 2.5 when omitted. */
+  videoModel?: VideoModelId
+  /** Public `/generated/...` URL of the rendered MP4. */
   videoUrl?: string
 }
 
@@ -492,6 +501,8 @@ export interface DirectorRunInputs {
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`), appended after the character sheets. */
   frames: DirectorFrameRef[]
+  /** Video model requested for this run. */
+  videoModel?: VideoModelId
 }
 
 /** Progressive client-side state of an Epic Director run. */

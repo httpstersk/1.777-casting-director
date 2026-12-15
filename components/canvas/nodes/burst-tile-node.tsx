@@ -25,7 +25,7 @@ import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
 import { UpscaleIcon } from "@/lib/icons"
 import {
   BURST_UPSCALE_RESOLUTION,
-  formatBurstVideoResolution,
+  formatBurstVideoResolutionForModel,
 } from "@/lib/pipeline/constants"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
 import {
@@ -122,7 +122,7 @@ function BurstTilePlaceholder({
           startedAt={burst?.startedAt}
           subtitle={
             burst?.resolution
-              ? `${defaultSubtitle} · ${formatBurstVideoResolution(burst.resolution)}`
+              ? `${defaultSubtitle} · ${formatBurstVideoResolutionForModel(burst.resolution, burst.videoModel)}`
               : defaultSubtitle
           }
           title={title}
@@ -198,7 +198,7 @@ function BurstTileReadyBody({
   const resolutionLabel = isUpscaled
     ? BURST_UPSCALE_RESOLUTION
     : burst.resolution
-      ? formatBurstVideoResolution(burst.resolution)
+      ? formatBurstVideoResolutionForModel(burst.resolution, burst.videoModel)
       : null
 
   return (

@@ -49,6 +49,7 @@ export async function POST(request: Request): Promise<Response> {
         sceneBrief: parsed.data.sceneBrief,
         sceneStillDataUri: parsed.data.sceneStillDataUri,
         threadId: parsed.data.threadId,
+        videoModel: parsed.data.videoModel,
       })
       emit({ type: "done" })
     }
@@ -80,9 +81,11 @@ export async function PUT(request: Request): Promise<Response> {
     const result = await generateBurstClip({
       abortSignal: request.signal,
       burst: parsed.data.burst,
+      characterSheetCount: parsed.data.characterSheets.length,
       orderedReferenceImages,
       resolution: parsed.data.resolution,
       threadId: parsed.data.threadId,
+      videoModel: parsed.data.videoModel,
     })
 
     return settledResultResponse(result, "Burst video generation failed.")

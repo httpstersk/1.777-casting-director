@@ -28,6 +28,8 @@ import {
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   DIRECTOR_UPSCALE_RESOLUTION,
   DIRECTOR_VIDEO_RESOLUTION,
+  isBurstVideoDraftResolutionForModel,
+  resolveVideoModelOption,
 } from "@/lib/pipeline/constants"
 import type { DirectorVideoResultItem } from "@/lib/pipeline/types"
 
@@ -117,7 +119,14 @@ function DirectorTilePlaceholder({
     case "prompts":
     case "ready":
       return null
-    case "generating":
+    case "generating": {
+      const targetResolution =
+        video?.resolution ??
+        resolveVideoModelOption(video?.videoModel).directorResolution
+      const isDraftRender = isBurstVideoDraftResolutionForModel(
+        targetResolution,
+        video?.videoModel
+      )
       return (
         <TileNode.Placeholder
           backdropImageUrl={posterUrl}
@@ -127,11 +136,12 @@ function DirectorTilePlaceholder({
           subtitle={
             runState.promptsOnly
               ? "Saving prompt files"
-              : `Rendering ${durationSeconds}s draft · ${DIRECTOR_VIDEO_RESOLUTION}`
+              : `Rendering ${durationSeconds}s ${isDraftRender ? "draft" : "video"} · ${targetResolution}`
           }
           title={video?.styleLabel ?? defaultTitle}
         />
       )
+    }
     case "directing":
       return (
         <TileNode.Placeholder
@@ -248,16 +258,22 @@ function DirectorTileReadyBody({
     Boolean(video.draftId && video.draftModelId) &&
     !isUpscaling &&
     !upscaledVideoUrl
+  const baseResolution = video.resolution ?? DIRECTOR_VIDEO_RESOLUTION
+  const isBaseDraft = isBurstVideoDraftResolutionForModel(
+    baseResolution,
+    video.videoModel
+  )
   const resolution = upscaledVideoUrl
     ? DIRECTOR_UPSCALE_RESOLUTION
-    : DIRECTOR_VIDEO_RESOLUTION
+    : baseResolution
+  const isFinal = Boolean(upscaledVideoUrl) || !isBaseDraft
 
   return (
     <>
       <TileNode.Media>
         <CanvasVideo
           isBurstMonitor={false}
-          label={upscaledVideoUrl ? resolution : "draft"}
+          label={isFinal ? resolution : "draft"}
           posterUrl={posterUrl}
           src={upscaledVideoUrl ?? video.videoUrl ?? ""}
         />
@@ -309,7 +325,7 @@ function DirectorTileReadyBody({
               Rendering {DIRECTOR_UPSCALE_RESOLUTION} ·{" "}
               <ElapsedTimer startedAt={video.upscaleStartedAt} />
             </>
-          ) : upscaledVideoUrl ? (
+          ) : isFinal ? (
             <>
               Final · {resolution} · {video.durationSeconds}s
             </>

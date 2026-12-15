@@ -56,6 +56,7 @@ import {
   SHOT_MIN_DURATION_SECONDS,
   STEERING_NOTES_MAX_LENGTH,
   THREAD_ID_MAX_LENGTH,
+  VIDEO_MODEL_IDS,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 import type { BurstId } from "./types"
@@ -88,6 +89,12 @@ const imageModelFieldSchema = z
   .enum(IMAGE_MODEL_IDS)
   .optional()
   .describe("Image model for generation. Defaults to Nano Banana 3.")
+
+/** Optional video model selector shared by the burst and director routes. */
+const videoModelFieldSchema = z
+  .enum(VIDEO_MODEL_IDS)
+  .optional()
+  .describe("Video model for generation. Defaults to Seedance 2.5.")
 
 /** Optional vividness / avant-gardeness tier for Step 02 Face Variation Casting. */
 const castingVividnessFieldSchema = z
@@ -256,6 +263,7 @@ export const burstVideosRequestSchema = z.object({
     "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
   ),
   threadId: threadIdFieldSchema,
+  videoModel: videoModelFieldSchema,
 })
 
 /** Schema for `POST /api/casting-variants` request body. */
@@ -455,6 +463,7 @@ export const directorVideosRequestSchema = z.object({
     .optional()
     .describe("Save the JSON + TXT prompts without rendering videos."),
   threadId: threadIdFieldSchema,
+  videoModel: videoModelFieldSchema,
 })
 
 /** Slot of an Epic Director draft: `1` is the continuous shot, `2` is the multi-shot cut. */
@@ -742,6 +751,7 @@ export const regenerateBurstVideoRequestSchema = z.object({
     "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
   ),
   threadId: threadIdFieldSchema,
+  videoModel: videoModelFieldSchema,
 })
 
 /** Schema for regenerating a single Epic Director draft from its stored specification. */
@@ -756,6 +766,7 @@ export const regenerateDirectorVideoRequestSchema = z.object({
       .union([z.literal(1), z.literal(2)])
       .describe("1-based video slot (1 to 2)."),
   }),
+  videoModel: videoModelFieldSchema,
 })
 
 /** Schema for regenerating a single face variant portrait from its stored specification. */
