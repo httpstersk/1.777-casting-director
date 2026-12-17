@@ -65,6 +65,20 @@ describe("fal.ai attribution links and step models", () => {
       note: "1080p reference-to-video",
       url: "https://fal.ai/models/alibaba/happy-wan/reference-to-video",
     })
+    expect(resolveStepFalModel("bursts", "seedream", "muse-video-2")).toEqual({
+      endpointId: "meta/muse-video-2/reference-to-video",
+      label: "Muse Video 2",
+      note: "5s multi-cam bursts",
+      url: "https://fal.ai/models/meta/muse-video-2/reference-to-video",
+    })
+    expect(resolveStepFalModel("director", "seedream", "muse-video-2")).toEqual(
+      {
+        endpointId: "meta/muse-video-2/reference-to-video",
+        label: "Muse Video 2",
+        note: "720p reference-to-video",
+        url: "https://fal.ai/models/meta/muse-video-2/reference-to-video",
+      }
+    )
     expect(resolveStepFalModel("bursts", "seedream", "kling-4.5")).toEqual({
       endpointId: "kling/v4.5-preview/image-to-video",
       label: "Kling 4.5",

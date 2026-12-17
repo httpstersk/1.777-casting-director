@@ -219,97 +219,17 @@ export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
 /** Output resolution produced when a 480p Seedance 2.5 burst draft is completed. */
 export const BURST_UPSCALE_RESOLUTION = "1080p" as const
 
-/** Default output resolution passed to Seedance 2.5 for multi-camera burst coverage. */
-export const DEFAULT_BURST_VIDEO_RESOLUTION = "1080p" as const
-
-/** Ordered output resolutions selectable in Step 07 · Bursts (`480p` uses Seedance 2.5 draft mode; `4k` matches fal.ai's enum). */
-export const BURST_VIDEO_RESOLUTIONS = [
-  "480p",
-  "720p",
+export {
+  BURST_VIDEO_RESOLUTION_OPTIONS,
+  BURST_VIDEO_RESOLUTIONS,
+  type BurstVideoResolution,
+  type BurstVideoResolutionOption,
   DEFAULT_BURST_VIDEO_RESOLUTION,
-  "4k",
-] as const
-
-/** Output resolution tier sent to Seedance 2.5 for 5-second burst clips. */
-export type BurstVideoResolution = (typeof BURST_VIDEO_RESOLUTIONS)[number]
-
-/** Display option for one segment of the Step 07 Bursts resolution switcher. */
-export interface BurstVideoResolutionOption {
-  /** Whether this tier enables Seedance 2.5 draft mode (`draft: true`). */
-  draft: boolean
-  /** Stable identifier sent to fal.ai Seedance 2.5 (`480p`, `720p`, `1080p`, or `4k`). */
-  id: BurstVideoResolution
-  /** Short label rendered inside the segmented control and tile badge. */
-  label: string
-  /** Concise tooltip explaining the speed and quality trade-off. */
-  title: string
-}
-
-/** Options for the Step 07 · Bursts resolution segmented control. */
-export const BURST_VIDEO_RESOLUTION_OPTIONS: readonly BurstVideoResolutionOption[] =
-  [
-    {
-      draft: true,
-      id: "480p",
-      label: "480p Draft",
-      title: "480p Draft — Fastest Seedance 2.5 draft mode",
-    },
-    {
-      draft: false,
-      id: "720p",
-      label: "720p",
-      title: "720p — Faster generation, balanced quality",
-    },
-    {
-      draft: false,
-      id: "1080p",
-      label: "1080p",
-      title: "1080p — High quality (default)",
-    },
-    {
-      draft: false,
-      id: "4k",
-      label: "4K",
-      title: "4K — Highest quality, slower generation",
-    },
-  ] as const
-
-const BURST_VIDEO_RESOLUTION_OPTION_BY_ID: Readonly<
-  Record<BurstVideoResolution, BurstVideoResolutionOption>
-> = Object.fromEntries(
-  BURST_VIDEO_RESOLUTION_OPTIONS.map((option) => [option.id, option])
-) as Record<BurstVideoResolution, BurstVideoResolutionOption>
-
-/** Type guard for persisted or untrusted {@link BurstVideoResolution} values. */
-export function isBurstVideoResolution(
-  value: unknown
-): value is BurstVideoResolution {
-  return (
-    typeof value === "string" &&
-    (BURST_VIDEO_RESOLUTIONS as readonly string[]).includes(value)
-  )
-}
-
-/** Returns `true` when the burst resolution runs Seedance 2.5 in draft mode (`draft: true`). */
-export function isBurstVideoDraftResolution(
-  resolution: BurstVideoResolution
-): boolean {
-  return BURST_VIDEO_RESOLUTION_OPTION_BY_ID[resolution].draft
-}
-
-/** Resolves a persisted or optional burst resolution, falling back to {@link DEFAULT_BURST_VIDEO_RESOLUTION}. */
-export function resolveBurstVideoResolution(
-  value: unknown
-): BurstVideoResolution {
-  return isBurstVideoResolution(value) ? value : DEFAULT_BURST_VIDEO_RESOLUTION
-}
-
-/** Formats a {@link BurstVideoResolution} for display (e.g. `"480p"` → `"480p Draft"`, `"4k"` → `"4K"`). */
-export function formatBurstVideoResolution(
-  resolution: BurstVideoResolution
-): string {
-  return BURST_VIDEO_RESOLUTION_OPTION_BY_ID[resolution].label
-}
+  formatBurstVideoResolution,
+  isBurstVideoDraftResolution,
+  isBurstVideoResolution,
+  resolveBurstVideoResolution,
+} from "./video-models"
 
 /** Maximum character length permitted for the Camera Report look line sent to the Epic Director. */
 export const CAMERA_LOOK_LINE_MAX_LENGTH = 800
@@ -506,182 +426,28 @@ export function resolveImageModelOption(id?: ImageModelId): ImageModelOption {
   )
 }
 
-/** How a fal.ai video endpoint accepts visual guidance. */
-export type VideoModelInputMode = "image-to-video" | "reference"
-
-/** Default video model used for Step 07 Bursts and Step 10 Epic Director. */
-export const DEFAULT_VIDEO_MODEL = "seedance-2.5" as const
-
-/** Selectable video model identifiers (Step 07 Bursts and Step 10 Epic Director). */
-export const VIDEO_MODEL_IDS = [
+export {
+  buildFalVideoProviderOptions,
+  type BuildFalVideoProviderOptionsInput,
+  capReferenceImagesForVideoModel,
   DEFAULT_VIDEO_MODEL,
-  "happy-wan",
-  "kling-4.5",
-] as const
-
-/** Video model identifier selectable from the top-bar segmented control. */
-export type VideoModelId = (typeof VIDEO_MODEL_IDS)[number]
-
-/** Display and fal.ai request configuration for one selectable video model. */
-export interface VideoModelOption {
-  /** Primary fal.ai endpoint identifier for the model. */
-  endpointId: string
-  /** Resolution used when Step 10 Epic Director renders on this model. */
-  directorResolution: BurstVideoResolution
-  /** Stable identifier sent to the API routes. */
-  id: VideoModelId
-  /** Whether the endpoint accepts multi-image references or a first frame (`start_image_url`). */
-  inputMode: VideoModelInputMode
-  /** Short label rendered inside the segmented control. */
-  label: string
-  /** Longer label used in step group badges, tooltips, and status messages. */
-  longLabel: string
-  /** Ordered Step 07 burst resolutions supported by this model. */
-  supportedBurstResolutions: readonly BurstVideoResolution[]
-  /** Whether `480p` runs in draft mode and returns a `draft_id` completable at `1080p`. */
-  supportsDraftUpscale: boolean
-  /** Whether the model accepts uploaded character voice audio references. */
-  supportsVoiceReferences: boolean
-}
-
-/**
- * Options for the global video-model switch. Applied to Step 07 multi-camera
- * bursts, single-burst regeneration, Step 10 Epic Director renders, Director
- * chat takes, and Prompts-only exports.
- */
-export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
-  {
-    directorResolution: "480p",
-    endpointId: "bytedance/seedance-2.5/us/reference-to-video",
-    id: "seedance-2.5",
-    inputMode: "reference",
-    label: "Seedance 2.5",
-    longLabel: "Seedance 2.5",
-    supportedBurstResolutions: ["480p", "720p", "1080p", "4k"],
-    supportsDraftUpscale: true,
-    supportsVoiceReferences: true,
-  },
-  {
-    directorResolution: "1080p",
-    endpointId: "alibaba/happy-wan/reference-to-video",
-    id: "happy-wan",
-    inputMode: "reference",
-    label: "HappyWan",
-    longLabel: "HappyWan",
-    supportedBurstResolutions: ["480p", "720p", "1080p"],
-    supportsDraftUpscale: false,
-    supportsVoiceReferences: true,
-  },
-  {
-    directorResolution: "480p",
-    endpointId: "kling/v4.5-preview/image-to-video",
-    id: "kling-4.5",
-    inputMode: "image-to-video",
-    label: "Kling 4.5",
-    longLabel: "Kling 4.5",
-    supportedBurstResolutions: ["480p", "1080p"],
-    supportsDraftUpscale: true,
-    supportsVoiceReferences: false,
-  },
-] as const
-
-/** Type guard for persisted or untrusted {@link VideoModelId} values. */
-export function isVideoModelId(value: unknown): value is VideoModelId {
-  return (
-    typeof value === "string" &&
-    (VIDEO_MODEL_IDS as readonly string[]).includes(value)
-  )
-}
-
-/** Resolves a persisted or optional video model value, falling back to {@link DEFAULT_VIDEO_MODEL}. */
-export function resolveVideoModelId(value: unknown): VideoModelId {
-  return isVideoModelId(value) ? value : DEFAULT_VIDEO_MODEL
-}
-
-/** Looks up the option for a video model id, defaulting to {@link DEFAULT_VIDEO_MODEL}. */
-export function resolveVideoModelOption(id?: VideoModelId): VideoModelOption {
-  const resolvedId = resolveVideoModelId(id)
-  return (
-    VIDEO_MODEL_OPTIONS.find((option) => option.id === resolvedId) ??
-    VIDEO_MODEL_OPTIONS[0]
-  )
-}
-
-/**
- * Resolves a burst resolution against `videoModel`'s supported tiers, falling
- * back to `"1080p"` (the studio default supported by every video model) when
- * the requested tier is unavailable on that model (e.g. `"4k"` on HappyWan or
- * `"720p"`/`"4k"` on Kling 4.5).
- */
-export function resolveBurstVideoResolutionForModel(
-  resolution: unknown,
-  videoModel?: VideoModelId
-): BurstVideoResolution {
-  const normalized = resolveBurstVideoResolution(resolution)
-  const modelOption = resolveVideoModelOption(videoModel)
-  return modelOption.supportedBurstResolutions.includes(normalized)
-    ? normalized
-    : DEFAULT_BURST_VIDEO_RESOLUTION
-}
-
-/**
- * Returns `true` when `resolution` runs `videoModel` in draft mode
- * (producing a `draft_id` completable at `1080p`).
- */
-export function isBurstVideoDraftResolutionForModel(
-  resolution: BurstVideoResolution,
-  videoModel?: VideoModelId
-): boolean {
-  const modelOption = resolveVideoModelOption(videoModel)
-  return modelOption.supportsDraftUpscale && isBurstVideoDraftResolution(resolution)
-}
-
-/**
- * Returns the Step 07 resolution segmented-control options supported by
- * `videoModel`, with model-accurate labels (`"480p Draft"` when draft-to-1080p
- * completion is supported, `"480p"` otherwise).
- */
-export function getBurstVideoResolutionOptionsForModel(
-  videoModel?: VideoModelId
-): readonly BurstVideoResolutionOption[] {
-  const modelOption = resolveVideoModelOption(videoModel)
-  return BURST_VIDEO_RESOLUTION_OPTIONS.filter((option) =>
-    modelOption.supportedBurstResolutions.includes(option.id)
-  ).map((option) => {
-    if (option.id !== "480p") return option
-    if (modelOption.supportsDraftUpscale) {
-      return {
-        ...option,
-        draft: true,
-        label: "480p Draft",
-        title: `480p Draft — Fastest ${modelOption.longLabel} draft mode (upscalable to 1080p)`,
-      }
-    }
-    return {
-      ...option,
-      draft: false,
-      label: "480p",
-      title: `480p — Fastest ${modelOption.longLabel} generation`,
-    }
-  })
-}
-
-/**
- * Formats a {@link BurstVideoResolution} for display on a tile rendered by
- * `videoModel` (or with/without draft capability).
- */
-export function formatBurstVideoResolutionForModel(
-  resolution: BurstVideoResolution,
-  videoModel?: VideoModelId
-): string {
-  if (
-    resolution === "480p" &&
-    !resolveVideoModelOption(videoModel).supportsDraftUpscale
-  ) {
-    return "480p"
-  }
-  return formatBurstVideoResolution(resolution)
-}
+  type FalVideoProviderOptions,
+  formatBurstVideoResolutionForModel,
+  getBurstVideoResolutionOptionsForModel,
+  isBurstVideoDraftResolutionForModel,
+  isVideoModelId,
+  resolveBurstVideoResolutionForModel,
+  resolveVideoModelId,
+  resolveVideoModelOption,
+  VIDEO_MODEL_IDS,
+  VIDEO_MODEL_OPTIONS,
+  VIDEO_MODEL_PARTNER_QUEUE_PREFIXES,
+  type VideoModelFalSchema,
+  type VideoModelId,
+  type VideoModelInputMode,
+  type VideoModelOption,
+  type VideoModelPromptSyntax,
+} from "./video-models"
 
 /** Default category folder used when no explicit category is supplied for a persisted upload. */
 export const DEFAULT_MEDIA_CATEGORY = MEDIA_CATEGORY_VALUES.Uploads

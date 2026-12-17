@@ -14,6 +14,7 @@ import {
 } from "@/lib/utils"
 
 import {
+  buildFalVideoProviderOptions,
   BURST_VIDEO_ASPECT_RATIO,
   BURST_VIDEO_CONCURRENCY,
   BURST_VIDEO_DURATION_SECONDS,
@@ -21,6 +22,7 @@ import {
   BURST_VIDEO_POLL_INTERVAL_MS,
   BURST_VIDEO_POLL_TIMEOUT_MS,
   type BurstVideoResolution,
+  capReferenceImagesForVideoModel,
   CHARACTER_SHEET_ASPECT_RATIO,
   CHARACTER_SHEET_HEIGHT,
   CHARACTER_SHEET_RESOLUTION,
@@ -34,6 +36,7 @@ import {
   FACE_VARIANT_IMAGE_HEIGHT,
   FACE_VARIANT_IMAGE_WIDTH,
   FACE_VARIANT_RESOLUTION,
+  type FalVideoProviderOptions,
   formatCharacterLabel,
   type GeneratedMediaCategory,
   type ImageAspectRatio,
@@ -215,12 +218,6 @@ export interface GenerateCharacterSheetOptions extends CharacterSheetInput {
   abortSignal?: AbortSignal
 }
 
-/** JSON-compatible provider option values accepted by `@ai-sdk/fal`'s `providerOptions.fal`. */
-type FalVideoProviderOptions = Record<
-  string,
-  boolean | number | string | string[]
->
-
 /** Inputs for {@link renderFalVideo}. */
 interface RenderFalVideoOptions {
   abortSignal?: AbortSignal
@@ -322,84 +319,6 @@ async function renderFalVideo(
 }
 
 /**
- * Builds the fal.ai `providerOptions.fal` reference & parameter payload for a
- * given `videoModel`.
- */
-function buildFalVideoProviderOptions(options: {
-  aspectRatio:
-    typeof BURST_VIDEO_ASPECT_RATIO | typeof DIRECTOR_VIDEO_ASPECT_RATIO
-  audioUrls?: readonly string[]
-  draft: boolean
-  durationSeconds: number
-  generateAudio: boolean
-  orderedReferenceImages: readonly string[]
-  resolution: BurstVideoResolution
-  startImageUrl?: string
-  videoModel: VideoModelId
-}): {
-  aspectRatio?:
-    typeof BURST_VIDEO_ASPECT_RATIO | typeof DIRECTOR_VIDEO_ASPECT_RATIO
-  falOptions: FalVideoProviderOptions
-} {
-  const {
-    aspectRatio,
-    audioUrls = [],
-    draft,
-    durationSeconds,
-    generateAudio,
-    orderedReferenceImages,
-    resolution,
-    startImageUrl,
-    videoModel,
-  } = options
-
-  if (videoModel === "happy-wan") {
-    return {
-      aspectRatio,
-      falOptions: {
-        aspect_ratio: aspectRatio,
-        audio: generateAudio,
-        duration: durationSeconds,
-        reference_image_urls: [...orderedReferenceImages],
-        ...(audioUrls.length > 0
-          ? { reference_audio_urls: [...audioUrls] }
-          : {}),
-        resolution,
-      },
-    }
-  }
-
-  if (videoModel === "kling-4.5") {
-    const resolvedStartImageUrl = startImageUrl ?? orderedReferenceImages[0]
-    return {
-      aspectRatio: undefined,
-      falOptions: {
-        duration: durationSeconds,
-        resolution,
-        ...(resolvedStartImageUrl
-          ? { start_image_url: resolvedStartImageUrl }
-          : {}),
-      },
-    }
-  }
-
-  // Seedance 2.5 (default)
-  return {
-    aspectRatio,
-    falOptions: {
-      aspect_ratio: aspectRatio,
-      draft,
-      duration: String(durationSeconds),
-      generate_audio: generateAudio,
-      image_urls: [...orderedReferenceImages],
-      ...(audioUrls.length > 0 ? { audio_urls: [...audioUrls] } : {}),
-      resolution,
-      task: "reference",
-    },
-  }
-}
-
-/**
  * Resolves the fal candidate endpoints and options for a 5-second burst clip
  * on the requested `videoModel` (Seedance 2.5 by default).
  *
@@ -408,6 +327,8 @@ function buildFalVideoProviderOptions(options: {
  *   its 9-image reference ceiling.
  * - HappyWan: supports `"480p"`, `"720p"`, and `"1080p"` (`"4k"` coerces to
  *   `"1080p"`), using `reference_image_urls`, integer `duration`, and `audio`.
+ * - Muse Video 2: fixed `"720p"` using `reference_image_urls` (up to 20) and
+ *   integer `duration` with native audio.
  * - Kling 4.5: supports `"480p"` (Draft Mode with `draft_id`) and `"1080p"`
  *   (`"720p"`/`"4k"` coerce to `"1080p"`), using `start_image_url` and
  *   integer `duration`.
@@ -502,9 +423,13 @@ export async function generateBurstClip(
   const { abortSignal, burst, characterSheetCount = 0, orderedReferenceImages } =
     options
   const videoModel = resolveVideoModelId(options.videoModel)
+  const effectiveReferenceImages = capReferenceImagesForVideoModel(
+    orderedReferenceImages,
+    videoModel
+  )
   const normalizedPrompt = normalizeSeedanceReferences(
     burst.prompt,
-    orderedReferenceImages.length
+    effectiveReferenceImages.length
   )
   const characterImageIndices = Array.from(
     { length: characterSheetCount },
@@ -517,8 +442,8 @@ export async function generateBurstClip(
   })
   const { aspectRatio, candidateModelIds, captureDraftId, falOptions, resolution } =
     buildBurstVideoRequest({
-      orderedReferenceImageCount: orderedReferenceImages.length,
-      orderedReferenceImages,
+      orderedReferenceImageCount: effectiveReferenceImages.length,
+      orderedReferenceImages: effectiveReferenceImages,
       resolution: options.resolution,
       videoModel,
     })
@@ -580,13 +505,21 @@ export function buildDirectorVideoRequest(options: {
   const { frameDataUris, orderedReferenceImages, sheetDataUris, voices } =
     references
 
+  const effectiveReferenceImages = capReferenceImagesForVideoModel(
+    orderedReferenceImages,
+    videoModel
+  )
   const storedPrompt = normalizeSeedanceReferences(
     video.prompt,
-    orderedReferenceImages.length
+    effectiveReferenceImages.length
   )
-  const promptWithVoices = modelOption.supportsVoiceReferences
-    ? applyVoiceBindings(storedPrompt, voices)
-    : storedPrompt
+  const activeVoices = modelOption.supportsVoiceReferences
+    ? voices.slice(0, modelOption.falSchema.maxVoiceReferences)
+    : []
+  const promptWithVoices =
+    activeVoices.length > 0
+      ? applyVoiceBindings(storedPrompt, activeVoices)
+      : storedPrompt
   const characterImageIndices = Array.from(
     { length: sheetDataUris.length },
     (_, idx) => idx + 1
@@ -601,9 +534,7 @@ export function buildDirectorVideoRequest(options: {
 
   const resolution = modelOption.directorResolution
   const captureDraftId = modelOption.supportsDraftUpscale
-  const audioUrls = modelOption.supportsVoiceReferences
-    ? voices.map((voice) => voice.audioDataUri)
-    : []
+  const audioUrls = activeVoices.map((voice) => voice.audioDataUri)
 
   const { aspectRatio, falOptions } = buildFalVideoProviderOptions({
     aspectRatio: DIRECTOR_VIDEO_ASPECT_RATIO,
@@ -611,7 +542,7 @@ export function buildDirectorVideoRequest(options: {
     draft: captureDraftId,
     durationSeconds,
     generateAudio: true,
-    orderedReferenceImages,
+    orderedReferenceImages: effectiveReferenceImages,
     resolution,
     startImageUrl: frameDataUris[0] ?? orderedReferenceImages[0],
     videoModel,
@@ -640,6 +571,8 @@ export function buildDirectorVideoRequest(options: {
  * - Seedance 2.5: 480p draft (`draft: true`) with multi-image + voice references,
  *   capturing `draftId` for 1080p completion.
  * - HappyWan: direct 1080p render with `reference_image_urls` + `reference_audio_urls`.
+ * - Muse Video 2: direct 720p render with `reference_image_urls` (up to 20) +
+ *   `reference_audio_urls` (up to 5) and synchronized native audio.
  * - Kling 4.5: 480p draft animating from the first selected Step 08 still
  *   (`start_image_url`), capturing `draftId` for 1080p `draft-to-video` completion.
  *

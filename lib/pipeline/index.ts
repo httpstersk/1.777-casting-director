@@ -212,9 +212,12 @@ export {
   type ToolNameValue,
   VIDEO_MODEL_IDS,
   VIDEO_MODEL_OPTIONS,
+  VIDEO_MODEL_PARTNER_QUEUE_PREFIXES,
+  type VideoModelFalSchema,
   type VideoModelId,
   type VideoModelInputMode,
   type VideoModelOption,
+  type VideoModelPromptSyntax,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 export type {

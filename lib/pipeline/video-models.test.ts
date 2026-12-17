@@ -77,44 +77,68 @@ const DIRECTOR_REFERENCES: DirectorReferenceSet = {
 }
 
 describe("video model helpers", () => {
-  test("exposes Seedance 2.5 as the default followed by HappyWan and Kling 4.5", () => {
+  test("exposes Seedance 2.5 as the default followed by HappyWan, Muse Video 2, and Kling 4.5", () => {
     expect(DEFAULT_VIDEO_MODEL).toBe("seedance-2.5")
-    expect(VIDEO_MODEL_IDS).toEqual(["seedance-2.5", "happy-wan", "kling-4.5"])
+    expect(VIDEO_MODEL_IDS).toEqual([
+      "seedance-2.5",
+      "happy-wan",
+      "muse-video-2",
+      "kling-4.5",
+    ])
     expect(
       VIDEO_MODEL_OPTIONS.map((option) => ({
+        defaultBurstResolution: option.defaultBurstResolution,
         directorResolution: option.directorResolution,
         endpointId: option.endpointId,
         id: option.id,
         inputMode: option.inputMode,
         label: option.label,
+        promptSyntax: option.promptSyntax,
         supportsDraftUpscale: option.supportsDraftUpscale,
         supportsVoiceReferences: option.supportsVoiceReferences,
       }))
     ).toEqual([
       {
+        defaultBurstResolution: "1080p",
         directorResolution: "480p",
         endpointId: "bytedance/seedance-2.5/us/reference-to-video",
         id: "seedance-2.5",
         inputMode: "reference",
         label: "Seedance 2.5",
+        promptSyntax: "at-tags",
         supportsDraftUpscale: true,
         supportsVoiceReferences: true,
       },
       {
+        defaultBurstResolution: "1080p",
         directorResolution: "1080p",
         endpointId: "alibaba/happy-wan/reference-to-video",
         id: "happy-wan",
         inputMode: "reference",
         label: "HappyWan",
+        promptSyntax: "plain-words",
         supportsDraftUpscale: false,
         supportsVoiceReferences: true,
       },
       {
+        defaultBurstResolution: "720p",
+        directorResolution: "720p",
+        endpointId: "meta/muse-video-2/reference-to-video",
+        id: "muse-video-2",
+        inputMode: "reference",
+        label: "Muse Video 2",
+        promptSyntax: "at-tags",
+        supportsDraftUpscale: false,
+        supportsVoiceReferences: true,
+      },
+      {
+        defaultBurstResolution: "1080p",
         directorResolution: "480p",
         endpointId: "kling/v4.5-preview/image-to-video",
         id: "kling-4.5",
         inputMode: "image-to-video",
         label: "Kling 4.5",
+        promptSyntax: "start-frame-only",
         supportsDraftUpscale: true,
         supportsVoiceReferences: false,
       },
@@ -124,12 +148,14 @@ describe("video model helpers", () => {
   test("validates and resolves video model ids with Seedance 2.5 fallback", () => {
     expect(isVideoModelId("seedance-2.5")).toBe(true)
     expect(isVideoModelId("happy-wan")).toBe(true)
+    expect(isVideoModelId("muse-video-2")).toBe(true)
     expect(isVideoModelId("kling-4.5")).toBe(true)
     expect(isVideoModelId("kling-4")).toBe(false)
     expect(isVideoModelId("")).toBe(false)
     expect(isVideoModelId(undefined)).toBe(false)
 
     expect(resolveVideoModelId("happy-wan")).toBe("happy-wan")
+    expect(resolveVideoModelId("muse-video-2")).toBe("muse-video-2")
     expect(resolveVideoModelId("kling-4.5")).toBe("kling-4.5")
     expect(resolveVideoModelId("invalid")).toBe("seedance-2.5")
     expect(resolveVideoModelId(undefined)).toBe("seedance-2.5")
@@ -137,6 +163,9 @@ describe("video model helpers", () => {
     expect(resolveVideoModelOption(undefined).id).toBe("seedance-2.5")
     expect(resolveVideoModelOption("happy-wan").endpointId).toBe(
       "alibaba/happy-wan/reference-to-video"
+    )
+    expect(resolveVideoModelOption("muse-video-2").endpointId).toBe(
+      "meta/muse-video-2/reference-to-video"
     )
     expect(resolveVideoModelOption("kling-4.5").endpointId).toBe(
       "kling/v4.5-preview/image-to-video"
@@ -147,6 +176,18 @@ describe("video model helpers", () => {
     expect(resolveBurstVideoResolutionForModel("4k", "seedance-2.5")).toBe("4k")
     expect(resolveBurstVideoResolutionForModel("4k", "happy-wan")).toBe("1080p")
     expect(resolveBurstVideoResolutionForModel("720p", "happy-wan")).toBe(
+      "720p"
+    )
+    expect(resolveBurstVideoResolutionForModel("480p", "muse-video-2")).toBe(
+      "720p"
+    )
+    expect(resolveBurstVideoResolutionForModel("1080p", "muse-video-2")).toBe(
+      "720p"
+    )
+    expect(resolveBurstVideoResolutionForModel("4k", "muse-video-2")).toBe(
+      "720p"
+    )
+    expect(resolveBurstVideoResolutionForModel(undefined, "muse-video-2")).toBe(
       "720p"
     )
     expect(resolveBurstVideoResolutionForModel("720p", "kling-4.5")).toBe(
@@ -161,12 +202,18 @@ describe("video model helpers", () => {
       true
     )
     expect(isBurstVideoDraftResolutionForModel("480p", "happy-wan")).toBe(false)
+    expect(isBurstVideoDraftResolutionForModel("480p", "muse-video-2")).toBe(
+      false
+    )
     expect(isBurstVideoDraftResolutionForModel("480p", "kling-4.5")).toBe(true)
 
     expect(formatBurstVideoResolutionForModel("480p", "seedance-2.5")).toBe(
       "480p Draft"
     )
     expect(formatBurstVideoResolutionForModel("480p", "happy-wan")).toBe("480p")
+    expect(formatBurstVideoResolutionForModel("720p", "muse-video-2")).toBe(
+      "720p"
+    )
     expect(formatBurstVideoResolutionForModel("480p", "kling-4.5")).toBe(
       "480p Draft"
     )
@@ -174,6 +221,9 @@ describe("video model helpers", () => {
     expect(
       getBurstVideoResolutionOptionsForModel("happy-wan").map((o) => o.label)
     ).toEqual(["480p", "720p", "1080p"])
+    expect(
+      getBurstVideoResolutionOptionsForModel("muse-video-2").map((o) => o.label)
+    ).toEqual(["720p"])
     expect(
       getBurstVideoResolutionOptionsForModel("kling-4.5").map((o) => o.label)
     ).toEqual(["480p Draft", "1080p"])
@@ -196,6 +246,12 @@ describe("rewriteFalQueueUrl", () => {
 
     expect(
       rewriteFalQueueUrl(
+        "https://queue.fal.run/fal-ai/meta/muse-video-2/reference-to-video"
+      )
+    ).toBe("https://queue.fal.run/meta/muse-video-2/reference-to-video")
+
+    expect(
+      rewriteFalQueueUrl(
         "https://queue.fal.run/fal-ai/kling/v4.5-preview/image-to-video"
       )
     ).toBe("https://queue.fal.run/kling/v4.5-preview/image-to-video")
@@ -209,15 +265,17 @@ describe("rewriteFalQueueUrl", () => {
 })
 
 describe("formatPromptForVideoModel", () => {
-  test("keeps @ImageN and @AudioN unchanged for Seedance 2.5", () => {
+  test("keeps @ImageN and @AudioN unchanged for Seedance 2.5 and Muse Video 2", () => {
     const prompt = "@Image1 walks in @Image2 using @Audio1."
-    expect(
-      formatPromptForVideoModel(prompt, {
-        characterImageIndices: [1],
-        startImageIndex: 2,
-        videoModel: "seedance-2.5",
-      })
-    ).toBe(prompt)
+    for (const videoModel of ["seedance-2.5", "muse-video-2"] as const) {
+      expect(
+        formatPromptForVideoModel(prompt, {
+          characterImageIndices: [1],
+          startImageIndex: 2,
+          videoModel,
+        })
+      ).toBe(prompt)
+    }
   })
 
   test("converts @ImageN and @AudioN to Image N and Audio N for HappyWan", () => {
@@ -286,6 +344,33 @@ describe("buildBurstVideoRequest across video models", () => {
       duration: 5,
       reference_image_urls: orderedRefs,
       resolution: "1080p",
+    })
+  })
+
+  test("builds Muse Video 2 reference-to-video burst requests at fixed 720p without an audio toggle and caps at 20 images", () => {
+    const manyRefs = Array.from(
+      { length: 22 },
+      (_, idx) => `data:image/png;base64,REF${idx + 1}`
+    )
+    const request = buildBurstVideoRequest({
+      orderedReferenceImageCount: manyRefs.length,
+      orderedReferenceImages: manyRefs,
+      resolution: "1080p",
+      videoModel: "muse-video-2",
+    })
+
+    expect(request.videoModel).toBe("muse-video-2")
+    expect(request.candidateModelIds).toEqual([
+      "meta/muse-video-2/reference-to-video",
+    ])
+    expect(request.aspectRatio).toBe("16:9")
+    expect(request.resolution).toBe("720p")
+    expect(request.captureDraftId).toBe(false)
+    expect(request.falOptions).toEqual({
+      aspect_ratio: "16:9",
+      duration: 5,
+      reference_image_urls: manyRefs.slice(0, 20),
+      resolution: "720p",
     })
   })
 
@@ -382,6 +467,44 @@ describe("buildDirectorVideoRequest across video models", () => {
     })
   })
 
+  test("builds Muse Video 2 720p direct request with @ImageN/@AudioN tags, reference_image_urls, and up to 5 reference_audio_urls", () => {
+    const sixVoices = Array.from({ length: 6 }, (_, idx) => ({
+      audioDataUri: `data:audio/mpeg;base64,VOICE${idx + 1}`,
+      audioNumber: idx + 1,
+      imageNumber: 1,
+      label: `Character 0${idx + 1}`,
+    }))
+    const request = buildDirectorVideoRequest({
+      durationSeconds: 30,
+      references: {
+        ...DIRECTOR_REFERENCES,
+        voices: sixVoices,
+      },
+      video: VALID_DIRECTOR_VIDEO,
+      videoModel: "muse-video-2",
+    })
+
+    expect(request.videoModel).toBe("muse-video-2")
+    expect(request.candidateModelIds).toEqual([
+      "meta/muse-video-2/reference-to-video",
+    ])
+    expect(request.aspectRatio).toBe("16:9")
+    expect(request.resolution).toBe("720p")
+    expect(request.captureDraftId).toBe(false)
+    expect(request.prompt).toContain("@Image1")
+    expect(request.prompt).toContain("@Audio1")
+    expect(request.prompt).toContain("@Audio5")
+    expect(request.prompt).not.toContain("@Audio6")
+    expect(request.audioUrls).toHaveLength(5)
+    expect(request.falOptions).toEqual({
+      aspect_ratio: "16:9",
+      duration: 30,
+      reference_audio_urls: sixVoices.slice(0, 5).map((v) => v.audioDataUri),
+      reference_image_urls: DIRECTOR_REFERENCES.orderedReferenceImages,
+      resolution: "720p",
+    })
+  })
+
   test("builds Kling 4.5 480p draft request using first selected still as start_image_url and omits voices/aspect_ratio", () => {
     const request = buildDirectorVideoRequest({
       durationSeconds: 30,
@@ -441,6 +564,7 @@ describe("draft completion payloads and schemas", () => {
       undefined,
       "seedance-2.5",
       "happy-wan",
+      "muse-video-2",
       "kling-4.5",
     ] as const) {
       expect(

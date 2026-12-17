@@ -38,6 +38,7 @@ import { PauseIcon, PlayIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
 import {
   getBurstVideoResolutionOptionsForModel,
   resolveBurstVideoResolutionForModel,
+  resolveVideoModelOption,
 } from "@/lib/pipeline/constants"
 import { cn } from "@/lib/utils"
 
@@ -79,10 +80,11 @@ function SheetSceneLightingSwitch({
   )
 }
 
-/** Step 07 header segmented control for switching burst output resolution on the active video model. */
+/** Step 07 header segmented control (or fixed-tier badge) for burst output resolution on the active video model. */
 function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
   const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
   const videoModel = useAtomValue(videoModelAtom)
+  const modelOption = resolveVideoModelOption(videoModel)
   const effectiveResolution = resolveBurstVideoResolutionForModel(
     burstResolution,
     videoModel
@@ -94,6 +96,20 @@ function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
       value: option.id,
     })
   )
+
+  if (options.length <= 1) {
+    const fixedOption = options[0]
+    if (!fixedOption) return null
+    return (
+      <Badge
+        className="nodrag nopan tabular-nums"
+        title={`${modelOption.longLabel} renders bursts at ${fixedOption.label} only.`}
+        variant="quiet"
+      >
+        {fixedOption.label}
+      </Badge>
+    )
+  }
 
   return (
     <SegmentedControl

@@ -36,7 +36,7 @@ const VIDEO_MODEL_PICKER_OPTIONS: readonly HudPickerOption<VideoModelId>[] =
         ? "Default"
         : option.supportsDraftUpscale
           ? "Draft → 1080p"
-          : "Direct 1080p",
+          : `Direct ${option.directorResolution}`,
     description: describeVideoModel(option),
     label: option.longLabel,
     meta: option.endpointId,

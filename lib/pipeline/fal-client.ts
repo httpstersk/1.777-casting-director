@@ -3,19 +3,10 @@ import { createDownload } from "ai"
 
 import { MAX_VIDEO_DOWNLOAD_BYTES } from "./constants"
 import { FalApiKeyMissingError, resolveFalApiKey } from "./fal-credentials"
+import { VIDEO_MODEL_PARTNER_QUEUE_PREFIXES } from "./video-models"
 
 const FAL_QUEUE_ORIGIN_PREFIX = "https://queue.fal.run/"
 const FAL_QUEUE_FAL_AI_PREFIX = "https://queue.fal.run/fal-ai/"
-
-/**
- * Partner model namespaces mounted directly at `https://queue.fal.run/<partner>/...`
- * rather than under `https://queue.fal.run/fal-ai/<partner>/...`.
- */
-const FAL_QUEUE_PARTNER_PREFIXES = [
-  "alibaba/",
-  "bytedance/",
-  "kling/",
-] as const
 
 /**
  * Shared size-capped downloader (`MAX_VIDEO_DOWNLOAD_BYTES`) for retrieving
@@ -81,7 +72,8 @@ function formatFalQueueErrorMessage(
  * `@ai-sdk/fal`'s `FalVideoModel` unconditionally prefixes queue submission
  * URLs with `/fal-ai/`. Partner endpoints such as
  * `bytedance/seedance-2.5/us/reference-to-video`,
- * `alibaba/happy-wan/reference-to-video`, and
+ * `alibaba/happy-wan/reference-to-video`,
+ * `meta/muse-video-2/reference-to-video`, and
  * `kling/v4.5-preview/image-to-video` are mounted directly at
  * `https://queue.fal.run/<partner>/...`. Sending a POST to
  * `/fal-ai/<partner>/...` enqueues the job on a legacy or nonexistent app.
@@ -94,7 +86,7 @@ export function rewriteFalQueueUrl(rawUrl: string): string {
     return rawUrl
   }
   const rest = rawUrl.slice(FAL_QUEUE_FAL_AI_PREFIX.length)
-  const isPartnerRoute = FAL_QUEUE_PARTNER_PREFIXES.some((prefix) =>
+  const isPartnerRoute = VIDEO_MODEL_PARTNER_QUEUE_PREFIXES.some((prefix) =>
     rest.startsWith(prefix)
   )
   return isPartnerRoute ? `${FAL_QUEUE_ORIGIN_PREFIX}${rest}` : rawUrl

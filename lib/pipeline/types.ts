@@ -396,7 +396,7 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   promptJsonUrl?: string
   /** Public URL of the saved prompt TXT, set when the run only wrote prompts. */
   promptTxtUrl?: string
-  /** Output resolution rendered for this clip (`480p` draft on Seedance/Kling, `1080p` direct on HappyWan). */
+  /** Output resolution rendered for this clip (`480p` draft on Seedance/Kling, `1080p` direct on HappyWan, `720p` direct on Muse Video 2). */
   resolution?: BurstVideoResolution
   /** Epoch milliseconds when generation of this clip started (client-side). */
   startedAt?: number

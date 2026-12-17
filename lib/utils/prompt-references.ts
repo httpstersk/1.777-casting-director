@@ -1,4 +1,7 @@
-import type { VideoModelId } from "@/lib/pipeline/constants"
+import {
+  resolveVideoModelOption,
+  type VideoModelId,
+} from "@/lib/pipeline/video-models"
 
 /**
  * Normalizes a canonical video prompt's reference tags. `@Image N` / `@ImageN`
@@ -38,50 +41,48 @@ export interface FormatVideoPromptOptions {
 
 /**
  * Adapts a canonical `@ImageN` / `@AudioN` prompt to the reference syntax
- * expected by `videoModel`:
+ * declared by `videoModel`'s {@link VideoModelOption.promptSyntax}:
  *
- * - `seedance-2.5`: keeps `@ImageN` and `@AudioN` unchanged.
- * - `happy-wan`: converts `@ImageN` → `Image N` and `@AudioN` → `Audio N`
- *   (matching `alibaba/happy-wan/reference-to-video`).
- * - `kling-4.5`: maps the start-frame index (`startImageIndex`, default `1`) to
- *   `@image_1`, replaces unattached multi-reference `@ImageN` tags with plain
- *   English role handles so no dangling tags reach `kling/v4.5-preview/image-to-video`,
- *   and strips any `@AudioN` tags.
+ * - `"at-tags"` (`seedance-2.5`, `muse-video-2`): keeps `@ImageN` and `@AudioN` unchanged.
+ * - `"plain-words"` (`happy-wan`): converts `@ImageN` → `Image N` and `@AudioN` → `Audio N`.
+ * - `"start-frame-only"` (`kling-4.5`): maps the start-frame index (`startImageIndex`, default `1`)
+ *   to `@image_1`, replaces unattached multi-reference `@ImageN` tags with plain English role
+ *   handles so no dangling tags reach the endpoint, and strips any `@AudioN` tags.
  */
 export function formatPromptForVideoModel(
   prompt: string,
   options: FormatVideoPromptOptions
 ): string {
   const { characterImageIndices = [], startImageIndex = 1, videoModel } = options
+  const { promptSyntax } = resolveVideoModelOption(videoModel)
 
-  if (videoModel === "seedance-2.5") {
-    return prompt
+  switch (promptSyntax) {
+    case "at-tags":
+      return prompt
+    case "plain-words":
+      return prompt
+        .replace(/@Image\s*(\d+)/gi, "Image $1")
+        .replace(/@Audio\s*(\d+)/gi, "Audio $1")
+    case "start-frame-only": {
+      const characterSlotByImageIndex = new Map<number, number>(
+        characterImageIndices.map((imageIndex, idx) => [imageIndex, idx + 1])
+      )
+
+      return prompt
+        .replace(/@Image\s*(\d+)/gi, (_match, rawIndex: string) => {
+          const parsed = Number.parseInt(rawIndex, 10)
+          if (parsed === startImageIndex) {
+            return "@image_1"
+          }
+          const characterSlot = characterSlotByImageIndex.get(parsed)
+          if (characterSlot !== undefined) {
+            return characterImageIndices.length > 1
+              ? `subject ${characterSlot}`
+              : "the subject"
+          }
+          return "the scene"
+        })
+        .replace(/ ?@Audio\s*\d+/gi, "")
+    }
   }
-
-  if (videoModel === "happy-wan") {
-    return prompt
-      .replace(/@Image\s*(\d+)/gi, "Image $1")
-      .replace(/@Audio\s*(\d+)/gi, "Audio $1")
-  }
-
-  // Kling 4.5 image-to-video: `@image_1` is `start_image_url`; no other `@ImageN` or `@AudioN` inputs exist.
-  const characterSlotByImageIndex = new Map<number, number>(
-    characterImageIndices.map((imageIndex, idx) => [imageIndex, idx + 1])
-  )
-
-  return prompt
-    .replace(/@Image\s*(\d+)/gi, (_match, rawIndex: string) => {
-      const parsed = Number.parseInt(rawIndex, 10)
-      if (parsed === startImageIndex) {
-        return "@image_1"
-      }
-      const characterSlot = characterSlotByImageIndex.get(parsed)
-      if (characterSlot !== undefined) {
-        return characterImageIndices.length > 1
-          ? `subject ${characterSlot}`
-          : "the subject"
-      }
-      return "the scene"
-    })
-    .replace(/ ?@Audio\s*\d+/gi, "")
 }
