@@ -40,6 +40,7 @@ import {
   buildSceneCameraAnalystSystemPrompt,
   buildShotListPlannerSystemPrompt,
   describeCastingVividness,
+  resolveDirectorSkillName,
 } from "./prompts"
 import {
   createGenerateBurstVideosTool,
@@ -380,6 +381,7 @@ export async function runEpicDirectorAgent(
     frames,
     shotList,
     skillInstructions: instructions,
+    videoModel: options.videoModel,
     voicedLabels: references.voices.map((voice) => voice.label),
   })
 
@@ -403,7 +405,7 @@ export async function runEpicDirectorAgent(
     ...toImageParts([...sheetDataUris, ...frameDataUris]),
     {
       text: [
-        `Load the "${SkillName.Shotcaller}" skill first, inspect ${[
+        `Load the "${resolveDirectorSkillName(options.videoModel)}" skill first, inspect ${[
           ...sheetDataUris.map(
             (_, i) => `@Image ${i + 1} (${characterLabels[i]})`
           ),

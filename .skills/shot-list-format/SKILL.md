@@ -81,3 +81,12 @@ Applies to `shotcaller-v2`, when the system prompt has a `SHOT LIST` block.
 5. `camera` sets that shot's size, height, angle, placement, and move in Camera and its lens lock in Optics. The Camera Report still sets the look, translated as the skill sets out. A `camera` entry that asks for a zoom becomes the equivalent camera move: the lens is locked per shot, never a zoom.
 6. Do not add, merge, split, or reorder shots. Do not shorten a shot below its stated duration. Fill in only what the list leaves open: First Frame, Physics, Acting, Light, Atmosphere, wardrobe in Assets, and the audio bed.
 7. A shot list and a written brief never arrive together: a brief turns the storyboard off.
+
+### Muse Video 2 (`muse-video-2-director`)
+
+The same rules apply, mapped to the eight sections:
+
+- Each shot's `action` and verbatim `dialogue` (in quotes, beside the speaker's `@ImageN` handle) go into that shot's entry in `TIMED SHOTS`.
+- Delivery (emotion, pace, volume, stress, breaths) goes into `SOUND + CONSTRAINTS`, never into the words.
+- `camera` sets that shot's focal length in millimetres (field of view in brackets), distance, framing, and move in `CAMERA + LENS`.
+- Fill in only what the list leaves open: the opening state in `SCENE`, `ACTING`, `LIGHTING + COLOUR`, wardrobe in `IMAGE REFERENCES`, and the ambience.

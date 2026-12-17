@@ -19,10 +19,10 @@ const VOICE_REFERENCES_HEADING = "VOICE REFERENCES"
  * `ASSETS:`) or an inline slot label opening a line (`GEOMETRY MAP: ...`).
  * CRITICAL blocks use an em dash before their text, so they never match.
  */
-const SECTION_START = /^[A-Z][A-Z0-9 /&,'()-]{2,}(:|$)/
+const SECTION_START = /^[A-Z][A-Z0-9 /&,'()+-]{2,}(:|$)/
 
-/** The references section the voice block follows: `ACTIVE REFERENCES` in older sheets, `ASSETS` in the Shotcaller spine. */
-const REFERENCES_SECTION = /^(ACTIVE REFERENCES|ASSETS)(:|$)/
+/** The references section the voice block follows: `ACTIVE REFERENCES` in older sheets, `ASSETS` in the Shotcaller spine, `IMAGE REFERENCES` in the Muse Video 2 structure. */
+const REFERENCES_SECTION = /^(ACTIVE REFERENCES|ASSETS|IMAGE REFERENCES)(:|$)/
 
 /** One prompt line tying a voice file to its character's sheet. */
 function buildVoiceLine(voice: VoiceBinding): string {

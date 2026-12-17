@@ -140,6 +140,8 @@ export interface FetchDirectorChatInput {
   takes: readonly DirectorChatTakeContext[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
+  /** Video model the drafts render on. Defaults to the global top-bar selection. */
+  videoModel?: VideoModelId
 }
 
 /** Request payload for reading the scene still's camera details (`POST /api/scene-camera-report`). */

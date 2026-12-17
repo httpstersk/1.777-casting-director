@@ -8,6 +8,7 @@ import {
   SkillName,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
+import { resolveVideoModelOption, type VideoModelId } from "./video-models"
 import type {
   BurstId,
   DirectorCameraReport,
@@ -50,6 +51,8 @@ export interface BuildEpicDirectorSystemPromptOptions {
   shotList?: readonly ShotListItem[]
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
+  /** Video model the drafts render on; selects the director skill. Defaults to the studio default. */
+  videoModel?: VideoModelId
   /** Labels of the characters whose voice file is attached to the render. */
   voicedLabels?: readonly string[]
 }
@@ -235,17 +238,30 @@ ${briefSection}
 ${skillInstructions}`
 }
 
+/** Resolves the Director skill for a video model: Muse Video 2 has its own eight-section structure. */
+export function resolveDirectorSkillName(
+  videoModel?: VideoModelId
+): typeof SkillName.Shotcaller | typeof SkillName.MuseVideoDirector {
+  return videoModel === "muse-video-2"
+    ? SkillName.MuseVideoDirector
+    : SkillName.Shotcaller
+}
+
 /**
  * Tells the Epic Director which characters have a voice file. The studio
  * attaches each voice beside its sheet and binds it in the prompt, so the
  * director only has to know the voice exists.
  */
-function buildDirectorVoiceSection(voicedLabels: readonly string[]): string {
+function buildDirectorVoiceSection(
+  voicedLabels: readonly string[],
+  skillName: string = SkillName.Shotcaller
+): string {
   if (voicedLabels.length === 0) return ""
+  const isMuse = skillName === SkillName.MuseVideoDirector
   const names = voicedLabels.map((label) => `"${label}"`).join(", ")
 
   return `
-VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Their Asset voice clause reads \`Voice: the attached voice reference.\` and you never describe their static voice traits (timbre, pitch, or accent), as the uploaded voice supplies those. Still write the full delivery spec — emotion, pace, volume, stress, breaths, distance — on every line they speak, so the voice performs the emotion naturally.
+VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Their ${isMuse ? "`IMAGE REFERENCES` line" : "Asset"} voice clause reads \`Voice: the attached voice reference.\` and you never describe their static voice traits (timbre, pitch, or accent), as the uploaded voice supplies those. Still write the full delivery spec — emotion, pace, volume, stress, breaths, distance — on every line they speak, so the voice performs the emotion naturally.
 `
 }
 
@@ -280,8 +296,14 @@ function buildDirectorBriefSection(brief: string | undefined): string {
 
 /** Renders the Camera Report for an Epic Director prompt. The lens is locked per shot: the Director never zooms. */
 function buildDirectorCameraReportSection(
-  cameraReport: DirectorCameraReport | undefined
+  cameraReport: DirectorCameraReport | undefined,
+  skillName: string = SkillName.Shotcaller
 ): string {
+  if (skillName === SkillName.MuseVideoDirector) {
+    return cameraReport?.lookLine.trim()
+      ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Translate it into the skill's terms in both prompts: its capture format, lens character (spherical/anamorphic), film stock or sensor family, shutter, grain, diffusion, and tonal roll-off ground \`FILM TEXTURE\`, its focal length becomes the lens in \`CAMERA + LENS\` (millimetres first, field of view in degrees in brackets), its aperture sets depth of field there, and its light and print govern \`LIGHTING + COLOUR\`. Keep physical camera-body model names out of the prompt. Do not contradict it and do not copy it raw as a standalone sentence.`
+      : "\nCAMERA REPORT:\nNone provided: default `FILM TEXTURE` to the photochemical 35mm look (adapting stock/format only if the brief or stills clearly establish another capture look) and keep it identical in both prompts."
+  }
   return cameraReport?.lookLine.trim()
     ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Translate it into the skill's terms in both prompts: its capture format, lens character (spherical/anamorphic), film stock or sensor family, shutter, grain, diffusion, and tonal roll-off ground Slot 2 (\`LOOK\`, opening with \`DO NOT DEVIATE:\`), its focal length becomes the lens lock in FOV degrees (Slot 9), its aperture sets depth of field (Slots 2 and 9), and its light and print govern direction, quality, temperature, and the three colour bands (Slot 10). Capture format, lens character, and film stock or sensor names are welcome in Slot 2; keep physical camera-body model names out of the prompt so no camera hardware appears in frame. Do not contradict it and do not copy it raw as a standalone sentence.`
     : "\nCAMERA REPORT:\nNone provided: default to Slot 2's photochemical 35mm `DO NOT DEVIATE:` Look Block (adapting stock/format only if the brief or stills clearly establish another capture look) and keep it identical in both prompts."
@@ -290,7 +312,8 @@ function buildDirectorCameraReportSection(
 /** Renders the user's shot list for an Epic Director prompt; it binds the multi-shot cut only. */
 function buildDirectorShotListSection(
   shotList: readonly ShotListItem[] | undefined,
-  durationSeconds: number
+  durationSeconds: number,
+  skillName: string = SkillName.Shotcaller
 ): string {
   if (!shotList || shotList.length === 0) return ""
 
@@ -313,7 +336,7 @@ function buildDirectorShotListSection(
     { elapsed: 0, lines: [] as string[] }
   )
 
-  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Keep every shot's dialogue verbatim — a line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text — and write each line's delivery (emotion, pace, volume, stress, breaths) in the Audio slot. Follow "Shot list (optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${elapsed === durationSeconds
+  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Keep every shot's dialogue verbatim — a line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text — and write each line's delivery (emotion, pace, volume, stress, breaths) in the ${skillName === SkillName.MuseVideoDirector ? "\`SOUND + CONSTRAINTS\` section" : "Audio slot"}. Follow "Shot list (optional)" in the skill and load \`${SkillName.ShotListFormat}\`. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${elapsed === durationSeconds
       ? ""
       : `\nThe list totals ${elapsed}s but the target is ${durationSeconds}s. Keep every shot, in order, and stretch or trim the durations of the last shots so the multi-shot cut sums to exactly ${durationSeconds}s, with none under 3s.`
     }`
@@ -358,6 +381,10 @@ ${slotProtocol}
 
 ${skillInstructions}`
 }
+/** Opening structure rule for the Muse Video 2 Director skill. */
+const MUSE_STRUCTURE_RULE =
+  'STRUCTURE: write every prompt on the skill\'s eight sections, in this order, each opened by its label in capitals and a colon: `SCENE`, `LIGHTING + COLOUR`, `CAMERA + LENS`, `FILM TEXTURE`, `ACTING`, `IMAGE REFERENCES`, `TIMED SHOTS`, `SOUND + CONSTRAINTS`. Match the rig in `CAMERA + LENS` to the film\'s genre, tone, and rig: apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film; for calm, formal, contemplative, product, or Shot-List-locked scenes, state a locked-off tripod or controlled rig, and never call handheld motion "smooth". Give the focal length first in millimetres with the field of view in degrees in brackets, name real light sources in `LIGHTING + COLOUR`, and state stock, grain, halation, and motion blur in `FILM TEXTURE`.'
+
 /**
  * Builds the system instructions for the Epic Director agent.
  *
@@ -375,33 +402,40 @@ export function buildEpicDirectorSystemPrompt(
     frames,
     shotList,
     skillInstructions,
+    videoModel,
     voicedLabels = [],
   } = options
+  const skillName = resolveDirectorSkillName(videoModel)
+  const isMuse = skillName === SkillName.MuseVideoDirector
   const imageMappingLines = buildDirectorImageMapping({
     characterLabels,
     frames,
   })
   const briefSection = buildDirectorBriefSection(brief)
-  const cameraReportSection = buildDirectorCameraReportSection(cameraReport)
+  const cameraReportSection = buildDirectorCameraReportSection(
+    cameraReport,
+    skillName
+  )
   const shotListSection = buildDirectorShotListSection(
     shotList,
-    durationSeconds
+    durationSeconds,
+    skillName
   )
 
   return `You are the 1.777 Studio Epic Director agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.Shotcaller}"\` to load your full Director instructions.
+1. First, call the \`skill\` tool with \`skillName: "${skillName}"\` to load your full Director instructions.
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
-${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels)}
-3. TARGET DURATION: ${durationSeconds} seconds for both videos. The Header timecodes (Slot 3) of each prompt sum to exactly ${durationSeconds} seconds.
-4. OPENING CAMERA & LOOK BLOCKS: Open every prompt with Slot 1 (\`CAMERA\`) matched to the film's genre, tone, and rig — apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film (action sequences, chases, fights, confrontations, intense/urgent drama, horror/thriller tension, vehicular/aerial pursuits); for calm, formal, contemplative, product, or Shot-List-locked scenes, open with a Locked-Off / Controlled Rig block instead, and never call handheld motion "smooth". Follow immediately with Slot 2 (\`LOOK\`), opening with \`DO NOT DEVIATE:\` to lock capture format/lenses/stock, physically plausible motivated light sources only, \`No automatic face brightening or unmotivated beauty lighting\`, grain, natural 24fps 180-degree shutter motion blur, no digital smoothing, and clean photographic skin.
-5. In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags. Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
+${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels, skillName)}
+3. TARGET DURATION: ${durationSeconds} seconds for both videos. ${isMuse ? "The shot timecodes in \`TIMED SHOTS\` of each prompt" : "The Header timecodes (Slot 3) of each prompt"} sum to exactly ${durationSeconds} seconds.
+4. ${isMuse ? MUSE_STRUCTURE_RULE : `OPENING CAMERA & LOOK BLOCKS: Open every prompt with Slot 1 (\`CAMERA\`) matched to the film's genre, tone, and rig — apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film (action sequences, chases, fights, confrontations, intense/urgent drama, horror/thriller tension, vehicular/aerial pursuits); for calm, formal, contemplative, product, or Shot-List-locked scenes, open with a Locked-Off / Controlled Rig block instead, and never call handheld motion "smooth". Follow immediately with Slot 2 (\`LOOK\`), opening with \`DO NOT DEVIATE:\` to lock capture format/lenses/stock, physically plausible motivated light sources only, \`No automatic face brightening or unmotivated beauty lighting\`, grain, natural 24fps 180-degree shutter motion blur, no digital smoothing, and clean photographic skin.`}
+5. ${isMuse ? `In the prompt body, bind every cast member's sheet \`@ImageN\` tag once, in \`IMAGE REFERENCES\`, with a short visual handle (face, hair, and body from the sheet, wardrobe written separately), and bind the stills' \`@ImageN\` tags there too with the location details that carry over. Elsewhere use the handle with its tag.` : `In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags.`} Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
 6. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`. Each \`prompt\` stays under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters and each \`stageArchitecture\` under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}.
 7. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining stills in the continuous shot" in the skill.
-8. DIALOGUE: the user's lines stay verbatim — no synonyms, no reordering, punctuation kept. A line in quotation marks gets nothing added; any other user line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text. Lines you invent are written as natural speech. Every line's delivery (emotion, pace, volume, stress, breaths) lives in the Audio slot, never inside the words. The final wording is identical in THE SCRIPT, Action Timing, and Audio.
+8. DIALOGUE: the user's lines stay verbatim — no synonyms, no reordering, punctuation kept. A line in quotation marks gets nothing added; any other user line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text. Lines you invent are written as natural speech. Every line's delivery (emotion, pace, volume, stress, breaths) lives in the ${isMuse ? "\`SOUND + CONSTRAINTS\` section" : "Audio slot"}, never inside the words. The final wording is identical in ${isMuse ? "\`TIMED SHOTS\` and \`SOUND + CONSTRAINTS\`" : "THE SCRIPT, Action Timing, and Audio"}.
 
 ${skillInstructions}`
 }
@@ -471,20 +505,24 @@ export function buildDirectorChatSystemPrompt(
     frames,
     skillInstructions,
     takes,
+    videoModel,
     voicedLabels = [],
   } = options
+  const skillName = resolveDirectorSkillName(videoModel)
+  const isMuse = skillName === SkillName.MuseVideoDirector
+  const modelLabel = resolveVideoModelOption(videoModel).longLabel
 
   return `You are the 1.777 Studio Epic Director, in a conversation with the person who asked for the drafts.
 
 WHAT HAS HAPPENED
-You directed Seedance 2.5 drafts: V1 is a continuous shot and V2 is a multi-shot cut. The user has watched them. You cannot watch videos. You know a draft only through its prompt, its stage architecture, and what the user tells you. Never say or imply that you watched, saw, or checked a video. When the user reports a mistake, believe them, and find the lines in the prompt that most likely caused it.
+You directed ${modelLabel} drafts: V1 is a continuous shot and V2 is a multi-shot cut. The user has watched them. You cannot watch videos. You know a draft only through its prompt, its stage architecture, and what the user tells you. Never say or imply that you watched, saw, or checked a video. When the user reports a mistake, believe them, and find the lines in the prompt that most likely caused it.
 
 REFERENCES (the same images are attached to the first user message):
 ${buildDirectorImageMapping({ characterLabels, frames })}
 ${buildDirectorBriefSection(brief)}
-${buildDirectorCameraReportSection(cameraReport)}${buildDirectorVoiceSection(voicedLabels)}
+${buildDirectorCameraReportSection(cameraReport, skillName)}${buildDirectorVoiceSection(voicedLabels, skillName)}
 
-DURATION: ${durationSeconds} seconds for every draft. The Action beats of a revised prompt still sum to exactly ${durationSeconds} seconds.
+DURATION: ${durationSeconds} seconds for every draft. The ${isMuse ? "shots in \`TIMED SHOTS\` of a revised prompt" : "Action beats of a revised prompt"} still sum to exactly ${durationSeconds} seconds.
 
 TAKES SO FAR (Take 1 is the original run; later takes were rendered from your proposals):
 ${buildDirectorChatTakesSection(takes)}
@@ -499,8 +537,8 @@ HOW TO TALK
 - You only propose. The user presses Render. Tell the user this in your last sentence after you propose.
 
 HOW TO REVISE
-1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${SkillName.Shotcaller}"\` and follow its prompt format.
-2. A revised prompt is a complete, paste-ready prompt, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the look, and the Maintain consistency lines. Older drafts may use the previous HEADER-first or 16-heading sheet format; when you revise one, rewrite it into the skill's 16-slot spine opening with CAMERA (Slot 1 — using handheld, violent handheld, or the vehicle/aerial shaking variant only when the scene or user calls for it, and locked-off / controlled rig otherwise) and LOOK (Slot 2, opening with \`DO NOT DEVIATE:\`), through LOCKS. Keep the clean-face lock. The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
+1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${skillName}"\` and follow its prompt format.
+2. A revised prompt is a complete, paste-ready prompt, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the look, and the Maintain consistency lines. ${isMuse ? `Older drafts may use the 16-slot Seedance format; when you revise one, rewrite it into the skill's eight sections, SCENE through SOUND + CONSTRAINTS, with the rig in \`CAMERA + LENS\` matched to the scene (handheld only when the scene or user calls for it, locked-off or controlled rig otherwise) and the wardrobe written separately in \`IMAGE REFERENCES\`. Keep the clean-face lock.` : `Older drafts may use the previous HEADER-first or 16-heading sheet format; when you revise one, rewrite it into the skill's 16-slot spine opening with CAMERA (Slot 1 — using handheld, violent handheld, or the vehicle/aerial shaking variant only when the scene or user calls for it, and locked-off / controlled rig otherwise) and LOOK (Slot 2, opening with \`DO NOT DEVIATE:\`), through LOCKS. Keep the clean-face lock.`} The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
 3. Use only \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
 4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
 5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters, and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a slot.

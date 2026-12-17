@@ -173,6 +173,7 @@ export function useDirectorChat() {
           messages: toHistory(store.get(directorChatAtom)),
           takes: readTakeContexts(),
           threadId,
+          videoModel: store.get(videoModelAtom),
         },
         (event) => {
           if (controller.signal.aborted) return

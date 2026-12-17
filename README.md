@@ -68,7 +68,7 @@ See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency setting
 ## Highlights
 
 - **Guided canvas for first-time and returning users.** Every step header has a contextual tips popover with a live "Right now" prompt, quiet on-canvas captions highlight your next step (toggleable anytime), and a built-in Studio Guide (`?`) welcomes first-time users or offers a quick refresher after a long break.
-- **Eight domain-specific agent skills.** Prompting and cinematography rules live as readable markdown files in [`.skills/`](./.skills) and are mounted into an in-memory `just-bash` sandbox when agents run.
+- **Nine domain-specific agent skills.** Prompting and cinematography rules live as readable markdown files in [`.skills/`](./.skills) and are mounted into an in-memory `just-bash` sandbox when agents run.
 - **Interactive 3D blocking.** Step 06 builds a React Three Fiber stage from your scene still with transform gizmos (`W`/`E`/`R`), snapping, undo/redo, and a fullscreen focus view (`M`).
 - **Director chat with revision takes.** Attach any finished draft (`⌘J`), discuss changes with the Director agent, approve structured revision proposals, and render new take rows right beside the originals.
 - **Local-first persistence.** Multi-thread history lives in browser IndexedDB (`⌘B`), generated media saves under `public/generated/`, and active media runs finish in the background even when you switch threads.

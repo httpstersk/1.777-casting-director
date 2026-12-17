@@ -860,6 +860,7 @@ export const SkillName = {
   BurstShootingDirector: "burst-shooting-director",
   FaceVariationCastingDirector: "face-variation-casting-director",
   FrameSelectsEditor: "frame-selects-editor",
+  MuseVideoDirector: "muse-video-2-director",
   PrevizLayoutArtist: "previz-layout-artist",
   SceneCameraAnalyst: "scene-camera-analyst",
   Shotcaller: "shotcaller-v2",

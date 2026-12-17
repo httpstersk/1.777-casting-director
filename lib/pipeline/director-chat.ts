@@ -31,6 +31,7 @@ import type {
   DirectorFrameRef,
   DirectorRevisionProposal,
 } from "./types"
+import type { VideoModelId } from "./video-models"
 
 /** One earlier chat message, trimmed to what the director needs to remember. */
 export interface DirectorChatHistoryMessage {
@@ -66,6 +67,8 @@ export interface RunDirectorChatOptions {
   messages: readonly DirectorChatHistoryMessage[]
   /** Every take so far, original run first. */
   takes: readonly DirectorChatTakeContext[]
+  /** Video model the drafts render on; selects the director skill. */
+  videoModel?: VideoModelId
 }
 
 /** Spells out a proposal in a past reply, so the director remembers what it offered. */
@@ -185,6 +188,7 @@ export async function runDirectorChat(
     frames,
     messages,
     takes,
+    videoModel,
   } = options
 
   const [{ orderedReferenceImages, voices }, { instructions, skill }] =
@@ -204,6 +208,7 @@ export async function runDirectorChat(
     frames,
     skillInstructions: instructions,
     takes,
+    videoModel,
     voicedLabels: voices.map((voice) => voice.label),
   })
   const modelMessages = buildModelMessages(messages, orderedReferenceImages)

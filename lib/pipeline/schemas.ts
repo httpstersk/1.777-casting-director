@@ -573,6 +573,7 @@ export const directorChatRequestSchema = z.object({
     .describe("Conversation so far, ending with the user's newest message."),
   takes: z.array(directorChatTakeSchema).min(1).max(DIRECTOR_CHAT_MAX_TAKES),
   threadId: threadIdFieldSchema,
+  videoModel: videoModelFieldSchema,
 })
 
 /** Schema for a single face variant item passed to the `generateFaceVariants` agent tool. */

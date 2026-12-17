@@ -42,6 +42,7 @@ export async function POST(request: Request): Promise<Response> {
         frames: parsed.data.frames,
         messages: parsed.data.messages,
         takes: parsed.data.takes,
+        videoModel: parsed.data.videoModel,
       })
       emit({ type: "done" })
     }
