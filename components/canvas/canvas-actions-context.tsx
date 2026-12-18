@@ -24,6 +24,8 @@ export interface CanvasActionsContextValue {
   addExtraCharacters: (files: readonly File[]) => Promise<void>
   /** Adds one Step 05 prop node per uploaded image file (up to the prop cap). */
   addPropSheets: (files: readonly File[]) => Promise<void>
+  /** Adds up to 5 reference portrait angles of the same subject in Step 01. */
+  addSelfieImages: (files: readonly File[]) => Promise<void>
   /** Uploads one or more character sheet images directly in Step 03 (skipping Reference and Casting). */
   addUploadedCharacterSheets: (files: readonly File[]) => Promise<string | null>
   /** Adds wardrobe reference images to the main character in Step 01. */
@@ -41,6 +43,8 @@ export interface CanvasActionsContextValue {
   ) => Promise<void>
   /** Designs 3 Seed Audio 1.5 voices for every ready-sheet cast slot missing a voice. */
   designMissingVoices: () => Promise<void>
+  /** Enhances an uploaded character voice via `veed/clean-audio` + local `ffmpeg` polish. */
+  enhanceCharacterVoice: (slot: number) => Promise<void>
   /** Copies a previz set piece beside the original and returns the copy's id. */
   duplicatePrevizSetPiece: (id: string) => string | null
   /** Drafts the unedited Step 09 shots from the selected stills right away. Hand-edited shots are kept. */
@@ -87,6 +91,8 @@ export interface CanvasActionsContextValue {
   ) => Promise<void>
   /** Removes a prop node from Step 05. */
   removePropSheet: (id: string) => void
+  /** Removes one reference portrait angle from Step 01. */
+  removeSelfieImage: (index: number) => void
   /** Removes a user-uploaded character sheet and its voice from Step 03. */
   removeUploadedCharacterSheet: (slot: number) => void
   /** Removes one wardrobe reference image from the main character in Step 01. */
@@ -95,6 +101,8 @@ export interface CanvasActionsContextValue {
   renameExtraCharacter: (id: string, label: string) => void
   /** Updates an additional character's wardrobe text notes. */
   setExtraCharacterWardrobeNotes: (id: string, notes: string) => void
+  /** Promotes a secondary reference portrait to primary (index 0) in Step 01. */
+  setPrimarySelfieImage: (index: number) => void
   /** Updates the main character's wardrobe text notes (cancelling any in-flight auto-fill). */
   setWardrobeNotes: (value: string) => void
   /** Updates the display label of a prop node. */
@@ -105,6 +113,8 @@ export interface CanvasActionsContextValue {
   replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
+  /** Replaces one reference portrait angle in place in Step 01. */
+  replaceSelfieImage: (index: number, file: File) => Promise<void>
   /** Replaces the image of a user-uploaded character sheet, keeping its name and voice. */
   replaceUploadedCharacterSheet: (
     slot: number,
@@ -163,6 +173,8 @@ export interface CanvasActionsContextValue {
   runDirector: () => Promise<void>
   /** Adds or removes a Step 08 still (by `imageUrl`) from the Director's selection. */
   toggleDirectorFrame: (imageUrl: string) => void
+  /** Switches an enhanced uploaded character voice between its enhanced and original MP3. */
+  toggleEnhancedCharacterVoice: (slot: number) => void
   /** Toggles whether a prop is included in the burst run. */
   togglePropSheetIncluded: (id: string) => void
   /** Toggles selection of a ready portrait variant into the cast. */

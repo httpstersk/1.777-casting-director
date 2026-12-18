@@ -43,6 +43,21 @@ const VOICE_ENCODE_ARGS = [
   "128k",
 ]
 
+/**
+ * Speech-clarity DSP chain applied after VEED Clean Audio denoising:
+ * removes sub-80 Hz rumble, reduces boxy 280 Hz room mud, lifts muffled
+ * consonant presence (3.2 kHz) and gentle air (7.5 kHz), levels syllable
+ * dynamics, and normalizes loudness to -16 LUFS (-1.5 dBTP true peak).
+ */
+export const VOICE_ENHANCE_FILTER_CHAIN = [
+  "highpass=f=80",
+  "equalizer=f=280:t=q:w=1.2:g=-2",
+  "equalizer=f=3200:t=q:w=1.1:g=2.5",
+  "highshelf=f=7500:g=1.5",
+  "acompressor=threshold=-20dB:ratio=2.5:attack=10:release=120:makeup=1",
+  "loudnorm=I=-16:TP=-1.5:LRA=11",
+].join(",")
+
 /** A voice upload the user can fix (wrong format, too short, unreadable); its message is safe to show. */
 export class VoiceUploadError extends Error {
   constructor(message: string) {
@@ -118,6 +133,8 @@ async function readMp3Duration(filePath: string): Promise<number> {
 export interface NormalizeAndPersistVoiceBytesOptions {
   /** Optional abort signal to cancel ffmpeg conversion. */
   abortSignal?: AbortSignal
+  /** Optional ffmpeg `-af` audio filter graph applied before MP3 encoding. */
+  audioFilter?: string
   /** Raw MP3, WAV, or M4A audio bytes. */
   bytes: Uint8Array
   /** Target category folder under `public/generated/<threadId>/`. Defaults to uploads. */
@@ -140,6 +157,7 @@ export async function normalizeAndPersistVoiceBytes(
 ): Promise<PersistedCharacterVoice> {
   const {
     abortSignal,
+    audioFilter,
     bytes,
     category = MediaCategory.Uploads,
     falPayload,
@@ -174,6 +192,7 @@ export async function normalizeAndPersistVoiceBytes(
           inputPath,
           "-t",
           String(CHARACTER_VOICE_MAX_SECONDS),
+          ...(audioFilter ? ["-af", audioFilter] : []),
           ...VOICE_ENCODE_ARGS,
           "-f",
           "mp3",
@@ -279,6 +298,24 @@ export async function readVoiceDataUri(
   } finally {
     await rm(workDir, { force: true, recursive: true })
   }
+}
+
+/**
+ * Reads the raw bytes of a stored `/generated/...` character voice MP3.
+ *
+ * @param audioUrl - Public `/generated/...` MP3 path.
+ */
+export async function readStoredVoiceBytes(
+  audioUrl: string
+): Promise<Uint8Array> {
+  const source = resolveSafeGeneratedFilePath(audioUrl)
+  const bytes = new Uint8Array(await readFile(source))
+  if (bytes.length > MAX_UPLOAD_BYTES) {
+    throw new VoiceUploadError(
+      `Voice file exceeds the ${MAX_UPLOAD_BYTES} byte size limit.`
+    )
+  }
+  return bytes
 }
 
 /**

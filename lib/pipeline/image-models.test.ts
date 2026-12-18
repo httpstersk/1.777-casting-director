@@ -15,6 +15,7 @@ import {
   IMAGE_MODEL_OPTIONS,
   isImageModelId,
   MAX_PROP_SHEETS,
+  MAX_REFERENCE_IMAGES,
   PREVIZ_FRONT_IMAGE_ASPECT_RATIO,
   PREVIZ_FRONT_IMAGE_HEIGHT,
   PREVIZ_FRONT_IMAGE_RESOLUTION,
@@ -28,7 +29,11 @@ import {
   previzModelRequestSchema,
   regenerateVariantRequestSchema,
 } from "./schemas"
-import { buildReferenceImageRequest } from "./tools"
+import {
+  budgetAdditionalReferenceImages,
+  buildReferenceImageRequest,
+  normalizeSelfieInputs,
+} from "./tools"
 
 const VALID_IMAGE_REF = "/generated/thread-1/01-uploads/selfie.jpg"
 const VALID_VARIANT_SPEC = {
@@ -322,5 +327,112 @@ describe("image model request schemas", () => {
         wardrobe: VALID_VARIANT_SPEC.wardrobe,
       }).success
     ).toBe(false)
+  })
+
+  test("accepts up to MAX_REFERENCE_IMAGES person references on casting, regeneration, and sheet routes", () => {
+    const validRefs = Array.from(
+      { length: MAX_REFERENCE_IMAGES },
+      (_, i) => `/generated/thread-1/01-uploads/selfie-${i + 1}.jpg`
+    )
+    const tooManyRefs = [
+      ...validRefs,
+      "/generated/thread-1/01-uploads/selfie-extra.jpg",
+    ]
+
+    expect(
+      castingVariantsRequestSchema.safeParse({
+        selfieDataUri: validRefs[0],
+        selfieDataUris: validRefs,
+      }).success
+    ).toBe(true)
+    expect(
+      castingVariantsRequestSchema.safeParse({
+        selfieDataUri: validRefs[0],
+        selfieDataUris: tooManyRefs,
+      }).success
+    ).toBe(false)
+
+    expect(
+      regenerateVariantRequestSchema.safeParse({
+        selfieDataUri: validRefs[0],
+        selfieDataUris: validRefs,
+        variant: VALID_VARIANT_SPEC,
+      }).success
+    ).toBe(true)
+
+    expect(
+      characterSheetRequestSchema.safeParse({
+        referenceImageUrls: validRefs,
+        referenceMode: "direct",
+        transformation: VALID_VARIANT_SPEC.transformation,
+        variantImageUrl: validRefs[0],
+        variantNumber: 1,
+        wardrobe: VALID_VARIANT_SPEC.wardrobe,
+      }).success
+    ).toBe(true)
+    expect(
+      characterSheetRequestSchema.safeParse({
+        referenceImageUrls: validRefs,
+        referenceMode: "supplementary",
+        transformation: VALID_VARIANT_SPEC.transformation,
+        variantImageUrl: VALID_IMAGE_REF,
+        variantNumber: 1,
+        wardrobe: VALID_VARIANT_SPEC.wardrobe,
+      }).success
+    ).toBe(true)
+    expect(
+      characterSheetRequestSchema.safeParse({
+        referenceImageUrls: tooManyRefs,
+        referenceMode: "direct",
+        transformation: VALID_VARIANT_SPEC.transformation,
+        variantImageUrl: validRefs[0],
+        variantNumber: 1,
+        wardrobe: VALID_VARIANT_SPEC.wardrobe,
+      }).success
+    ).toBe(false)
+  })
+})
+
+describe("multi-reference normalization and image model budgeting", () => {
+  test("deduplicates and caps selfie reference inputs while preserving primary first", () => {
+    expect(normalizeSelfieInputs("img-1")).toEqual(["img-1"])
+    expect(
+      normalizeSelfieInputs("img-1", ["img-1", "img-2", "img-1", "img-3"])
+    ).toEqual(["img-1", "img-2", "img-3"])
+    expect(normalizeSelfieInputs("img-1", ["img-2", "img-3"])).toEqual([
+      "img-1",
+      "img-2",
+      "img-3",
+    ])
+    expect(
+      normalizeSelfieInputs("img-1", [
+        "img-1",
+        "img-2",
+        "img-3",
+        "img-4",
+        "img-5",
+        "img-6",
+      ])
+    ).toHaveLength(MAX_REFERENCE_IMAGES)
+  })
+
+  test("trims additional person references to respect each image model's reference limit", () => {
+    const extras = ["a", "b", "c", "d", "e"]
+    // Seedream 5.5 accepts at most 10 images total: 1 variant + 3 wardrobe + 4 props = 8 fixed -> 2 extra slots left
+    expect(
+      budgetAdditionalReferenceImages({
+        additionalImages: extras,
+        fixedImageCount: 8,
+        imageModel: "seedream",
+      })
+    ).toEqual(["a", "b"])
+    // Nano Banana 3 accepts 14 images total: 8 fixed -> all 5 extras fit
+    expect(
+      budgetAdditionalReferenceImages({
+        additionalImages: extras,
+        fixedImageCount: 8,
+        imageModel: "nano-banana-3",
+      })
+    ).toEqual(extras)
   })
 })

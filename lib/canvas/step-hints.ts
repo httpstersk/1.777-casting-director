@@ -10,6 +10,7 @@ import {
 import {
   MAX_DIRECTOR_FRAMES,
   MAX_PROP_SHEETS,
+  MAX_REFERENCE_IMAGES,
   MAX_UPLOADED_SHEETS,
 } from "@/lib/pipeline/constants"
 
@@ -39,17 +40,17 @@ export interface StepHintContent {
 /** Canonical UX hints for every pipeline step on the canvas (`01` through `11`). */
 export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
   reference: {
-    canvasCaption: "Drop a portrait, tune styling, or skip to Sheets",
+    canvasCaption: `Drop 1–${MAX_REFERENCE_IMAGES} portraits of your subject, tune styling, or skip to Sheets`,
     code: "01",
     requirement: "Start",
     shortcut: "1",
     stepId: "reference",
-    summary:
-      "Start with one clear portrait photo. Set how far to push styling, add optional wardrobe photos or era notes, optionally attach character props in 02—Props, and launch casting.",
+    summary: `Start with 1 to ${MAX_REFERENCE_IMAGES} clear photos of the same person (front, 3/4, profile) for stronger likeness. Set how far to push styling, add optional wardrobe photos or era notes, optionally attach character props in 02—Props, and launch casting.`,
     tips: [
+      `Upload up to ${MAX_REFERENCE_IMAGES} angles of the same person so Casting and the final 16:9 Character Sheet capture true 3D facial likeness.`,
       "Vividness runs from Low (natural, everyday) to Extreme (avant-garde looks, tattoos, and statement accessories).",
       "Attach clothing logos, specific jewelry, or signature objects in 02—Props before clicking Generate cast or Generate sheet to bake them into the character.",
-      "Turn on Skip casting to generate a character sheet straight from your photo, or click Skip to Sheets if you already have sheets.",
+      "Turn on Skip casting to generate a character sheet straight from your photos, or click Skip to Sheets if you already have sheets.",
       "Facial wireframe adds a green facial topology guide to the portrait panel of generated sheets.",
     ],
     title: "Reference",

@@ -4,7 +4,11 @@ import { useQueries, useQueryClient } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { useEffect } from "react"
 
-import { castingQueryKeys, characterSheetQueryOptions } from "@/lib/api"
+import {
+  castingQueryKeys,
+  characterSheetQueryOptions,
+  type CharacterSheetReferenceImagesOption,
+} from "@/lib/api"
 import {
   activeThreadIdAtom,
   castingRunAtom,
@@ -112,6 +116,27 @@ export function useCharacterSheetsQueries() {
       ? extraWardrobeBySlot.get(variantNumber)
       : castingRun?.wardrobeImages
   }
+  function getReferenceImages(
+    variantNumber: number
+  ): CharacterSheetReferenceImagesOption | undefined {
+    if (extraWardrobeBySlot.has(variantNumber)) return undefined
+    const refs = castingRun?.referenceImages ?? []
+    if (refs.length <= 1) return undefined
+    return {
+      mode: castingRun?.isDirectCast ? "direct" : "supplementary",
+      urls: refs,
+    }
+  }
+  function buildSheetQueryOptions(variant: FaceVariantResultItem) {
+    return characterSheetQueryOptions(
+      activeThreadId,
+      variant,
+      characterSheetsRecord[variant.variantNumber],
+      handleSheetResolved,
+      getWardrobeImageUrls(variant.variantNumber),
+      getReferenceImages(variant.variantNumber)
+    )
+  }
   const selectedNumbersSet = new Set([
     ...selectedVariantNumbers,
     ...extraVariants.map((variant) => variant.variantNumber),
@@ -124,13 +149,7 @@ export function useCharacterSheetsQueries() {
 
   const sheetQueries = useQueries({
     queries: allVariants.map((variant) => ({
-      ...characterSheetQueryOptions(
-        activeThreadId,
-        variant,
-        characterSheetsRecord[variant.variantNumber],
-        handleSheetResolved,
-        getWardrobeImageUrls(variant.variantNumber)
-      ),
+      ...buildSheetQueryOptions(variant),
       enabled:
         selectedNumbersSet.has(variant.variantNumber) &&
         !analyzingExtraSlots.has(variant.variantNumber) &&
@@ -229,30 +248,14 @@ export function useCharacterSheetsQueries() {
     setSelectedVariantNumbers((prev) =>
       [...prev, variant.variantNumber].toSorted((a, b) => a - b)
     )
-    void queryClient.prefetchQuery(
-      characterSheetQueryOptions(
-        activeThreadId,
-        variant,
-        characterSheetsRecord[variant.variantNumber],
-        handleSheetResolved,
-        getWardrobeImageUrls(variant.variantNumber)
-      )
-    )
+    void queryClient.prefetchQuery(buildSheetQueryOptions(variant))
   }
 
   function confirmCastAndProceedToScene(): void {
     if (selectedCastCount === 0) return
 
     for (const variant of selectedVariants) {
-      void queryClient.prefetchQuery(
-        characterSheetQueryOptions(
-          activeThreadId,
-          variant,
-          characterSheetsRecord[variant.variantNumber],
-          handleSheetResolved,
-          getWardrobeImageUrls(variant.variantNumber)
-        )
-      )
+      void queryClient.prefetchQuery(buildSheetQueryOptions(variant))
     }
     requestCanvasFocus({ reason: "user", stepId: "scene" })
   }
@@ -275,13 +278,7 @@ export function useCharacterSheetsQueries() {
     const generated = await Promise.all(
       selectedVariants.map(async (variant) => {
         const sheet = await queryClient.ensureQueryData(
-          characterSheetQueryOptions(
-            activeThreadId,
-            variant,
-            characterSheetsRecord[variant.variantNumber],
-            handleSheetResolved,
-            getWardrobeImageUrls(variant.variantNumber)
-          )
+          buildSheetQueryOptions(variant)
         )
         // An additional character may have been renamed since its sheet was made.
         return { ...sheet, label: variant.label }

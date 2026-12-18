@@ -65,7 +65,11 @@ import {
   markVideoSheetUpscaleReady,
 } from "@/lib/video-sheets/machine"
 
-import { getVoiceLimitReason } from "./use-character-voices"
+import {
+  cancelVoiceEnhancement,
+  collectCharacterVoiceUrls,
+  getVoiceLimitReason,
+} from "./use-character-voices"
 
 /** Removes stored voice/video sheet files from disk; failures are ignored. */
 function deleteMediaFiles(urls: readonly string[]): void {
@@ -546,6 +550,8 @@ export function useVideoSheets() {
     const voices = store.get(characterVoicesAtom)
     if (getVoiceLimitReason(voices, slot)) return
 
+    cancelVoiceEnhancement(store.get(activeThreadIdAtom), slot)
+
     const replaced = voices[slot]
     const auditionUrls = new Set(
       audition.options
@@ -574,12 +580,13 @@ export function useVideoSheets() {
       }
     })
 
-    if (
-      replaced &&
-      replaced.audioUrl !== option.audioUrl &&
-      !auditionUrls.has(replaced.audioUrl)
-    ) {
-      deleteMediaFiles([replaced.audioUrl])
+    if (replaced) {
+      const obsoleteUrls = collectCharacterVoiceUrls(replaced).filter(
+        (url) => url !== option.audioUrl && !auditionUrls.has(url)
+      )
+      if (obsoleteUrls.length > 0) {
+        deleteMediaFiles(obsoleteUrls)
+      }
     }
   }
 

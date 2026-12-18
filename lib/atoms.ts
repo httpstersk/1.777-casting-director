@@ -573,10 +573,12 @@ export const videoSheetResolutionAtom = atom<BurstVideoResolution>(
   DEFAULT_VIDEO_SHEET_RESOLUTION
 )
 
-/** Voice upload progress per cast slot: absent when idle, so a tile only re-renders for its own upload. */
+/** Voice upload/enhancement progress per cast slot: absent when idle, so a tile only re-renders for its own slot. */
 export interface CharacterVoiceUploadState {
-  /** Why the last upload was refused, shown on the tile until the next attempt. */
+  /** Why the last upload or enhancement failed, shown on the tile until the next attempt. */
   error?: string
+  /** Active server operation while `uploading` is true (`"converting"` when omitted). */
+  phase?: "converting" | "enhancing"
   uploading: boolean
 }
 
@@ -719,11 +721,16 @@ export const castVariantNumbersAtom = selectAtom(
   (a, b) => a.length === b.length && a.every((num, index) => num === b[index])
 )
 
-/** Filename of the uploaded user selfie. */
+/** Filename of the primary uploaded user selfie. */
 export const selfieFileNameAtom = atom<string | null>(null)
 
-/** Local `/generated/uploads/...` URL or base64 data URI of the uploaded user selfie (`Image 1`). */
-export const selfieImageAtom = atom<string | null>(null)
+/** Ordered local `/generated/uploads/...` URLs or data URIs of uploaded reference portraits for the main subject (`1`–`5`, index `0` is primary). */
+export const selfieImagesAtom = atom<string[]>([])
+
+/** Primary uploaded user selfie (`Image 1`), derived from {@link selfieImagesAtom}. */
+export const selfieImageAtom = atom<string | null>(
+  (get) => get(selfieImagesAtom)[0] ?? null
+)
 
 /** Vividness / avant-gardeness tier (`low`, `medium`, `high`, or `extreme`) for Step 01 · Reference casting. */
 export const castingVividnessAtom = atom<CastingVividness>(

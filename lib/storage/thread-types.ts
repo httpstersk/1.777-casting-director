@@ -79,10 +79,12 @@ export interface CastingThread {
   sceneStillImage: string | null
   /** Ordered list of 1-based variant numbers selected by the user in Step 2. */
   selectedVariantNumbers: number[]
-  /** Filename of the uploaded user selfie. */
+  /** Filename of the primary uploaded user selfie. */
   selfieFileName: string | null
-  /** Local `/generated/uploads/...` URL or data URI of the uploaded user selfie. */
+  /** Local `/generated/uploads/...` URL or data URI of the primary uploaded user selfie (always mirrors `selfieImages[0]`). */
   selfieImage: string | null
+  /** Ordered reference portrait URLs or data URIs of the same subject (`1`–`5`, index `0` is primary). */
+  selfieImages?: string[]
   /** When true, newly generated Step 03 sheets inherit lighting from `sceneStillImage`. */
   sheetInheritSceneLighting?: boolean
   /** Optional 1-line creative direction or world/era steering note for Step 1. */

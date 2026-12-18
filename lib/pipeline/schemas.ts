@@ -39,6 +39,7 @@ import {
   MAX_DATA_URI_LENGTH,
   MAX_DIRECTOR_FRAMES,
   MAX_PROP_SHEETS,
+  MAX_REFERENCE_IMAGES,
   MAX_WARDROBE_IMAGES,
   MEDIA_PREFIX_DEFAULT,
   PERFORMANCE_NOTES_MAX_LENGTH,
@@ -109,6 +110,24 @@ const castingVividnessFieldSchema = z
   .optional()
   .describe(
     "Casting vividness / avant-gardeness tier (low, medium, high, or extreme). Defaults to medium."
+  )
+
+/** Optional additional reference photos of the same subject for stronger likeness. */
+const referenceImagesFieldSchema = z
+  .array(mediaRefFieldSchema)
+  .min(1)
+  .max(MAX_REFERENCE_IMAGES)
+  .optional()
+  .describe(
+    "Optional multiple reference photos of the same person (1 to 5 angles) for stronger facial likeness."
+  )
+
+/** How `referenceImageUrls` combine with `variantImageUrl` when generating a character sheet. */
+const characterSheetReferenceModeSchema = z
+  .enum(["direct", "supplementary"])
+  .optional()
+  .describe(
+    "Whether additional person reference images are co-equal direct photos ('direct') or supplementary likeness angles behind a styled casting portrait ('supplementary')."
   )
 
 /** Optional reference images of clothing/wardrobe for a character to wear. */
@@ -293,8 +312,9 @@ export const castingVariantsRequestSchema = z.object({
   imageModel: imageModelFieldSchema,
   propSheets: propSheetsFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the uploaded user selfie."
+    "Base64 data URI or local /generated/ URL of the primary uploaded user selfie."
   ),
+  selfieDataUris: referenceImagesFieldSchema,
   steeringNotes: z
     .string()
     .max(STEERING_NOTES_MAX_LENGTH)
@@ -324,6 +344,8 @@ export const characterSheetRequestSchema = z.object({
       "Name of an additional character (slots 11–15). Ignored for slots 1–10, where the server assigns Character 01–10 from variantNumber."
     ),
   propSheets: propSheetsFieldSchema,
+  referenceImageUrls: referenceImagesFieldSchema,
+  referenceMode: characterSheetReferenceModeSchema,
   sceneLightingImageUrl: mediaRefFieldSchema
     .optional()
     .describe(
@@ -764,6 +786,18 @@ export const uploadCharacterVoiceRequestSchema = z.object({
   threadId: threadIdFieldSchema,
 })
 
+/** Schema for `POST /api/character-voices/enhance` request body (enhancing an uploaded character voice). */
+export const enhanceCharacterVoiceRequestSchema = z.object({
+  audioUrl: z
+    .string()
+    .trim()
+    .startsWith("/generated/")
+    .max(500)
+    .describe("Local /generated/ URL of the uploaded character voice MP3."),
+  slot: z.number().int().min(1).max(MAX_CAST_SIZE),
+  threadId: threadIdFieldSchema,
+})
+
 /** Schema for regenerating a single 5-second burst video clip from its stored specification. */
 export const regenerateBurstVideoRequestSchema = z.object({
   burst: burstVideoItemSchema,
@@ -798,8 +832,9 @@ export const regenerateVariantRequestSchema = z.object({
   imageModel: imageModelFieldSchema,
   propSheets: propSheetsFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the uploaded user selfie."
+    "Base64 data URI or local /generated/ URL of the primary uploaded user selfie."
   ),
+  selfieDataUris: referenceImagesFieldSchema,
   threadId: threadIdFieldSchema,
   variant: faceVariantItemSchema,
   wardrobeImages: wardrobeImagesFieldSchema,

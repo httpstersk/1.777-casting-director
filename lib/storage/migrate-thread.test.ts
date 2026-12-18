@@ -3,12 +3,14 @@ import { describe, expect, test } from "bun:test"
 import {
   DEFAULT_BURST_VIDEO_RESOLUTION,
   DEFAULT_VIDEO_SHEET_RESOLUTION,
+  MAX_REFERENCE_IMAGES,
 } from "@/lib/pipeline/constants"
 
 import {
   migrateThreadRecord,
   restoreInterruptedThreadRuns,
 } from "./migrate-thread"
+import { collectThreadMediaUrls, rebaseThreadMediaUrls } from "./threads-db"
 
 describe("migrateThreadRecord burstResolution", () => {
   test("defaults legacy threads without burstResolution to 1080p", () => {
@@ -352,5 +354,113 @@ describe("migrateThreadRecord castingRun propSheets", () => {
         label: "Prop",
       },
     ])
+  })
+})
+
+describe("migrateThreadRecord multi-reference selfieImages", () => {
+  test("migrates legacy single selfieImage into selfieImages and preserves multi-angle lists with capping", () => {
+    const legacy = migrateThreadRecord({
+      id: "legacy-selfie",
+      selfieImage: "/generated/legacy-selfie/01-uploads/selfie.jpg",
+    })
+    expect(legacy.selfieImage).toBe(
+      "/generated/legacy-selfie/01-uploads/selfie.jpg"
+    )
+    expect(legacy.selfieImages).toEqual([
+      "/generated/legacy-selfie/01-uploads/selfie.jpg",
+    ])
+
+    const rawRefs = Array.from(
+      { length: MAX_REFERENCE_IMAGES + 2 },
+      (_, i) => `/generated/old-id/01-uploads/selfie-${i + 1}.jpg`
+    )
+    const multi = migrateThreadRecord({
+      castingRun: {
+        referenceImages: [rawRefs[0]!, rawRefs[1]!, rawRefs[0]!, ""],
+        status: "done",
+        variants: [],
+      },
+      id: "old-id",
+      selfieImage: rawRefs[0],
+      selfieImages: [...rawRefs, rawRefs[0]!],
+    })
+
+    expect(multi.selfieImages).toEqual(rawRefs.slice(0, MAX_REFERENCE_IMAGES))
+    expect(multi.selfieImage).toBe(rawRefs[0])
+    expect(multi.castingRun?.referenceImages).toEqual([rawRefs[0], rawRefs[1]])
+
+    const mediaUrls = collectThreadMediaUrls(multi)
+    for (const url of rawRefs.slice(0, MAX_REFERENCE_IMAGES)) {
+      expect(mediaUrls).toContain(url)
+    }
+
+    const rebased = rebaseThreadMediaUrls(multi, "old-id", "2026-12-18-130000")
+    expect(rebased.selfieImage).toBe(
+      "/generated/2026-12-18-130000/01-uploads/selfie-1.jpg"
+    )
+    expect(rebased.selfieImages).toEqual(
+      rawRefs
+        .slice(0, MAX_REFERENCE_IMAGES)
+        .map((url) => url.replace("/old-id/", "/2026-12-18-130000/"))
+    )
+    expect(rebased.castingRun?.referenceImages).toEqual([
+      "/generated/2026-12-18-130000/01-uploads/selfie-1.jpg",
+      "/generated/2026-12-18-130000/01-uploads/selfie-2.jpg",
+    ])
+  })
+
+  test("preserves, collects, and rebases enhanced uploaded character voice URLs", () => {
+    const migrated = migrateThreadRecord({
+      characterVoices: {
+        1: {
+          audioUrl: "/generated/t-voice/01-uploads/voice-01-enhanced.mp3",
+          durationSeconds: 5.4,
+          enhancedAudioUrl:
+            "/generated/t-voice/01-uploads/voice-01-enhanced.mp3",
+          fileName: "actor.m4a",
+          originalAudioUrl: "/generated/t-voice/01-uploads/voice-01.mp3",
+          source: "uploaded",
+        },
+        2: {
+          audioUrl: "/generated/t-voice/01-uploads/voice-02.mp3",
+          durationSeconds: 4.1,
+          enhancedAudioUrl: "https://evil.example/fake.mp3",
+          fileName: "other.mp3",
+          originalAudioUrl: "https://evil.example/raw.mp3",
+          source: "uploaded",
+        },
+      },
+      id: "t-voice",
+    })
+
+    expect(migrated.characterVoices[1]?.originalAudioUrl).toBe(
+      "/generated/t-voice/01-uploads/voice-01.mp3"
+    )
+    expect(migrated.characterVoices[1]?.enhancedAudioUrl).toBe(
+      "/generated/t-voice/01-uploads/voice-01-enhanced.mp3"
+    )
+    expect(migrated.characterVoices[2]?.originalAudioUrl).toBeUndefined()
+    expect(migrated.characterVoices[2]?.enhancedAudioUrl).toBeUndefined()
+
+    const mediaUrls = collectThreadMediaUrls(migrated)
+    expect(mediaUrls).toContain("/generated/t-voice/01-uploads/voice-01.mp3")
+    expect(mediaUrls).toContain(
+      "/generated/t-voice/01-uploads/voice-01-enhanced.mp3"
+    )
+
+    const rebased = rebaseThreadMediaUrls(
+      migrated,
+      "t-voice",
+      "2026-12-18-133000"
+    )
+    expect(rebased.characterVoices[1]?.audioUrl).toBe(
+      "/generated/2026-12-18-133000/01-uploads/voice-01-enhanced.mp3"
+    )
+    expect(rebased.characterVoices[1]?.originalAudioUrl).toBe(
+      "/generated/2026-12-18-133000/01-uploads/voice-01.mp3"
+    )
+    expect(rebased.characterVoices[1]?.enhancedAudioUrl).toBe(
+      "/generated/2026-12-18-133000/01-uploads/voice-01-enhanced.mp3"
+    )
   })
 })

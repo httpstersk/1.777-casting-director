@@ -1,13 +1,21 @@
 "use client"
 
 import { useAtom, useAtomValue } from "jotai"
-import { type FormEvent, memo, useId, useRef } from "react"
+import {
+  type ChangeEvent,
+  type FormEvent,
+  memo,
+  useId,
+  useRef,
+  useState,
+} from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
-import { StepAction } from "@/components/canvas/step-action/step-action"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { WardrobeField } from "@/components/canvas/nodes/wardrobe-field"
+import { StepAction } from "@/components/canvas/step-action/step-action"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
@@ -18,12 +26,15 @@ import {
   facialWireframeAtom,
   getWardrobeAnalyzingAtom,
   MAIN_WARDROBE_ANALYSIS_KEY,
-  selfieImageAtom,
+  selfieImagesAtom,
   steeringNotesAtom,
   wardrobeImagesAtom,
   wardrobeNotesAtom,
 } from "@/lib/atoms"
 import {
+  AddIcon,
+  CheckIcon,
+  CloseIcon,
   ProceedIcon,
   SkipIcon,
   SmileyNervousIcon,
@@ -31,9 +42,14 @@ import {
   UploadIcon,
   VividnessIcon,
 } from "@/lib/icons"
-import { CASTING_VIVIDNESS_OPTIONS } from "@/lib/pipeline/constants"
-import { cn } from "@/lib/utils"
+import {
+  CASTING_VIVIDNESS_OPTIONS,
+  MAX_REFERENCE_IMAGES,
+} from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
+import { cn } from "@/lib/utils"
+
+const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
 
 const VIVIDNESS_SEGMENT_OPTIONS = CASTING_VIVIDNESS_OPTIONS.map((option) => ({
   label: option.label,
@@ -43,21 +59,25 @@ const VIVIDNESS_SEGMENT_OPTIONS = CASTING_VIVIDNESS_OPTIONS.map((option) => ({
 
 /**
  * Step 01 · Reference node inside `group-reference`.
- * Houses the 3:4 portrait dropzone, Skip casting and Wireframe switches,
- * the four-level Vividness segmented control, wardrobe and style notes, and
- * the morphing cast/sheet generation action button directly on the canvas.
+ * Houses the multi-angle portrait dropzone (1–5 photos of the same person),
+ * Skip casting and Wireframe switches, the four-level Vividness segmented
+ * control, wardrobe and style notes, and the morphing cast/sheet generation
+ * action button directly on the canvas.
  */
 export const SelfieInputNode = memo(function SelfieInputNode() {
   const {
+    addSelfieImages,
     addWardrobeImages,
-    handleSelfieUpload,
+    removeSelfieImage,
     removeWardrobeImage,
+    replaceSelfieImage,
     runCastingDirector,
     runDirectCast,
+    setPrimarySelfieImage,
     setWardrobeNotes,
   } = useCanvasActions()
 
-  const selfieImage = useAtomValue(selfieImageAtom)
+  const selfieImages = useAtomValue(selfieImagesAtom)
   const [castingVividness, setCastingVividness] = useAtom(castingVividnessAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const wardrobeImages = useAtomValue(wardrobeImagesAtom)
@@ -69,13 +89,55 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
   const [isDirectCastMode, setIsDirectCastMode] = useAtom(directCastModeAtom)
   const [facialWireframe, setFacialWireframe] = useAtom(facialWireframeAtom)
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [selectedIndex, setSelectedIndex] = useState(0)
+  const addFileInputRef = useRef<HTMLInputElement | null>(null)
+  const replaceFileInputRef = useRef<HTMLInputElement | null>(null)
   const vividnessLabelId = useId()
 
   const isLoading = isRunInFlight(castingRun)
   const error =
     castingRun?.status === "error" ? (castingRun.error ?? null) : null
   const hasDirectCastRun = castingRun?.isDirectCast === true
+  const activeIndex = Math.min(
+    selectedIndex,
+    Math.max(0, selfieImages.length - 1)
+  )
+  const activeSelfieImage = selfieImages[activeIndex] ?? null
+  const remainingAngles = MAX_REFERENCE_IMAGES - selfieImages.length
+  const hasMultipleImages = selfieImages.length > 1
+
+  async function handleAddFiles(files: File[]) {
+    const validCount = files.filter((file) =>
+      file.type.startsWith("image/")
+    ).length
+    if (validCount === 0 || remainingAngles <= 0) return
+    const previousLength = selfieImages.length
+    await addSelfieImages(files)
+    setSelectedIndex(previousLength === 0 ? 0 : previousLength)
+  }
+
+  async function handleReplaceChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (file) {
+      await replaceSelfieImage(activeIndex, file)
+    }
+  }
+
+  function handleRemoveImage(index: number) {
+    removeSelfieImage(index)
+    if (index < activeIndex) {
+      setSelectedIndex(activeIndex - 1)
+    } else if (index === activeIndex && activeIndex > 0) {
+      setSelectedIndex(activeIndex - 1)
+    }
+  }
+
+  function handlePromotePrimary() {
+    if (activeIndex <= 0) return
+    setPrimarySelfieImage(activeIndex)
+    setSelectedIndex(0)
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -88,28 +150,147 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
 
   return (
     <InputNode.Root onSubmit={handleSubmit}>
+      <input
+        accept={ACCEPTED_IMAGE_TYPES}
+        aria-label={`Replace reference portrait ${activeIndex + 1}`}
+        className="sr-only"
+        disabled={isLoading}
+        onChange={handleReplaceChange}
+        ref={replaceFileInputRef}
+        type="file"
+      />
+
       <InputNode.Dropzone
-        accept="image/jpeg,image/png,image/webp"
-        ariaLabel="Upload reference selfie photo"
+        accept={ACCEPTED_IMAGE_TYPES}
+        ariaLabel="Upload reference portrait photos of the same person"
         className="min-h-0 flex-1"
         disabled={isLoading}
-        fileInputRef={fileInputRef}
-        onFileSelected={handleSelfieUpload}
+        fileInputRef={addFileInputRef}
+        multiple
+        onFilesSelected={handleAddFiles}
       >
-        {selfieImage ? (
+        {activeSelfieImage ? (
           <>
             <ProgressiveImage
-              alt="Uploaded reference portrait"
+              alt={
+                hasMultipleImages
+                  ? `Uploaded reference portrait ${activeIndex + 1} of ${selfieImages.length}`
+                  : "Uploaded reference portrait"
+              }
               height={800}
               sizes="400px"
-              src={selfieImage}
+              src={activeSelfieImage}
               width={600}
             />
+
+            {hasMultipleImages && (
+              <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                <Badge
+                  className="tabular-nums"
+                  variant={activeIndex === 0 ? "solid" : "flat"}
+                >
+                  {activeIndex === 0
+                    ? `1/${selfieImages.length} · Primary`
+                    : `${activeIndex + 1}/${selfieImages.length}`}
+                </Badge>
+              </div>
+            )}
+
+            {hasMultipleImages && (
+              <div
+                aria-label="Uploaded reference angles"
+                className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-full bg-raised/90 p-1 backdrop-blur-sm"
+                role="group"
+              >
+                {selfieImages.map((imageUrl, index) => {
+                  const isActive = index === activeIndex
+                  return (
+                    <div
+                      className="group/thumb relative size-7 shrink-0"
+                      key={`${imageUrl}-${index}`}
+                    >
+                      <button
+                        aria-label={`View reference portrait ${index + 1}${index === 0 ? " (primary)" : ""}`}
+                        aria-pressed={isActive}
+                        className={cn(
+                          "relative block size-full overflow-hidden rounded-full bg-secondary transition-transform duration-150 focus-ring active:scale-95",
+                          isActive &&
+                            "ring-2 ring-primary ring-offset-1 ring-offset-raised"
+                        )}
+                        onClick={() => setSelectedIndex(index)}
+                        title={
+                          index === 0
+                            ? "Reference 1 (Primary)"
+                            : `Reference ${index + 1}`
+                        }
+                        type="button"
+                      >
+                        <ProgressiveImage
+                          alt={`Reference angle ${index + 1}`}
+                          height={112}
+                          sizes="28px"
+                          src={imageUrl}
+                          width={112}
+                        />
+                      </button>
+                      <button
+                        aria-label={`Remove reference portrait ${index + 1}`}
+                        className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 transition-opacity duration-150 group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-ring pointer-coarse:opacity-100 disabled:pointer-events-none"
+                        disabled={isLoading}
+                        onClick={() => handleRemoveImage(index)}
+                        title="Remove angle"
+                        type="button"
+                      >
+                        <CloseIcon aria-hidden="true" className="size-2.5" />
+                      </button>
+                    </div>
+                  )
+                })}
+
+                {remainingAngles > 0 && (
+                  <button
+                    aria-label={`Add reference portrait angle (${remainingAngles} of ${MAX_REFERENCE_IMAGES} left)`}
+                    className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-[background-color,color,scale] duration-150 hover:bg-accent hover:text-foreground focus-ring active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+                    disabled={isLoading}
+                    onClick={() => addFileInputRef.current?.click()}
+                    title={`Add angle (${remainingAngles} of ${MAX_REFERENCE_IMAGES} left)`}
+                    type="button"
+                  >
+                    <AddIcon aria-hidden="true" className="size-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+
             <InputNode.MediaActions>
+              {!hasMultipleImages && remainingAngles > 0 && (
+                <StepAction
+                  disabled={isLoading}
+                  icon={<AddIcon aria-hidden="true" />}
+                  onClick={() => addFileInputRef.current?.click()}
+                  size="compact"
+                  title={`Add up to ${remainingAngles} more photos of the same person for better likeness`}
+                  variant="raised"
+                >
+                  Add angle
+                </StepAction>
+              )}
+              {hasMultipleImages && activeIndex > 0 && (
+                <StepAction
+                  disabled={isLoading}
+                  icon={<CheckIcon aria-hidden="true" />}
+                  onClick={handlePromotePrimary}
+                  size="compact"
+                  title="Use this angle as the primary portrait"
+                  variant="raised"
+                >
+                  Primary
+                </StepAction>
+              )}
               <StepAction
                 disabled={isLoading}
                 icon={<SwapIcon aria-hidden="true" />}
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => replaceFileInputRef.current?.click()}
                 size="compact"
                 variant="raised"
               >
@@ -120,9 +301,10 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
         ) : (
           <InputNode.DropzoneEmpty
             disabled={isLoading}
+            hint={`Up to ${MAX_REFERENCE_IMAGES} angles of the same person · click to browse`}
             icon={<UploadIcon aria-hidden="true" className="size-5" />}
-            onClick={() => fileInputRef.current?.click()}
-            title="Drop reference portrait"
+            onClick={() => addFileInputRef.current?.click()}
+            title="Drop reference portraits"
           />
         )}
       </InputNode.Dropzone>
@@ -139,7 +321,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
               <span className="truncate">Skip casting</span>
             </span>
             <Switch
-              aria-label="Skip casting and generate a character sheet directly from this photo"
+              aria-label="Skip casting and generate a character sheet directly from these photos"
               checked={isDirectCastMode}
               disabled={isLoading}
               onCheckedChange={setIsDirectCastMode}
@@ -226,7 +408,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
         <StepAction
-          disabled={!selfieImage || isLoading}
+          disabled={!activeSelfieImage || isLoading}
           icon={<ProceedIcon aria-hidden="true" />}
           isLoading={isLoading}
           loadingLabel="Casting…"

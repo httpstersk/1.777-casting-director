@@ -47,6 +47,7 @@ export {
   SmileyNervousIcon as SmileyNervousIcon,
   SparkleIcon as VividnessIcon,
   HighDefinitionIcon as UpscaleIcon,
+  MagicWandIcon as EnhanceVoiceIcon,
   MagnifyingGlassIcon as SearchIcon,
   MinusIcon as ZoomOutIcon,
   PauseIcon as PauseIcon,

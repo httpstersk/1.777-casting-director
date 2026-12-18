@@ -21,7 +21,7 @@ import {
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
-  selfieImageAtom,
+  selfieImagesAtom,
   steeringNotesAtom,
   wardrobeImagesAtom,
   wardrobeNotesAtom,
@@ -29,6 +29,7 @@ import {
 import {
   DIRECT_CAST_VARIANT,
   FACE_VARIANT_COUNT,
+  MAX_REFERENCE_IMAGES,
   MAX_WARDROBE_IMAGES,
   resolveImageModelOption,
   WARDROBE_NOTES_MAX_LENGTH,
@@ -41,6 +42,7 @@ import {
   markError,
   markGenerating,
   persistDataUriAndApply,
+  readCappedImageUploads,
   readWardrobeImageFiles,
   replaceFirstMediaMatch,
   resolveAttempt,
@@ -48,11 +50,14 @@ import {
   UNFINISHED_ITEM_MESSAGE,
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
-  useMediaUploadPersistence,
   useThreadedRuns,
   writeThreadField,
 } from "@/lib/runs"
-import { getErrorMessage, resolveDirectWardrobeText } from "@/lib/utils"
+import {
+  getErrorMessage,
+  readFileAsDataUri,
+  resolveDirectWardrobeText,
+} from "@/lib/utils"
 
 import { discardMainCastVoices } from "./use-character-voices"
 import { discardMainCastVideoSheets } from "./use-video-sheets"
@@ -124,7 +129,8 @@ export function useCastingVariantsMutation({
   const queryClient = useQueryClient()
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
-  const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
+  const [selfieImages, setSelfieImages] = useAtom(selfieImagesAtom)
+  const selfieImage = selfieImages[0] ?? null
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const [castingVividness, setCastingVividness] = useAtom(castingVividnessAtom)
@@ -137,23 +143,98 @@ export function useCastingVariantsMutation({
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
 
   const castingDirectorRun = useThreadedRuns()
-  const { uploadAndPersist } = useMediaUploadPersistence(
-    activeThreadId,
-    isThreadsHydrated
-  )
   const isCurrentThread = () =>
     getDefaultStore().get(activeThreadIdAtom) === activeThreadId
 
   /**
-   * Step 1: Reads the uploaded user selfie file and persists it to the local
-   * filesystem under `public/generated/<threadId>/01-uploads/`.
+   * Step 1: Appends up to {@link MAX_REFERENCE_IMAGES} reference portraits of
+   * the same person and persists each under `public/generated/<threadId>/01-uploads/`.
    */
-  async function handleSelfieUpload(file: File): Promise<void> {
-    await uploadAndPersist(file, {
-      onFileName: setSelfieFileName,
-      onImage: setSelfieImage,
+  async function addSelfieImages(files: readonly File[]): Promise<void> {
+    const uploads = await readCappedImageUploads(
+      files,
+      selfieImages.length,
+      MAX_REFERENCE_IMAGES
+    )
+    if (uploads.length === 0 || !isCurrentThread()) return
+
+    if (selfieImages.length === 0 && uploads[0]) {
+      setSelfieFileName(uploads[0].fileName)
+    }
+
+    const addedDataUris = uploads.map((upload) => upload.dataUri)
+    setSelfieImages((prev) =>
+      [...prev, ...addedDataUris].slice(0, MAX_REFERENCE_IMAGES)
+    )
+
+    await Promise.all(
+      addedDataUris.map((dataUri) =>
+        persistDataUriAndApply({
+          activeThreadId,
+          dataUri,
+          isThreadsHydrated,
+          onPersisted: (url) =>
+            setSelfieImages((prev) =>
+              replaceFirstMediaMatch(prev, dataUri, url)
+            ),
+          prefix: "selfie",
+        })
+      )
+    )
+  }
+
+  /**
+   * Step 1: Replaces the reference portrait at `index` (or uploads as primary
+   * when empty) and persists it under `public/generated/<threadId>/01-uploads/`.
+   */
+  async function replaceSelfieImage(index: number, file: File): Promise<void> {
+    if (!file.type.startsWith("image/")) return
+    const dataUri = await readFileAsDataUri(file)
+    if (!isCurrentThread()) return
+
+    if (index === 0 || selfieImages.length === 0) {
+      setSelfieFileName(file.name)
+    }
+
+    setSelfieImages((prev) => {
+      if (prev.length === 0) return [dataUri]
+      const targetIndex = Math.min(Math.max(0, index), prev.length - 1)
+      const next = [...prev]
+      next[targetIndex] = dataUri
+      return next
+    })
+
+    await persistDataUriAndApply({
+      activeThreadId,
+      dataUri,
+      isThreadsHydrated,
+      onPersisted: (url) =>
+        setSelfieImages((prev) => replaceFirstMediaMatch(prev, dataUri, url)),
       prefix: "selfie",
     })
+  }
+
+  /** Step 1: Removes one reference portrait; clears filename when none remain. */
+  function removeSelfieImage(index: number): void {
+    setSelfieImages((prev) => {
+      const next = prev.filter((_, i) => i !== index)
+      if (next.length === 0) setSelfieFileName(null)
+      return next
+    })
+  }
+
+  /** Step 1: Promotes the reference portrait at `index` to primary (index `0`). */
+  function setPrimarySelfieImage(index: number): void {
+    setSelfieImages((prev) => {
+      if (index <= 0 || index >= prev.length) return prev
+      const picked = prev[index]!
+      return [picked, ...prev.slice(0, index), ...prev.slice(index + 1)]
+    })
+  }
+
+  /** Convenience single-file upload handler (replaces primary photo). */
+  async function handleSelfieUpload(file: File): Promise<void> {
+    await replaceSelfieImage(0, file)
   }
 
   /**
@@ -215,7 +296,7 @@ export function useCastingVariantsMutation({
    * updating `castingRunAtom` progressively as the plan and each of the 10 portraits arrive.
    */
   async function runCastingDirector(): Promise<void> {
-    if (!selfieImage || isCastingLoading) return
+    if (selfieImages.length === 0 || isCastingLoading) return
 
     const threadId = activeThreadId
     const controller = castingDirectorRun.start(threadId)
@@ -225,6 +306,8 @@ export function useCastingVariantsMutation({
     setSelectedVariantNumbers([])
     setBurstRun(null)
 
+    const runReferenceImages = [...selfieImages]
+    const primarySelfie = runReferenceImages[0]!
     const trimmedSteeringNotes = steeringNotes.trim() || undefined
     const runVividness = castingVividness
     const trimmedWardrobeNotes = wardrobeNotes.trim() || undefined
@@ -232,19 +315,24 @@ export function useCastingVariantsMutation({
       wardrobeImages.length > 0 ? [...wardrobeImages] : undefined
     const runPropSheets = readIncludedPropSheets()
     const readTargets = [
-      "facial anatomy",
+      runReferenceImages.length > 1
+        ? `facial anatomy across ${runReferenceImages.length} angles`
+        : "facial anatomy",
       runWardrobeImages ? "wardrobe" : null,
       runPropSheets ? "character props" : null,
     ].filter((part): part is string => Boolean(part))
     const initialStatusMessage =
       readTargets.length > 1
         ? `Casting Director is reading ${readTargets.slice(0, -1).join(", ")} & ${readTargets[readTargets.length - 1]}…`
-        : "Casting Director is reading facial anatomy & lighting…"
+        : runReferenceImages.length > 1
+          ? `Casting Director is reading facial anatomy across ${runReferenceImages.length} angles…`
+          : "Casting Director is reading facial anatomy & lighting…"
 
     const startedAt = Date.now()
     setCastingRun({
       message: initialStatusMessage,
       propSheets: runPropSheets,
+      referenceImages: runReferenceImages,
       startedAt,
       status: "directing",
       variants: [],
@@ -259,7 +347,8 @@ export function useCastingVariantsMutation({
       await streamCastingVariants(
         {
           propSheets: runPropSheets,
-          selfieDataUri: selfieImage,
+          selfieDataUri: primarySelfie,
+          selfieDataUris: runReferenceImages,
           steeringNotes: trimmedSteeringNotes,
           threadId,
           vividness: runVividness,
@@ -284,6 +373,7 @@ export function useCastingVariantsMutation({
               lightLock: event.lightLock,
               message: `Rendering 10 portraits with ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} (2K)…`,
               propSheets: prev?.propSheets ?? runPropSheets,
+              referenceImages: prev?.referenceImages ?? runReferenceImages,
               referenceRead: event.referenceRead,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
@@ -358,6 +448,7 @@ export function useCastingVariantsMutation({
         identityAnchor: prev?.identityAnchor,
         lightLock: prev?.lightLock,
         propSheets: prev?.propSheets ?? runPropSheets,
+        referenceImages: prev?.referenceImages ?? runReferenceImages,
         referenceRead: prev?.referenceRead,
         status: "error",
         variants: failPendingItems(prev?.variants ?? [], message),
@@ -378,13 +469,15 @@ export function useCastingVariantsMutation({
    * attached wardrobe reference(s) and/or notes).
    */
   function runDirectCast(): void {
-    if (!selfieImage || isCastingLoading) return
+    if (selfieImages.length === 0 || isCastingLoading) return
 
     castingDirectorRun.reset(activeThreadId)
 
     clearMainCastSheets(queryClient, activeThreadId, setCharacterSheetsRecord)
     setBurstRun(null)
 
+    const runReferenceImages = [...selfieImages]
+    const primarySelfie = runReferenceImages[0]!
     const trimmedWardrobeNotes = wardrobeNotes.trim() || undefined
     const runWardrobeImages =
       wardrobeImages.length > 0 ? [...wardrobeImages] : undefined
@@ -393,12 +486,13 @@ export function useCastingVariantsMutation({
     setCastingRun({
       isDirectCast: true,
       propSheets: runPropSheets,
+      referenceImages: runReferenceImages,
       startedAt: Date.now(),
       status: "done",
       variants: [
         {
           ...DIRECT_CAST_VARIANT,
-          imageUrl: selfieImage,
+          imageUrl: primarySelfie,
           status: "ready",
           wardrobe: resolveDirectWardrobeText(
             trimmedWardrobeNotes,
@@ -418,7 +512,13 @@ export function useCastingVariantsMutation({
    * Regenerates a single portrait tile in place from its stored specification.
    */
   async function retryCastingVariant(variantNumber: number): Promise<void> {
-    if (!selfieImage || !castingRun) return
+    if (!castingRun) return
+    const runReferenceImages =
+      castingRun.referenceImages && castingRun.referenceImages.length > 0
+        ? castingRun.referenceImages
+        : selfieImages
+    const primarySelfie = runReferenceImages[0]
+    if (!primarySelfie) return
     const target = castingRun.variants.find(
       (item) => item.variantNumber === variantNumber
     )
@@ -444,7 +544,8 @@ export function useCastingVariantsMutation({
     try {
       const refreshed = await regenerateCastingVariant({
         propSheets: castingRun.propSheets,
-        selfieDataUri: selfieImage,
+        selfieDataUri: primarySelfie,
+        selfieDataUris: runReferenceImages,
         threadId,
         variant: {
           label: target.label,
@@ -494,6 +595,7 @@ export function useCastingVariantsMutation({
   }
 
   return {
+    addSelfieImages,
     addWardrobeImages,
     castingError:
       castingRun?.status === "error" ? (castingRun.error ?? null) : null,
@@ -501,14 +603,18 @@ export function useCastingVariantsMutation({
     castingVividness,
     handleSelfieUpload,
     isCastingLoading,
+    removeSelfieImage,
     removeWardrobeImage,
+    replaceSelfieImage,
     resetCastingMutation: castingDirectorRun.reset,
     retryCastingVariant,
     runCastingDirector,
     runDirectCast,
     selfieFileName,
     selfieImage,
+    selfieImages,
     setCastingVividness,
+    setPrimarySelfieImage,
     setSteeringNotes,
     setWardrobeNotes: updateWardrobeNotes,
     steeringNotes,

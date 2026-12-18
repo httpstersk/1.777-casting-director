@@ -9,6 +9,7 @@ import {
   createNdjsonResponse,
   formatCharacterLabel,
   generateFaceVariantImage,
+  normalizeSelfieInputs,
   regenerateVariantRequestSchema,
   resolveMediaToDataUri,
   runFaceVariationCastingAgent,
@@ -45,6 +46,7 @@ export async function POST(request: Request): Promise<Response> {
         imageModel: parsed.data.imageModel,
         propSheets: parsed.data.propSheets,
         selfieDataUri: parsed.data.selfieDataUri,
+        selfieDataUris: parsed.data.selfieDataUris,
         steeringNotes: parsed.data.steeringNotes,
         threadId: parsed.data.threadId,
         vividness: parsed.data.vividness,
@@ -71,12 +73,16 @@ export async function PUT(request: Request): Promise<Response> {
   if (parsed.response) return parsed.response
 
   try {
+    const inputSelfies = normalizeSelfieInputs(
+      parsed.data.selfieDataUri,
+      parsed.data.selfieDataUris
+    )
     const [
-      resolvedSelfieDataUri,
+      resolvedSelfieDataUris,
       resolvedWardrobeDataUris,
       resolvedPropSheets,
     ] = await Promise.all([
-      resolveMediaToDataUri(parsed.data.selfieDataUri),
+      Promise.all(inputSelfies.map((image) => resolveMediaToDataUri(image))),
       Promise.all(
         (parsed.data.wardrobeImages ?? []).map((image) =>
           resolveMediaToDataUri(image)
@@ -93,7 +99,8 @@ export async function PUT(request: Request): Promise<Response> {
       abortSignal: request.signal,
       imageModel: parsed.data.imageModel,
       propSheets: resolvedPropSheets,
-      selfieDataUri: resolvedSelfieDataUri,
+      selfieDataUri: resolvedSelfieDataUris[0]!,
+      selfieDataUris: resolvedSelfieDataUris,
       threadId: parsed.data.threadId,
       variant: {
         ...parsed.data.variant,

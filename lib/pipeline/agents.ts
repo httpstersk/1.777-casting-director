@@ -58,6 +58,7 @@ import {
   createSubmitCameraReportTool,
   createSubmitPrevizLayoutTool,
   createSubmitShotListTool,
+  normalizeSelfieInputs,
 } from "./tools"
 import type { SubmitPrevizLayoutInput } from "./schemas"
 import { readVoiceDataUri } from "./voice-audio"
@@ -198,8 +199,10 @@ export interface RunFaceVariationCastingAgentOptions {
   imageModel?: ImageModelId
   /** Optional attached character prop references (logos on clothing, jewelry, signature objects). */
   propSheets?: readonly PropSheetRef[]
-  /** Data URI or public URL of the uploaded user selfie (`Image 1`). */
+  /** Data URI or public URL of the primary uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional ordered data URIs or URLs of all uploaded reference photos of the same person (`Image 1..R`). */
+  selfieDataUris?: readonly string[]
   /** Optional 1-line creative direction or world/era steering note. */
   steeringNotes?: string
   /** Optional thread identifier for folder scoping. */
@@ -756,14 +759,18 @@ export async function runFaceVariationCastingAgent(
     emit,
     propSheets = [],
     selfieDataUri,
+    selfieDataUris,
     steeringNotes,
     vividness = DEFAULT_CASTING_VIVIDNESS,
     wardrobeImages = [],
     wardrobeNotes,
   } = options
 
+  const inputSelfies = normalizeSelfieInputs(selfieDataUri, selfieDataUris)
   const readTargets = [
-    "facial anatomy",
+    inputSelfies.length > 1
+      ? `facial anatomy across ${inputSelfies.length} angles`
+      : "facial anatomy",
     wardrobeImages.length > 0 ? "wardrobe" : null,
     propSheets.length > 0 ? "character props" : null,
   ].filter((part): part is string => Boolean(part))
@@ -771,17 +778,19 @@ export async function runFaceVariationCastingAgent(
     message:
       readTargets.length > 1
         ? `Casting Director is reading ${readTargets.slice(0, -1).join(", ")} & ${readTargets[readTargets.length - 1]}…`
-        : "Casting Director is reading facial anatomy & lighting…",
+        : inputSelfies.length > 1
+          ? `Casting Director is reading facial anatomy across ${inputSelfies.length} angles…`
+          : "Casting Director is reading facial anatomy & lighting…",
     type: "status",
   })
 
   const [
-    resolvedSelfieDataUri,
+    resolvedSelfieDataUris,
     resolvedWardrobeDataUris,
     resolvedPropSheets,
     { instructions, tools: skillTools },
   ] = await Promise.all([
-    resolveMediaToDataUri(selfieDataUri),
+    Promise.all(inputSelfies.map((image) => resolveMediaToDataUri(image))),
     Promise.all(wardrobeImages.map((image) => resolveMediaToDataUri(image))),
     Promise.all(
       propSheets.map(async (prop) => ({
@@ -792,11 +801,15 @@ export async function runFaceVariationCastingAgent(
     loadAgentSkillToolkit(),
   ])
 
+  const referenceImageCount = resolvedSelfieDataUris.length
   const propLabels = resolvedPropSheets.map((prop) => prop.label)
-  const firstPropImageIndex = 2 + resolvedWardrobeDataUris.length
+  const firstWardrobeImageIndex = referenceImageCount + 1
+  const firstPropImageIndex =
+    firstWardrobeImageIndex + resolvedWardrobeDataUris.length
 
   const systemPrompt = buildFaceVariationSystemPrompt({
     propLabels,
+    referenceImageCount,
     skillInstructions: instructions,
     steeringNotes,
     vividness,
@@ -808,7 +821,8 @@ export async function runFaceVariationCastingAgent(
     emit,
     imageModel: options.imageModel,
     propSheets: resolvedPropSheets,
-    selfieDataUri: resolvedSelfieDataUri,
+    selfieDataUri: resolvedSelfieDataUris[0]!,
+    selfieDataUris: resolvedSelfieDataUris,
     threadId: options.threadId,
     wardrobeDataUris: resolvedWardrobeDataUris,
   })
@@ -818,11 +832,16 @@ export async function runFaceVariationCastingAgent(
     type: "status",
   })
 
+  const subjectReferencePhrase =
+    referenceImageCount === 1
+      ? "Image 1 (the uploaded selfie)"
+      : `Image 1 through Image ${referenceImageCount} (${referenceImageCount} reference photos of the same person)`
+
   const wardrobeReferenceLine =
     resolvedWardrobeDataUris.length === 1
-      ? "Image 2 is the wardrobe reference photo — dress all 10 variants in this exact outfit (ignoring any person/face/background in Image 2)."
+      ? `Image ${firstWardrobeImageIndex} is the wardrobe reference photo — dress all 10 variants in this exact outfit (ignoring any person/face/background in Image ${firstWardrobeImageIndex}).`
       : resolvedWardrobeDataUris.length > 1
-        ? `Image 2 through Image ${resolvedWardrobeDataUris.length + 1} are wardrobe reference photos — dress all 10 variants in these exact garments (ignoring any person/face/background in the clothing photos).`
+        ? `Image ${firstWardrobeImageIndex} through Image ${firstWardrobeImageIndex + resolvedWardrobeDataUris.length - 1} are wardrobe reference photos — dress all 10 variants in these exact garments (ignoring any person/face/background in the clothing photos).`
         : ""
 
   const propReferenceLine =
@@ -850,13 +869,13 @@ export async function runFaceVariationCastingAgent(
 
   const userContent = [
     ...toImageParts([
-      resolvedSelfieDataUri,
+      ...resolvedSelfieDataUris,
       ...resolvedWardrobeDataUris,
       ...resolvedPropSheets.map((prop) => prop.dataUri),
     ]),
     {
       text: [
-        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie)${attachedRefSummary ? ` and ${attachedRefSummary}` : ""}, construct the verbatim Identity Anchor and shared Cinematic Studio soft cinematic lighting lock, and call generateFaceVariants with 10 distinct character variants.`,
+        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze ${subjectReferencePhrase}${attachedRefSummary ? ` and ${attachedRefSummary}` : ""}, construct the verbatim Identity Anchor and shared Cinematic Studio soft cinematic lighting lock, and call generateFaceVariants with 10 distinct character variants.`,
         `Vividness Level: ${vividness.toUpperCase()} — ${describeCastingVividness(vividness)}.`,
         wardrobeReferenceLine,
         wardrobeNotes?.trim() ? `Wardrobe Note: ${wardrobeNotes.trim()}` : "",

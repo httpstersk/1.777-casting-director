@@ -365,6 +365,8 @@ export interface ImageModelOption {
   label: string
   /** Longer label used in step group badges, tooltips, and status messages. */
   longLabel: string
+  /** Maximum number of input images accepted in `image_urls` by this endpoint. */
+  maxReferenceImages: number
   /** Optional quality tier forwarded to endpoints that accept `quality`. */
   quality?: typeof CHARACTER_SHEET_QUALITY
   /** Whether the endpoint expects `aspect_ratio` + `resolution` or explicit `image_size` pixels. */
@@ -384,6 +386,7 @@ export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
     id: "nano-banana-3",
     label: "Nano Banana 3",
     longLabel: "Nano Banana 3",
+    maxReferenceImages: 14,
     sizingMode: "aspect-resolution",
     supportsOutputFormat: true,
   },
@@ -392,6 +395,7 @@ export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
     id: "seedream",
     label: "Seedream 5.5",
     longLabel: "Seedream 5.5",
+    maxReferenceImages: 10,
     sizingMode: "pixel-dimensions",
     supportsOutputFormat: true,
   },
@@ -400,6 +404,7 @@ export const IMAGE_MODEL_OPTIONS: readonly ImageModelOption[] = [
     id: "sunburst",
     label: "GPT-2 Image",
     longLabel: "GPT Image 2.6 Sunburst",
+    maxReferenceImages: 16,
     quality: CHARACTER_SHEET_QUALITY,
     sizingMode: "pixel-dimensions",
     supportsOutputFormat: false,
@@ -722,6 +727,18 @@ export const SEED_AUDIO_POLL_INTERVAL_MS = 2_000
 /** Maximum polling timeout in milliseconds for one Seed Audio 1.5 synthesis job. */
 export const SEED_AUDIO_POLL_TIMEOUT_MS = 180_000
 
+/** fal.ai VEED Clean Audio endpoint used to denoise and restore uploaded character voices. */
+export const VEED_CLEAN_AUDIO_ENDPOINT = "veed/clean-audio" as const
+
+/** Suppression strength passed to VEED Clean Audio (`0.874` = validated `-18 dB` floor). */
+export const VEED_CLEAN_AUDIO_STRENGTH = 0.874
+
+/** Polling interval in milliseconds while awaiting VEED Clean Audio queue completion. */
+export const VEED_CLEAN_AUDIO_POLL_INTERVAL_MS = 1_500
+
+/** Maximum polling timeout in milliseconds for one VEED Clean Audio job. */
+export const VEED_CLEAN_AUDIO_POLL_TIMEOUT_MS = 120_000
+
 /** Ordered option identifiers for Voice Design auditions (`A`, `B`, `C`). */
 export const VOICE_OPTION_IDS = ["A", "B", "C"] as const
 
@@ -789,6 +806,9 @@ export const MAX_PERSISTED_MEDIA_BYTES = 150 * 1024 * 1024
 
 /** Maximum number of prop sheets a thread can hold in the `Props` canvas group. */
 export const MAX_PROP_SHEETS = 6
+
+/** Maximum number of reference portraits of the same subject in Step 01 · Reference. */
+export const MAX_REFERENCE_IMAGES = 5
 
 /** Maximum number of wardrobe reference images attached to a single character. */
 export const MAX_WARDROBE_IMAGES = 3

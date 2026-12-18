@@ -42,7 +42,7 @@ import {
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
-  selfieImageAtom,
+  selfieImagesAtom,
   sheetInheritSceneLightingAtom,
   shotListAtom,
   steeringNotesAtom,
@@ -124,6 +124,7 @@ type ThreadContentSignature = Pick<
   | "selectedVariantNumbers"
   | "selfieFileName"
   | "selfieImage"
+  | "selfieImages"
   | "sheetInheritSceneLighting"
   | "shotList"
   | "steeringNotes"
@@ -176,6 +177,7 @@ function isSameThreadContent(
     synced.selectedVariantNumbers === current.selectedVariantNumbers &&
     synced.selfieFileName === current.selfieFileName &&
     synced.selfieImage === current.selfieImage &&
+    synced.selfieImages === current.selfieImages &&
     synced.sheetInheritSceneLighting === current.sheetInheritSceneLighting &&
     synced.shotList === current.shotList &&
     synced.steeringNotes === current.steeringNotes &&
@@ -315,7 +317,8 @@ export function useCastingThreads({
     isThreadsHydratedAtom
   )
 
-  const [selfieImage, setSelfieImage] = useAtom(selfieImageAtom)
+  const [selfieImages, setSelfieImages] = useAtom(selfieImagesAtom)
+  const selfieImage = selfieImages[0] ?? null
   const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
   const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
   const [castingVividness, setCastingVividness] = useAtom(castingVividnessAtom)
@@ -421,7 +424,13 @@ export function useCastingThreads({
     cancelWardrobeAnalysis()
     clearVoiceUploads({})
     setActiveThreadId(thread.id)
-    setSelfieImage(thread.selfieImage)
+    setSelfieImages(
+      thread.selfieImages && thread.selfieImages.length > 0
+        ? thread.selfieImages
+        : thread.selfieImage
+          ? [thread.selfieImage]
+          : []
+    )
     setSelfieFileName(thread.selfieFileName)
     setSteeringNotes(thread.steeringNotes)
     setCastingVividness(thread.castingVividness)
@@ -539,6 +548,7 @@ export function useCastingThreads({
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
+      selfieImages,
       sheetInheritSceneLighting,
       shotList,
       steeringNotes,
@@ -576,6 +586,7 @@ export function useCastingThreads({
       selectedVariantNumbers,
       selfieFileName,
       selfieImage,
+      selfieImages,
       sheetInheritSceneLighting,
       shotList,
       steeringNotes,

@@ -73,7 +73,7 @@ export async function uploadMediaToFalStorage(
   })
   if (!putResponse.ok) {
     throw new Error(
-      `Failed to upload video sheet to fal storage (${putResponse.status}).`
+      `Failed to upload media to fal storage (${putResponse.status}).`
     )
   }
 

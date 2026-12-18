@@ -131,6 +131,95 @@ describe("character prop integration in casting and sheet prompts", () => {
   })
 })
 
+describe("multi-reference person likeness in casting and sheet prompts", () => {
+  test("shifts wardrobe and prop indices in casting system prompt when multiple subject angles are supplied", () => {
+    const prompt = buildFaceVariationSystemPrompt({
+      propLabels: ["Silver signet ring"],
+      referenceImageCount: 3,
+      skillInstructions: "SKILLS",
+      vividness: "medium",
+      wardrobeImageCount: 2,
+    })
+
+    expect(prompt).toContain("`Image 1` through `Image 3`")
+    expect(prompt).toContain("all 3 photos show the exact same person")
+    expect(prompt).toContain("`Image 4` through `Image 5` are user-uploaded wardrobe reference photos.")
+    expect(prompt).toContain('`Image 6` ("Silver signet ring")')
+    expect(prompt).toContain("identity comes strictly from `Image 1` through `Image 3`")
+  })
+
+  test("binds multi-angle identity references in face variant edits even without wardrobe or props", () => {
+    const basePrompt = "Close-up studio portrait."
+    const multiOnly = applyFaceVariantReferenceBindings(basePrompt, {
+      referenceImageCount: 4,
+    })
+    expect(multiOnly).toContain("reference images 1 through 4")
+    expect(multiOnly).toContain("all 4 photos")
+    expect(multiOnly).not.toContain("clothing and wardrobe")
+
+    const multiWithExtras = applyFaceVariantReferenceBindings(basePrompt, {
+      propLabels: ["Brass pocket watch"],
+      referenceImageCount: 3,
+      wardrobeImageCount: 2,
+    })
+    expect(multiWithExtras).toContain("reference images 1 through 3")
+    expect(multiWithExtras).toContain("reference images 4 through 5 strictly as clothing and wardrobe references")
+    expect(multiWithExtras).toContain('reference image 6 ("Brass pocket watch")')
+  })
+
+  test("synthesizes co-equal multi-angle references in direct character sheet mode and shifts trailing indices", () => {
+    const prompt = buildThreePanelCharacterSheetPrompt({
+      additionalReferenceImageCount: 2,
+      hasSceneLightingRef: true,
+      label: "Character 01",
+      propLabels: ["Leather satchel"],
+      referenceMode: "direct",
+      transformation: "Unaltered facial structure",
+      wardrobe: "Navy peacoat",
+      wardrobeImageCount: 1,
+    })
+
+    expect(prompt).toContain("Subject identity locked strictly across reference images 1 through 3")
+    expect(prompt).toContain("across all 3 photos")
+    expect(prompt).toContain("exact clothing shown in reference image 4")
+    expect(prompt).toContain("overriding any clothing worn in reference images 1 through 3")
+    expect(prompt).toContain('Required character props (reference image 5 ("Leather satchel"))')
+    expect(prompt).toContain("the final reference image (reference image 6)")
+  })
+
+  test("anchors primary wardrobe to reference image 1 in direct multi-ref mode when no wardrobe override is supplied", () => {
+    const prompt = buildThreePanelCharacterSheetPrompt({
+      additionalReferenceImageCount: 2,
+      label: "Character 01",
+      referenceMode: "direct",
+      transformation: "Unaltered facial structure",
+      wardrobe: "Garments as photographed",
+    })
+
+    expect(prompt).toContain("reference images 1 through 3")
+    expect(prompt).toContain("primary reference portrait (reference image 1)")
+    expect(prompt).toContain("ignore different outfits worn in reference images 2 through 3")
+  })
+
+  test("preserves casting styling while using supplementary angles for 3D bone structure in supplementary mode", () => {
+    const prompt = buildThreePanelCharacterSheetPrompt({
+      additionalReferenceImageCount: 3,
+      hasSceneLightingRef: true,
+      label: "Character 02",
+      referenceMode: "supplementary",
+      transformation: "Bleached buzz cut and scar on brow",
+      wardrobe: "Charcoal wool coat",
+      wardrobeImageCount: 1,
+    })
+
+    expect(prompt).toContain("anchored primarily to reference image 1")
+    expect(prompt).toContain("Use reference images 2 through 4 strictly as supplementary multi-angle likeness references")
+    expect(prompt).toContain("never revert hairstyle, facial hair, clothing, lighting, background, or intentional casting transformations back to reference images 2 through 4")
+    expect(prompt).toContain("exact clothing shown in reference image 5")
+    expect(prompt).toContain("the final reference image (reference image 6)")
+  })
+})
+
 describe("video sheet director system prompt", () => {
   test("mandates simultaneous split-screen layout (left talking close-up, right silent turnaround)", () => {
     const prompt = buildVideoSheetSystemPrompt({

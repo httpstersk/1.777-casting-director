@@ -41,6 +41,7 @@ import type {
   BurstVideoInputItem,
   BurstVideoResultItem,
   CharacterSheetInput,
+  CharacterSheetReferenceMode,
   CharacterSheetResult,
   DirectorCameraReport,
   DirectorFrameRef,
@@ -422,15 +423,17 @@ export interface FetchCastingVariantsInput {
   imageModel?: ImageModelId
   /** Optional attached character prop references (logos on clothing, jewelry, signature objects). */
   propSheets?: readonly PropSheetRef[]
-  /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
+  /** Base64 data URI or local `/generated/...` path of the primary uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional ordered data URIs or `/generated/...` paths of all uploaded reference photos of the same person (`Image 1..R`). */
+  selfieDataUris?: readonly string[]
   /** Optional creative steering notes (world, era, or tonal direction). */
   steeringNotes?: string
   /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
   threadId?: string
   /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
   vividness?: CastingVividness
-  /** Optional clothing/wardrobe reference image URLs or data URIs (`Image 2..K`). */
+  /** Optional clothing/wardrobe reference image URLs or data URIs (`Image R+1..`). */
   wardrobeImages?: readonly string[]
   /** Optional text notes describing the wardrobe all cast variants should wear. */
   wardrobeNotes?: string
@@ -442,8 +445,10 @@ export interface RegenerateCastingVariantInput {
   imageModel?: ImageModelId
   /** Optional attached character prop references used for this run. */
   propSheets?: readonly PropSheetRef[]
-  /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
+  /** Base64 data URI or local `/generated/...` path of the primary uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional ordered data URIs or `/generated/...` paths of all uploaded reference photos of the same person (`Image 1..R`). */
+  selfieDataUris?: readonly string[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Stored variant specification to re-run on the selected image model. */
@@ -512,16 +517,32 @@ export interface PersistUploadedMediaInput {
  * @param onSheetResolved - Optional callback invoked when a sheet finishes generating.
  * @returns Strongly-typed TanStack Query options for the variant's character sheet.
  */
+/** Multi-angle subject reference configuration forwarded to character sheet generation. */
+export interface CharacterSheetReferenceImagesOption {
+  /** Whether the reference images are co-equal direct photos or supplementary angles behind a casting variant. */
+  mode: CharacterSheetReferenceMode
+  /** Ordered reference portrait URLs or data URIs of the same person. */
+  urls: readonly string[]
+}
+
 export function characterSheetQueryOptions(
   threadId: string,
   variant: FaceVariantResultItem,
   initialSheet?: CharacterSheetResult,
   onSheetResolved?: (sheet: CharacterSheetResult) => void,
-  wardrobeImageUrls?: readonly string[]
+  wardrobeImageUrls?: readonly string[],
+  referenceImages?: CharacterSheetReferenceImagesOption
 ) {
   const normalizedWardrobeImages =
     wardrobeImageUrls && wardrobeImageUrls.length > 0
       ? [...wardrobeImageUrls]
+      : undefined
+  const normalizedReferenceImages =
+    referenceImages && referenceImages.urls.length > 0
+      ? {
+          referenceImageUrls: [...referenceImages.urls],
+          referenceMode: referenceImages.mode,
+        }
       : undefined
   return queryOptions({
     enabled: Boolean(variant.status === "ready" && variant.imageUrl),
@@ -536,6 +557,7 @@ export function characterSheetQueryOptions(
       try {
         const result = await fetchCharacterSheet({
           label: variant.label,
+          ...normalizedReferenceImages,
           threadId,
           transformation: variant.transformation,
           variantImageUrl: variant.imageUrl ?? "",
@@ -924,6 +946,37 @@ export function uploadCharacterVoice(
     UploadCharacterVoiceInput,
     { audioUrl: string; durationSeconds: number }
   >("/api/character-voices", payload, "Failed to store the voice", signal)
+}
+
+/** Request payload for enhancing an uploaded character voice (`POST /api/character-voices/enhance`). */
+export interface EnhanceCharacterVoiceInput {
+  /** Local `/generated/...` URL of the uploaded voice MP3 to enhance. */
+  audioUrl: string
+  /** Cast slot the voice belongs to. */
+  slot: number
+  /** Thread identifier for folder scoping. */
+  threadId: string
+}
+
+/**
+ * Calls `POST /api/character-voices/enhance` to denoise an uploaded voice with
+ * `veed/clean-audio` on fal.ai and apply a local `ffmpeg` de-muffle + loudness pass.
+ *
+ * @returns The stored enhanced MP3's public URL and duration in seconds.
+ */
+export function enhanceCharacterVoice(
+  payload: EnhanceCharacterVoiceInput,
+  signal?: AbortSignal
+): Promise<{ audioUrl: string; durationSeconds: number }> {
+  return postJson<
+    EnhanceCharacterVoiceInput,
+    { audioUrl: string; durationSeconds: number }
+  >(
+    "/api/character-voices/enhance",
+    payload,
+    "Failed to enhance the voice",
+    signal
+  )
 }
 
 /** Request payload for designing 3 Seed Audio 1.5 voice auditions (`POST /api/voice-design`). */

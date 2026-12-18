@@ -115,12 +115,16 @@ export interface DirectorCastRef extends BurstCharacterSheetRef {
 
 /** A user-uploaded or Seed Audio 1.5 designed voice that represents a character in Video Sheets and Epic Director renders. */
 export interface CharacterVoice {
-  /** Public `/generated/...` URL of the converted MP3. */
+  /** Public `/generated/...` URL of the active mono MP3 (original or enhanced). */
   audioUrl: string
   /** Length of the stored MP3 in seconds. */
   durationSeconds: number
+  /** Public `/generated/...` URL of the VEED Clean Audio + ffmpeg enhanced MP3, once generated. */
+  enhancedAudioUrl?: string
   /** Original filename of the uploaded audio, or synthesized label for generated voices. */
   fileName: string
+  /** Public `/generated/...` URL of the un-enhanced uploaded MP3, preserved for Original ↔ Enhanced toggling. */
+  originalAudioUrl?: string
   /** Person-behind-the-voice description when invented by Voice Design. */
   personaDescription?: string
   /** Short persona title (e.g. "Calm & Dryly Witty") when invented by Voice Design. */
@@ -742,6 +746,18 @@ export interface DirectorChatMessage {
   text: string
 }
 
+/**
+ * How additional person reference images (`referenceImageUrls`) relate to
+ * `variantImageUrl` when generating a 16:9 Three-Panel Body Composite sheet.
+ * - `"direct"`: Skip-casting / direct-to-sheet photos — every image is an equal
+ *   reference photo of the same subject (with `variantImageUrl` as default
+ *   wardrobe anchor when no wardrobe override is supplied).
+ * - `"supplementary"`: Casting mode — `variantImageUrl` is the chosen styled
+ *   casting portrait, and `referenceImageUrls` are underlying-likeness angles
+ *   of the same person that must not revert hair, wardrobe, or transformations.
+ */
+export type CharacterSheetReferenceMode = "direct" | "supplementary"
+
 /** Input payload for generating a Three-Panel Body Composite character sheet. */
 export interface CharacterSheetInput {
   /**
@@ -755,6 +771,10 @@ export interface CharacterSheetInput {
   label: string
   /** Optional attached character prop references (logos on clothing, jewelry, signature objects). */
   propSheets?: PropSheetRef[]
+  /** Optional additional reference photos of the same person for stronger multi-angle likeness. */
+  referenceImageUrls?: string[]
+  /** How `referenceImageUrls` combine with `variantImageUrl` (defaults to `"supplementary"`). */
+  referenceMode?: CharacterSheetReferenceMode
   /** Optional uploaded scene still used strictly as a lighting reference for the character sheet. */
   sceneLightingImageUrl?: string
   /** Optional thread identifier for folder scoping. */
@@ -859,6 +879,8 @@ export interface CastingRun {
   message?: string
   /** Optional attached character prop references used for this casting run. */
   propSheets?: PropSheetRef[]
+  /** Snapshot of the uploaded reference portrait URLs of the subject used for this run (1–5 images). */
+  referenceImages?: string[]
   /** 1-line forensic read of the uploaded selfie. */
   referenceRead?: string
   /** Epoch milliseconds when this run started. */

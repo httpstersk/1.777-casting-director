@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type ReactNode,
   type RefObject,
+  useState,
 } from "react"
 
 import { cn } from "@/lib/utils"
@@ -22,7 +23,12 @@ export interface InputNodeDropzoneProps {
   className?: string
   disabled?: boolean
   fileInputRef: RefObject<HTMLInputElement | null>
-  onFileSelected: (file: File) => Promise<void> | void
+  /** When true, the file picker and drop handler accept multiple image files. */
+  multiple?: boolean
+  /** Single-file callback (used by single-image nodes like SceneInputNode). */
+  onFileSelected?: (file: File) => Promise<void> | void
+  /** Multi-file callback (used when `multiple` is enabled). */
+  onFilesSelected?: (files: File[]) => Promise<void> | void
   /** Inline style for the frame, e.g. a grid-snapped `flexBasis`. */
   style?: CSSProperties
 }
@@ -39,33 +45,60 @@ function InputNodeDropzone({
   className,
   disabled,
   fileInputRef,
+  multiple = false,
   onFileSelected,
+  onFilesSelected,
   style,
 }: InputNodeDropzoneProps) {
+  const [isDragActive, setIsDragActive] = useState(false)
+
+  function dispatchFiles(files: File[]) {
+    if (files.length === 0) return
+    if (onFilesSelected) {
+      void onFilesSelected(files)
+      return
+    }
+    const first = files[0]
+    if (first && onFileSelected) {
+      void onFileSelected(first)
+    }
+  }
+
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (file) void onFileSelected(file)
+    const files = Array.from(event.target.files ?? [])
+    event.target.value = ""
+    dispatchFiles(files)
   }
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (disabled) return
     event.preventDefault()
+    setIsDragActive(true)
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setIsDragActive(false)
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
+    setIsDragActive(false)
     if (disabled) return
-    const file = event.dataTransfer.files?.[0]
-    if (file && file.type.startsWith("image/")) {
-      void onFileSelected(file)
-    }
+    const imageFiles = Array.from(event.dataTransfer.files ?? []).filter(
+      (file) => file.type.startsWith("image/")
+    )
+    dispatchFiles(multiple ? imageFiles : imageFiles.slice(0, 1))
   }
 
   return (
     <div
       className={cn(
         "studio-tile group relative w-full overflow-hidden",
+        isDragActive && "ring-2 ring-inset ring-ring",
         className
       )}
+      onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
       style={style}
@@ -75,6 +108,7 @@ function InputNodeDropzone({
         aria-label={ariaLabel}
         className="sr-only"
         disabled={disabled}
+        multiple={multiple}
         onChange={handleChange}
         ref={fileInputRef}
         type="file"

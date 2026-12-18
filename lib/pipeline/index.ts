@@ -162,6 +162,7 @@ export {
   MAX_EXTRA_CHARACTERS,
   MAX_PERSISTED_MEDIA_BYTES,
   MAX_PROP_SHEETS,
+  MAX_REFERENCE_IMAGES,
   MAX_UPLOAD_BYTES,
   MAX_UPLOADED_SHEETS,
   MAX_VIDEO_DOWNLOAD_BYTES,
@@ -239,6 +240,10 @@ export {
   VOICE_OPTIONS_CONCURRENCY,
   VOICE_OPTIONS_COUNT,
   VOICE_PROMPT_MAX_LENGTH,
+  VEED_CLEAN_AUDIO_ENDPOINT,
+  VEED_CLEAN_AUDIO_POLL_INTERVAL_MS,
+  VEED_CLEAN_AUDIO_POLL_TIMEOUT_MS,
+  VEED_CLEAN_AUDIO_STRENGTH,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 export type {
@@ -268,11 +273,20 @@ export {
   persistCharacterVoice,
   type PersistedCharacterVoice,
   readStoredVideoDuration,
+  readStoredVoiceBytes,
   readStoredVoiceDuration,
   readTrimmedVideoBytes,
   readVoiceDataUri,
+  VOICE_ENHANCE_FILTER_CHAIN,
   VoiceUploadError,
 } from "./voice-audio"
+export {
+  assertVeedQueueUrl,
+  buildVeedCleanAudioPayload,
+  enhanceCharacterVoice,
+  type EnhanceCharacterVoiceOptions,
+  type VeedCleanAudioPayload,
+} from "./voice-enhance"
 export {
   applyVideoSheetBindings,
   applyVoiceBindings,
@@ -394,6 +408,7 @@ export {
   submitShotListInputSchema,
   submitSlotShotListInputSchema,
   type SubmitShotListInput,
+  enhanceCharacterVoiceRequestSchema,
   uploadCharacterVoiceRequestSchema,
   upscaleBurstVideoRequestSchema,
   upscaleDirectorVideoRequestSchema,
@@ -411,6 +426,7 @@ export {
 export { buildPrevizModel, type BuildPrevizModelOptions } from "./previz-models"
 export { createNdjsonResponse } from "./stream"
 export {
+  budgetAdditionalReferenceImages,
   buildBurstVideoRequest,
   buildDirectorVideoRequest,
   buildReferenceImageRequest,
@@ -446,6 +462,7 @@ export {
   type GenerateVideoSheetClipOptions,
   generateVoiceOptionAudio,
   type GenerateVoiceOptionAudioOptions,
+  normalizeSelfieInputs,
   type ReferenceImageRequestOptions,
   type ResolvedPropReference,
 } from "./tools"
@@ -462,6 +479,7 @@ export type {
   BurstVideosBatchOutput,
   CastingRun,
   CharacterSheetInput,
+  CharacterSheetReferenceMode,
   CharacterSheetResult,
   CharacterSheetStateEntry,
   CharacterVideoSheet,

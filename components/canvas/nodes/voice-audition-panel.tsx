@@ -21,6 +21,7 @@ import {
   AuditionIcon,
   CheckIcon,
   DeleteIcon,
+  EnhanceVoiceIcon,
   PauseIcon,
   PlayIcon,
   RegenerateIcon,
@@ -61,9 +62,11 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
 }: VoiceAuditionPanelProps) {
   const {
     designCharacterVoices,
+    enhanceCharacterVoice,
     removeCharacterVoice,
     retryVoiceOption,
     selectVoiceOption,
+    toggleEnhancedCharacterVoice,
     uploadCharacterVoice,
   } = useCanvasActions()
 
@@ -77,9 +80,16 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
   const [playingKey, setPlayingKey] = useState<string | null>(null)
 
   const isUploading = upload?.uploading === true
+  const isEnhancing = isUploading && upload?.phase === "enhancing"
   const isAuditionBusy = isVoiceAuditionBusy(audition)
   const limitReason = getVoiceLimitReason(voices, variantNumber)
   const hasOptions = (audition?.options.length ?? 0) > 0
+  const isUploadedVoice = Boolean(voice && voice.source !== "generated")
+  const hasEnhancedVersion = Boolean(
+    voice?.enhancedAudioUrl && voice?.originalAudioUrl
+  )
+  const isUsingEnhanced =
+    hasEnhancedVersion && voice?.audioUrl === voice?.enhancedAudioUrl
 
   function registerAudio(key: string, element: HTMLAudioElement | null) {
     if (element) {
@@ -261,11 +271,14 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
           {isUploading ? (
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Spinner size="xs" />
-              <span>Uploading voice…</span>
+              <span>
+                {isEnhancing ? "Enhancing voice…" : "Uploading voice…"}
+              </span>
             </span>
           ) : voice ? (
             <>
               <audio
+                key={voice.audioUrl}
                 onEnded={() =>
                   setPlayingKey((prev) => (prev === "bound" ? null : prev))
                 }
@@ -303,6 +316,47 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
               <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
                 {formatDuration(voice.durationSeconds)}
               </span>
+              {isUploadedVoice &&
+                (hasEnhancedVersion ? (
+                  <Button
+                    aria-label={
+                      isUsingEnhanced
+                        ? `Switch ${label} voice back to original`
+                        : `Switch ${label} voice to enhanced`
+                    }
+                    aria-pressed={isUsingEnhanced}
+                    className="shrink-0"
+                    onClick={() => {
+                      pauseAllAudio()
+                      toggleEnhancedCharacterVoice(variantNumber)
+                    }}
+                    size="xs"
+                    title={
+                      isUsingEnhanced
+                        ? "Enhanced (VEED Clean Audio + EQ) — click to compare original"
+                        : "Original recording — click to use enhanced voice"
+                    }
+                    variant={isUsingEnhanced ? "default" : "raised"}
+                  >
+                    <EnhanceVoiceIcon aria-hidden="true" />
+                    <span>{isUsingEnhanced ? "Enhanced" : "Original"}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    aria-label={`Enhance uploaded voice for ${label}`}
+                    className="shrink-0"
+                    onClick={() => {
+                      pauseAllAudio()
+                      void enhanceCharacterVoice(variantNumber)
+                    }}
+                    size="xs"
+                    title="Enhance voice (VEED Clean Audio + EQ)"
+                    variant="raised"
+                  >
+                    <EnhanceVoiceIcon aria-hidden="true" />
+                    <span>Enhance</span>
+                  </Button>
+                ))}
               <Button
                 aria-label={`Remove voice for ${label}`}
                 onClick={() => {
@@ -403,7 +457,9 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
             {voice
               ? voice.source === "generated"
                 ? "Designed with Seed Audio 1.5. Re-roll anytime or upload audio."
-                : "Uploaded voice ready. You can also design 3 Seed Audio 1.5 options."
+                : hasEnhancedVersion
+                  ? "Enhanced with VEED Clean Audio + EQ. Toggle Original to compare, or design 3 voices."
+                  : "Uploaded voice ready. Enhance to clean noise & muffled tone, or design 3 Seed Audio 1.5 options."
               : "Invent 3 contrasting voices via Seed Audio 1.5 (person-first, no sliders), or upload your own."}
           </span>
           <Badge className="shrink-0" variant="quiet">

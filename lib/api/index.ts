@@ -2,6 +2,7 @@ export {
   agentProviderQueryOptions,
   type AgentProviderStatus,
   characterSheetQueryOptions,
+  type CharacterSheetReferenceImagesOption,
   clearFalApiKey,
   deleteUploadedAndGeneratedMedia,
   type DirectorCastRequestRef,
@@ -55,6 +56,8 @@ export {
   streamDirectorVideos,
   streamVideoSheet,
   streamVoiceDesign,
+  enhanceCharacterVoice,
+  type EnhanceCharacterVoiceInput,
   uploadCharacterVoice,
   type UploadCharacterVoiceInput,
 } from "./casting-api"

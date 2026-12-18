@@ -75,6 +75,7 @@ export function useCastingWorkflow() {
       directorVideos.resetDirectorMutation(threadId)
       previz.abortPrevizRuns(threadId)
       videoSheets.abortVideoSheetRuns(threadId)
+      characterVoices.abortVoiceRuns(threadId)
     },
     cancelCameraReport: cameraReport.cancelCameraReport,
     cancelShotList: shotList.cancelShotList,
@@ -99,6 +100,7 @@ export function useCastingWorkflow() {
       extraCharacters.addExtraCharacterWardrobeImages,
     addExtraCharacters: extraCharacters.addExtraCharacters,
     addPropSheets: propSheets.addPropSheets,
+    addSelfieImages: castingVariants.addSelfieImages,
     addUploadedCharacterSheets: uploadedSheets.addUploadedCharacterSheets,
     addWardrobeImages: castingVariants.addWardrobeImages,
     applyExtraCharacterWardrobe: extraCharacters.applyExtraCharacterWardrobe,
@@ -115,6 +117,7 @@ export function useCastingWorkflow() {
     deleteThread: threadHistory.deleteThread,
     designCharacterVoices: videoSheets.designCharacterVoices,
     designMissingVoices: videoSheets.designMissingVoices,
+    enhanceCharacterVoice: characterVoices.enhanceVoice,
     discussDirectorVideo: directorChat.discussDirectorVideo,
     duplicatePrevizSetPiece: previz.duplicatePrevizSetPiece,
     draftShotList: () => shotList.syncShotList({ immediate: true }),
@@ -138,6 +141,7 @@ export function useCastingWorkflow() {
     removeExtraCharacterWardrobeImage:
       extraCharacters.removeExtraCharacterWardrobeImage,
     removePropSheet: propSheets.removePropSheet,
+    removeSelfieImage: castingVariants.removeSelfieImage,
     removeUploadedCharacterSheet: uploadedSheets.removeUploadedCharacterSheet,
     removeWardrobeImage: castingVariants.removeWardrobeImage,
     renameExtraCharacter: extraCharacters.renameExtraCharacter,
@@ -146,6 +150,7 @@ export function useCastingWorkflow() {
     renameUploadedCharacterSheet: uploadedSheets.renameUploadedCharacterSheet,
     replaceExtraCharacter: extraCharacters.replaceExtraCharacter,
     replacePropSheet: propSheets.replacePropSheet,
+    replaceSelfieImage: castingVariants.replaceSelfieImage,
     replaceUploadedCharacterSheet: uploadedSheets.replaceUploadedCharacterSheet,
     renderProposal: directorChat.renderProposal,
     redoPreviz: previz.redoPreviz,
@@ -174,6 +179,7 @@ export function useCastingWorkflow() {
     selectVoiceOption: videoSheets.selectVoiceOption,
     selfieFileName: castingVariants.selfieFileName,
     selfieImage: castingVariants.selfieImage,
+    selfieImages: castingVariants.selfieImages,
     savePrevizSnapshot: previz.savePrevizSnapshot,
     sendDirectorChatMessage: directorChat.sendMessage,
     setCharacterPerformanceNotes: videoSheets.setCharacterPerformanceNotes,
@@ -187,6 +193,7 @@ export function useCastingWorkflow() {
     setDirectorBrief,
     setExtraCharacterWardrobeNotes:
       extraCharacters.setExtraCharacterWardrobeNotes,
+    setPrimarySelfieImage: castingVariants.setPrimarySelfieImage,
     setSceneBrief: burstVideos.setSceneBrief,
     setSteeringNotes: castingVariants.setSteeringNotes,
     setWardrobeNotes: castingVariants.setWardrobeNotes,
@@ -199,6 +206,7 @@ export function useCastingWorkflow() {
       directorVideos.toggleDirectorFrame(imageUrl)
       shotList.syncShotList()
     },
+    toggleEnhancedCharacterVoice: characterVoices.toggleEnhancedVoice,
     toggleVariantSelection: characterSheets.toggleVariantSelection,
     toggleVideoSheetUseInDirector: videoSheets.toggleVideoSheetUseInDirector,
     uploadCharacterVoice: characterVoices.uploadVoice,

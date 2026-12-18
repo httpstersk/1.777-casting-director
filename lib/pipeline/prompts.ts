@@ -11,6 +11,7 @@ import {
 import { resolveVideoModelOption, type VideoModelId } from "./video-models"
 import type {
   BurstId,
+  CharacterSheetReferenceMode,
   DirectorCameraReport,
   DirectorFrameRef,
   ShotListItem,
@@ -131,13 +132,15 @@ export interface BuildSceneCameraAnalystSystemPromptOptions {
 export interface BuildFaceVariationSystemPromptOptions {
   /** Ordered labels of attached character prop reference images placed after any wardrobe references. */
   propLabels?: readonly string[]
+  /** Number of uploaded reference photos of the same person (`Image 1..R`, defaults to `1`). */
+  referenceImageCount?: number
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
   /** Optional 1-line creative direction or world/era steering note from the user. */
   steeringNotes?: string
   /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
   vividness?: CastingVividness
-  /** Number of wardrobe reference images attached after the selfie (`Image 2..K`). */
+  /** Number of wardrobe reference images attached after the person reference photo(s). */
   wardrobeImageCount?: number
   /** Optional text description of the wardrobe all variants should wear. */
   wardrobeNotes?: string
@@ -145,6 +148,8 @@ export interface BuildFaceVariationSystemPromptOptions {
 
 /** Options for building the Three-Panel Body Composite character sheet prompt. */
 export interface BuildThreePanelCharacterSheetPromptOptions {
+  /** Number of additional reference photos of the same person appended right after `reference image 1`. */
+  additionalReferenceImageCount?: number
   /**
    * When true, the Portrait panel carries a lime-green facial topology
    * wireframe. Defaults to true.
@@ -159,11 +164,13 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
   label: string
   /** Ordered labels of attached character prop reference images placed after any wardrobe references. */
   propLabels?: readonly string[]
+  /** How additional person reference photos relate to `reference image 1` (`"direct"` or `"supplementary"`). */
+  referenceMode?: CharacterSheetReferenceMode
   /** Physical transformation details from the selected variant. */
   transformation: string
   /** Wardrobe and collar details from the selected variant. */
   wardrobe: string
-  /** Number of wardrobe reference images attached after the portrait (`Image 2..K`). */
+  /** Number of wardrobe reference images attached after the subject reference photo(s). */
   wardrobeImageCount?: number
 }
 
@@ -721,6 +728,49 @@ function normalizePropLabels(propLabels: readonly string[] = []): string[] {
   })
 }
 
+/**
+ * Shared 1-based reference-image slot layout used by Casting and Character Sheet
+ * prompts (`subject` -> `wardrobe` -> `props` -> optional `sceneLighting`) so
+ * every prompt builder and edit binding agrees on exact indices.
+ */
+function computeSubjectImageLayout(options: {
+  propCount?: number
+  subjectImageCount?: number
+  wardrobeImageCount?: number
+}) {
+  const subjectImageCount = Math.max(1, options.subjectImageCount ?? 1)
+  const wardrobeImageCount = Math.max(0, options.wardrobeImageCount ?? 0)
+  const propCount = Math.max(0, options.propCount ?? 0)
+  const firstWardrobeIndex = subjectImageCount + 1
+  const firstPropIndex = firstWardrobeIndex + wardrobeImageCount
+  const sceneLightingIndex = firstPropIndex + propCount
+
+  return {
+    firstPropIndex,
+    firstWardrobeIndex,
+    sceneLightingIndex,
+    subjectImageCount,
+    wardrobeImageCount,
+  }
+}
+
+/** Formats a contiguous 1-based range of reference images (e.g. `` `Image 1` through `Image 3` ``). */
+function formatImageRange(
+  startIndex: number,
+  count: number,
+  prefix: "Image" | "reference image"
+): string {
+  if (count <= 1) {
+    return prefix === "Image"
+      ? `\`Image ${startIndex}\``
+      : `reference image ${startIndex}`
+  }
+  const endIndex = startIndex + count - 1
+  return prefix === "Image"
+    ? `\`Image ${startIndex}\` through \`Image ${endIndex}\``
+    : `reference images ${startIndex} through ${endIndex}`
+}
+
 /** Formats attached props as 1-based reference-image clauses (e.g. `reference image 2 ("Silver necklace")`). */
 function formatIndexedPropList(
   propLabels: readonly string[],
@@ -740,7 +790,7 @@ function formatIndexedPropList(
 /**
  * Builds the system instructions for the Face Variation Casting Director agent.
  *
- * @param options - Skill discovery instructions, vividness tier, optional steering note, optional wardrobe inputs, and optional character props.
+ * @param options - Skill discovery instructions, vividness tier, reference count, optional steering note, optional wardrobe inputs, and optional character props.
  * @returns Complete system prompt string for `ToolLoopAgent`.
  */
 export function buildFaceVariationSystemPrompt(
@@ -748,6 +798,7 @@ export function buildFaceVariationSystemPrompt(
 ): string {
   const {
     propLabels = [],
+    referenceImageCount = 1,
     skillInstructions,
     steeringNotes,
     vividness = DEFAULT_CASTING_VIVIDNESS,
@@ -756,11 +807,22 @@ export function buildFaceVariationSystemPrompt(
   } = options
   const brief = steeringNotes?.trim()
   const wardrobeBrief = wardrobeNotes?.trim()
-  const hasWardrobeLock = wardrobeImageCount > 0 || Boolean(wardrobeBrief)
   const normalizedPropLabels = normalizePropLabels(propLabels)
+  const layout = computeSubjectImageLayout({
+    propCount: normalizedPropLabels.length,
+    subjectImageCount: referenceImageCount,
+    wardrobeImageCount,
+  })
+  const hasMultipleRefs = layout.subjectImageCount > 1
+  const hasWardrobeLock = layout.wardrobeImageCount > 0 || Boolean(wardrobeBrief)
   const hasProps = normalizedPropLabels.length > 0
-  const firstPropImageIndex = 2 + wardrobeImageCount
   const directive = CASTING_VIVIDNESS_DIRECTIVES[vividness]
+
+  const subjectRefRange = formatImageRange(
+    1,
+    layout.subjectImageCount,
+    "Image"
+  )
 
   const vividnessBlock = `\nVIVIDNESS / AVANT-GARDE LEVEL:\n${directive.rules}${
     hasProps && vividness !== "extreme"
@@ -773,10 +835,10 @@ export function buildFaceVariationSystemPrompt(
     : `\nUSER STEERING DIRECTION:\nNone specified — choose worlds and styling freely at the ${vividness.toUpperCase()} vividness level, photographed cleanly in a dark charcoal Cinematic Studio under one shared soft cinematic lighting lock.`
 
   const wardrobeImageSummary =
-    wardrobeImageCount === 1
-      ? "`Image 2` is a user-uploaded wardrobe reference photo."
-      : wardrobeImageCount > 1
-        ? `\`Image 2\` through \`Image ${wardrobeImageCount + 1}\` are user-uploaded wardrobe reference photos.`
+    layout.wardrobeImageCount === 1
+      ? `${formatImageRange(layout.firstWardrobeIndex, 1, "Image")} is a user-uploaded wardrobe reference photo.`
+      : layout.wardrobeImageCount > 1
+        ? `${formatImageRange(layout.firstWardrobeIndex, layout.wardrobeImageCount, "Image")} are user-uploaded wardrobe reference photos.`
         : ""
 
   const wardrobeLockDistinction =
@@ -789,14 +851,14 @@ export function buildFaceVariationSystemPrompt(
       "\nWARDROBE LOCK (OVERRIDES VARIED CLOTHING):",
       wardrobeImageSummary,
       wardrobeBrief ? `User wardrobe note: "${wardrobeBrief}"` : "",
-      `Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's \`prompt\` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's \`wardrobe\` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 04's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from \`Image 1\`. Keep all 10 characters distinct from each other through ${wardrobeLockDistinction}.`,
+      `Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's \`prompt\` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's \`wardrobe\` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 04's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from ${subjectRefRange}. Keep all 10 characters distinct from each other through ${wardrobeLockDistinction}.`,
     ]
       .filter(Boolean)
       .join("\n")
     : ""
 
   const propImageSummary = hasProps
-    ? `${formatIndexedPropList(normalizedPropLabels, firstPropImageIndex, "Image")} ${normalizedPropLabels.length === 1 ? "is a user-uploaded character prop reference" : "are user-uploaded character prop references"}.`
+    ? `${formatIndexedPropList(normalizedPropLabels, layout.firstPropIndex, "Image")} ${normalizedPropLabels.length === 1 ? "is a user-uploaded character prop reference" : "are user-uploaded character prop references"}.`
     : ""
 
   const propBlock = hasProps
@@ -807,7 +869,7 @@ export function buildFaceVariationSystemPrompt(
       "- Logos, patches, graphics, or emblems: integrate cleanly as physically printed, embroidered, debossed, or sewn artwork onto each character's garment (chest, collar, lapel, sleeve, or headwear), following fabric folds, texture, and studio lighting — never as a floating graphic or held sign.",
       "- Worn items & jewelry (e.g. a specific necklace, pendant, glasses, hat, pin, scarf, earrings): have every character physically wear the item naturally with authentic materials, weight, drape, and contact shadows.",
       "- Favourite carried or handheld objects (e.g. a camera on a strap, plushie, pocket watch, tool, instrument, bag): if it naturally fits head-and-shoulders framing (worn on a strap, resting at collar/shoulder level, or held casually near chest/shoulder height without obstructing the face), include it visibly in Layer 7 of each variant's `prompt`; if it is strictly full-body or lower-body, record its exact placement in each variant's `wardrobe` field so Step 04's full-body turnaround sheet renders it cleanly.",
-      "Always record every attached prop in each variant's `wardrobe` field (and in `prompt` Layer 7 whenever visible in head-and-shoulders framing) so Step 04's character sheet preserves it consistently. Ignore any unrelated person, face, hair, hand, mannequin, or background in the prop reference image(s) — identity comes strictly from `Image 1`.",
+      `Always record every attached prop in each variant's \`wardrobe\` field (and in \`prompt\` Layer 7 whenever visible in head-and-shoulders framing) so Step 04's character sheet preserves it consistently. Ignore any unrelated person, face, hair, hand, mannequin, or background in the prop reference image(s) — identity comes strictly from ${subjectRefRange}.`,
     ].join("\n")
     : ""
 
@@ -827,11 +889,15 @@ export function buildFaceVariationSystemPrompt(
           )
       : baseVariationDirection
 
+  const forensicReadLine = hasMultipleRefs
+    ? `2. Perform a cross-photo forensic anatomical read across ${subjectRefRange} (all ${layout.subjectImageCount} photos show the exact same person from different angles/lighting — synthesize them as one subject):`
+    : `2. Perform a forensic anatomical read of the uploaded selfie (${subjectRefRange}):`
+
   return `You are the 1.777 Studio Face Variation Casting Director agent.
 
 MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.FaceVariationCastingDirector}"\` to load your full Face Variation Casting Director instructions.
-2. Perform a forensic anatomical read of the uploaded selfie (\`Image 1\`):
+${forensicReadLine}
    - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 25–40 word \`identityAnchor\`.
    - Author one 40–60 word Cinematic Studio \`lightLock\` following Principle 8 ("Cinematic Studio — Soft Cinematic Lighting Lock") in the skill: soft cinematic lighting from one feathered off-axis diffused soft key (4600K–5000K), subtle passive negative/low fill holding the shadow side 1.5 to 2 stops under key, no flat frontal beauty fill, no harsh rim or kicker light, and restrained natural skin exposure with smooth filmic highlight roll-off and matte-natural skin texture.
 3. ${directive.lookDirection} (\`variantNumber\` 1 through 10).
@@ -849,46 +915,60 @@ ${skillInstructions}`
 export interface ApplyFaceVariantReferenceBindingsOptions {
   /** Ordered labels of attached character prop reference images placed after any wardrobe images. */
   propLabels?: readonly string[]
-  /** Number of wardrobe reference images placed directly after the selfie (`reference image 2..K`). */
+  /** Number of uploaded reference photos of the same person (`reference image 1..R`, defaults to `1`). */
+  referenceImageCount?: number
+  /** Number of wardrobe reference images placed directly after the person reference photo(s). */
   wardrobeImageCount?: number
 }
 
 /**
  * Prepends explicit 1-based multi-image role binding to a face variant prompt
- * when wardrobe and/or character prop reference image(s) are sent alongside
- * the selfie, so the image model takes identity strictly from reference image 1,
- * clothing from wardrobe image(s), and character props from prop image(s).
+ * when multiple person reference angles, wardrobe references, and/or character
+ * prop references are sent, so the image model synthesizes identity strictly
+ * from reference image(s) 1..R, clothing from wardrobe image(s), and character
+ * props from prop image(s).
  */
 export function applyFaceVariantReferenceBindings(
   prompt: string,
   options: ApplyFaceVariantReferenceBindingsOptions
 ): string {
-  const { propLabels = [], wardrobeImageCount = 0 } = options
+  const {
+    propLabels = [],
+    referenceImageCount = 1,
+    wardrobeImageCount = 0,
+  } = options
   const normalizedPropLabels = normalizePropLabels(propLabels)
-  const hasWardrobe = wardrobeImageCount > 0
+  const layout = computeSubjectImageLayout({
+    propCount: normalizedPropLabels.length,
+    subjectImageCount: referenceImageCount,
+    wardrobeImageCount,
+  })
+  const hasMultipleRefs = layout.subjectImageCount > 1
+  const hasWardrobe = layout.wardrobeImageCount > 0
   const hasProps = normalizedPropLabels.length > 0
-  if (!hasWardrobe && !hasProps) return prompt
+  if (!hasMultipleRefs && !hasWardrobe && !hasProps) return prompt
 
   const clauses: string[] = [
-    "Use only reference image 1 for the person's identity.",
+    hasMultipleRefs
+      ? `Use ${formatImageRange(1, layout.subjectImageCount, "reference image")} strictly as multi-angle identity references of the exact same person: synthesize their true shared facial bone structure, eye spacing, nose bridge and profile, jawline, cheekbones, skin tone, and likeness across all ${layout.subjectImageCount} photos while ignoring their individual backgrounds, lighting, and casual framing.`
+      : "Use only reference image 1 for the person's identity.",
   ]
 
   if (hasWardrobe) {
     const garmentRef =
-      wardrobeImageCount === 1
-        ? "reference image 2 strictly as a clothing and wardrobe reference"
-        : `reference images 2 through ${wardrobeImageCount + 1} strictly as clothing and wardrobe references`
-    const photoNoun = wardrobeImageCount === 1 ? "photo" : "photos"
+      layout.wardrobeImageCount === 1
+        ? `${formatImageRange(layout.firstWardrobeIndex, 1, "reference image")} strictly as a clothing and wardrobe reference`
+        : `${formatImageRange(layout.firstWardrobeIndex, layout.wardrobeImageCount, "reference image")} strictly as clothing and wardrobe references`
+    const photoNoun = layout.wardrobeImageCount === 1 ? "photo" : "photos"
     clauses.push(
       `Use ${garmentRef}: dress the subject in that exact outfit's collar, neckline, cut, fabric, color, and pattern visible in head-and-shoulders framing, ignoring any person, face, hair, pose, or background in the clothing ${photoNoun}.`
     )
   }
 
   if (hasProps) {
-    const firstPropIndex = 2 + wardrobeImageCount
     const propRefList = formatIndexedPropList(
       normalizedPropLabels,
-      firstPropIndex,
+      layout.firstPropIndex,
       "reference image"
     )
     const isSingle = normalizedPropLabels.length === 1
@@ -947,52 +1027,91 @@ export function buildThreePanelCharacterSheetPrompt(
   options: BuildThreePanelCharacterSheetPromptOptions
 ): string {
   const {
+    additionalReferenceImageCount = 0,
     facialWireframe = true,
     hasSceneLightingRef = false,
     label,
     propLabels = [],
+    referenceMode = "supplementary",
     transformation,
     wardrobe,
     wardrobeImageCount = 0,
   } = options
-  const hasWardrobeImages = wardrobeImageCount > 0
+  const extraSubjectCount = Math.max(0, additionalReferenceImageCount)
   const normalizedPropLabels = normalizePropLabels(propLabels)
+  const layout = computeSubjectImageLayout({
+    propCount: normalizedPropLabels.length,
+    subjectImageCount: 1 + extraSubjectCount,
+    wardrobeImageCount,
+  })
+  const hasAdditionalSubjectRefs = extraSubjectCount > 0
+  const isDirectMultiRef = hasAdditionalSubjectRefs && referenceMode === "direct"
+  const isSupplementaryMultiRef =
+    hasAdditionalSubjectRefs && referenceMode === "supplementary"
+  const hasWardrobeImages = layout.wardrobeImageCount > 0
   const hasProps = normalizedPropLabels.length > 0
-  const hasExtraRefs = hasWardrobeImages || hasProps || hasSceneLightingRef
-  const firstPropIndex = 2 + wardrobeImageCount
-  const sceneLightingIndex = 2 + wardrobeImageCount + normalizedPropLabels.length
+  const hasExtraRefs =
+    hasAdditionalSubjectRefs ||
+    hasWardrobeImages ||
+    hasProps ||
+    hasSceneLightingRef
+
+  const allSubjectRefRange = formatImageRange(
+    1,
+    layout.subjectImageCount,
+    "reference image"
+  )
+  const supplementaryRefRange = formatImageRange(
+    2,
+    extraSubjectCount,
+    "reference image"
+  )
 
   const portraitPropClause = hasProps
     ? ", with any worn or upper-body character props matching the prop reference(s) and keeping the face unobstructed"
     : ""
   const portraitCollarRef = hasWardrobeImages
-    ? `hair matching the first reference portrait, and collar/upper garment matching the wardrobe reference${portraitPropClause}`
-    : hasExtraRefs
-      ? `hair, and collar matching the first reference portrait${portraitPropClause}`
-      : "hair, and collar matching the input reference"
+    ? isDirectMultiRef
+      ? `hair matching ${allSubjectRefRange}, and collar/upper garment matching the wardrobe reference${portraitPropClause}`
+      : `hair matching the first reference portrait, and collar/upper garment matching the wardrobe reference${portraitPropClause}`
+    : isDirectMultiRef
+      ? `hair matching ${allSubjectRefRange}, and collar matching reference image 1${portraitPropClause}`
+      : hasExtraRefs
+        ? `hair, and collar matching the first reference portrait${portraitPropClause}`
+        : "hair, and collar matching the input reference"
   const portraitView = `Right panel (portrait): tight chest-up crop in a three-quarter view, head and shoulders turned roughly 30 to 45 degrees away from the camera so the face is not square to the lens, the near cheek, jawline, and side of the nose read clearly while the far eye and far cheek stay visible (not a full side profile, not a frontal mugshot), gaze following the turn of the head just off-camera, neutral resting expression, razor-sharp facial features, ${portraitCollarRef}.`
   const portrait = facialWireframe
     ? `${portraitView} A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.`
     : `${portraitView} Clean photographic face with no green lines, wireframe, green mask, or topology cage.`
 
-  const identityLine = hasExtraRefs
-    ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
-    : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
+  const identityLine = isDirectMultiRef
+    ? `Subject identity locked strictly across ${allSubjectRefRange} ("${label}"), which all show the exact same person from multiple angles and photos: synthesize their true consistent facial bone structure, eye spacing, nose bridge and profile, jawline, cheekbones, ear set, hairline, skin tone, physical traits, and any tattoos, piercings, or worn accessories across all ${layout.subjectImageCount} photos (${transformation}).`
+    : isSupplementaryMultiRef
+      ? `Subject identity and styled look anchored primarily to reference image 1 ("${label}", the selected casting portrait defining exact hairstyle, facial hair, makeup, collar, and any transformed features: ${transformation}). Use ${supplementaryRefRange} strictly as supplementary multi-angle likeness references of the same actor underneath to preserve true three-dimensional facial bone structure (nose bridge and profile, jaw angle, cheekbones, ear set, eye shape, and skull proportions) across the three-quarter Portrait and Rear head views — never revert hairstyle, facial hair, clothing, lighting, background, or intentional casting transformations back to ${supplementaryRefRange}.`
+      : hasExtraRefs
+        ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
+        : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
 
-  const wardrobeRefPhrase =
-    wardrobeImageCount === 1
-      ? "reference image 2"
-      : `reference images 2 through ${wardrobeImageCount + 1}`
+  const wardrobeRefPhrase = formatImageRange(
+    layout.firstWardrobeIndex,
+    layout.wardrobeImageCount,
+    "reference image"
+  )
   const wardrobeRefNoun =
-    wardrobeImageCount === 1 ? "wardrobe reference" : "wardrobe references"
+    layout.wardrobeImageCount === 1 ? "wardrobe reference" : "wardrobe references"
+  const wardrobeOverrideSource = isDirectMultiRef
+    ? allSubjectRefRange
+    : "the first portrait image"
   const wardrobeLine = hasWardrobeImages
-    ? `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Dress the character across all three panels in the exact clothing shown in ${wardrobeRefPhrase} (matching garment cut, silhouette, fabric texture, drape, pattern, color, and footwear if shown, extended naturally to matching footwear if cropped), overriding any clothing worn in the first portrait image and ignoring any person, face, hair, pose, or background in the ${wardrobeRefNoun}. Wardrobe notes: ${wardrobe}.`
-    : `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color.`
+    ? `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Dress the character across all three panels in the exact clothing shown in ${wardrobeRefPhrase} (matching garment cut, silhouette, fabric texture, drape, pattern, color, and footwear if shown, extended naturally to matching footwear if cropped), overriding any clothing worn in ${wardrobeOverrideSource} and ignoring any person, face, hair, pose, or background in the ${wardrobeRefNoun}. Wardrobe notes: ${wardrobe}.`
+    : isDirectMultiRef
+      ? `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the primary reference portrait (reference image 1) collar down to matching footwear (${wardrobe}); ignore different outfits worn in ${supplementaryRefRange} so the turnaround sheet wears one cohesive outfit with identical garment cut, fabric texture, drape, and color.`
+      : `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color.`
 
   const propRefList = hasProps
     ? formatIndexedPropList(
         normalizedPropLabels,
-        firstPropIndex,
+        layout.firstPropIndex,
         "reference image"
       )
     : ""
@@ -1001,8 +1120,8 @@ export function buildThreePanelCharacterSheetPrompt(
     : null
 
   const sceneLightingRefPhrase =
-    hasWardrobeImages || hasProps
-      ? `the final reference image (reference image ${sceneLightingIndex})`
+    hasAdditionalSubjectRefs || hasWardrobeImages || hasProps
+      ? `the final reference image (reference image ${layout.sceneLightingIndex})`
       : "the second reference image"
   const lightingOpening = hasSceneLightingRef
     ? `1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless studio backdrop. Inherit the lighting strictly from ${sceneLightingRefPhrase}: match its motivated key direction, light quality (soft or hard), color temperature, key-to-fill contrast ratio, shadow depth, and overall exposure uniformly across all three panels, while completely ignoring its location, environment, architecture, props, framing, camera angle, and any people or clothing in it.`

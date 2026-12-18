@@ -138,21 +138,57 @@ export function useMediaUploadPersistence(
   return { uploadAndPersist }
 }
 
+/** One uploaded image file read into an in-memory `data:` URI alongside its original name. */
+export interface ReadImageUpload {
+  dataUri: string
+  fileName: string
+}
+
 /**
- * Filters `files` down to images that fit within the remaining wardrobe cap
- * and reads each as a base64 `data:` URI.
+ * Filters `files` down to image files that fit within `maxCount - existingCount`
+ * and reads each as a base64 `data:` URI with its original filename.
  */
-export async function readWardrobeImageFiles(
+export async function readCappedImageUploads(
   files: readonly File[],
-  existingCount: number
-): Promise<string[]> {
-  const remaining = Math.max(0, MAX_WARDROBE_IMAGES - existingCount)
+  existingCount: number,
+  maxCount: number
+): Promise<ReadImageUpload[]> {
+  const remaining = Math.max(0, maxCount - existingCount)
   const imageFiles = files
     .filter((file) => file.type.startsWith("image/"))
     .slice(0, remaining)
   if (imageFiles.length === 0) return []
 
-  return Promise.all(imageFiles.map((file) => readFileAsDataUri(file)))
+  return Promise.all(
+    imageFiles.map(async (file) => ({
+      dataUri: await readFileAsDataUri(file),
+      fileName: file.name,
+    }))
+  )
+}
+
+/**
+ * Filters `files` down to images that fit within `maxCount - existingCount`
+ * and reads each as a base64 `data:` URI.
+ */
+export async function readCappedImageFiles(
+  files: readonly File[],
+  existingCount: number,
+  maxCount: number
+): Promise<string[]> {
+  const uploads = await readCappedImageUploads(files, existingCount, maxCount)
+  return uploads.map((upload) => upload.dataUri)
+}
+
+/**
+ * Filters `files` down to images that fit within the remaining wardrobe cap
+ * and reads each as a base64 `data:` URI.
+ */
+export function readWardrobeImageFiles(
+  files: readonly File[],
+  existingCount: number
+): Promise<string[]> {
+  return readCappedImageFiles(files, existingCount, MAX_WARDROBE_IMAGES)
 }
 
 /**

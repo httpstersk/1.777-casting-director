@@ -14,6 +14,7 @@ import {
   isCastingVividness,
   MAX_CAST_SIZE,
   MAX_PROP_SHEETS,
+  MAX_REFERENCE_IMAGES,
   MAX_WARDROBE_IMAGES,
   PERFORMANCE_NOTES_MAX_LENGTH,
   PROP_LABEL_MAX_LENGTH,
@@ -108,6 +109,7 @@ export interface LegacyOrV2ThreadRecord {
   selectedVariantNumbers?: number[]
   selfieFileName?: string | null
   selfieImage?: string | null
+  selfieImages?: string[]
   sheetInheritSceneLighting?: boolean
   steeringNotes?: string
   title?: string
@@ -118,6 +120,31 @@ export interface LegacyOrV2ThreadRecord {
   voiceAuditions?: Record<number, CharacterVoiceAudition>
   wardrobeImages?: string[]
   wardrobeNotes?: string
+}
+
+function sanitizeReferenceImages(
+  images: unknown,
+  fallbackSingle?: string | null
+): string[] {
+  const seen = new Set<string>()
+  const unique: string[] = []
+  const candidates = Array.isArray(images) ? images : []
+  for (const item of candidates) {
+    if (typeof item !== "string" || item.length === 0 || seen.has(item)) {
+      continue
+    }
+    seen.add(item)
+    unique.push(item)
+    if (unique.length >= MAX_REFERENCE_IMAGES) return unique
+  }
+  if (
+    unique.length === 0 &&
+    typeof fallbackSingle === "string" &&
+    fallbackSingle.length > 0
+  ) {
+    return [fallbackSingle]
+  }
+  return unique
 }
 
 function sanitizeWardrobeImages(images: unknown): string[] {
@@ -228,10 +255,18 @@ function sanitizeRestoredVoices(
             {
               audioUrl: voice.audioUrl,
               durationSeconds: Number(voice.durationSeconds) || 0,
+              ...(typeof voice.enhancedAudioUrl === "string" &&
+              voice.enhancedAudioUrl.startsWith("/generated/")
+                ? { enhancedAudioUrl: voice.enhancedAudioUrl }
+                : {}),
               fileName:
                 typeof voice.fileName === "string"
                   ? voice.fileName
                   : "voice.mp3",
+              ...(typeof voice.originalAudioUrl === "string" &&
+              voice.originalAudioUrl.startsWith("/generated/")
+                ? { originalAudioUrl: voice.originalAudioUrl }
+                : {}),
               ...(typeof voice.personaDescription === "string" &&
               voice.personaDescription.trim()
                 ? { personaDescription: voice.personaDescription }
@@ -591,6 +626,9 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
     )
     const hasVariants = variants.length > 0
     const propSheets = sanitizePropSheetRefs(raw.castingRun.propSheets)
+    const referenceImages = sanitizeReferenceImages(
+      raw.castingRun.referenceImages
+    )
     const wardrobeImages = sanitizeWardrobeImages(raw.castingRun.wardrobeImages)
     const wardrobeNotes = sanitizeWardrobeNotes(raw.castingRun.wardrobeNotes)
     return {
@@ -606,6 +644,7 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
         ? { lightLock: raw.castingRun.lightLock }
         : {}),
       ...(propSheets.length > 0 ? { propSheets } : {}),
+      ...(referenceImages.length > 0 ? { referenceImages } : {}),
       referenceRead: raw.castingRun.referenceRead,
       variants,
       ...(isCastingVividness(raw.castingRun.vividness)
@@ -785,6 +824,8 @@ export function migrateThreadRecord(
       DIRECTOR_DEFAULT_DURATION_SECONDS
   )
 
+  const selfieImages = sanitizeReferenceImages(raw.selfieImages, raw.selfieImage)
+
   return {
     burstResolution: resolveBurstVideoResolution(
       raw.burstResolution ?? burstRun?.inputs?.resolution
@@ -825,7 +866,8 @@ export function migrateThreadRecord(
     selectedVariantNumbers: raw.selectedVariantNumbers ?? [],
     shotList: raw.shotList ?? [],
     selfieFileName: raw.selfieFileName ?? null,
-    selfieImage: raw.selfieImage ?? null,
+    selfieImage: selfieImages[0] ?? null,
+    selfieImages,
     sheetInheritSceneLighting: raw.sheetInheritSceneLighting ?? false,
     steeringNotes: raw.steeringNotes ?? "",
     title: raw.title ?? DEFAULT_THREAD_TITLE,

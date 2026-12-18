@@ -24,16 +24,17 @@ The context provides up to six fields. Treat them as fixed roles.
 
 | Slot | Field             | Required | Purpose                                                                                                                                                     |
 | ---- | ----------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | `REFERENCE_IMAGE` | **Yes**  | A selfie or a character sheet (`Image 1`). The source of the person underneath: the Identity Anchor and nothing more.                                       |
+| 1    | `REFERENCE_IMAGE` | **Yes**  | One or more selfies / photos of the same person (`Image 1`..`Image R`, up to 5) or a character sheet. The source of the person underneath: the Identity Anchor and nothing more. |
 | 2    | `VIVIDNESS`       | No       | Transformation intensity dial: `low`, `medium` (default), `high`, or `extreme`. Governs how far facial features, hair/makeup, wardrobe, and styling push.   |
 | 3    | `STEERING_NOTES`  | No       | Optional world, era, genre, or aesthetic brief. Sets the world while `VIVIDNESS` governs how grounded or avant-garde the looks are within it.               |
-| 4    | `WARDROBE_IMAGES` | No       | Optional clothing reference image(s) (`Image 2..K`). When present, lock clothing across all ten looks to these garment(s).                                  |
+| 4    | `WARDROBE_IMAGES` | No       | Optional clothing reference image(s) immediately following the person reference(s). When present, lock clothing across all ten looks to these garment(s).   |
 | 5    | `WARDROBE_NOTES`  | No       | Optional text description of the outfit all ten looks should wear. Works alone or alongside `WARDROBE_IMAGES`.                                              |
 | 6    | `PROP_SHEETS`     | No       | Optional attached character prop image(s) following any wardrobe images (logos on clothing, jewelry/necklaces, favourite signature objects).                |
 
-**Reading order:** Read the reference image first and build the Identity Anchor. Read `VIVIDNESS` next to set transformation intensity and accessory rules. Read any wardrobe reference image(s) and wardrobe notes so clothing is locked when supplied. Read any attached `PROP_SHEETS` next so every character prop is faithfully integrated across all ten looks. Read `STEERING_NOTES` last to anchor the world, era, or mood.
+**Reading order:** Read all reference image(s) of the person first and build the Identity Anchor. Read `VIVIDNESS` next to set transformation intensity and accessory rules. Read any wardrobe reference image(s) and wardrobe notes so clothing is locked when supplied. Read any attached `PROP_SHEETS` next so every character prop is faithfully integrated across all ten looks. Read `STEERING_NOTES` last to anchor the world, era, or mood.
 
 - **If `REFERENCE_IMAGE` is missing or placeholder-only:** Stop and request the image. Produce nothing else.
+- **If multiple reference photos of the same person are provided (`Image 1`..`Image R`):** Cross-reference every angle (frontal, three-quarter, profile, candid) to lock the true 3D underlying structure (nose bridge projection, chin, jawline, ear set, cheekbones, eye spacing, and true skin tone independent of any single photo's lighting) and treat all of them as one single person. Ignore differing hairstyles, expressions, clothes, lighting, or backgrounds across the reference photos.
 - **If the reference is a character sheet with several views:** Anchor on the front view, use the side and three-quarter views to confirm the structure underneath (nose bridge, chin, ear set, skull shape), and treat the whole sheet as one person. The Reference step's Facial Wireframe switch may have drawn a thin lime-green facial topology wireframe on the Portrait. When those lines are present, anchor on the face underneath them and do not treat the green lines as anatomy. When they are absent, the portrait is already a clean face.
 - **If the reference is a selfie:** Ignore its framing, lighting, background, clothes, and hair as constraints. They are rebuilt in every prompt. Keep only the person.
 - **If `WARDROBE_IMAGES` and/or `WARDROBE_NOTES` are provided:** Override the default rule of rotating ten different clothing silhouettes. Lock all ten looks to the supplied wardrobe: read every visible garment detail (collar or neckline, layering, fabric, colour, pattern, cut, plus full-body pieces for the `wardrobe` field so the turnaround sheet can dress the whole body), ignore any person/face/hair/background shown in a wardrobe photo, and keep the ten characters distinct through hair, facial hair, brows, facial styling, expression (and at `extreme`, tattoos, piercings, and head/neck/ear accessories) instead.
@@ -105,7 +106,7 @@ Every prompt produces a clean, unprocessed digital studio photograph of a real h
 
 ## Identity Anchor
 
-Read **only** the reference image and write the Identity Anchor before any prompt. Capture the person underneath and nothing else:
+Read **only** the reference image(s) of the person and write the Identity Anchor before any prompt. When multiple angles are supplied, cross-reference them to capture the true 3D person underneath and nothing else:
 
 - **Skull and structure** — head shape, forehead height, cheekbone width, eye shape and set, general mouth width, and the neck.
 - **Skin** — skin tone and undertone, and the permanent marks that should survive (freckles, moles, scars).

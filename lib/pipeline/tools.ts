@@ -45,6 +45,7 @@ import {
   type ImageOutputFormat,
   type ImageResolutionTier,
   isBurstVideoDraftResolutionForModel,
+  MAX_REFERENCE_IMAGES,
   MediaCategory,
   normalizeBurstIds,
   resolveBurstVideoResolutionForModel,
@@ -178,11 +179,13 @@ export interface CreateGenerateFaceVariantsToolOptions {
   imageModel?: ImageModelId
   /** Optional resolved character prop reference images placed after any wardrobe references. */
   propSheets?: readonly ResolvedPropReference[]
-  /** Data URI of the uploaded user selfie (`Image 1`). */
+  /** Data URI of the primary uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional ordered data URIs of all uploaded reference photos of the same person (`Image 1..R`). */
+  selfieDataUris?: readonly string[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Optional resolved wardrobe reference image data URIs (`Image 2..K`). */
+  /** Optional resolved wardrobe reference image data URIs (`Image R+1..`). */
   wardrobeDataUris?: readonly string[]
 }
 
@@ -230,13 +233,15 @@ export interface GenerateFaceVariantImageOptions {
   imageModel?: ImageModelId
   /** Optional resolved character prop reference images placed after any wardrobe references. */
   propSheets?: readonly ResolvedPropReference[]
-  /** Data URI of the uploaded user selfie (`Image 1`). */
+  /** Data URI of the primary uploaded user selfie (`Image 1`). */
   selfieDataUri: string
+  /** Optional ordered data URIs of all uploaded reference photos of the same person (`Image 1..R`). */
+  selfieDataUris?: readonly string[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Variant specification designed by the Casting Director agent. */
   variant: FaceVariantInputItem
-  /** Optional resolved wardrobe reference image data URIs (`Image 2..K`). */
+  /** Optional resolved wardrobe reference image data URIs (`Image R+1..`). */
   wardrobeDataUris?: readonly string[]
 }
 
@@ -838,13 +843,56 @@ export async function generateReferenceImage(
 }
 
 /**
- * Generates a single 3:4 portrait variant from the selfie reference on the
- * selected image model (Nano Banana 3 by default) and persists it locally.
+ * Normalizes primary + optional multi-reference subject portrait inputs into a
+ * deduplicated, ordered list capped at {@link MAX_REFERENCE_IMAGES}, always
+ * keeping the primary reference first.
+ */
+export function normalizeSelfieInputs(
+  primary: string,
+  all?: readonly string[]
+): string[] {
+  const candidates =
+    all && all.length > 0
+      ? all.includes(primary)
+        ? all
+        : [primary, ...all]
+      : [primary]
+
+  const seen = new Set<string>()
+  const unique: string[] = []
+  for (const item of candidates) {
+    if (!item || seen.has(item)) continue
+    seen.add(item)
+    unique.push(item)
+    if (unique.length >= MAX_REFERENCE_IMAGES) break
+  }
+  return unique
+}
+
+/**
+ * Caps optional additional person reference images so the total `image_urls`
+ * payload never exceeds the target image model's `maxReferenceImages` limit,
+ * preserving primary portrait, wardrobe, prop, and lighting images first.
+ */
+export function budgetAdditionalReferenceImages(options: {
+  additionalImages: readonly string[]
+  fixedImageCount: number
+  imageModel?: ImageModelId
+}): string[] {
+  const { maxReferenceImages } = resolveImageModelOption(options.imageModel)
+  const available = Math.max(0, maxReferenceImages - options.fixedImageCount)
+  return options.additionalImages.slice(0, available)
+}
+
+/**
+ * Generates a single 3:4 portrait variant from one or more reference photos of
+ * the same person on the selected image model (Nano Banana 3 by default) and
+ * persists it locally.
  *
  * Never throws for generation failures (returns `status: "error"`), but
  * re-throws when `abortSignal` is aborted.
  *
- * @param options - Selfie data URI, variant spec, image model, and optional abort signal.
+ * @param options - Selfie data URI(s), variant spec, image model, and optional abort signal.
  * @returns The settled face variant result.
  */
 export async function generateFaceVariantImage(
@@ -854,6 +902,7 @@ export async function generateFaceVariantImage(
     abortSignal,
     propSheets = [],
     selfieDataUri,
+    selfieDataUris,
     wardrobeDataUris = [],
   } = options
   const variant: FaceVariantInputItem = {
@@ -861,9 +910,21 @@ export async function generateFaceVariantImage(
     label: formatCharacterLabel(options.variant.variantNumber),
   }
   try {
+    const normalizedSelfies = normalizeSelfieInputs(
+      selfieDataUri,
+      selfieDataUris
+    )
+    const budgetedExtraSelfies = budgetAdditionalReferenceImages({
+      additionalImages: normalizedSelfies.slice(1),
+      fixedImageCount: 1 + wardrobeDataUris.length + propSheets.length,
+      imageModel: options.imageModel,
+    })
+    const effectiveSelfies = [normalizedSelfies[0]!, ...budgetedExtraSelfies]
+
     const promptText = applyFaceVariantLightingGuardrail(
       applyFaceVariantReferenceBindings(variant.prompt, {
         propLabels: propSheets.map((prop) => prop.label),
+        referenceImageCount: effectiveSelfies.length,
         wardrobeImageCount: wardrobeDataUris.length,
       })
     )
@@ -874,7 +935,7 @@ export async function generateFaceVariantImage(
       imageModel: options.imageModel,
       imageWidth: FACE_VARIANT_IMAGE_WIDTH,
       images: [
-        selfieDataUri,
+        ...effectiveSelfies,
         ...wardrobeDataUris,
         ...propSheets.map((prop) => prop.dataUri),
       ],
@@ -1272,9 +1333,18 @@ export function createGenerateFaceVariantsTool(
     emit,
     propSheets = [],
     selfieDataUri,
+    selfieDataUris,
     wardrobeDataUris = [],
   } = options
   const modelOption = resolveImageModelOption(options.imageModel)
+  const resolvedSelfieList = normalizeSelfieInputs(
+    selfieDataUri,
+    selfieDataUris
+  )
+  const selfieSummary =
+    resolvedSelfieList.length > 1
+      ? `${resolvedSelfieList.length} uploaded reference photos of the same person`
+      : "the uploaded selfie reference"
   const extraRefsSummary = [
     wardrobeDataUris.length > 0 ? "wardrobe reference(s)" : null,
     propSheets.length > 0 ? "character prop reference(s)" : null,
@@ -1283,7 +1353,7 @@ export function createGenerateFaceVariantsTool(
     .join(" and ")
 
   return tool({
-    description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference${extraRefsSummary ? ` and ${extraRefsSummary}` : ""}. Call this tool exactly once with all 10 variants.`,
+    description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from ${selfieSummary}${extraRefsSummary ? ` and ${extraRefsSummary}` : ""}. Call this tool exactly once with all 10 variants.`,
     execute: async (
       { coherenceNote, identityAnchor, lightLock, referenceRead, variants },
       { abortSignal }
@@ -1315,7 +1385,8 @@ export function createGenerateFaceVariantsTool(
             abortSignal,
             imageModel: options.imageModel,
             propSheets,
-            selfieDataUri,
+            selfieDataUri: resolvedSelfieList[0]!,
+            selfieDataUris: resolvedSelfieList,
             threadId: options.threadId,
             variant,
             wardrobeDataUris,
@@ -1352,6 +1423,8 @@ export async function generateCharacterSheet(
   const {
     abortSignal,
     propSheets = [],
+    referenceImageUrls = [],
+    referenceMode = "supplementary",
     sceneLightingImageUrl,
     transformation,
     variantImageUrl,
@@ -1361,24 +1434,48 @@ export async function generateCharacterSheet(
   } = options
   const label = resolveCharacterLabel(variantNumber, options.label)
 
+  const dedupedExtraRefUrls = Array.from(
+    new Set(
+      referenceImageUrls.filter((url) => url && url !== variantImageUrl)
+    )
+  ).slice(0, MAX_REFERENCE_IMAGES)
+
   const [
     variantDataUri,
+    extraRefDataUris,
     wardrobeDataUris,
     propDataUris,
     sceneLightingDataUri,
   ] = await Promise.all([
     resolveMediaToDataUri(variantImageUrl),
+    Promise.all(dedupedExtraRefUrls.map((url) => resolveMediaToDataUri(url))),
     Promise.all(wardrobeImageUrls.map((url) => resolveMediaToDataUri(url))),
     Promise.all(propSheets.map((prop) => resolveMediaToDataUri(prop.imageUrl))),
     sceneLightingImageUrl
       ? resolveMediaToDataUri(sceneLightingImageUrl)
       : Promise.resolve(undefined),
   ])
+
+  const uniqueExtraRefDataUris = extraRefDataUris.filter(
+    (uri) => uri !== variantDataUri
+  )
+  const effectiveAdditionalRefs = budgetAdditionalReferenceImages({
+    additionalImages: uniqueExtraRefDataUris,
+    fixedImageCount:
+      1 +
+      wardrobeDataUris.length +
+      propDataUris.length +
+      (sceneLightingDataUri ? 1 : 0),
+    imageModel: options.imageModel,
+  })
+
   const prompt = buildThreePanelCharacterSheetPrompt({
+    additionalReferenceImageCount: effectiveAdditionalRefs.length,
     facialWireframe: options.facialWireframe,
     hasSceneLightingRef: Boolean(sceneLightingDataUri),
     label,
     propLabels: propSheets.map((prop) => prop.label),
+    referenceMode,
     transformation,
     wardrobe,
     wardrobeImageCount: wardrobeDataUris.length,
@@ -1392,6 +1489,7 @@ export async function generateCharacterSheet(
     imageWidth: CHARACTER_SHEET_WIDTH,
     images: [
       variantDataUri,
+      ...effectiveAdditionalRefs,
       ...wardrobeDataUris,
       ...propDataUris,
       ...(sceneLightingDataUri ? [sceneLightingDataUri] : []),

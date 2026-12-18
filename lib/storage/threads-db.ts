@@ -93,6 +93,8 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
   ]
   const urls = [
     thread.selfieImage,
+    ...(thread.selfieImages ?? []),
+    ...(thread.castingRun?.referenceImages ?? []),
     ...thread.wardrobeImages,
     ...(thread.castingRun?.wardrobeImages ?? []),
     ...(thread.castingRun?.propSheets ?? []).map((prop) => prop.imageUrl),
@@ -110,7 +112,11 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
       (sheet) => sheet?.sheetImageUrl
     ),
     ...thread.uploadedCharacterSheets.map((sheet) => sheet.sheetImageUrl),
-    ...Object.values(thread.characterVoices).map((voice) => voice.audioUrl),
+    ...Object.values(thread.characterVoices).flatMap((voice) => [
+      voice.audioUrl,
+      voice.originalAudioUrl,
+      voice.enhancedAudioUrl,
+    ]),
     ...Object.values(thread.voiceAuditions).flatMap((audition) =>
       audition.options.map((option) => option.audioUrl)
     ),
@@ -232,7 +238,16 @@ export function rebaseThreadMediaUrls(
   const characterVoices = Object.fromEntries(
     Object.entries(thread.characterVoices).map(([key, voice]) => [
       Number(key),
-      { ...voice, audioUrl: rebase(voice.audioUrl) },
+      {
+        ...voice,
+        audioUrl: rebase(voice.audioUrl),
+        ...(voice.enhancedAudioUrl
+          ? { enhancedAudioUrl: rebase(voice.enhancedAudioUrl) }
+          : {}),
+        ...(voice.originalAudioUrl
+          ? { originalAudioUrl: rebase(voice.originalAudioUrl) }
+          : {}),
+      },
     ])
   )
 
@@ -312,6 +327,13 @@ export function rebaseThreadMediaUrls(
                 })),
               }
             : {}),
+          ...(thread.castingRun.referenceImages
+            ? {
+                referenceImages: thread.castingRun.referenceImages.map((url) =>
+                  rebase(url)
+                ),
+              }
+            : {}),
           variants: thread.castingRun.variants.map((variant) => ({
             ...variant,
             imageUrl: rebase(variant.imageUrl),
@@ -380,6 +402,9 @@ export function rebaseThreadMediaUrls(
     })),
     sceneStillImage: rebase(thread.sceneStillImage),
     selfieImage: rebase(thread.selfieImage),
+    ...(thread.selfieImages
+      ? { selfieImages: thread.selfieImages.map((url) => rebase(url)) }
+      : {}),
     uploadedCharacterSheets: thread.uploadedCharacterSheets.map((sheet) => ({
       ...sheet,
       sheetImageUrl: rebase(sheet.sheetImageUrl),
@@ -427,6 +452,7 @@ export function createEmptyThread(id?: string): CastingThread {
     shotList: [],
     selfieFileName: null,
     selfieImage: null,
+    selfieImages: [],
     sheetInheritSceneLighting: false,
     steeringNotes: "",
     title: DEFAULT_THREAD_TITLE,
@@ -515,6 +541,7 @@ export async function getActiveThreadIdFromDb(): Promise<string | null> {
 export function isThreadEmpty(thread: CastingThread): boolean {
   return (
     !thread.selfieImage &&
+    (thread.selfieImages?.length ?? 0) === 0 &&
     thread.wardrobeImages.length === 0 &&
     !thread.wardrobeNotes.trim() &&
     !thread.steeringNotes.trim() &&

@@ -17,6 +17,7 @@ import {
 } from "@/lib/atoms"
 import {
   DeleteIcon,
+  EnhanceVoiceIcon,
   PauseIcon,
   PlayIcon,
   SwapIcon,
@@ -45,7 +46,12 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
   label,
   variantNumber,
 }: SheetVoiceControlProps) {
-  const { removeCharacterVoice, uploadCharacterVoice } = useCanvasActions()
+  const {
+    enhanceCharacterVoice,
+    removeCharacterVoice,
+    toggleEnhancedCharacterVoice,
+    uploadCharacterVoice,
+  } = useCanvasActions()
   const voice = useAtomValue(getCharacterVoiceAtom(variantNumber))
   const upload = useAtomValue(getCharacterVoiceUploadAtom(variantNumber))
   const voices = useAtomValue(characterVoicesAtom)
@@ -55,7 +61,14 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
   const [isPlaying, setIsPlaying] = useState(false)
 
   const isUploading = upload?.uploading === true
+  const isEnhancing = isUploading && upload?.phase === "enhancing"
   const limitReason = getVoiceLimitReason(voices, variantNumber)
+  const isUploadedVoice = Boolean(voice && voice.source !== "generated")
+  const hasEnhancedVersion = Boolean(
+    voice?.enhancedAudioUrl && voice?.originalAudioUrl
+  )
+  const isUsingEnhanced =
+    hasEnhancedVersion && voice?.audioUrl === voice?.enhancedAudioUrl
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -63,6 +76,16 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
     if (!file) return
     audioRef.current?.pause()
     await uploadCharacterVoice(variantNumber, file)
+  }
+
+  function handleEnhanceClick() {
+    audioRef.current?.pause()
+    void enhanceCharacterVoice(variantNumber)
+  }
+
+  function handleToggleEnhanced() {
+    audioRef.current?.pause()
+    toggleEnhancedCharacterVoice(variantNumber)
   }
 
   function togglePlayback() {
@@ -102,11 +125,12 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
       {isUploading ? (
         <span className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
           <Spinner size="sm" />
-          Converting…
+          {isEnhancing ? "Enhancing…" : "Converting…"}
         </span>
       ) : voice ? (
         <>
           <audio
+            key={voice.audioUrl}
             onEnded={() => setIsPlaying(false)}
             onPause={() => setIsPlaying(false)}
             onPlay={() => setIsPlaying(true)}
@@ -130,6 +154,38 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
           <span className="text-xs text-muted-foreground tabular-nums">
             {formatDuration(voice.durationSeconds)}
           </span>
+          {isUploadedVoice &&
+            (hasEnhancedVersion ? (
+              <Button
+                aria-label={
+                  isUsingEnhanced
+                    ? `Switch ${label} voice back to original`
+                    : `Switch ${label} voice to enhanced`
+                }
+                aria-pressed={isUsingEnhanced}
+                onClick={handleToggleEnhanced}
+                size="xs"
+                title={
+                  isUsingEnhanced
+                    ? "Enhanced (VEED Clean Audio + EQ) — click to compare original"
+                    : "Original recording — click to use enhanced voice"
+                }
+                variant={isUsingEnhanced ? "default" : "raised"}
+              >
+                <EnhanceVoiceIcon aria-hidden="true" />
+                <span>{isUsingEnhanced ? "Enhanced" : "Original"}</span>
+              </Button>
+            ) : (
+              <Button
+                aria-label={`Enhance uploaded voice for ${label}`}
+                onClick={handleEnhanceClick}
+                size="icon-sm"
+                title="Enhance voice (VEED Clean Audio + EQ)"
+                variant="raised"
+              >
+                <EnhanceVoiceIcon aria-hidden="true" />
+              </Button>
+            ))}
           <Button
             aria-label={`Replace voice for ${label}`}
             onClick={() => fileInputRef.current?.click()}

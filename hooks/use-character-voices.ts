@@ -4,10 +4,12 @@ import { getDefaultStore, useAtomValue } from "jotai"
 
 import {
   deleteUploadedAndGeneratedMedia,
+  enhanceCharacterVoice,
   uploadCharacterVoice,
 } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  type CharacterVoiceUploadState,
   characterVoicesAtom,
   characterVoiceUploadsAtom,
   isThreadsHydratedAtom,
@@ -18,8 +20,54 @@ import {
   MAX_CHARACTER_VOICES,
   MAX_UPLOAD_BYTES,
 } from "@/lib/pipeline/constants"
-import { readThreadField, writeThreadField } from "@/lib/runs"
+import type { CharacterVoice } from "@/lib/pipeline/types"
+import {
+  beginThreadJob,
+  isActiveThread,
+  readThreadField,
+  writeThreadField,
+} from "@/lib/runs"
 import { getErrorMessage, readFileAsDataUri } from "@/lib/utils"
+
+/** Active voice enhancement abort controllers keyed by `${threadId}:${slot}`. */
+const enhanceControllers = new Map<string, AbortController>()
+
+function enhanceJobKey(threadId: string, slot: number): string {
+  return `${threadId}:${slot}`
+}
+
+/** Cancels an in-flight voice enhancement for `(threadId, slot)`, if any. */
+export function cancelVoiceEnhancement(threadId: string, slot: number): void {
+  const key = enhanceJobKey(threadId, slot)
+  const controller = enhanceControllers.get(key)
+  if (!controller) return
+  enhanceControllers.delete(key)
+  controller.abort()
+}
+
+/** Cancels all in-flight voice enhancements belonging to `threadId` (or all threads when omitted). */
+export function abortVoiceEnhancementRuns(threadId?: string): void {
+  for (const [key, controller] of enhanceControllers.entries()) {
+    if (!threadId || key.startsWith(`${threadId}:`)) {
+      enhanceControllers.delete(key)
+      controller.abort()
+    }
+  }
+}
+
+/** Returns every distinct `/generated/...` audio URL held by a `CharacterVoice` (active, original, enhanced). */
+export function collectCharacterVoiceUrls(
+  voice: CharacterVoice | null | undefined
+): string[] {
+  if (!voice) return []
+  return [
+    ...new Set(
+      [voice.audioUrl, voice.originalAudioUrl, voice.enhancedAudioUrl].filter(
+        (url): url is string => Boolean(url)
+      )
+    ),
+  ]
+}
 
 /** Voice file types the picker offers; the server still checks the real bytes. */
 export const CHARACTER_VOICE_ACCEPT =
@@ -38,7 +86,7 @@ export function getVoiceLimitReason(
 
 function setUploadState(
   slot: number,
-  state: { error?: string; uploading: boolean } | null
+  state: CharacterVoiceUploadState | null
 ): void {
   getDefaultStore().set(characterVoiceUploadsAtom, (prev) => {
     const next = { ...prev }
@@ -50,6 +98,7 @@ function setUploadState(
 
 /** Removes stored voice files from disk; a file left behind is only wasted space, so failures are ignored. */
 function deleteVoiceFiles(urls: readonly string[]): void {
+  if (urls.length === 0) return
   void deleteUploadedAndGeneratedMedia(urls).catch(() => undefined)
 }
 
@@ -61,10 +110,14 @@ export function discardCharacterVoices(
   shouldDiscard: (slot: number) => boolean
 ): void {
   const store = getDefaultStore()
+  const activeThreadId = store.get(activeThreadIdAtom)
   const voices = store.get(characterVoicesAtom)
   const discarded = Object.entries(voices).filter(([slot]) =>
     shouldDiscard(Number(slot))
   )
+  for (const [slot] of discarded) {
+    cancelVoiceEnhancement(activeThreadId, Number(slot))
+  }
   store.set(characterVoiceUploadsAtom, (prev) =>
     Object.fromEntries(
       Object.entries(prev).filter(([slot]) => !shouldDiscard(Number(slot)))
@@ -100,7 +153,7 @@ export function discardCharacterVoices(
   )
   deleteVoiceFiles(
     discarded
-      .map(([, voice]) => voice.audioUrl)
+      .flatMap(([, voice]) => collectCharacterVoiceUrls(voice))
       .filter((url) => !auditionAudioUrls.has(url))
   )
 }
@@ -111,9 +164,9 @@ export function discardMainCastVoices(): void {
 }
 
 /**
- * Adds, replaces, and removes the voice that represents a character in Epic
- * Director renders. A voice belongs to a cast slot, so it survives sheet
- * regeneration and an extra character's portrait swap.
+ * Adds, replaces, enhances, toggles, and removes the voice that represents a
+ * character in Epic Director renders. A voice belongs to a cast slot, so it
+ * survives sheet regeneration and an extra character's portrait swap.
  */
 export function useCharacterVoices() {
   const activeThreadId = useAtomValue(activeThreadIdAtom)
@@ -142,9 +195,14 @@ export function useCharacterVoices() {
     }
 
     const threadId = activeThreadId
-    const attempt = { uploading: true }
+    cancelVoiceEnhancement(threadId, slot)
+    const attempt: CharacterVoiceUploadState = {
+      phase: "converting",
+      uploading: true,
+    }
     setUploadState(slot, attempt)
     const isCurrentUpload = () =>
+      isActiveThread(threadId) &&
       store.get(characterVoiceUploadsAtom)[slot] === attempt
 
     try {
@@ -155,7 +213,10 @@ export function useCharacterVoices() {
         threadId,
       })
 
-      if (!isCurrentUpload()) {
+      if (
+        isActiveThread(threadId) &&
+        store.get(characterVoiceUploadsAtom)[slot] !== attempt
+      ) {
         deleteVoiceFiles([audioUrl])
         return
       }
@@ -190,10 +251,16 @@ export function useCharacterVoices() {
           }
         })
       }
-      if (replaced && !auditionUrls.has(replaced.audioUrl)) {
-        deleteVoiceFiles([replaced.audioUrl])
+      if (replaced) {
+        deleteVoiceFiles(
+          collectCharacterVoiceUrls(replaced).filter(
+            (url) => url !== audioUrl && !auditionUrls.has(url)
+          )
+        )
       }
-      setUploadState(slot, null)
+      if (isCurrentUpload()) {
+        setUploadState(slot, null)
+      }
     } catch (error) {
       if (isCurrentUpload()) {
         setUploadState(slot, {
@@ -204,10 +271,130 @@ export function useCharacterVoices() {
     }
   }
 
-  /** Removes the voice for `slot` and its file. */
+  /**
+   * Enhances an uploaded voice via `veed/clean-audio` + local `ffmpeg` polish,
+   * preserving `originalAudioUrl` so the user can A/B toggle Original ↔ Enhanced.
+   */
+  async function enhanceVoice(slot: number): Promise<void> {
+    const store = getDefaultStore()
+    if (!isThreadsHydrated) return
+    if (store.get(characterVoiceUploadsAtom)[slot]?.uploading) return
+
+    const threadId = activeThreadId
+    const key = enhanceJobKey(threadId, slot)
+    if (enhanceControllers.has(key)) return
+
+    const voice = store.get(characterVoicesAtom)[slot]
+    if (!voice || voice.source === "generated" || voice.enhancedAudioUrl) {
+      return
+    }
+
+    const sourceUrl = voice.originalAudioUrl ?? voice.audioUrl
+    const controller = new AbortController()
+    enhanceControllers.set(key, controller)
+    const releaseJob = beginThreadJob(threadId)
+
+    const attempt: CharacterVoiceUploadState = {
+      phase: "enhancing",
+      uploading: true,
+    }
+    setUploadState(slot, attempt)
+    const isCurrentUiAttempt = () =>
+      isActiveThread(threadId) &&
+      store.get(characterVoiceUploadsAtom)[slot] === attempt
+
+    try {
+      const enhanced = await enhanceCharacterVoice(
+        {
+          audioUrl: sourceUrl,
+          slot,
+          threadId,
+        },
+        controller.signal
+      )
+
+      const currentVoice = readThreadField(threadId, "characterVoices")?.[slot]
+      const currentSource =
+        currentVoice?.originalAudioUrl ?? currentVoice?.audioUrl
+      if (
+        controller.signal.aborted ||
+        !currentVoice ||
+        currentVoice.source === "generated" ||
+        currentSource !== sourceUrl
+      ) {
+        deleteVoiceFiles([enhanced.audioUrl])
+        return
+      }
+
+      writeThreadField(threadId, "characterVoices", (prev) => {
+        const latest = prev[slot]
+        if (!latest) return prev
+        return {
+          ...prev,
+          [slot]: {
+            ...latest,
+            audioUrl: enhanced.audioUrl,
+            durationSeconds: enhanced.durationSeconds,
+            enhancedAudioUrl: enhanced.audioUrl,
+            originalAudioUrl: latest.originalAudioUrl ?? latest.audioUrl,
+          },
+        }
+      })
+
+      if (isCurrentUiAttempt()) {
+        setUploadState(slot, null)
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (isCurrentUiAttempt()) {
+        setUploadState(slot, {
+          error: getErrorMessage(error, "Failed to enhance the voice."),
+          uploading: false,
+        })
+      }
+    } finally {
+      if (enhanceControllers.get(key) === controller) {
+        enhanceControllers.delete(key)
+      }
+      releaseJob()
+    }
+  }
+
+  /** Switches an enhanced uploaded voice between its enhanced and original MP3 without re-processing. */
+  function toggleEnhancedVoice(slot: number): void {
+    const store = getDefaultStore()
+    if (!isThreadsHydrated) return
+    const voice = store.get(characterVoicesAtom)[slot]
+    if (!voice?.originalAudioUrl || !voice.enhancedAudioUrl) return
+
+    const nextAudioUrl =
+      voice.audioUrl === voice.enhancedAudioUrl
+        ? voice.originalAudioUrl
+        : voice.enhancedAudioUrl
+
+    writeThreadField(activeThreadId, "characterVoices", (prev) => {
+      const latest = prev[slot]
+      if (!latest?.originalAudioUrl || !latest.enhancedAudioUrl) return prev
+      return {
+        ...prev,
+        [slot]: {
+          ...latest,
+          audioUrl: nextAudioUrl,
+        },
+      }
+    })
+  }
+
+  /** Removes the voice for `slot` and its file(s). */
   function removeVoice(slot: number): void {
     discardCharacterVoices((candidate) => candidate === slot)
   }
 
-  return { removeVoice, uploadVoice }
+  return {
+    abortVoiceRuns: abortVoiceEnhancementRuns,
+    enhanceVoice,
+    removeVoice,
+    toggleEnhancedVoice,
+    uploadVoice,
+  }
 }
