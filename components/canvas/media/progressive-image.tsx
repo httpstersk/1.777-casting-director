@@ -17,6 +17,8 @@ export interface ProgressiveImageProps {
   sizes?: string
   /** Image URL (`/generated/...` or `data:` URI). */
   src: string
+  /** Serve the original image as-is without Next.js downscaling or recompression. */
+  unoptimized?: boolean
   /** Intrinsic pixel width. */
   width: number
 }
@@ -31,11 +33,12 @@ export const ProgressiveImage = memo(function ProgressiveImage({
   height,
   sizes = "320px",
   src,
+  unoptimized = false,
   width,
 }: ProgressiveImageProps) {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const isLoaded = loadedSrc === src
-  const isDataUri = src.startsWith("data:")
+  const shouldSkipOptimization = unoptimized || src.startsWith("data:")
 
   // Defense in depth: never hand an unexpected URL to the DOM, even one that
   // somehow bypassed the server-side SSRF allowlist upstream.
@@ -64,9 +67,9 @@ export const ProgressiveImage = memo(function ProgressiveImage({
         decoding="async"
         height={height}
         onLoad={() => setLoadedSrc(src)}
-        sizes={sizes}
+        sizes={shouldSkipOptimization ? undefined : sizes}
         src={src}
-        unoptimized={isDataUri}
+        unoptimized={shouldSkipOptimization}
         width={width}
       />
     </div>

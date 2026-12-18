@@ -32,6 +32,8 @@ import {
 import type { SheetTileNodeData } from "@/lib/canvas/build-graph"
 import { AddIcon, DeleteIcon, SwapIcon, UploadIcon } from "@/lib/icons"
 import {
+  CHARACTER_SHEET_HEIGHT,
+  CHARACTER_SHEET_WIDTH,
   EXTRA_CHARACTER_LABEL_MAX_LENGTH,
   FIRST_EXTRA_CHARACTER_SLOT,
   FIRST_UPLOADED_SHEET_SLOT,
@@ -236,10 +238,10 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
         <TileNode.Media>
           <ProgressiveImage
             alt={`Character sheet for ${displayLabel}`}
-            height={450}
-            sizes="400px"
+            height={CHARACTER_SHEET_HEIGHT}
             src={uploadedSheet.sheetImageUrl}
-            width={800}
+            unoptimized
+            width={CHARACTER_SHEET_WIDTH}
           />
 
           <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1">
@@ -336,10 +338,10 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
           <TileNode.Media>
             <ProgressiveImage
               alt={`Character sheet for ${label}`}
-              height={450}
-              sizes="400px"
+              height={CHARACTER_SHEET_HEIGHT}
               src={sheetEntry.sheetImageUrl}
-              width={800}
+              unoptimized
+              width={CHARACTER_SHEET_WIDTH}
             />
 
             <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1">

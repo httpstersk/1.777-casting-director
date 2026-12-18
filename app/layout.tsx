@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   authors: [{ name: "1.777 Studio", url: "https://1777.studio" }],
   creator: "1.777 Studio",
   description:
-    "Local-first 11-step AI casting, voice design, character video sheets, 3D previz, multi-camera burst shooting, and video direction studio on an infinite canvas.",
+    "11-step AI casting, voice design, character video sheets, 3D previz, multi-camera burst shooting, and video direction studio on an infinite canvas.",
   keywords: [
     "casting director",
     "AI filmmaking",
@@ -47,7 +47,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     description:
-      "Local-first 11-step AI casting, voice design, character video sheets, 3D previz, multi-camera burst shooting, and video direction studio.",
+      "11-step AI casting, voice design, character video sheets, 3D previz, multi-camera burst shooting, and video direction studio.",
     title: "1.777 Casting Director",
   },
 }
