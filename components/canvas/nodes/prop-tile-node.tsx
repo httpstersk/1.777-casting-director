@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
   burstRunAtom,
+  castingRunAtom,
   castVariantNumbersAtom,
   getPropSheetAtom,
   propSheetIdsAtom,
@@ -31,15 +32,16 @@ import {
 import type { PropTileNodeData } from "@/lib/canvas/build-graph"
 import { AddIcon, DeleteIcon, SwapIcon } from "@/lib/icons"
 import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
-import { cn } from "@/lib/utils"
+import { cn, padTwoDigits } from "@/lib/utils"
 import { isRunInFlight } from "@/lib/runs"
 
 const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
 const PROP_LABEL_MAX_LENGTH = 60
 
 /**
- * Step 05 · Prop sheet tile node inside `group-props`.
- * Shows the uploaded prop sheet, an editable label, and an "Include in bursts" switch.
+ * Step 02 · Prop sheet tile node inside `group-props`.
+ * Shows the uploaded prop reference, an editable label, and an "Include" switch
+ * controlling whether the prop is integrated into Casting, Sheets, Previz, and Bursts.
  */
 export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
   const { propId } = data as PropTileNodeData
@@ -63,7 +65,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
   )
   const includedIndex = useAtomValue(includedIndexAtom)
   const castCount = useAtomValue(castVariantNumbersAtom).length
-  const isLocked = useIsBurstRunActive()
+  const isLocked = useIsPropEditLocked()
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const labelInputId = useId()
@@ -71,8 +73,12 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
   if (!prop) return null
 
   const displayLabel = prop.label.trim() || "Prop"
-  const imageRefTag =
+  const propSlotBadge =
     prop.isIncluded && includedIndex >= 0
+      ? `Prop ${padTwoDigits(includedIndex + 1)}`
+      : null
+  const burstImageRefTag =
+    prop.isIncluded && includedIndex >= 0 && castCount > 0
       ? `@Image ${castCount + 2 + includedIndex}`
       : null
 
@@ -109,10 +115,13 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
           width={800}
         />
 
-        <div className="pointer-events-none absolute top-2.5 left-2.5">
-          <TileNode.Badge variant={imageRefTag ? "solid" : "quiet"}>
-            {imageRefTag ?? "Excluded"}
+        <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1">
+          <TileNode.Badge variant={propSlotBadge ? "solid" : "quiet"}>
+            {propSlotBadge ?? "Excluded"}
           </TileNode.Badge>
+          {burstImageRefTag && (
+            <TileNode.Badge variant="quiet">{burstImageRefTag}</TileNode.Badge>
+          )}
         </div>
 
         <TileNode.Actions>
@@ -152,7 +161,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
           <span>Include</span>
           <Switch
-            aria-label={`Include ${displayLabel} in bursts`}
+            aria-label={`Include ${displayLabel} in casting, sheets, and bursts`}
             checked={prop.isIncluded}
             disabled={isLocked}
             onCheckedChange={() => togglePropSheetIncluded(propId)}
@@ -172,7 +181,7 @@ export const PropAddNode = memo(function PropAddNode() {
   const { addPropSheets } = useCanvasActions()
   const isDetailVisible = useCanvasDetailVisible()
   const propCount = useAtomValue(propSheetIdsAtom).length
-  const isLocked = useIsBurstRunActive()
+  const isLocked = useIsPropEditLocked()
   const [isDragActive, setIsDragActive] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -220,16 +229,17 @@ export const PropAddNode = memo(function PropAddNode() {
         isDetailVisible={isDetailVisible}
         subtitle={
           isEmpty
-            ? `Optional · drop images or browse · up to ${MAX_PROP_SHEETS}`
+            ? `Optional · logos, jewelry, signature objects · up to ${MAX_PROP_SHEETS}`
             : `${remainingSlots} of ${MAX_PROP_SHEETS} slots left`
         }
-        title={isEmpty ? "Add prop sheets" : "Add more props"}
+        title={isEmpty ? "Add character props" : "Add more props"}
       />
     </>
   )
 })
 
-function useIsBurstRunActive(): boolean {
+function useIsPropEditLocked(): boolean {
+  const castingRun = useAtomValue(castingRunAtom)
   const burstRun = useAtomValue(burstRunAtom)
-  return isRunInFlight(burstRun)
+  return isRunInFlight(castingRun) || isRunInFlight(burstRun)
 }

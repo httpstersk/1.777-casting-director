@@ -60,7 +60,7 @@ export const DirectorCameraField = memo(function DirectorCameraField({
         >
           <span className="text-xs font-medium text-foreground">Camera</span>
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            {lookLine || (hasSceneStill ? "Not set" : "From 04 · Scene")}
+            {lookLine || (hasSceneStill ? "Not set" : "From 06 · Scene")}
           </span>
           <ExpandIcon
             aria-hidden="true"
@@ -123,7 +123,7 @@ export const DirectorCameraField = memo(function DirectorCameraField({
             placeholder={
               hasSceneStill
                 ? "Shot on… camera, lens, stock, light (optional)"
-                : "Upload a scene still in 04 · Scene to read its camera (optional)"
+                : "Upload a scene still in 06 · Scene to read its camera (optional)"
             }
             value={lookLine}
           />

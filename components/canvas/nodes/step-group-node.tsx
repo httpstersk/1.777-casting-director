@@ -53,7 +53,7 @@ import { cn } from "@/lib/utils"
 const HEADER_INTERACTIVE_SELECTOR =
   "button, label, input, [role='switch'], [role='radio'], [role='radiogroup']"
 
-/** Step 03 header toggle for inheriting lighting from the uploaded scene still. */
+/** Step 04 header toggle for inheriting lighting from the uploaded scene still. */
 function SheetSceneLightingSwitch({
   hasSceneStill,
 }: {
@@ -74,7 +74,7 @@ function SheetSceneLightingSwitch({
       title={
         hasSceneStill
           ? "Inherit lighting, color temperature, and contrast from the uploaded scene image instead of Cinematic Studio lighting. Applies the next time a sheet is generated."
-          : "Upload a scene image in Step 05 · Scene to inherit its lighting."
+          : "Upload a scene image in Step 06 · Scene to inherit its lighting."
       }
     >
       <span>Scene lighting</span>
@@ -202,7 +202,7 @@ function StepHeaderControl({
           className="nodrag nopan"
           onClick={() => onFocusStep("sheets")}
           size="xs"
-          title="Skip Reference and Casting and upload your own character sheet in Step 03"
+          title="Skip Reference and Casting and upload your own character sheet in Step 04"
           variant="ghost"
         >
           <SkipIcon aria-hidden="true" />

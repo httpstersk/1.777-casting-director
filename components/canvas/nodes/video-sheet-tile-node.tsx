@@ -56,8 +56,8 @@ import {
 } from "@/lib/video-sheets/machine"
 
 /**
- * Empty placeholder shown in `04 · Video Sheets` before any cast members have
- * been selected or uploaded in `03 · Sheets`.
+ * Empty placeholder shown in `05 · Video Sheets` before any cast members have
+ * been selected or uploaded in `04 · Sheets`.
  */
 export const VideoSheetEmptyNode = memo(function VideoSheetEmptyNode() {
   const isDetailVisible = useCanvasDetailVisible()
@@ -66,14 +66,14 @@ export const VideoSheetEmptyNode = memo(function VideoSheetEmptyNode() {
     <TileNode.Slot
       icon={<VideoSheetIcon aria-hidden="true" className="size-5" />}
       isDetailVisible={isDetailVisible}
-      subtitle="Pick or upload cast in Step 03 to design voices & 10s video sheets"
+      subtitle="Pick cast in Step 03 or upload sheets in Step 04 to design voices & 10s video sheets"
       title="No character sheets yet"
     />
   )
 })
 
 /**
- * Step 04 · Character Video Sheet tile (`400 × 572`, matching `TALL_MODULE_HEIGHT`).
+ * Step 05 · Character Video Sheet tile (`400 × 572`, matching `TALL_MODULE_HEIGHT`).
  *
  * Top half (`225px`, 16:9): plays the character's 10s talking close-up + silent
  * full-body turnaround video sheet (or live generating placeholder / image sheet preview).
@@ -283,7 +283,7 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
               />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-secondary text-xs text-muted-foreground">
-                Waiting for Step 03 image sheet…
+                Waiting for Step 04 image sheet…
               </div>
             )}
 

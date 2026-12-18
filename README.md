@@ -25,12 +25,12 @@ Everything lives left-to-right on a single React Flow canvas. Each step passes s
 
 ```mermaid
 flowchart LR
-  S01["01 Reference"] --> S02["02 Casting"]
-  S01 -. "Skip casting" .-> S03["03 Sheets"]
-  S02 --> S03
-  S03 --> S04["04 Video Sheets (opt)"]
-  S04 --> S05["05 Scene"]
-  S05 --> S06["06 Props (opt)"]
+  S01["01 Reference"] --> S02["02 Props (opt)"]
+  S02 --> S03["03 Casting"]
+  S01 -. "Skip casting" .-> S04["04 Sheets"]
+  S03 --> S04
+  S04 --> S05["05 Video Sheets (opt)"]
+  S05 --> S06["06 Scene"]
   S06 --> S07["07 Previz (opt)"]
   S07 --> S08["08 Bursts"]
   S08 --> S09["09 Selects"]
@@ -42,11 +42,11 @@ flowchart LR
 | Step | Name | Role | What it does |
 | :--- | :--- | :--- | :--- |
 | `01` | **Reference** | Start | Drop a reference portrait, set Vividness (`Low` to `Extreme`), add optional wardrobe photos or era notes, toggle Facial wireframe, or skip casting entirely. |
-| `02` | **Casting** | Core | Generates 10 styled 3:4 portraits. Click any looks you want in your cast; each selection automatically queues a turnaround sheet. |
-| `03` | **Sheets** | Core | Builds 16:9 three-panel character sheets (`@Image 2+`), or lets you upload up to 6 of your own sheets directly. Attach optional 2–30s voice clips (`MP3`, `WAV`, `M4A`) and toggle Scene lighting. |
-| `04` | **Video Sheets** | Optional | Designs 3 contrasting character-first voice auditions via Seed Audio 1.5 when no voice is uploaded, then renders a 10s Character Video Sheet (`0–5s` close-up speaking + `5–10s` silent full-body 360° turnaround & signature moves) usable downstream in Director. |
-| `05` | **Scene** | Core | Upload a 16:9 location still (`@Image 1`), add an optional dramatic brief, and pick which burst camera methods to shoot. Automatically reads the still's camera, lens, and stock look for Step 11. |
-| `06` | **Props** | Optional | Upload and name up to 6 prop sheets and toggle each in or out of Bursts and Previz. |
+| `02` | **Props** | Optional | Upload and name up to 6 character props (logos on clothing, specific necklaces/jewelry, or favourite signature objects) to include in Casting, Character Sheets, Previz, and Bursts. |
+| `03` | **Casting** | Core | Generates 10 styled 3:4 portraits incorporating any attached character props. Click any looks you want in your cast; each selection automatically queues a turnaround sheet. |
+| `04` | **Sheets** | Core | Builds 16:9 three-panel character sheets (`@Image 2+`) with attached character props baked in, or lets you upload up to 6 of your own sheets directly. Attach optional 2–30s voice clips (`MP3`, `WAV`, `M4A`) and toggle Scene lighting. |
+| `05` | **Video Sheets** | Optional | Designs 3 contrasting character-first voice auditions via Seed Audio 1.5 when no voice is uploaded, then renders a 10s Character Video Sheet (`0–5s` close-up speaking + `5–10s` silent full-body 360° turnaround & signature moves) usable downstream in Director. |
+| `06` | **Scene** | Core | Upload a 16:9 location still (`@Image 1`), add an optional dramatic brief, and pick which burst camera methods to shoot. Automatically reads the still's camera, lens, and stock look for Step 11. |
 | `07` | **Previz** | Optional | Interactive Three.js 3D blocking stage laid out from your scene still, cast, and props. Orbit, move/rotate/scale objects, optionally build 3D meshes, and lock a blocking frame for Bursts. |
 | `08` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `480p Draft`, `720p`, `1080p`, or `4K` with synced Play all / Pause all preview. |
 | `09` | **Selects** | Core | Runs ffmpeg cut detection and an editor agent on each finished burst clip. Scroll sideways and click `+` to pin up to 8 reference stills. |

@@ -183,19 +183,19 @@ const directorCastFieldSchema = z
     "Generated 16:9 Three-Panel Body Composite character sheets, each with its voice and optional video sheet."
   )
 
-/** Schema for a single prop sheet reference passed to `POST /api/burst-videos`. */
+/** Schema for a single prop sheet reference passed to Casting, Character Sheets, or Bursts. */
 export const burstPropSheetRefSchema = z.object({
   imageUrl: z.string().min(1).max(MAX_DATA_URI_LENGTH),
   label: z.string().trim().min(1).max(PROP_LABEL_MAX_LENGTH),
 })
 
-/** Reusable schema for the optional prop sheets attached to a burst request. */
+/** Reusable schema for optional attached prop sheets across Casting, Character Sheets, and Bursts. */
 const propSheetsFieldSchema = z
   .array(burstPropSheetRefSchema)
   .max(MAX_PROP_SHEETS)
   .optional()
   .describe(
-    "Optional user-uploaded prop sheets, appended after the character sheets."
+    "Optional user-uploaded prop sheets (logos, jewelry, or signature objects)."
   )
 
 /** Optional previz blocking frame sent to the Burst Shooting Director as the last reference. */
@@ -291,6 +291,7 @@ export const burstVideosRequestSchema = z.object({
 export const castingVariantsRequestSchema = z.object({
   agentProvider: agentProviderFieldSchema,
   imageModel: imageModelFieldSchema,
+  propSheets: propSheetsFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded user selfie."
   ),
@@ -322,6 +323,7 @@ export const characterSheetRequestSchema = z.object({
     .describe(
       "Name of an additional character (slots 11–15). Ignored for slots 1–10, where the server assigns Character 01–10 from variantNumber."
     ),
+  propSheets: propSheetsFieldSchema,
   sceneLightingImageUrl: mediaRefFieldSchema
     .optional()
     .describe(
@@ -794,6 +796,7 @@ export const regenerateDirectorVideoRequestSchema = z.object({
 /** Schema for regenerating a single face variant portrait from its stored specification. */
 export const regenerateVariantRequestSchema = z.object({
   imageModel: imageModelFieldSchema,
+  propSheets: propSheetsFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the uploaded user selfie."
   ),

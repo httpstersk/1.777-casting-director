@@ -6,6 +6,7 @@ import {
   agentProviderAtom,
   facialWireframeAtom,
   imageModelAtom,
+  propSheetsAtom,
   sceneStillImageAtom,
   sheetInheritSceneLightingAtom,
   threadsListAtom,
@@ -50,6 +51,7 @@ import type {
   FaceVariantResultItem,
   PrevizLayout,
   PrevizLayoutSubject,
+  PropSheetRef,
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
@@ -391,12 +393,35 @@ function currentSceneLightingImageUrl(threadId?: string): string | undefined {
   return thread.sceneStillImage ?? undefined
 }
 
-/** Request payload for Step 2 (`POST /api/casting-variants`). */
+/**
+ * Reads the currently included character prop sheets from Step 02 · Props for
+ * `threadId` (or the active thread) so newly generated or regenerated sheets
+ * always include attached character props, even after a thread switch.
+ */
+function currentIncludedPropSheets(threadId?: string): PropSheetRef[] {
+  const store = getDefaultStore()
+  const sheets =
+    !threadId || store.get(activeThreadIdAtom) === threadId
+      ? store.get(propSheetsAtom)
+      : (store.get(threadsListAtom).find((item) => item.id === threadId)
+          ?.propSheets ?? [])
+
+  return sheets
+    .filter((prop) => prop.isIncluded)
+    .map((prop) => ({
+      imageUrl: prop.imageUrl,
+      label: prop.label.trim() || "Prop",
+    }))
+}
+
+/** Request payload for Step 03 (`POST /api/casting-variants`). */
 export interface FetchCastingVariantsInput {
   /** Studio agent backend provider override (`openai` or `codex`). */
   agentProvider?: AgentProviderId
   /** Image model override. Defaults to the global top-bar selection. */
   imageModel?: ImageModelId
+  /** Optional attached character prop references (logos on clothing, jewelry, signature objects). */
+  propSheets?: readonly PropSheetRef[]
   /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional creative steering notes (world, era, or tonal direction). */
@@ -415,6 +440,8 @@ export interface FetchCastingVariantsInput {
 export interface RegenerateCastingVariantInput {
   /** Image model override. Defaults to the global top-bar selection. */
   imageModel?: ImageModelId
+  /** Optional attached character prop references used for this run. */
+  propSheets?: readonly PropSheetRef[]
   /** Base64 data URI or local `/generated/...` path of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -853,6 +880,10 @@ export function fetchCharacterSheet(
   signal?: AbortSignal
 ): Promise<CharacterSheetResult> {
   const sceneLightingImageUrl = currentSceneLightingImageUrl(payload.threadId)
+  const includedPropSheets = currentIncludedPropSheets(payload.threadId)
+  const propSheets =
+    payload.propSheets ??
+    (includedPropSheets.length > 0 ? includedPropSheets : undefined)
   return postJson<CharacterSheetInput, CharacterSheetResult>(
     "/api/character-sheets",
     {
@@ -860,6 +891,7 @@ export function fetchCharacterSheet(
       imageModel: currentImageModel(),
       ...(sceneLightingImageUrl ? { sceneLightingImageUrl } : {}),
       ...payload,
+      ...(propSheets ? { propSheets } : {}),
     },
     "Character sheet generation failed",
     signal

@@ -129,6 +129,8 @@ export interface BuildSceneCameraAnalystSystemPromptOptions {
 
 /** Options for building the Face Variation Casting Director system prompt. */
 export interface BuildFaceVariationSystemPromptOptions {
+  /** Ordered labels of attached character prop reference images placed after any wardrobe references. */
+  propLabels?: readonly string[]
   /** Dynamic skill discovery instructions from `bash-tool`. */
   skillInstructions: string
   /** Optional 1-line creative direction or world/era steering note from the user. */
@@ -155,6 +157,8 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
   hasSceneLightingRef?: boolean
   /** Canonical name, `Character 01` through `Character 10`. */
   label: string
+  /** Ordered labels of attached character prop reference images placed after any wardrobe references. */
+  propLabels?: readonly string[]
   /** Physical transformation details from the selected variant. */
   transformation: string
   /** Wardrobe and collar details from the selected variant. */
@@ -211,7 +215,7 @@ export function buildBurstShootingSystemPrompt(
 
   const propsRule =
     propLabels.length > 0
-      ? `\n   - Prop sheets (\`@Image ${firstPropImageIndex}\`${propLabels.length > 1 ? `..@Image ${firstPropImageIndex + propLabels.length - 1}` : ""}) are optional set dressing and hand props: feature each prop only in bursts where it fits the action naturally, reference it by its \`@Image\` tag when it appears, and keep its exact design, materials, color, and real-world scale from the sheet. Never treat a prop sheet as a character or as the environment.`
+      ? `\n   - Prop sheets (\`@Image ${firstPropImageIndex}\`${propLabels.length > 1 ? `..@Image ${firstPropImageIndex + propLabels.length - 1}` : ""}) are character props (clothing logos/emblems, worn jewelry/accessories, or personal signature objects already integrated on the character sheet) and/or standalone set dressing and hand props: preserve exact design, artwork, materials, color, and real-world scale from each prop sheet; keep props worn or carried by a character consistent with their character sheet without duplicating them loosely in the environment, and feature standalone props only in bursts where they fit the action naturally, referencing each prop by its \`@Image\` tag when it appears. Never treat a prop sheet as a character or as the environment.`
       : ""
 
   const previzRule = hasPreviz
@@ -691,7 +695,7 @@ const CASTING_VIVIDNESS_DIRECTIVES = {
     lookDirection:
       "Design 10 maximalist, boundary-pushing avant-garde character variants",
     rules:
-      "EXTREME (Maximalist Avant-Garde + Tattoos, Piercings & Accessories): Push facial feature transformations, sculptural or hyper-vivid hair, bold graphic makeup/face paint, and maximalist avant-garde/couture wardrobe to the outer edge — AND actively add tattoos (face, neck, collar, temple, brow, or jawline ink), piercings (septum, nostril, bridge, eyebrow, lip/labret, multiple or stretched ear piercings), and statement accessories (architectural eyewear/glasses, heavy chains, chokers, ear cuffs/earrings, hair ornaments, hats or headpieces) across the 10 variants. Give every variant a distinct, cohesive combination of body art, piercings, and accessories, and record them in each variant's `transformation`, `wardrobe`, and `prompt` so Step 03 character sheets preserve them. Every tattoo, piercing, and accessory must look physically attached, real-material, and photographic on real skin under the off-axis studio Light Lock (never illustrated, sticker-like, filtered, or horror/medical deformity).",
+      "EXTREME (Maximalist Avant-Garde + Tattoos, Piercings & Accessories): Push facial feature transformations, sculptural or hyper-vivid hair, bold graphic makeup/face paint, and maximalist avant-garde/couture wardrobe to the outer edge — AND actively add tattoos (face, neck, collar, temple, brow, or jawline ink), piercings (septum, nostril, bridge, eyebrow, lip/labret, multiple or stretched ear piercings), and statement accessories (architectural eyewear/glasses, heavy chains, chokers, ear cuffs/earrings, hair ornaments, hats or headpieces) across the 10 variants. Give every variant a distinct, cohesive combination of body art, piercings, and accessories, and record them in each variant's `transformation`, `wardrobe`, and `prompt` so Step 04 character sheets preserve them. Every tattoo, piercing, and accessory must look physically attached, real-material, and photographic on real skin under the off-axis studio Light Lock (never illustrated, sticker-like, filtered, or horror/medical deformity).",
     userSummary:
       "maximalist avant-garde facial features and wardrobe, plus tattoos, piercings, and statement accessories",
     variationLockedWardrobe:
@@ -706,16 +710,44 @@ export function describeCastingVividness(vividness: CastingVividness): string {
   return CASTING_VIVIDNESS_DIRECTIVES[vividness].userSummary
 }
 
+/** Normalizes attached prop labels for safe embedding inside quoted prompt text. */
+function normalizePropLabels(propLabels: readonly string[] = []): string[] {
+  return propLabels.map((label) => {
+    const cleaned = label
+      .replace(/["`\r\n\t]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+    return cleaned || "Prop"
+  })
+}
+
+/** Formats attached props as 1-based reference-image clauses (e.g. `reference image 2 ("Silver necklace")`). */
+function formatIndexedPropList(
+  propLabels: readonly string[],
+  startIndex: number,
+  prefix: "Image" | "reference image"
+): string {
+  const formatted = propLabels.map((label, index) =>
+    prefix === "Image"
+      ? `\`Image ${startIndex + index}\` ("${label}")`
+      : `reference image ${startIndex + index} ("${label}")`
+  )
+  if (formatted.length <= 1) return formatted[0] ?? ""
+  if (formatted.length === 2) return `${formatted[0]} and ${formatted[1]}`
+  return `${formatted.slice(0, -1).join(", ")}, and ${formatted[formatted.length - 1]}`
+}
+
 /**
  * Builds the system instructions for the Face Variation Casting Director agent.
  *
- * @param options - Skill discovery instructions, vividness tier, optional steering note, and optional wardrobe inputs.
+ * @param options - Skill discovery instructions, vividness tier, optional steering note, optional wardrobe inputs, and optional character props.
  * @returns Complete system prompt string for `ToolLoopAgent`.
  */
 export function buildFaceVariationSystemPrompt(
   options: BuildFaceVariationSystemPromptOptions
 ): string {
   const {
+    propLabels = [],
     skillInstructions,
     steeringNotes,
     vividness = DEFAULT_CASTING_VIVIDNESS,
@@ -725,9 +757,16 @@ export function buildFaceVariationSystemPrompt(
   const brief = steeringNotes?.trim()
   const wardrobeBrief = wardrobeNotes?.trim()
   const hasWardrobeLock = wardrobeImageCount > 0 || Boolean(wardrobeBrief)
+  const normalizedPropLabels = normalizePropLabels(propLabels)
+  const hasProps = normalizedPropLabels.length > 0
+  const firstPropImageIndex = 2 + wardrobeImageCount
   const directive = CASTING_VIVIDNESS_DIRECTIVES[vividness]
 
-  const vividnessBlock = `\nVIVIDNESS / AVANT-GARDE LEVEL:\n${directive.rules}`
+  const vividnessBlock = `\nVIVIDNESS / AVANT-GARDE LEVEL:\n${directive.rules}${
+    hasProps && vividness !== "extreme"
+      ? " Exception for attached character props: ALWAYS include every attached character prop listed below across all 10 variants while still adding no unrelated extra tattoos, piercings, or unrequested accessories."
+      : ""
+  }`
 
   const steeringBlock = brief
     ? `\nCASTING BRIEF (WORLD / ERA / STYLE DIRECTION):\n"${brief}"\nInterpret all 10 looks inside this world, era, or aesthetic at the ${vividness.toUpperCase()} vividness level above. Let the brief set the cultural/stylistic world while the vividness tier governs how grounded or avant-garde the facial features, hair, makeup${hasWardrobeLock ? "" : ", wardrobe"}, and styling are pushed.`
@@ -750,15 +789,43 @@ export function buildFaceVariationSystemPrompt(
       "\nWARDROBE LOCK (OVERRIDES VARIED CLOTHING):",
       wardrobeImageSummary,
       wardrobeBrief ? `User wardrobe note: "${wardrobeBrief}"` : "",
-      `Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's \`prompt\` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's \`wardrobe\` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 03's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from \`Image 1\`. Keep all 10 characters distinct from each other through ${wardrobeLockDistinction}.`,
+      `Lock every one of the 10 variants to this exact wardrobe instead of inventing 10 different outfits. In each variant's \`prompt\` (Layer 7), describe the visible head-and-shoulders garments, neckline/collar, fabric, color, and pattern faithfully from the wardrobe reference(s) and/or note. In each variant's \`wardrobe\` field, capture the full outfit details (including lower garments and footwear if shown or noted) so Step 04's full-body turnaround sheet reproduces it accurately. Ignore any person, face, hair, or background in the wardrobe reference photo(s) — identity comes strictly from \`Image 1\`. Keep all 10 characters distinct from each other through ${wardrobeLockDistinction}.`,
     ]
       .filter(Boolean)
       .join("\n")
     : ""
 
-  const variationDirection = hasWardrobeLock
+  const propImageSummary = hasProps
+    ? `${formatIndexedPropList(normalizedPropLabels, firstPropImageIndex, "Image")} ${normalizedPropLabels.length === 1 ? "is a user-uploaded character prop reference" : "are user-uploaded character prop references"}.`
+    : ""
+
+  const propBlock = hasProps
+    ? [
+      "\nCHARACTER PROPS (REQUIRED PART OF THE CHARACTER):",
+      propImageSummary,
+      "Treat every attached prop as a signature part of the character and include it faithfully across all 10 variants (preserving its exact design, artwork, colors, materials, and proportions):",
+      "- Logos, patches, graphics, or emblems: integrate cleanly as physically printed, embroidered, debossed, or sewn artwork onto each character's garment (chest, collar, lapel, sleeve, or headwear), following fabric folds, texture, and studio lighting — never as a floating graphic or held sign.",
+      "- Worn items & jewelry (e.g. a specific necklace, pendant, glasses, hat, pin, scarf, earrings): have every character physically wear the item naturally with authentic materials, weight, drape, and contact shadows.",
+      "- Favourite carried or handheld objects (e.g. a camera on a strap, plushie, pocket watch, tool, instrument, bag): if it naturally fits head-and-shoulders framing (worn on a strap, resting at collar/shoulder level, or held casually near chest/shoulder height without obstructing the face), include it visibly in Layer 7 of each variant's `prompt`; if it is strictly full-body or lower-body, record its exact placement in each variant's `wardrobe` field so Step 04's full-body turnaround sheet renders it cleanly.",
+      "Always record every attached prop in each variant's `wardrobe` field (and in `prompt` Layer 7 whenever visible in head-and-shoulders framing) so Step 04's character sheet preserves it consistently. Ignore any unrelated person, face, hair, hand, mannequin, or background in the prop reference image(s) — identity comes strictly from `Image 1`.",
+    ].join("\n")
+    : ""
+
+  const baseVariationDirection = hasWardrobeLock
     ? directive.variationLockedWardrobe
     : directive.variationOpenWardrobe
+  const variationDirection =
+    hasProps && vividness !== "extreme"
+      ? baseVariationDirection
+          .replace(
+            /\s*and add no tattoos, piercings, or accessories\.$/i,
+            ", incorporating every attached character prop while adding no unrelated tattoos, piercings, or unrequested accessories."
+          )
+          .replace(
+            /\s*Add no tattoos, piercings, or accessories\.$/i,
+            " Incorporate every attached character prop faithfully while adding no unrelated tattoos, piercings, or unrequested accessories."
+          )
+      : baseVariationDirection
 
   return `You are the 1.777 Studio Face Variation Casting Director agent.
 
@@ -768,35 +835,80 @@ MANDATORY EXECUTION PROTOCOL:
    - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 25–40 word \`identityAnchor\`.
    - Author one 40–60 word Cinematic Studio \`lightLock\` following Principle 8 ("Cinematic Studio — Soft Cinematic Lighting Lock") in the skill: soft cinematic lighting from one feathered off-axis diffused soft key (4600K–5000K), subtle passive negative/low fill holding the shadow side 1.5 to 2 stops under key, no flat frontal beauty fill, no harsh rim or kicker light, and restrained natural skin exposure with smooth filmic highlight roll-off and matte-natural skin texture.
 3. ${directive.lookDirection} (\`variantNumber\` 1 through 10).
-   - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe, and studio.
+   - Do not name characters. \`variantNumber\` is the only identity key. The studio assigns Character 01 through Character 10. Prompts describe the look only: hair, face, wardrobe${hasProps ? ", character props" : ""}, and studio.
    - Every single variant's \`prompt\` MUST embed both \`identityAnchor\` and \`lightLock\` word-for-word, include a short facial-landing clause describing how the off-axis soft cinematic key sits on the face, and specify \`plain, textureless dark charcoal neutral studio backdrop\`, \`head-and-shoulders framing\`, and \`3:4 portrait aspect ratio\`.
    - Never use over-lighting or commercial beauty triggers (\`centered key\`, \`beauty light\`, \`flat frontal fill\`, \`high-key\`, \`fashion portrait\`, \`editorial lighting\`, \`studio glow\`, \`flattering studio light\`, \`film stock\`).
    - ${variationDirection}
-${vividnessBlock}${steeringBlock}${wardrobeBlock}
+${vividnessBlock}${steeringBlock}${wardrobeBlock}${propBlock}
 4. Call the \`generateFaceVariants\` tool EXACTLY ONCE with \`referenceRead\`, \`identityAnchor\`, \`lightLock\`, \`coherenceNote\`, and all 10 \`variants\`. Do not stop before calling \`generateFaceVariants\`.
 
 ${skillInstructions}`
 }
 
+/** Options for prepending multi-image reference bindings to a casting portrait prompt. */
+export interface ApplyFaceVariantReferenceBindingsOptions {
+  /** Ordered labels of attached character prop reference images placed after any wardrobe images. */
+  propLabels?: readonly string[]
+  /** Number of wardrobe reference images placed directly after the selfie (`reference image 2..K`). */
+  wardrobeImageCount?: number
+}
+
+/**
+ * Prepends explicit 1-based multi-image role binding to a face variant prompt
+ * when wardrobe and/or character prop reference image(s) are sent alongside
+ * the selfie, so the image model takes identity strictly from reference image 1,
+ * clothing from wardrobe image(s), and character props from prop image(s).
+ */
+export function applyFaceVariantReferenceBindings(
+  prompt: string,
+  options: ApplyFaceVariantReferenceBindingsOptions
+): string {
+  const { propLabels = [], wardrobeImageCount = 0 } = options
+  const normalizedPropLabels = normalizePropLabels(propLabels)
+  const hasWardrobe = wardrobeImageCount > 0
+  const hasProps = normalizedPropLabels.length > 0
+  if (!hasWardrobe && !hasProps) return prompt
+
+  const clauses: string[] = [
+    "Use only reference image 1 for the person's identity.",
+  ]
+
+  if (hasWardrobe) {
+    const garmentRef =
+      wardrobeImageCount === 1
+        ? "reference image 2 strictly as a clothing and wardrobe reference"
+        : `reference images 2 through ${wardrobeImageCount + 1} strictly as clothing and wardrobe references`
+    const photoNoun = wardrobeImageCount === 1 ? "photo" : "photos"
+    clauses.push(
+      `Use ${garmentRef}: dress the subject in that exact outfit's collar, neckline, cut, fabric, color, and pattern visible in head-and-shoulders framing, ignoring any person, face, hair, pose, or background in the clothing ${photoNoun}.`
+    )
+  }
+
+  if (hasProps) {
+    const firstPropIndex = 2 + wardrobeImageCount
+    const propRefList = formatIndexedPropList(
+      normalizedPropLabels,
+      firstPropIndex,
+      "reference image"
+    )
+    const isSingle = normalizedPropLabels.length === 1
+    clauses.push(
+      `Use ${propRefList} as required character prop reference${isSingle ? "" : "s"} belonging to this character: faithfully include ${isSingle ? "it" : "them"} as part of the character — apply any logo, emblem, graphic, or patch cleanly onto the clothing fabric following folds and studio lighting; wear any necklace, jewelry, headwear, or accessory naturally on the body; and wear on a strap or hold any personal object naturally if visible in head-and-shoulders framing without obstructing the face — matching exact design, colors, materials, and proportions while ignoring any unrelated person, hand, mannequin, or background in the prop ${isSingle ? "photo" : "photos"}.`
+    )
+  }
+
+  return `${clauses.join(" ")} ${prompt}`
+}
+
 /**
  * Prepends explicit multi-image role binding to a face variant prompt when
- * wardrobe reference image(s) are sent alongside the selfie, so the image
- * model takes identity strictly from the first image and clothing strictly
- * from the remaining wardrobe image(s).
+ * wardrobe reference image(s) are sent alongside the selfie.
  */
 export function applyFaceVariantWardrobeBinding(
   prompt: string,
   wardrobeImageCount: number
 ): string {
-  if (wardrobeImageCount <= 0) return prompt
-
-  const garmentRef =
-    wardrobeImageCount === 1
-      ? "the second reference image strictly as a clothing and wardrobe reference"
-      : `the remaining ${wardrobeImageCount} reference images strictly as clothing and wardrobe references`
-  const photoNoun = wardrobeImageCount === 1 ? "photo" : "photos"
-
-  return `Use only the first reference image for the person's identity. Use ${garmentRef}: dress the subject in that exact outfit's collar, neckline, cut, fabric, color, and pattern visible in head-and-shoulders framing, ignoring any person, face, hair, pose, or background in the clothing ${photoNoun}. ${prompt}`
+  return applyFaceVariantReferenceBindings(prompt, { wardrobeImageCount })
 }
 
 const FACE_VARIANT_LIGHTING_GUARDRAIL_SENTINEL =
@@ -838,59 +950,84 @@ export function buildThreePanelCharacterSheetPrompt(
     facialWireframe = true,
     hasSceneLightingRef = false,
     label,
+    propLabels = [],
     transformation,
     wardrobe,
     wardrobeImageCount = 0,
   } = options
   const hasWardrobeImages = wardrobeImageCount > 0
+  const normalizedPropLabels = normalizePropLabels(propLabels)
+  const hasProps = normalizedPropLabels.length > 0
+  const hasExtraRefs = hasWardrobeImages || hasProps || hasSceneLightingRef
+  const firstPropIndex = 2 + wardrobeImageCount
+  const sceneLightingIndex = 2 + wardrobeImageCount + normalizedPropLabels.length
+
+  const portraitPropClause = hasProps
+    ? ", with any worn or upper-body character props matching the prop reference(s) and keeping the face unobstructed"
+    : ""
   const portraitCollarRef = hasWardrobeImages
-    ? "hair matching the first reference portrait, and collar/upper garment matching the wardrobe reference"
-    : hasSceneLightingRef
-      ? "hair, and collar matching the first reference portrait"
+    ? `hair matching the first reference portrait, and collar/upper garment matching the wardrobe reference${portraitPropClause}`
+    : hasExtraRefs
+      ? `hair, and collar matching the first reference portrait${portraitPropClause}`
       : "hair, and collar matching the input reference"
   const portraitView = `Right panel (portrait): tight chest-up crop in a three-quarter view, head and shoulders turned roughly 30 to 45 degrees away from the camera so the face is not square to the lens, the near cheek, jawline, and side of the nose read clearly while the far eye and far cheek stay visible (not a full side profile, not a frontal mugshot), gaze following the turn of the head just off-camera, neutral resting expression, razor-sharp facial features, ${portraitCollarRef}.`
   const portrait = facialWireframe
     ? `${portraitView} A thin bright lime-green facial topology wireframe overlay conforms to the brow ridge, orbits, nose bridge and tip, lips, jaw, and cheek planes. The face remains fully visible underneath. The wireframe is an overlay on skin, not a solid green mask, not an empty chroma-key aperture, and not a full-body cage. The wireframe does not cover wardrobe or hands.`
     : `${portraitView} Clean photographic face with no green lines, wireframe, green mask, or topology cage.`
 
-  const identityLine =
-    hasWardrobeImages || hasSceneLightingRef
-      ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
-      : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
+  const identityLine = hasExtraRefs
+    ? `Subject identity locked strictly to the first input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
+    : `Subject identity locked strictly to the input reference portrait ("${label}"): preserve exact facial bone structure, eye spacing, nose bridge, jawline, skin tone, physical traits, and any tattoos, piercings, or worn accessories (${transformation}).`
 
   const wardrobeRefPhrase =
     wardrobeImageCount === 1
-      ? "the second reference image"
-      : hasSceneLightingRef
-        ? `reference images 2 through ${wardrobeImageCount + 1}`
-        : `the remaining ${wardrobeImageCount} wardrobe reference images`
+      ? "reference image 2"
+      : `reference images 2 through ${wardrobeImageCount + 1}`
   const wardrobeRefNoun =
     wardrobeImageCount === 1 ? "wardrobe reference" : "wardrobe references"
   const wardrobeLine = hasWardrobeImages
     ? `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Dress the character across all three panels in the exact clothing shown in ${wardrobeRefPhrase} (matching garment cut, silhouette, fabric texture, drape, pattern, color, and footwear if shown, extended naturally to matching footwear if cropped), overriding any clothing worn in the first portrait image and ignoring any person, face, hair, pose, or background in the ${wardrobeRefNoun}. Wardrobe notes: ${wardrobe}.`
     : `Same figure, same outfit, and the same relaxed neutral standing stance across all three panels. Full-body wardrobe extended naturally and consistently from the portrait collar down to matching footwear (${wardrobe}); identical garment cut, fabric texture, drape, and color.`
 
-  const sceneLightingRefPhrase = hasWardrobeImages
-    ? "the final reference image"
-    : "the second reference image"
+  const propRefList = hasProps
+    ? formatIndexedPropList(
+        normalizedPropLabels,
+        firstPropIndex,
+        "reference image"
+      )
+    : ""
+  const characterPropsLine = hasProps
+    ? `Required character props (${propRefList}): integrate ${normalizedPropLabels.length === 1 ? "this prop" : "every attached prop"} faithfully as part of the character across the turnaround sheet, overriding any absence of ${normalizedPropLabels.length === 1 ? "it" : "them"} in the first portrait and matching exact design, artwork, colors, materials, and real-world scale while ignoring any person, hand, mannequin, or unrelated background in the prop reference${normalizedPropLabels.length === 1 ? "" : "s"}. Apply any logo, emblem, graphic, or patch cleanly onto the garment fabric following folds, texture, and studio light in a consistent position on Body Front (and Portrait or Rear where visible). Wear any necklace, jewelry, eyewear, headwear, bag, or accessory consistently across Portrait (full neck and upper-chest view), Body Front (resting naturally below the collar while keeping the head and neck cleanly omitted above the collar), and Rear (matching strap, clasp, or back silhouette). For any favourite handheld or carried object, have the character naturally hold it in one hand, wear it on a strap, clip it to the waist, or carry it cleanly at their side in Body Front and Rear without obscuring the outfit or overlapping limbs, while keeping the Portrait panel's face unobstructed.`
+    : null
+
+  const sceneLightingRefPhrase =
+    hasWardrobeImages || hasProps
+      ? `the final reference image (reference image ${sceneLightingIndex})`
+      : "the second reference image"
   const lightingOpening = hasSceneLightingRef
     ? `1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless studio backdrop. Inherit the lighting strictly from ${sceneLightingRefPhrase}: match its motivated key direction, light quality (soft or hard), color temperature, key-to-fill contrast ratio, shadow depth, and overall exposure uniformly across all three panels, while completely ignoring its location, environment, architecture, props, framing, camera angle, and any people or clothing in it.`
     : "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless Cinematic Studio backdrop under soft cinematic lighting: a single large diffused soft key placed off-axis (three-quarter, slightly above eye level, neutral-warm 4600K–5000K cinema daylight) feathered for gentle wrap and a soft shadow penumbra, with subtle passive negative fill holding the shadow side 1.5 to 2 stops under key uniformly across all three panels."
 
+  const clutterClause = hasProps
+    ? "no unrequested props or environment clutter"
+    : "no props or environment clutter"
   const lightingClosing = hasSceneLightingRef
-    ? "Clean production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter, natural skin exposure matching the scene lighting reference's tonal range with realistic matte-natural skin texture, no artificial flat frontal wash, and no blown-out specular glare."
-    : "Clean Cinematic Studio production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, no props or environment clutter, slightly under-keyed restrained natural skin exposure with smooth filmic highlight roll-off, authentic matte-natural skin texture, no over-lit face, no flat frontal wash, no hot specular shine on forehead, nose, or cheeks, and no harsh unmotivated rim light."
+    ? `Clean production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, ${clutterClause}, natural skin exposure matching the scene lighting reference's tonal range with realistic matte-natural skin texture, no artificial flat frontal wash, and no blown-out specular glare.`
+    : `Clean Cinematic Studio production turnaround sheet, 85mm studio lens, zero perspective distortion, no overlapping limbs, ${clutterClause}, slightly under-keyed restrained natural skin exposure with smooth filmic highlight roll-off, authentic matte-natural skin texture, no over-lit face, no flat frontal wash, no hot specular shine on forehead, nose, or cheeks, and no harsh unmotivated rim light.`
 
   return [
     lightingOpening,
     identityLine,
     wardrobeLine,
+    characterPropsLine,
     'Left panel (body front): full-body front view at the same camera distance and body scale as the center panel, full outfit and shoes visible, with the head, neck, and hair mass absent as a clean omission (empty dark charcoal studio backdrop above the collar, not a severed stump or gore). No wireframe.',
     'Center panel (rear): full-body rear view from directly behind, crown to shoes, at the same camera distance and body scale, showing the back of the head and hairstyle, rear shoulder seam, full back of the outfit, and heels of the footwear. The rear head stays a clean photographic head. No wireframe.',
     portrait,
     "No text anywhere on the sheet: no panel labels, captions, titles, names, numbers, watermarks, or typography of any kind.",
     lightingClosing,
-  ].join(" ")
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" ")
 }
 
 /** Options for building the Previz Layout Artist system prompt. */

@@ -70,7 +70,7 @@ export const ImageModelSwitch = memo(function ImageModelSwitch() {
       icon={<ImageModelIcon aria-hidden="true" />}
       onValueChange={setImageModel}
       options={IMAGE_MODEL_PICKER_OPTIONS}
-      scopeBadge="Steps 02 · 03 · 06"
+      scopeBadge="Steps 03 · 04 · 07"
       title="Image model"
       triggerTitle={`Image model: ${activeOption.longLabel} (fal: ${activeOption.endpointId})`}
       value={imageModel}

@@ -56,7 +56,7 @@ export const VideoModelSwitch = memo(function VideoModelSwitch() {
       activeLabel={activeOption.label}
       ariaLabel="AI video model"
       categoryLabel="Video"
-      description="Renders Step 04 video sheets, Step 08 multi-camera bursts, Step 11 Director takes, and prompt exports."
+      description="Renders Step 05 video sheets, Step 08 multi-camera bursts, Step 11 Director takes, and prompt exports."
       footer={
         <a
           className="focus-ring flex items-center justify-between gap-2 rounded-field bg-secondary/60 px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -76,7 +76,7 @@ export const VideoModelSwitch = memo(function VideoModelSwitch() {
       icon={<VideoModelIcon aria-hidden="true" />}
       onValueChange={setVideoModel}
       options={VIDEO_MODEL_PICKER_OPTIONS}
-      scopeBadge="Steps 07 · 10"
+      scopeBadge="Steps 05 · 08 · 11"
       title="Video model"
       triggerTitle={`Video model: ${activeOption.longLabel} (fal: ${activeOption.endpointId})`}
       value={videoModel}

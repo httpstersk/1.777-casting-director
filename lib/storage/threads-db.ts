@@ -95,6 +95,7 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     thread.selfieImage,
     ...thread.wardrobeImages,
     ...(thread.castingRun?.wardrobeImages ?? []),
+    ...(thread.castingRun?.propSheets ?? []).map((prop) => prop.imageUrl),
     thread.sceneStillImage,
     ...thread.propSheets.map((prop) => prop.imageUrl),
     thread.previz?.snapshotUrl,
@@ -303,6 +304,14 @@ export function rebaseThreadMediaUrls(
     castingRun: thread.castingRun
       ? {
           ...thread.castingRun,
+          ...(thread.castingRun.propSheets
+            ? {
+                propSheets: thread.castingRun.propSheets.map((prop) => ({
+                  ...prop,
+                  imageUrl: rebase(prop.imageUrl),
+                })),
+              }
+            : {}),
           variants: thread.castingRun.variants.map((variant) => ({
             ...variant,
             imageUrl: rebase(variant.imageUrl),

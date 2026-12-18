@@ -197,7 +197,6 @@ function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   }
   if (thread.burstRun) return "bursts"
   if (thread.previz) return "previz"
-  if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
   if (
     Object.keys(thread.characterVideoSheets).length > 0 ||
@@ -213,6 +212,7 @@ function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
     return "sheets"
   }
   if (thread.castingRun) return "casting"
+  if (thread.propSheets.length > 0) return "props"
   return "reference"
 }
 

@@ -75,6 +75,7 @@ import type {
   FaceVariantsBatchOutput,
   PrevizLayout,
   PrevizLayoutSubject,
+  PropSheetRef,
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
@@ -195,6 +196,8 @@ export interface RunFaceVariationCastingAgentOptions {
   emit?: EmitEvent<CastingStreamEvent>
   /** Image model for the 10 portraits. Defaults to Nano Banana 3. */
   imageModel?: ImageModelId
+  /** Optional attached character prop references (logos on clothing, jewelry, signature objects). */
+  propSheets?: readonly PropSheetRef[]
   /** Data URI or public URL of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional 1-line creative direction or world/era steering note. */
@@ -751,6 +754,7 @@ export async function runFaceVariationCastingAgent(
   const {
     abortSignal,
     emit,
+    propSheets = [],
     selfieDataUri,
     steeringNotes,
     vividness = DEFAULT_CASTING_VIVIDNESS,
@@ -758,10 +762,15 @@ export async function runFaceVariationCastingAgent(
     wardrobeNotes,
   } = options
 
+  const readTargets = [
+    "facial anatomy",
+    wardrobeImages.length > 0 ? "wardrobe" : null,
+    propSheets.length > 0 ? "character props" : null,
+  ].filter((part): part is string => Boolean(part))
   emit?.({
     message:
-      wardrobeImages.length > 0
-        ? "Casting Director is reading facial anatomy & wardrobe references…"
+      readTargets.length > 1
+        ? `Casting Director is reading ${readTargets.slice(0, -1).join(", ")} & ${readTargets[readTargets.length - 1]}…`
         : "Casting Director is reading facial anatomy & lighting…",
     type: "status",
   })
@@ -769,14 +778,25 @@ export async function runFaceVariationCastingAgent(
   const [
     resolvedSelfieDataUri,
     resolvedWardrobeDataUris,
+    resolvedPropSheets,
     { instructions, tools: skillTools },
   ] = await Promise.all([
     resolveMediaToDataUri(selfieDataUri),
     Promise.all(wardrobeImages.map((image) => resolveMediaToDataUri(image))),
+    Promise.all(
+      propSheets.map(async (prop) => ({
+        dataUri: await resolveMediaToDataUri(prop.imageUrl),
+        label: prop.label.trim() || "Prop",
+      }))
+    ),
     loadAgentSkillToolkit(),
   ])
 
+  const propLabels = resolvedPropSheets.map((prop) => prop.label)
+  const firstPropImageIndex = 2 + resolvedWardrobeDataUris.length
+
   const systemPrompt = buildFaceVariationSystemPrompt({
+    propLabels,
     skillInstructions: instructions,
     steeringNotes,
     vividness,
@@ -787,6 +807,7 @@ export async function runFaceVariationCastingAgent(
   const generateFaceVariants = createGenerateFaceVariantsTool({
     emit,
     imageModel: options.imageModel,
+    propSheets: resolvedPropSheets,
     selfieDataUri: resolvedSelfieDataUri,
     threadId: options.threadId,
     wardrobeDataUris: resolvedWardrobeDataUris,
@@ -804,14 +825,42 @@ export async function runFaceVariationCastingAgent(
         ? `Image 2 through Image ${resolvedWardrobeDataUris.length + 1} are wardrobe reference photos — dress all 10 variants in these exact garments (ignoring any person/face/background in the clothing photos).`
         : ""
 
+  const propReferenceLine =
+    resolvedPropSheets.length > 0
+      ? `${resolvedPropSheets
+          .map(
+            (prop, index) =>
+              `Image ${firstPropImageIndex + index} ("${prop.label}")`
+          )
+          .join(
+            ", "
+          )} ${resolvedPropSheets.length === 1 ? "is a required character prop reference" : "are required character prop references"} — faithfully incorporate ${resolvedPropSheets.length === 1 ? "it" : "all of them"} as part of the character across all 10 variants (applying any logo/graphic cleanly onto clothing, wearing any jewelry/necklace/accessory naturally, and carrying/holding/recording any favourite object so both the portrait and Step 04 turnaround sheet preserve it).`
+      : ""
+
+  const attachedRefSummary = [
+    resolvedWardrobeDataUris.length > 0
+      ? "the attached wardrobe reference image(s)"
+      : null,
+    resolvedPropSheets.length > 0
+      ? "the attached character prop reference image(s)"
+      : null,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" and ")
+
   const userContent = [
-    ...toImageParts([resolvedSelfieDataUri, ...resolvedWardrobeDataUris]),
+    ...toImageParts([
+      resolvedSelfieDataUri,
+      ...resolvedWardrobeDataUris,
+      ...resolvedPropSheets.map((prop) => prop.dataUri),
+    ]),
     {
       text: [
-        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie)${resolvedWardrobeDataUris.length > 0 ? " and the attached wardrobe reference image(s)" : ""}, construct the verbatim Identity Anchor and shared Cinematic Studio soft cinematic lighting lock, and call generateFaceVariants with 10 distinct character variants.`,
+        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze Image 1 (the uploaded selfie)${attachedRefSummary ? ` and ${attachedRefSummary}` : ""}, construct the verbatim Identity Anchor and shared Cinematic Studio soft cinematic lighting lock, and call generateFaceVariants with 10 distinct character variants.`,
         `Vividness Level: ${vividness.toUpperCase()} — ${describeCastingVividness(vividness)}.`,
         wardrobeReferenceLine,
         wardrobeNotes?.trim() ? `Wardrobe Note: ${wardrobeNotes.trim()}` : "",
+        propReferenceLine,
         steeringNotes?.trim()
           ? `Creative Steering Note: ${steeringNotes.trim()}`
           : `No specific steering note provided — explore ten distinct looks at ${vividness.toUpperCase()} vividness photographed cleanly in the dark charcoal Cinematic Studio under one shared soft cinematic lighting lock.`,

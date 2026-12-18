@@ -20,7 +20,7 @@ description: >
 
 ## Input Model
 
-The context provides up to five fields. Treat them as fixed roles.
+The context provides up to six fields. Treat them as fixed roles.
 
 | Slot | Field             | Required | Purpose                                                                                                                                                     |
 | ---- | ----------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -29,13 +29,15 @@ The context provides up to five fields. Treat them as fixed roles.
 | 3    | `STEERING_NOTES`  | No       | Optional world, era, genre, or aesthetic brief. Sets the world while `VIVIDNESS` governs how grounded or avant-garde the looks are within it.               |
 | 4    | `WARDROBE_IMAGES` | No       | Optional clothing reference image(s) (`Image 2..K`). When present, lock clothing across all ten looks to these garment(s).                                  |
 | 5    | `WARDROBE_NOTES`  | No       | Optional text description of the outfit all ten looks should wear. Works alone or alongside `WARDROBE_IMAGES`.                                              |
+| 6    | `PROP_SHEETS`     | No       | Optional attached character prop image(s) following any wardrobe images (logos on clothing, jewelry/necklaces, favourite signature objects).                |
 
-**Reading order:** Read the reference image first and build the Identity Anchor. Read `VIVIDNESS` next to set transformation intensity and accessory rules. Read any wardrobe reference image(s) and wardrobe notes so clothing is locked when supplied. Read `STEERING_NOTES` last to anchor the world, era, or mood.
+**Reading order:** Read the reference image first and build the Identity Anchor. Read `VIVIDNESS` next to set transformation intensity and accessory rules. Read any wardrobe reference image(s) and wardrobe notes so clothing is locked when supplied. Read any attached `PROP_SHEETS` next so every character prop is faithfully integrated across all ten looks. Read `STEERING_NOTES` last to anchor the world, era, or mood.
 
 - **If `REFERENCE_IMAGE` is missing or placeholder-only:** Stop and request the image. Produce nothing else.
 - **If the reference is a character sheet with several views:** Anchor on the front view, use the side and three-quarter views to confirm the structure underneath (nose bridge, chin, ear set, skull shape), and treat the whole sheet as one person. The Reference step's Facial Wireframe switch may have drawn a thin lime-green facial topology wireframe on the Portrait. When those lines are present, anchor on the face underneath them and do not treat the green lines as anatomy. When they are absent, the portrait is already a clean face.
 - **If the reference is a selfie:** Ignore its framing, lighting, background, clothes, and hair as constraints. They are rebuilt in every prompt. Keep only the person.
 - **If `WARDROBE_IMAGES` and/or `WARDROBE_NOTES` are provided:** Override the default rule of rotating ten different clothing silhouettes. Lock all ten looks to the supplied wardrobe: read every visible garment detail (collar or neckline, layering, fabric, colour, pattern, cut, plus full-body pieces for the `wardrobe` field so the turnaround sheet can dress the whole body), ignore any person/face/hair/background shown in a wardrobe photo, and keep the ten characters distinct through hair, facial hair, brows, facial styling, expression (and at `extreme`, tattoos, piercings, and head/neck/ear accessories) instead.
+- **If `PROP_SHEETS` are provided:** Treat every attached prop as a defining part of the character across all ten looks (overriding the default no-accessories rule at `low`, `medium`, and `high` vividness — still do not invent unrelated extra accessories at those tiers). Integrate logos, emblems, graphics, or patches physically printed/embroidered/sewn onto the garment fabric following folds and studio light; have characters physically wear attached necklaces, jewelry, eyewear, headwear, or accessories; and include favourite carried/held objects visibly in Layer 7 when they naturally fit head-and-shoulders framing without obscuring the face, while always recording every attached prop in the `wardrobe` field so Step 04's full-body character sheet reproduces it accurately. Ignore any unrelated person, hand, mannequin, or background in prop photos.
 - **If `STEERING_NOTES` is empty:** Choose worlds and styling freely at the selected `VIVIDNESS` level and say nothing about it. Never request a steer.
 - **Never** change the person's apparent age band, ethnicity, or gender presentation unless the steering note explicitly asks.
 
@@ -145,7 +147,7 @@ At `low`, `medium`, and `high` vividness, each look has head-and-shoulders cloth
 
 ## Tattoos, Piercings & Accessories Vocabulary (`extreme` Vividness Only)
 
-When `VIVIDNESS` is `extreme`, actively layer physically grounded tattoos, piercings, and statement accessories into the ten looks (recording them in both the variant `prompt` and `transformation` / `wardrobe` fields so Step 03 character sheets preserve them):
+When `VIVIDNESS` is `extreme`, actively layer physically grounded tattoos, piercings, and statement accessories into the ten looks (recording them in both the variant `prompt` and `transformation` / `wardrobe` fields so Step 04 character sheets preserve them):
 
 - **Tattoos** — fine-line temple or cheekbone script, blackwork neck or throat motifs, geometric brow/forehead markings, collar-peeking ink, cyber-sigilism along the jawline, ornamental botanical or dotwork ink sitting authentically inside real skin pores with slight healed-ink softness.
 - **Piercings** — septum ring or horseshoe barbell, nostril studs/hoops, nose bridge bar, eyebrow ring, vertical labret or snakebite lip rings, industrial bars, multiple helix/tragus hoops, or gauged/stretched earlobes in real brushed steel, titanium, gold, or matte black metal catching the off-axis studio key.
@@ -177,8 +179,8 @@ Skin condition and texture by region, any makeup or marks, and colour work on li
 ### Layer 6 — Expression
 The muscular configuration of the face as a physical event with a psychological implication. Charisma lives here: the gaze, the mouth, and the refusal to apologise for the look.
 
-### Layer 7 — Clothing & Accessories
-Collar or neckline, fabric, colour, pattern, and silhouette, visible head-and-shoulders only, distinct from every other look (unless Wardrobe Lock is active). At `low`, `medium`, and `high`, add no accessories unless `STEERING_NOTES` asks for them. At `extreme`, include statement accessories (eyewear, jewellery, chains, chokers, ear cuffs, hair ornaments, hats or headpieces) integrated naturally with the collar, hair, and lighting.
+### Layer 7 — Clothing, Accessories & Character Props
+Collar or neckline, fabric, colour, pattern, and silhouette, visible head-and-shoulders only, distinct from every other look (unless Wardrobe Lock is active). Always incorporate any attached `PROP_SHEETS` visible in head-and-shoulders framing (logos/graphics on clothing, worn necklaces/jewelry/accessories, strapped or naturally held personal objects without hiding the face). At `low`, `medium`, and `high`, add no *unrequested* accessories beyond attached props or explicit `STEERING_NOTES`. At `extreme`, include statement accessories (eyewear, jewellery, chains, chokers, ear cuffs, hair ornaments, hats or headpieces) integrated naturally with the collar, hair, attached props, and lighting.
 
 ### Layer 8 — Cinematic Studio & Soft Cinematic Light Lock
 Embed the `lightLock` word for word, followed by one short facial-landing clause stating how the off-axis soft cinematic key sits on the face (for example, a soft short-side loop or gentle Rembrandt pattern across the key-side cheekbone and nose bridge with the far side 1.5 to 2 stops under), plus the plain, textureless dark charcoal neutral studio backdrop, subject facing camera directly, head-and-shoulders framing, `3:4 portrait aspect ratio`, and no visible lighting hardware or studio artefacts.

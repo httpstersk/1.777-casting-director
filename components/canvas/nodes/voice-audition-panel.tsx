@@ -336,7 +336,7 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
             size="xs"
             title={
               !hasReadySheet
-                ? "Wait for the Step 03 image sheet first"
+                ? "Wait for the Step 04 image sheet first"
                 : "Invent 3 character-first voices with Seed Audio 1.5"
             }
             variant={voice ? "secondary" : "default"}

@@ -207,7 +207,7 @@ export function computeReferenceGroupHeight(extraCount: number): number {
 }
 
 /**
- * Computes the height of the `03 · Character Sheets` group for `selectedCount`
+ * Computes the height of the `04 · Character Sheets` group for `selectedCount`
  * cast members plus the trailing "Upload character sheet" tile (hidden once
  * `uploadedCount` reaches {@link MAX_UPLOADED_SHEETS}).
  */
@@ -225,7 +225,7 @@ export function computeSheetsGroupHeight(
 }
 
 /**
- * Computes the height of the `04 · Video Sheets` group for `castCount`
+ * Computes the height of the `05 · Video Sheets` group for `castCount`
  * character video-sheet cards (or 1 empty slot when no cast is picked yet).
  */
 export function computeVideoSheetsGroupHeight(castCount: number): number {
@@ -233,7 +233,7 @@ export function computeVideoSheetsGroupHeight(castCount: number): number {
 }
 
 /**
- * Computes the height of the `06 · Props` group for `propCount` prop nodes
+ * Computes the height of the `02 · Props` group for `propCount` prop nodes
  * plus the trailing "Add props" tile (hidden once the cap is reached).
  */
 export function computePropsGroupHeight(propCount: number): number {
@@ -339,38 +339,38 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   },
   {
     code: "02",
+    groupId: "group-props",
+    stepId: "props",
+    title: "Props",
+    width: groupWidth(PROP_TILE_WIDTH),
+  },
+  {
+    code: "03",
     groupId: "group-casting",
     stepId: "casting",
     title: "Casting",
     width: groupWidth(span(VARIANT_GRID_COLS, VARIANT_TILE_WIDTH)),
   },
   {
-    code: "03",
+    code: "04",
     groupId: "group-sheets",
     stepId: "sheets",
     title: "Sheets",
     width: groupWidth(SHEET_TILE_WIDTH),
   },
   {
-    code: "04",
+    code: "05",
     groupId: "group-video-sheets",
     stepId: "videoSheets",
     title: "Video Sheets",
     width: groupWidth(VIDEO_SHEET_TILE_WIDTH),
   },
   {
-    code: "05",
+    code: "06",
     groupId: "group-scene",
     stepId: "scene",
     title: "Scene",
     width: groupWidth(SCENE_INPUT_WIDTH),
-  },
-  {
-    code: "06",
-    groupId: "group-props",
-    stepId: "props",
-    title: "Props",
-    width: groupWidth(PROP_TILE_WIDTH),
   },
   {
     code: "07",

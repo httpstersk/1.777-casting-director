@@ -17,6 +17,7 @@ import {
   imageModelAtom,
   isThreadsHydratedAtom,
   MAIN_WARDROBE_ANALYSIS_KEY,
+  propSheetsAtom,
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
@@ -32,7 +33,7 @@ import {
   resolveImageModelOption,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
-import type { CharacterSheetResult } from "@/lib/pipeline/types"
+import type { CharacterSheetResult, PropSheetRef } from "@/lib/pipeline/types"
 import {
   beginThreadJob,
   failPendingItems,
@@ -100,9 +101,21 @@ export interface UseCastingVariantsMutationOptions {
   wardrobeAnalysis: UseWardrobeAnalysis
 }
 
+function readIncludedPropSheets(): PropSheetRef[] | undefined {
+  const included = getDefaultStore()
+    .get(propSheetsAtom)
+    .filter((prop) => prop.isIncluded)
+    .map((prop) => ({
+      imageUrl: prop.imageUrl,
+      label: prop.label.trim() || "Prop",
+    }))
+  return included.length > 0 ? included : undefined
+}
+
 /**
- * Custom hook managing Step 1 (Selfie upload + optional wardrobe & steering notes) and
- * Step 2 (Streaming Face Variation Casting Director run + per-tile regeneration).
+ * Custom hook managing Step 01 (Selfie upload + optional wardrobe & steering notes) and
+ * Step 03 (Streaming Face Variation Casting Director run + per-tile regeneration),
+ * forwarding any included Step 02 character props.
  * Persists uploaded selfie and wardrobe references to `public/generated/uploads/` on disk.
  */
 export function useCastingVariantsMutation({
@@ -217,12 +230,21 @@ export function useCastingVariantsMutation({
     const trimmedWardrobeNotes = wardrobeNotes.trim() || undefined
     const runWardrobeImages =
       wardrobeImages.length > 0 ? [...wardrobeImages] : undefined
+    const runPropSheets = readIncludedPropSheets()
+    const readTargets = [
+      "facial anatomy",
+      runWardrobeImages ? "wardrobe" : null,
+      runPropSheets ? "character props" : null,
+    ].filter((part): part is string => Boolean(part))
+    const initialStatusMessage =
+      readTargets.length > 1
+        ? `Casting Director is reading ${readTargets.slice(0, -1).join(", ")} & ${readTargets[readTargets.length - 1]}…`
+        : "Casting Director is reading facial anatomy & lighting…"
 
     const startedAt = Date.now()
     setCastingRun({
-      message: runWardrobeImages
-        ? "Casting Director is reading facial anatomy & wardrobe references…"
-        : "Casting Director is reading facial anatomy & lighting…",
+      message: initialStatusMessage,
+      propSheets: runPropSheets,
       startedAt,
       status: "directing",
       variants: [],
@@ -236,6 +258,7 @@ export function useCastingVariantsMutation({
     try {
       await streamCastingVariants(
         {
+          propSheets: runPropSheets,
           selfieDataUri: selfieImage,
           steeringNotes: trimmedSteeringNotes,
           threadId,
@@ -260,6 +283,7 @@ export function useCastingVariantsMutation({
               identityAnchor: event.identityAnchor,
               lightLock: event.lightLock,
               message: `Rendering 10 portraits with ${resolveImageModelOption(getDefaultStore().get(imageModelAtom)).longLabel} (2K)…`,
+              propSheets: prev?.propSheets ?? runPropSheets,
               referenceRead: event.referenceRead,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
@@ -333,6 +357,7 @@ export function useCastingVariantsMutation({
         error: message,
         identityAnchor: prev?.identityAnchor,
         lightLock: prev?.lightLock,
+        propSheets: prev?.propSheets ?? runPropSheets,
         referenceRead: prev?.referenceRead,
         status: "error",
         variants: failPendingItems(prev?.variants ?? [], message),
@@ -363,9 +388,11 @@ export function useCastingVariantsMutation({
     const trimmedWardrobeNotes = wardrobeNotes.trim() || undefined
     const runWardrobeImages =
       wardrobeImages.length > 0 ? [...wardrobeImages] : undefined
+    const runPropSheets = readIncludedPropSheets()
 
     setCastingRun({
       isDirectCast: true,
+      propSheets: runPropSheets,
       startedAt: Date.now(),
       status: "done",
       variants: [
@@ -416,6 +443,7 @@ export function useCastingVariantsMutation({
 
     try {
       const refreshed = await regenerateCastingVariant({
+        propSheets: castingRun.propSheets,
         selfieDataUri: selfieImage,
         threadId,
         variant: {

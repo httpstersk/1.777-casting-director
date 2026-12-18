@@ -14,7 +14,7 @@ import {
  * a result.
  */
 
-/** True when Step 02 · Casting was bypassed (either Direct Cast mode or direct sheet upload without casting). */
+/** True when Step 03 · Casting was bypassed (either Direct Cast mode or direct sheet upload without casting). */
 export function isCastingSkipped(counts: PipelineCounts): boolean {
   return (
     counts.isDirectCast ||
@@ -24,7 +24,7 @@ export function isCastingSkipped(counts: PipelineCounts): boolean {
   )
 }
 
-/** True when Step 01 · Reference was bypassed by uploading character sheets directly in Step 03. */
+/** True when Step 01 · Reference was bypassed by uploading character sheets directly in Step 04. */
 export function isReferenceSkipped(counts: PipelineCounts): boolean {
   return (
     counts.uploadedSheetsCount > 0 &&
@@ -76,6 +76,14 @@ export function resolveStepUnlocked(
   switch (stepId) {
     case "reference":
       return true
+    case "props":
+      return Boolean(
+        counts.selfieImage ||
+        counts.castingRun ||
+        counts.propCounts.total > 0 ||
+        counts.selectedCount > 0 ||
+        counts.sceneStillImage
+      )
     case "casting":
       return Boolean(counts.selfieImage || counts.castingRun)
     case "sheets":
@@ -84,12 +92,6 @@ export function resolveStepUnlocked(
       return counts.selectedCount > 0 || counts.readyVideoSheetsCount > 0
     case "scene":
       return counts.selectedCount > 0 || Boolean(counts.sceneStillImage)
-    case "props":
-      return (
-        counts.selectedCount > 0 ||
-        Boolean(counts.sceneStillImage) ||
-        counts.propCounts.total > 0
-      )
     case "previz":
       return Boolean(
         (counts.selectedCount > 0 && counts.sceneStillImage) ||
@@ -121,6 +123,8 @@ export function resolveEdgeUnlocked(
   switch (toStep) {
     case "reference":
       return false
+    case "props":
+      return Boolean(counts.selfieImage || counts.castingRun)
     case "sheets":
       return fromStep === "reference"
         ? counts.extraCharactersCount > 0
@@ -129,8 +133,6 @@ export function resolveEdgeUnlocked(
       return counts.selectedCount > 0
     case "scene":
       return counts.selectedCount > 0
-    case "props":
-      return counts.selectedCount > 0 || Boolean(counts.sceneStillImage)
     case "selects":
       return counts.readyBurstsCount > 0
     case "shotList":

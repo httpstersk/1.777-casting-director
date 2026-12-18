@@ -7,6 +7,8 @@ import {
   STEP_GROUP_SPECS,
   VIDEO_SHEET_TILE_HEIGHT,
 } from "./layout"
+import type { PipelineCounts } from "./pipeline-counts"
+import { resolveEdgeUnlocked, resolveStepUnlocked } from "./step-status"
 
 describe("getCanvasFitPadding", () => {
   test("returns asymmetric pixel padding clearing top header and bottom dock", () => {
@@ -102,15 +104,15 @@ describe("buildCanvasGraph", () => {
     }
   })
 
-  test("includes 11 ordered step groups with Step 04 Video Sheets and per-character edges", () => {
+  test("includes 11 ordered step groups with Step 02 Props next to Reference and per-character edges", () => {
     expect(STEP_GROUP_SPECS).toHaveLength(11)
     expect(STEP_GROUP_SPECS.map((spec) => [spec.code, spec.stepId])).toEqual([
       ["01", "reference"],
-      ["02", "casting"],
-      ["03", "sheets"],
-      ["04", "videoSheets"],
-      ["05", "scene"],
-      ["06", "props"],
+      ["02", "props"],
+      ["03", "casting"],
+      ["04", "sheets"],
+      ["05", "videoSheets"],
+      ["06", "scene"],
       ["07", "previz"],
       ["08", "bursts"],
       ["09", "selects"],
@@ -128,7 +130,7 @@ describe("buildCanvasGraph", () => {
       directorTakes: [],
       extraCharacters: [{ id: "extra-1", slot: 11 }],
       isDirectCast: false,
-      propSheetIds: [],
+      propSheetIds: ["prop-1"],
       selectBurstIds: ["E"],
       selectedVariantNumbers: [1],
       uploadedCharacterSheets: [],
@@ -140,6 +142,30 @@ describe("buildCanvasGraph", () => {
       "node-video-sheet-1",
       "node-video-sheet-11",
     ])
+    expect(
+      populated.edges.some(
+        (edge) =>
+          edge.id === "edge-reference-to-props" &&
+          edge.source === "group-reference" &&
+          edge.target === "group-props"
+      )
+    ).toBe(true)
+    expect(
+      populated.edges.some(
+        (edge) =>
+          edge.id === "edge-props-to-casting" &&
+          edge.source === "group-props" &&
+          edge.target === "group-casting"
+      )
+    ).toBe(true)
+    expect(
+      populated.edges.some(
+        (edge) =>
+          edge.id === "edge-scene-to-previz" &&
+          edge.source === "group-scene" &&
+          edge.target === "group-previz"
+      )
+    ).toBe(true)
     expect(
       populated.edges.some(
         (edge) =>
@@ -181,5 +207,75 @@ describe("buildCanvasGraph", () => {
           edge.target === "group-video-sheets"
       )
     ).toBe(true)
+  })
+})
+
+function emptyPipelineCounts(
+  overrides: Partial<PipelineCounts> = {}
+): PipelineCounts {
+  return {
+    analysingSelectsCount: 0,
+    burstRun: null,
+    burstsIsBusy: false,
+    castingIsBusy: false,
+    castingRun: null,
+    directorFramesCount: 0,
+    directorIsBusy: false,
+    directorRun: null,
+    enabledBurstsCount: 1,
+    extraCharactersCount: 0,
+    isDirectCast: false,
+    isStoryboardDisabled: false,
+    mainSelectedCount: 0,
+    missingVoiceCount: 0,
+    pendingSheetsCount: 0,
+    plannedBurstsCount: 0,
+    previzHighFidelity: false,
+    previzIsBusy: false,
+    previzMeshes: { ready: 0, total: 0 },
+    previzState: null,
+    propCounts: { included: 0, total: 0 },
+    readyBurstsCount: 0,
+    readyDirectorVideosCount: 0,
+    readySheetsCount: 0,
+    readyVariantsCount: 0,
+    readyVideoSheetsCount: 0,
+    sceneStillImage: null,
+    selectedCount: 0,
+    selectedFramesCount: 0,
+    selectSets: [],
+    selectsIsBusy: false,
+    selfieImage: null,
+    sheetsIsBusy: false,
+    shotCount: 0,
+    shotListIsBusy: false,
+    uploadedSheetsCount: 0,
+    videoSheetGeneratingCount: 0,
+    videoSheetMissingCount: 0,
+    videoSheetsIsBusy: false,
+    voicedCastCount: 0,
+    ...overrides,
+  }
+}
+
+describe("Step 02 Props unlock state", () => {
+  test("unlocks Props and Reference->Props->Casting edges once a reference portrait exists", () => {
+    const idle = emptyPipelineCounts()
+    expect(resolveStepUnlocked("props", idle)).toBe(false)
+    expect(resolveEdgeUnlocked("props", idle, "reference")).toBe(false)
+    expect(resolveEdgeUnlocked("casting", idle, "props")).toBe(false)
+
+    const withSelfie = emptyPipelineCounts({
+      selfieImage: "/generated/t1/01-uploads/selfie.jpg",
+    })
+    expect(resolveStepUnlocked("props", withSelfie)).toBe(true)
+    expect(resolveEdgeUnlocked("props", withSelfie, "reference")).toBe(true)
+    expect(resolveEdgeUnlocked("casting", withSelfie, "props")).toBe(true)
+
+    const withPropOnly = emptyPipelineCounts({
+      propCounts: { included: 1, total: 1 },
+    })
+    expect(resolveStepUnlocked("props", withPropOnly)).toBe(true)
+    expect(resolveEdgeUnlocked("props", withPropOnly, "reference")).toBe(false)
   })
 })

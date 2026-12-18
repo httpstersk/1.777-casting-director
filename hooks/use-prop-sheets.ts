@@ -13,9 +13,9 @@ import { persistDataUriAndApply } from "@/lib/runs"
 import { readFileAsDataUri } from "@/lib/utils"
 
 /**
- * Manages Step 05 · Props: uploading one or many labeled prop sheet images,
- * persisting them to `public/generated/<threadId>/01-uploads/`, and toggling
- * which props are passed to the Burst Shooting Director.
+ * Manages Step 02 · Props: uploading one or many labeled character/scene prop
+ * images, persisting them to `public/generated/<threadId>/01-uploads/`, and
+ * toggling which props are included in Casting, Character Sheets, Previz, and Bursts.
  */
 export function usePropSheets() {
   const activeThreadId = useAtomValue(activeThreadIdAtom)

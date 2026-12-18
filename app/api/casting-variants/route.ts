@@ -43,6 +43,7 @@ export async function POST(request: Request): Promise<Response> {
         agentProvider: parsed.data.agentProvider,
         emit,
         imageModel: parsed.data.imageModel,
+        propSheets: parsed.data.propSheets,
         selfieDataUri: parsed.data.selfieDataUri,
         steeringNotes: parsed.data.steeringNotes,
         threadId: parsed.data.threadId,
@@ -70,19 +71,28 @@ export async function PUT(request: Request): Promise<Response> {
   if (parsed.response) return parsed.response
 
   try {
-    const [resolvedSelfieDataUri, resolvedWardrobeDataUris] = await Promise.all(
-      [
-        resolveMediaToDataUri(parsed.data.selfieDataUri),
-        Promise.all(
-          (parsed.data.wardrobeImages ?? []).map((image) =>
-            resolveMediaToDataUri(image)
-          )
-        ),
-      ]
-    )
+    const [
+      resolvedSelfieDataUri,
+      resolvedWardrobeDataUris,
+      resolvedPropSheets,
+    ] = await Promise.all([
+      resolveMediaToDataUri(parsed.data.selfieDataUri),
+      Promise.all(
+        (parsed.data.wardrobeImages ?? []).map((image) =>
+          resolveMediaToDataUri(image)
+        )
+      ),
+      Promise.all(
+        (parsed.data.propSheets ?? []).map(async (prop) => ({
+          dataUri: await resolveMediaToDataUri(prop.imageUrl),
+          label: prop.label.trim() || "Prop",
+        }))
+      ),
+    ])
     const result = await generateFaceVariantImage({
       abortSignal: request.signal,
       imageModel: parsed.data.imageModel,
+      propSheets: resolvedPropSheets,
       selfieDataUri: resolvedSelfieDataUri,
       threadId: parsed.data.threadId,
       variant: {

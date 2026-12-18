@@ -45,89 +45,90 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     shortcut: "1",
     stepId: "reference",
     summary:
-      "Start with one clear portrait photo. Set how far to push styling, add optional wardrobe photos or era notes, and launch casting.",
+      "Start with one clear portrait photo. Set how far to push styling, add optional wardrobe photos or era notes, optionally attach character props in 02—Props, and launch casting.",
     tips: [
       "Vividness runs from Low (natural, everyday) to Extreme (avant-garde looks, tattoos, and statement accessories).",
+      "Attach clothing logos, specific jewelry, or signature objects in 02—Props before clicking Generate cast or Generate sheet to bake them into the character.",
       "Turn on Skip casting to generate a character sheet straight from your photo, or click Skip to Sheets if you already have sheets.",
       "Facial wireframe adds a green facial topology guide to the portrait panel of generated sheets.",
     ],
     title: "Reference",
   },
+  props: {
+    canvasCaption: `Optional · up to ${MAX_PROP_SHEETS} character props baked into Casting & Sheets`,
+    code: "02",
+    requirement: "Optional",
+    shortcut: "2",
+    stepId: "props",
+    summary:
+      "Optionally attach character-defining props — clothing logos, specific necklaces or jewelry, or favourite signature objects — to include in Casting, Character Sheets, Previz, and Bursts.",
+    tips: [
+      `Drop up to ${MAX_PROP_SHEETS} prop images and give each a short name (e.g. "Silver wolf necklace" or "Jacket chest logo") so the agents place it accurately.`,
+      "Included props are woven directly into 03—Casting portraits and 04—Sheets turnarounds as part of the character, even in Skip casting mode.",
+      "Use the Include switch to toggle any prop in or out of Casting, Sheets, Previz, and Bursts without deleting it.",
+    ],
+    title: "Props",
+  },
   casting: {
     canvasCaption: "Pick your favorite looks — sheets build automatically",
-    code: "02",
+    code: "03",
     requirement: "Core",
-    shortcut: "2",
+    shortcut: "3",
     stepId: "casting",
     summary:
-      "Generates 10 portrait variations from your reference. Click any portraits you want in your cast — you can select multiple.",
+      "Generates 10 portrait variations from your reference and any included character props. Click any portraits you want in your cast — you can select multiple.",
     tips: [
-      "Every selected portrait automatically queues a 16:9 turnaround sheet in 03—Sheets.",
+      "Every selected portrait automatically queues a 16:9 turnaround sheet in 04—Sheets.",
       "Hover any portrait to regenerate that single slot without rerunning the whole grid.",
-      "Click Stage scene at the bottom once your cast is picked to jump straight to 05—Scene.",
+      "Click Stage scene at the bottom once your cast is picked to jump straight to 06—Scene.",
     ],
     title: "Casting",
   },
   sheets: {
     canvasCaption: "Character sheets (@Image 2+) and optional character voices",
-    code: "03",
+    code: "04",
     requirement: "Core",
-    shortcut: "3",
+    shortcut: "4",
     stepId: "sheets",
     summary:
-      "Holds 16:9 three-panel turnaround sheets for your cast. You can also drop up to 6 of your own sheets here to bypass casting.",
+      "Holds 16:9 three-panel turnaround sheets for your cast, incorporating any attached props from 02—Props. You can also drop up to 6 of your own sheets here to bypass casting.",
     tips: [
       "Each sheet is tagged @Image 2, @Image 3, and so on for downstream video prompts.",
-      "Attach an optional 2–30s MP3, WAV, or M4A clip here, or design 3 Seed Audio 1.5 voice options in 04—Video Sheets.",
-      "Turn on Scene lighting in the header (after uploading a still in 05) to match the scene's lighting on new sheets.",
+      "Attach an optional 2–30s MP3, WAV, or M4A clip here, or design 3 Seed Audio 1.5 voice options in 05—Video Sheets.",
+      "Turn on Scene lighting in the header (after uploading a still in 06) to match the scene's lighting on new sheets.",
     ],
     title: "Sheets",
   },
   videoSheets: {
     canvasCaption:
       "Optional · design character voices and 10s talking + turnaround video sheets",
-    code: "04",
+    code: "05",
     requirement: "Optional",
-    shortcut: "4",
+    shortcut: "5",
     stepId: "videoSheets",
     summary:
       "Builds a 10-second talking + full-body turnaround video sheet per character with their voice built in, capturing face, expressions, voice, and signature moves.",
     tips: [
       "No voice uploaded yet? Click Design 3 voices to invent three character-first personas with Seed Audio 1.5 and audition A, B, and C.",
       "Describe signature moves or mannerisms (e.g. a wry laugh or drawing twin blades) before generating the 0–5s close-up speaking + 5–10s silent 360° turnaround clip.",
-      "Keep Use in Director on to send finished video sheets downstream to Seedance 2.5 and HappyWan, or skip straight to 05—Scene.",
+      "Keep Use in Director on to send finished video sheets downstream to Seedance 2.5 and HappyWan, or skip straight to 06—Scene.",
     ],
     title: "Video Sheets",
   },
   scene: {
     canvasCaption: "Drop a 16:9 scene still, brief the action, and pick bursts",
-    code: "05",
+    code: "06",
     requirement: "Core",
-    shortcut: "5",
+    shortcut: "6",
     stepId: "scene",
     summary:
       "Sets the location, mood, and lighting with a 16:9 visual still (@Image 1). Add an optional dramatic brief and choose which camera bursts to shoot.",
     tips: [
       "Uploading a still automatically reads its camera, lens, and stock look for 11—Director.",
       "Framing is enabled by default for fast coverage; toggle extra burst methods (3D Orbit, Elevation, Focal Length, etc.) for more angles.",
-      "You can shoot bursts right after dropping a still, or visit 06—Props and 07—Previz first.",
+      "You can shoot bursts right after dropping a still, or visit 07—Previz first to block the room in 3D.",
     ],
     title: "Scene",
-  },
-  props: {
-    canvasCaption: `Optional · up to ${MAX_PROP_SHEETS} prop references for Bursts & Previz`,
-    code: "06",
-    requirement: "Optional",
-    shortcut: "6",
-    stepId: "props",
-    summary:
-      "Optionally upload key objects, vehicles, or wardrobe props that need to stay consistent across shots.",
-    tips: [
-      `Drop up to ${MAX_PROP_SHEETS} prop images and give each a short name so the agents know what it is.`,
-      "Use the Include switch to toggle a prop in or out of Bursts and Previz without deleting it.",
-      "Skip this step completely if your scene does not need dedicated prop references.",
-    ],
-    title: "Props",
   },
   previz: {
     canvasCaption: "Optional · 3D blocking sandbox for spatial layout & camera",
@@ -151,7 +152,7 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     shortcut: "8",
     stepId: "bursts",
     summary:
-      "Shoots 5-second reference-to-video clips for each burst method you enabled in 05—Scene to explore angles, focal lengths, and framing.",
+      "Shoots 5-second reference-to-video clips for each burst method you enabled in 06—Scene to explore angles, focal lengths, and framing.",
     tips: [
       "Switch between 480p Draft, 720p, 1080p, and 4K in the header before shooting or regenerating a clip.",
       "Clips shot in 480p Draft mode show an Upscale 1080p button over the video once finished.",
@@ -279,7 +280,7 @@ export function resolveStepLiveHint(
   switch (stepId) {
     case "reference":
       if (isReferenceSkipped(counts)) {
-        return "Bypassed — you uploaded character sheets directly in 03—Sheets."
+        return "Bypassed — you uploaded character sheets directly in 04—Sheets."
       }
       if (!counts.selfieImage) {
         return canSkipToSheets(counts)
@@ -287,18 +288,24 @@ export function resolveStepLiveHint(
           : "Drop a reference portrait photo to start casting."
       }
       if (counts.castingIsBusy) {
-        return "Casting is running — watch the 10 portraits stream into 02—Casting."
+        return "Casting is running — watch the 10 portraits stream into 03—Casting."
       }
       if (!counts.castingRun) {
         return counts.isDirectCast
-          ? "Portrait ready. Click Generate sheet to skip casting and build a turnaround directly."
-          : "Portrait ready. Tune Vividness or add wardrobe notes, then click Generate cast."
+          ? "Portrait ready. Optionally attach character props in 02—Props, then click Generate sheet."
+          : "Portrait ready. Tune Vividness, add wardrobe notes or 02—Props, then click Generate cast."
       }
       return "Reference locked. Swap the photo or tweak notes anytime to recast."
 
+    case "props":
+      if (counts.propCounts.total === 0) {
+        return `Optional — attach up to ${MAX_PROP_SHEETS} clothing logos, jewelry, or signature objects to bake into 03—Casting and 04—Sheets.`
+      }
+      return `${counts.propCounts.included} of ${counts.propCounts.total} prop${counts.propCounts.total === 1 ? "" : "s"} included in Casting, Sheets, Previz, and Bursts.`
+
     case "casting":
       if (isCastingSkipped(counts)) {
-        return "Skipped — your cast goes straight into 03—Sheets."
+        return "Skipped — your cast goes straight into 04—Sheets."
       }
       if (isBusy) {
         return counts.readyVariantsCount > 0
@@ -311,20 +318,20 @@ export function resolveStepLiveHint(
       if (counts.mainSelectedCount === 0) {
         return "Click one or more portraits to cast them — character sheets generate automatically."
       }
-      return `${counts.mainSelectedCount} selected. Pick more looks, or click Stage scene below to move to 05—Scene.`
+      return `${counts.mainSelectedCount} selected. Pick more looks, or click Stage scene below to move to 06—Scene.`
 
     case "sheets":
       if (isBusy) {
-        return `Compositing ${counts.pendingSheetsCount} turnaround sheet${counts.pendingSheetsCount === 1 ? "" : "s"}… You can upload a scene still in 05 meanwhile.`
+        return `Compositing ${counts.pendingSheetsCount} turnaround sheet${counts.pendingSheetsCount === 1 ? "" : "s"}… You can upload a scene still in 06 meanwhile.`
       }
       if (counts.selectedCount === 0) {
-        return `Select portraits in 02—Casting, or drop up to ${MAX_UPLOADED_SHEETS} of your own 16:9 sheets right here.`
+        return `Select portraits in 03—Casting, or drop up to ${MAX_UPLOADED_SHEETS} of your own 16:9 sheets right here.`
       }
-      return `${counts.readySheetsCount} of ${counts.selectedCount} sheets ready. Open 04—Video Sheets to design voices & turnaround clips, or click Stage scene.`
+      return `${counts.readySheetsCount} of ${counts.selectedCount} sheets ready. Open 05—Video Sheets to design voices & turnaround clips, or click Stage scene.`
 
     case "videoSheets":
       if (counts.selectedCount === 0) {
-        return "Optional — select or upload cast in 03—Sheets to design Seed Audio 1.5 voices and 10s video sheets."
+        return "Optional — select or upload cast in 04—Sheets to design Seed Audio 1.5 voices and 10s video sheets."
       }
       if (isBusy) {
         return counts.videoSheetGeneratingCount > 0
@@ -332,12 +339,12 @@ export function resolveStepLiveHint(
           : "Designing 3 Seed Audio 1.5 voice auditions from your character sheet…"
       }
       if (counts.readyVideoSheetsCount > 0) {
-        return `${counts.readyVideoSheetsCount} of ${counts.selectedCount} video sheets ready. Toggle Use in Director or move to 05—Scene.`
+        return `${counts.readyVideoSheetsCount} of ${counts.selectedCount} video sheets ready. Toggle Use in Director or move to 06—Scene.`
       }
       if (counts.missingVoiceCount > 0) {
         return `Optional — design 3 Seed Audio 1.5 voices per character or upload audio, then render 10s speaking + turnaround video sheets.`
       }
-      return "Voices ready. Add signature move notes and click Generate video sheet, or skip straight to 05—Scene."
+      return "Voices ready. Add signature move notes and click Generate video sheet, or skip straight to 06—Scene."
 
     case "scene":
       if (counts.selectedCount === 0 && !counts.sceneStillImage) {
@@ -353,15 +360,9 @@ export function resolveStepLiveHint(
         return "Turn on at least one burst method below before shooting."
       }
       if (!counts.burstRun) {
-        return `Ready to shoot ${counts.enabledBurstsCount} burst${counts.enabledBurstsCount === 1 ? "" : "s"} — or add 06—Props and 07—Previz first.`
+        return `Ready to shoot ${counts.enabledBurstsCount} burst${counts.enabledBurstsCount === 1 ? "" : "s"} — or block the room in 07—Previz first.`
       }
       return "Adjust the brief or toggle different burst methods anytime to reshoot coverage."
-
-    case "props":
-      if (counts.propCounts.total === 0) {
-        return `Optional — drop up to ${MAX_PROP_SHEETS} prop images here, or skip straight to 07—Previz / 08—Bursts.`
-      }
-      return `${counts.propCounts.included} of ${counts.propCounts.total} prop${counts.propCounts.total === 1 ? "" : "s"} included in Bursts and Previz.`
 
     case "previz":
       if (isBusy) {
@@ -370,7 +371,7 @@ export function resolveStepLiveHint(
           : "Blocking the 3D scene from your still and cast…"
       }
       if (!counts.sceneStillImage || counts.selectedCount === 0) {
-        return "Optional — finish your cast and drop a scene still in 05 to unlock 3D blocking."
+        return "Optional — finish your cast and drop a scene still in 06 to unlock 3D blocking."
       }
       if (!counts.previzState) {
         return "Optional — click Build previz to block the room in 3D, or skip straight to shooting Bursts."
@@ -384,7 +385,7 @@ export function resolveStepLiveHint(
           : "Staging and rendering your 5-second camera bursts…"
       }
       if (counts.readyBurstsCount === 0) {
-        return "Drop a scene still and click Shoot bursts in 05—Scene to generate coverage clips."
+        return "Drop a scene still and click Shoot bursts in 06—Scene to generate coverage clips."
       }
       return `${counts.readyBurstsCount} burst clip${counts.readyBurstsCount === 1 ? "" : "s"} ready. Preview with Play all, then pick stills in 09—Selects.`
 

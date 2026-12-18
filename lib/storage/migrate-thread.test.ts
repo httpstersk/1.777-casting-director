@@ -308,3 +308,49 @@ describe("migrateThreadRecord videoSheets and voiceAuditions", () => {
     expect(recovered.characterVideoSheets[2]?.error).toContain("interrupted")
   })
 })
+
+describe("migrateThreadRecord castingRun propSheets", () => {
+  test("preserves valid castingRun propSheets and drops malformed entries while keeping legacy threads readable", () => {
+    const legacy = migrateThreadRecord({
+      castingRun: {
+        status: "done",
+        variants: [],
+      },
+      id: "legacy-casting",
+    })
+    expect(legacy.castingRun?.propSheets).toBeUndefined()
+
+    const withProps = migrateThreadRecord({
+      castingRun: {
+        propSheets: [
+          {
+            imageUrl: "/generated/t6/01-uploads/prop-necklace.png",
+            label: "  Silver necklace  ",
+          },
+          {
+            imageUrl: "",
+            label: "Missing URL",
+          },
+          {
+            imageUrl: "/generated/t6/01-uploads/prop-logo.png",
+            label: "   ",
+          },
+        ],
+        status: "done",
+        variants: [],
+      },
+      id: "t6",
+    })
+
+    expect(withProps.castingRun?.propSheets).toEqual([
+      {
+        imageUrl: "/generated/t6/01-uploads/prop-necklace.png",
+        label: "Silver necklace",
+      },
+      {
+        imageUrl: "/generated/t6/01-uploads/prop-logo.png",
+        label: "Prop",
+      },
+    ])
+  })
+})

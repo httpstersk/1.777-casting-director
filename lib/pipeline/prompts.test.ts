@@ -2,8 +2,11 @@ import { describe, expect, test } from "bun:test"
 
 import { SkillName } from "./constants"
 import {
+  applyFaceVariantReferenceBindings,
   buildDirectorChatSystemPrompt,
   buildEpicDirectorSystemPrompt,
+  buildFaceVariationSystemPrompt,
+  buildThreePanelCharacterSheetPrompt,
   resolveDirectorSkillName,
 } from "./prompts"
 
@@ -48,5 +51,81 @@ describe("director skill resolution", () => {
     const def = buildDirectorChatSystemPrompt({ ...base, takes })
     expect(def).toContain('skillName: "shotcaller-v2"')
     expect(def).toContain("You directed Seedance 2.5 drafts")
+  })
+})
+
+describe("character prop integration in casting and sheet prompts", () => {
+  test("includes attached character props in casting system prompt across vividness tiers with exact image indices", () => {
+    const prompt = buildFaceVariationSystemPrompt({
+      propLabels: ["Jacket crest logo", "Silver crescent necklace"],
+      skillInstructions: "SKILLS",
+      vividness: "low",
+      wardrobeImageCount: 2,
+    })
+
+    expect(prompt).toContain("CHARACTER PROPS (REQUIRED PART OF THE CHARACTER):")
+    expect(prompt).toContain('`Image 4` ("Jacket crest logo")')
+    expect(prompt).toContain('`Image 5` ("Silver crescent necklace")')
+    expect(prompt).toContain("Exception for attached character props")
+    expect(prompt).toContain("incorporating every attached character prop")
+    expect(prompt).not.toContain("and add no tattoos, piercings, or accessories.")
+  })
+
+  test("omits character prop section in casting system prompt when no props are attached", () => {
+    const prompt = buildFaceVariationSystemPrompt({
+      skillInstructions: "SKILLS",
+      vividness: "medium",
+    })
+
+    expect(prompt).not.toContain("CHARACTER PROPS")
+    expect(prompt).toContain("Add no tattoos, piercings, or accessories.")
+  })
+
+  test("binds wardrobe and character prop reference indices cleanly in face variant edit prompts", () => {
+    const basePrompt = "Close-up studio portrait."
+    expect(applyFaceVariantReferenceBindings(basePrompt, {})).toBe(basePrompt)
+
+    const withPropsOnly = applyFaceVariantReferenceBindings(basePrompt, {
+      propLabels: ["Brass pocket watch"],
+    })
+    expect(withPropsOnly).toContain("reference image 1 for the person's identity")
+    expect(withPropsOnly).toContain('reference image 2 ("Brass pocket watch")')
+    expect(withPropsOnly).not.toContain("clothing and wardrobe reference")
+
+    const withWardrobeAndProps = applyFaceVariantReferenceBindings(basePrompt, {
+      propLabels: ["Chest logo patch", "Silver necklace"],
+      wardrobeImageCount: 2,
+    })
+    expect(withWardrobeAndProps).toContain("reference images 2 through 3")
+    expect(withWardrobeAndProps).toContain('reference image 4 ("Chest logo patch")')
+    expect(withWardrobeAndProps).toContain('reference image 5 ("Silver necklace")')
+  })
+
+  test("integrates attached character props into character sheet prompts and lifts no-props restriction", () => {
+    const withoutProps = buildThreePanelCharacterSheetPrompt({
+      label: "Character 01",
+      transformation: "Short dark hair",
+      wardrobe: "Black denim jacket",
+    })
+    expect(withoutProps).toContain("no props or environment clutter")
+    expect(withoutProps).not.toContain("Required character props")
+
+    const withPropsAndLighting = buildThreePanelCharacterSheetPrompt({
+      hasSceneLightingRef: true,
+      label: "Character 01",
+      propLabels: ["Embroidered sun logo", "Gold locket necklace"],
+      transformation: "Short dark hair",
+      wardrobe: "Black denim jacket",
+      wardrobeImageCount: 1,
+    })
+    expect(withPropsAndLighting).toContain("reference image 2")
+    expect(withPropsAndLighting).toContain(
+      'Required character props (reference image 3 ("Embroidered sun logo") and reference image 4 ("Gold locket necklace"))'
+    )
+    expect(withPropsAndLighting).toContain(
+      "the final reference image (reference image 5)"
+    )
+    expect(withPropsAndLighting).toContain("no unrequested props or environment clutter")
+    expect(withPropsAndLighting).not.toContain(", no props or environment clutter")
   })
 })

@@ -91,16 +91,16 @@ export interface StudioOverviewStage {
 export const STUDIO_OVERVIEW_STAGES: readonly StudioOverviewStage[] = [
   {
     description:
-      "Drop a reference portrait, generate 10 casting looks (or skip casting), build 16:9 image sheets, and optionally design Seed Audio 1.5 voices + 10s talking/turnaround video sheets.",
+      "Drop a reference portrait, optionally attach character props (logos, jewelry, signature objects), generate 10 casting looks (or skip casting), build 16:9 image sheets, and optionally design Seed Audio 1.5 voices + 10s video sheets.",
     focusStepId: "reference",
-    range: "01–04",
+    range: "01–05",
     title: "Cast",
   },
   {
     description:
-      "Upload a 16:9 scene still to set lighting and camera look. Optionally add props and block the room in 3D previz.",
+      "Upload a 16:9 scene still to set lighting and camera look, and optionally block the room in 3D previz.",
     focusStepId: "scene",
-    range: "05–07",
+    range: "06–07",
     title: "Stage",
   },
   {
@@ -126,13 +126,13 @@ export const STUDIO_QUICK_NOTES: readonly {
 }[] = [
   {
     detail:
-      "Turn on Skip casting in 01 to go straight from a photo to a sheet, or click Skip to Sheets to drop your own 16:9 sheets in 03.",
+      "Turn on Skip casting in 01 to go straight from a photo (plus any 02—Props) to a sheet, or click Skip to Sheets to drop your own 16:9 sheets in 04.",
     title: "Two ways to start faster",
   },
   {
     detail:
-      "04—Video Sheets, 06—Props, and 07—Previz are optional. Audition Seed Audio 1.5 voices & 10s video sheets in 04, or jump straight from 03—Sheets to 05—Scene.",
-    title: "Optional voice & staging steps",
+      "02—Props, 05—Video Sheets, and 07—Previz are optional. Attach character props in 02 to bake them into Casting and Sheets, audition voices & 10s video sheets in 05, or jump straight from 04—Sheets to 06—Scene.",
+    title: "Optional prop, voice & staging steps",
   },
   {
     detail:

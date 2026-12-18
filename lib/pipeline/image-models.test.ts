@@ -14,6 +14,7 @@ import {
   IMAGE_MODEL_IDS,
   IMAGE_MODEL_OPTIONS,
   isImageModelId,
+  MAX_PROP_SHEETS,
   PREVIZ_FRONT_IMAGE_ASPECT_RATIO,
   PREVIZ_FRONT_IMAGE_HEIGHT,
   PREVIZ_FRONT_IMAGE_RESOLUTION,
@@ -264,6 +265,57 @@ describe("image model request schemas", () => {
     expect(
       characterSheetRequestSchema.safeParse({
         imageModel: "unknown-model",
+        transformation: VALID_VARIANT_SPEC.transformation,
+        variantImageUrl: VALID_IMAGE_REF,
+        variantNumber: 1,
+        wardrobe: VALID_VARIANT_SPEC.wardrobe,
+      }).success
+    ).toBe(false)
+  })
+
+  test("accepts up to MAX_PROP_SHEETS propSheets on casting, variant regeneration, and character sheet routes", () => {
+    const validProps = [
+      { imageUrl: VALID_IMAGE_REF, label: "Silver necklace" },
+      { imageUrl: VALID_IMAGE_REF, label: "Chest emblem logo" },
+    ]
+    const tooManyProps = Array.from({ length: MAX_PROP_SHEETS + 1 }, (_, i) => ({
+      imageUrl: VALID_IMAGE_REF,
+      label: `Prop ${i + 1}`,
+    }))
+
+    expect(
+      castingVariantsRequestSchema.safeParse({
+        propSheets: validProps,
+        selfieDataUri: VALID_IMAGE_REF,
+      }).success
+    ).toBe(true)
+    expect(
+      castingVariantsRequestSchema.safeParse({
+        propSheets: tooManyProps,
+        selfieDataUri: VALID_IMAGE_REF,
+      }).success
+    ).toBe(false)
+
+    expect(
+      regenerateVariantRequestSchema.safeParse({
+        propSheets: validProps,
+        selfieDataUri: VALID_IMAGE_REF,
+        variant: VALID_VARIANT_SPEC,
+      }).success
+    ).toBe(true)
+
+    expect(
+      characterSheetRequestSchema.safeParse({
+        propSheets: validProps,
+        transformation: VALID_VARIANT_SPEC.transformation,
+        variantImageUrl: VALID_IMAGE_REF,
+        variantNumber: 1,
+        wardrobe: VALID_VARIANT_SPEC.wardrobe,
+      }).success
+    ).toBe(true)
+    expect(
+      characterSheetRequestSchema.safeParse({
+        propSheets: tooManyProps,
         transformation: VALID_VARIANT_SPEC.transformation,
         variantImageUrl: VALID_IMAGE_REF,
         variantNumber: 1,

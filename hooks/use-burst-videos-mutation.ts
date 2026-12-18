@@ -72,7 +72,7 @@ export interface UseBurstVideosMutationOptions {
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
   /** Called once a newly uploaded scene still is in place, with the value the studio now holds for it. */
   onSceneStillUploaded?: (sceneStill: string, threadId: string) => void
-  /** Prop sheets from Step 05; only those with `isIncluded` are sent. */
+  /** Prop sheets from Step 02; only those with `isIncluded` are sent. */
   propSheets: readonly PropSheet[]
   /** Total number of cast members (selected variants, additional characters, and uploaded sheets). */
   selectedCastCount: number
@@ -586,7 +586,7 @@ export function useBurstVideosMutation({
 function assertAllSheetsResolved(resolvedCount: number, expectedCount: number) {
   if (resolvedCount !== expectedCount) {
     throw new Error(
-      "One or more character sheets failed to generate. Retry the failed sheet in Group 03."
+      "One or more character sheets failed to generate. Retry the failed sheet in Group 04."
     )
   }
 }

@@ -80,7 +80,7 @@ export interface SheetTileNodeData extends Record<string, unknown> {
   variantNumber: number
 }
 
-/** Data payload for a `videoSheetTile` node inside `04 · Video Sheets`. */
+/** Data payload for a `videoSheetTile` node inside `05 · Video Sheets`. */
 export interface VideoSheetTileNodeData extends Record<string, unknown> {
   castIndex: number
   variantNumber: number
@@ -135,13 +135,13 @@ export interface BuildCanvasGraphInput {
   extraCharacters: readonly ExtraCharacterSlotRef[]
   /** True when the "Skip casting" switch is on — live UI state, not tied to a run. */
   isDirectCast: boolean
-  /** Ordered IDs of the prop sheets in the `05 · Props` group. */
+  /** Ordered IDs of the prop sheets in the `02 · Props` group. */
   propSheetIds: readonly string[]
-  /** Ordered burst IDs shown as rows in `08 · Selects`. */
+  /** Ordered burst IDs shown as rows in `09 · Selects`. */
   selectBurstIds: readonly BurstId[]
   /** Ordered 1-based variant numbers currently selected by the user. */
   selectedVariantNumbers: readonly number[]
-  /** User-uploaded character sheets added directly in `03 · Sheets`, in slot order. */
+  /** User-uploaded character sheets added directly in `04 · Sheets`, in slot order. */
   uploadedCharacterSheets: readonly UploadedCharacterSheetSlotRef[]
 }
 
@@ -280,7 +280,34 @@ export function buildCanvasGraph({
         ]
       : []
 
-  // 3. Step 02 · 10 Variant tile nodes (5×2) inside group-casting
+  // 2c. Step 02 · Prop sheet nodes + trailing "Add props" tile inside group-props
+  const propNodes = propSheetIds.map((propId, index): Node =>
+    childNode({
+      data: { propId } satisfies PropTileNodeData,
+      id: `node-prop-${propId}`,
+      parentId: "group-props",
+      position: getPropTilePosition(index),
+      height: PROP_TILE_HEIGHT,
+      width: PROP_TILE_WIDTH,
+      type: "propTile",
+    })
+  )
+
+  const addProp: Node[] =
+    propSheetIds.length < MAX_PROP_SHEETS
+      ? [
+          childNode({
+            id: "node-prop-add",
+            parentId: "group-props",
+            position: getPropTilePosition(propSheetIds.length),
+            height: PROP_TILE_HEIGHT,
+            width: PROP_TILE_WIDTH,
+            type: "propAdd",
+          }),
+        ]
+      : []
+
+  // 3. Step 03 · 10 Variant tile nodes (5×2) inside group-casting
   const variants = Array.from(
     { length: FACE_VARIANT_COUNT },
     (_, index): Node => {
@@ -297,7 +324,7 @@ export function buildCanvasGraph({
     }
   )
 
-  // 4. Step 03 · Character Sheet tile nodes inside group-sheets + trailing upload slot.
+  // 4. Step 04 · Character Sheet tile nodes inside group-sheets + trailing upload slot.
   // Order: main character's selected variants, additional characters, then user-uploaded sheets.
   const castVariantNumbers = [
     ...selectedVariantNumbers,
@@ -334,7 +361,7 @@ export function buildCanvasGraph({
       : []
   const sheets: Node[] = [...sheetTiles, ...addSheet]
 
-  // 4b. Step 04 · Character Video Sheets (one card per cast slot, or one empty slot).
+  // 4b. Step 05 · Character Video Sheets (one card per cast slot, or one empty slot).
   const videoSheets: Node[] =
     castVariantNumbers.length > 0
       ? castVariantNumbers.map((variantNumber, castIndex) =>
@@ -362,7 +389,7 @@ export function buildCanvasGraph({
           }),
         ]
 
-  // 5. Step 05 · Scene input node inside group-scene
+  // 5. Step 06 · Scene input node inside group-scene
   const scene: Node = childNode({
     id: "node-scene-input",
     parentId: "group-scene",
@@ -371,34 +398,7 @@ export function buildCanvasGraph({
     type: "sceneInput",
   })
 
-  // 6. Step 05 · Prop sheet nodes + trailing "Add props" tile inside group-props
-  const propNodes = propSheetIds.map((propId, index): Node =>
-    childNode({
-      data: { propId } satisfies PropTileNodeData,
-      id: `node-prop-${propId}`,
-      parentId: "group-props",
-      position: getPropTilePosition(index),
-      height: PROP_TILE_HEIGHT,
-      width: PROP_TILE_WIDTH,
-      type: "propTile",
-    })
-  )
-
-  const addProp: Node[] =
-    propSheetIds.length < MAX_PROP_SHEETS
-      ? [
-          childNode({
-            id: "node-prop-add",
-            parentId: "group-props",
-            position: getPropTilePosition(propSheetIds.length),
-            height: PROP_TILE_HEIGHT,
-            width: PROP_TILE_WIDTH,
-            type: "propAdd",
-          }),
-        ]
-      : []
-
-  // 6b. Step 06 · Previz world inside group-previz
+  // 6. Step 07 · Previz world inside group-previz
   const previz: Node = childNode({
     id: "node-previz",
     parentId: "group-previz",
@@ -552,9 +552,16 @@ export function buildCanvasGraph({
 
   const edges: Edge<PipelineEdgeData>[] = [
     {
-      data: { fromStep: "reference", toStep: "casting" },
-      id: "edge-reference-to-casting",
+      data: { fromStep: "reference", toStep: "props" },
+      id: "edge-reference-to-props",
       source: "group-reference",
+      target: "group-props",
+      type: "pipelineEdge",
+    },
+    {
+      data: { fromStep: "props", toStep: "casting" },
+      id: "edge-props-to-casting",
+      source: "group-props",
       target: "group-casting",
       type: "pipelineEdge",
     },
@@ -569,16 +576,9 @@ export function buildCanvasGraph({
       type: "pipelineEdge",
     },
     {
-      data: { fromStep: "scene", toStep: "props" },
-      id: "edge-scene-to-props",
+      data: { fromStep: "scene", toStep: "previz" },
+      id: "edge-scene-to-previz",
       source: "group-scene",
-      target: "group-props",
-      type: "pipelineEdge",
-    },
-    {
-      data: { fromStep: "props", toStep: "previz" },
-      id: "edge-props-to-previz",
-      source: "group-props",
       target: "group-previz",
       type: "pipelineEdge",
     },
@@ -617,12 +617,12 @@ export function buildCanvasGraph({
     selfie,
     ...extraNodes,
     ...addExtra,
+    ...propNodes,
+    ...addProp,
     ...variants,
     ...sheets,
     ...videoSheets,
     scene,
-    ...propNodes,
-    ...addProp,
     previz,
     ...bursts,
     ...selectRows,

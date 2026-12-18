@@ -136,7 +136,7 @@ export const SheetUploadNode = memo(function SheetUploadNode() {
         isDetailVisible={isDetailVisible}
         subtitle={
           isEmptyCast
-            ? "Drop 16:9 sheet(s) to skip casting, or cast in Step 02"
+            ? "Drop 16:9 sheet(s) to skip casting, or cast in Step 03"
             : `${remainingSlots} of ${MAX_UPLOADED_SHEETS} upload slots left`
         }
         title={

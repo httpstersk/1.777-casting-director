@@ -13,8 +13,10 @@ import {
   isBurstVideoResolution,
   isCastingVividness,
   MAX_CAST_SIZE,
+  MAX_PROP_SHEETS,
   MAX_WARDROBE_IMAGES,
   PERFORMANCE_NOTES_MAX_LENGTH,
+  PROP_LABEL_MAX_LENGTH,
   resolveBurstVideoResolution,
   resolveCastingVividness,
   resolveCharacterLabel,
@@ -39,6 +41,7 @@ import type {
   FaceVariantResultItem,
   PrevizState,
   PropSheet,
+  PropSheetRef,
   ShotListItem,
   UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
@@ -128,6 +131,30 @@ function sanitizeWardrobeNotes(notes: unknown): string {
   return typeof notes === "string"
     ? notes.slice(0, WARDROBE_NOTES_MAX_LENGTH)
     : ""
+}
+
+function sanitizePropSheetRefs(props: unknown): PropSheetRef[] {
+  if (!Array.isArray(props)) return []
+  return props
+    .flatMap((item): PropSheetRef[] => {
+      if (!item || typeof item !== "object") return []
+      const candidate = item as Record<string, unknown>
+      if (
+        typeof candidate.imageUrl !== "string" ||
+        candidate.imageUrl.length === 0
+      ) {
+        return []
+      }
+      const rawLabel =
+        typeof candidate.label === "string" ? candidate.label.trim() : ""
+      return [
+        {
+          imageUrl: candidate.imageUrl,
+          label: rawLabel.slice(0, PROP_LABEL_MAX_LENGTH) || "Prop",
+        },
+      ]
+    })
+    .slice(0, MAX_PROP_SHEETS)
 }
 
 function sanitizeRestoredVariant(item: LegacyV1Variant): FaceVariantResultItem {
@@ -563,6 +590,7 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
       sanitizeRestoredVariant(v)
     )
     const hasVariants = variants.length > 0
+    const propSheets = sanitizePropSheetRefs(raw.castingRun.propSheets)
     const wardrobeImages = sanitizeWardrobeImages(raw.castingRun.wardrobeImages)
     const wardrobeNotes = sanitizeWardrobeNotes(raw.castingRun.wardrobeNotes)
     return {
@@ -577,6 +605,7 @@ function restoreCastingRun(raw: LegacyOrV2ThreadRecord): CastingRun | null {
       ...(raw.castingRun.lightLock
         ? { lightLock: raw.castingRun.lightLock }
         : {}),
+      ...(propSheets.length > 0 ? { propSheets } : {}),
       referenceRead: raw.castingRun.referenceRead,
       variants,
       ...(isCastingVividness(raw.castingRun.vividness)

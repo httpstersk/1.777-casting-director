@@ -317,6 +317,8 @@ export {
 } from "./media-storage"
 export {
   applyFaceVariantLightingGuardrail,
+  applyFaceVariantReferenceBindings,
+  type ApplyFaceVariantReferenceBindingsOptions,
   applyFaceVariantWardrobeBinding,
   buildBurstShootingSystemPrompt,
   type BuildBurstShootingSystemPromptOptions,
@@ -445,6 +447,7 @@ export {
   generateVoiceOptionAudio,
   type GenerateVoiceOptionAudioOptions,
   type ReferenceImageRequestOptions,
+  type ResolvedPropReference,
 } from "./tools"
 export type {
   AssetStatus,
@@ -495,6 +498,8 @@ export type {
   PrevizState,
   PrevizTransform,
   PrevizVec3,
+  PropSheet,
+  PropSheetRef,
   RunStatus,
   SceneCameraReport,
   ShotListDraft,

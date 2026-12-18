@@ -270,7 +270,7 @@ export interface CharacterVideoSheet {
   videoUrl?: string
 }
 
-/** User-uploaded prop reference sheet shown as a node in the `Props` canvas group. */
+/** User-uploaded prop reference sheet shown as a node in the `02 · Props` canvas group. */
 export interface PropSheet {
   /** Original filename of the uploaded image. */
   fileName: string
@@ -278,7 +278,7 @@ export interface PropSheet {
   id: string
   /** Local `/generated/...` URL or data URI of the uploaded prop sheet. */
   imageUrl: string
-  /** True when the prop should be passed to the Burst Shooting Director. */
+  /** True when the prop should be included in Casting, Character Sheets, Previz, and Bursts. */
   isIncluded: boolean
   /** Short display name describing the prop (e.g. "Brass pocket watch"). */
   label: string
@@ -460,13 +460,16 @@ export interface PrevizLayoutSubject {
   imageUrl: string
 }
 
-/** Reference to an included prop sheet passed to the Burst Shooting Director. */
-export interface BurstPropSheetRef {
+/** Reference to an included prop sheet passed to Casting, Character Sheets, and Bursts. */
+export interface PropSheetRef {
   /** Public URL or data URI of the prop sheet image. */
   imageUrl: string
   /** Short display name describing the prop. */
   label: string
 }
+
+/** Reference to an included prop sheet passed to the Burst Shooting Director. */
+export type BurstPropSheetRef = PropSheetRef
 
 /** Exact inputs used for a burst run, retained so single bursts can be regenerated. */
 export interface BurstRunInputs {
@@ -750,6 +753,8 @@ export interface CharacterSheetInput {
   imageModel?: ImageModelId
   /** Canonical name (`Character 01` through `Character 10`), or an additional character's own name. */
   label: string
+  /** Optional attached character prop references (logos on clothing, jewelry, signature objects). */
+  propSheets?: PropSheetRef[]
   /** Optional uploaded scene still used strictly as a lighting reference for the character sheet. */
   sceneLightingImageUrl?: string
   /** Optional thread identifier for folder scoping. */
@@ -852,6 +857,8 @@ export interface CastingRun {
   lightLock?: string
   /** Latest human-readable progress message from the server. */
   message?: string
+  /** Optional attached character prop references used for this casting run. */
+  propSheets?: PropSheetRef[]
   /** 1-line forensic read of the uploaded selfie. */
   referenceRead?: string
   /** Epoch milliseconds when this run started. */

@@ -81,7 +81,7 @@ import type {
 } from "./events"
 import {
   applyFaceVariantLightingGuardrail,
-  applyFaceVariantWardrobeBinding,
+  applyFaceVariantReferenceBindings,
   buildThreePanelCharacterSheetPrompt,
 } from "./prompts"
 import {
@@ -162,12 +162,22 @@ export interface CreateGenerateDirectorVideosToolOptions {
   videoModel?: VideoModelId
 }
 
+/** Resolved character prop reference ready to send to an image-edit model. */
+export interface ResolvedPropReference {
+  /** Resolved data URI (or allowlisted remote URL) of the prop image. */
+  dataUri: string
+  /** Short human-readable label describing the prop. */
+  label: string
+}
+
 /** Options for creating the `generateFaceVariants` agent tool. */
 export interface CreateGenerateFaceVariantsToolOptions {
   /** Optional callback invoked with the plan and with each portrait as it settles. */
   emit?: EmitEvent<CastingStreamEvent>
   /** Image model for the 10 portraits. Defaults to Nano Banana 3. */
   imageModel?: ImageModelId
+  /** Optional resolved character prop reference images placed after any wardrobe references. */
+  propSheets?: readonly ResolvedPropReference[]
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -218,6 +228,8 @@ export interface GenerateFaceVariantImageOptions {
   abortSignal?: AbortSignal
   /** Image model for the portrait. Defaults to Nano Banana 3. */
   imageModel?: ImageModelId
+  /** Optional resolved character prop reference images placed after any wardrobe references. */
+  propSheets?: readonly ResolvedPropReference[]
   /** Data URI of the uploaded user selfie (`Image 1`). */
   selfieDataUri: string
   /** Optional thread identifier for folder scoping. */
@@ -838,14 +850,22 @@ export async function generateReferenceImage(
 export async function generateFaceVariantImage(
   options: GenerateFaceVariantImageOptions
 ): Promise<FaceVariantResultItem> {
-  const { abortSignal, selfieDataUri, wardrobeDataUris = [] } = options
+  const {
+    abortSignal,
+    propSheets = [],
+    selfieDataUri,
+    wardrobeDataUris = [],
+  } = options
   const variant: FaceVariantInputItem = {
     ...options.variant,
     label: formatCharacterLabel(options.variant.variantNumber),
   }
   try {
     const promptText = applyFaceVariantLightingGuardrail(
-      applyFaceVariantWardrobeBinding(variant.prompt, wardrobeDataUris.length)
+      applyFaceVariantReferenceBindings(variant.prompt, {
+        propLabels: propSheets.map((prop) => prop.label),
+        wardrobeImageCount: wardrobeDataUris.length,
+      })
     )
     const { falPayload, image } = await generateReferenceImage({
       abortSignal,
@@ -853,7 +873,11 @@ export async function generateFaceVariantImage(
       imageHeight: FACE_VARIANT_IMAGE_HEIGHT,
       imageModel: options.imageModel,
       imageWidth: FACE_VARIANT_IMAGE_WIDTH,
-      images: [selfieDataUri, ...wardrobeDataUris],
+      images: [
+        selfieDataUri,
+        ...wardrobeDataUris,
+        ...propSheets.map((prop) => prop.dataUri),
+      ],
       outputFormat: "jpeg",
       prompt: promptText,
       resolution: FACE_VARIANT_RESOLUTION,
@@ -1244,11 +1268,22 @@ export function createProposeRevisionTool(
 export function createGenerateFaceVariantsTool(
   options: CreateGenerateFaceVariantsToolOptions
 ) {
-  const { emit, selfieDataUri, wardrobeDataUris = [] } = options
+  const {
+    emit,
+    propSheets = [],
+    selfieDataUri,
+    wardrobeDataUris = [],
+  } = options
   const modelOption = resolveImageModelOption(options.imageModel)
+  const extraRefsSummary = [
+    wardrobeDataUris.length > 0 ? "wardrobe reference(s)" : null,
+    propSheets.length > 0 ? "character prop reference(s)" : null,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" and ")
 
   return tool({
-    description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference${wardrobeDataUris.length > 0 ? " and wardrobe reference(s)" : ""}. Call this tool exactly once with all 10 variants.`,
+    description: `Generate all 10 character portrait variants using ${modelOption.longLabel} (${modelOption.endpointId}) from the uploaded selfie reference${extraRefsSummary ? ` and ${extraRefsSummary}` : ""}. Call this tool exactly once with all 10 variants.`,
     execute: async (
       { coherenceNote, identityAnchor, lightLock, referenceRead, variants },
       { abortSignal }
@@ -1279,6 +1314,7 @@ export function createGenerateFaceVariantsTool(
           const result = await generateFaceVariantImage({
             abortSignal,
             imageModel: options.imageModel,
+            propSheets,
             selfieDataUri,
             threadId: options.threadId,
             variant,
@@ -1315,6 +1351,7 @@ export async function generateCharacterSheet(
 ): Promise<CharacterSheetResult> {
   const {
     abortSignal,
+    propSheets = [],
     sceneLightingImageUrl,
     transformation,
     variantImageUrl,
@@ -1324,18 +1361,24 @@ export async function generateCharacterSheet(
   } = options
   const label = resolveCharacterLabel(variantNumber, options.label)
 
-  const [variantDataUri, wardrobeDataUris, sceneLightingDataUri] =
-    await Promise.all([
-      resolveMediaToDataUri(variantImageUrl),
-      Promise.all(wardrobeImageUrls.map((url) => resolveMediaToDataUri(url))),
-      sceneLightingImageUrl
-        ? resolveMediaToDataUri(sceneLightingImageUrl)
-        : Promise.resolve(undefined),
-    ])
+  const [
+    variantDataUri,
+    wardrobeDataUris,
+    propDataUris,
+    sceneLightingDataUri,
+  ] = await Promise.all([
+    resolveMediaToDataUri(variantImageUrl),
+    Promise.all(wardrobeImageUrls.map((url) => resolveMediaToDataUri(url))),
+    Promise.all(propSheets.map((prop) => resolveMediaToDataUri(prop.imageUrl))),
+    sceneLightingImageUrl
+      ? resolveMediaToDataUri(sceneLightingImageUrl)
+      : Promise.resolve(undefined),
+  ])
   const prompt = buildThreePanelCharacterSheetPrompt({
     facialWireframe: options.facialWireframe,
     hasSceneLightingRef: Boolean(sceneLightingDataUri),
     label,
+    propLabels: propSheets.map((prop) => prop.label),
     transformation,
     wardrobe,
     wardrobeImageCount: wardrobeDataUris.length,
@@ -1350,6 +1393,7 @@ export async function generateCharacterSheet(
     images: [
       variantDataUri,
       ...wardrobeDataUris,
+      ...propDataUris,
       ...(sceneLightingDataUri ? [sceneLightingDataUri] : []),
     ],
     outputFormat: "png",

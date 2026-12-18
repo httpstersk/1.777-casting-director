@@ -476,7 +476,7 @@ function StudioGuideModalBody({
               variant="secondary"
             >
               <SkipIcon aria-hidden="true" />
-              <span>Skip to 03—Sheets</span>
+              <span>Skip to 04—Sheets</span>
             </Button>
           )}
 
