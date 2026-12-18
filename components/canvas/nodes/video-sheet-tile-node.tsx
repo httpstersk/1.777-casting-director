@@ -75,8 +75,9 @@ export const VideoSheetEmptyNode = memo(function VideoSheetEmptyNode() {
 /**
  * Step 05 · Character Video Sheet tile (`400 × 572`, matching `TALL_MODULE_HEIGHT`).
  *
- * Top half (`225px`, 16:9): plays the character's 10s talking close-up + silent
- * full-body turnaround video sheet (or live generating placeholder / image sheet preview).
+ * Top half (`225px`, 16:9): plays the character's 10s split-screen video sheet
+ * (talking close-up on the left + simultaneous silent full-body turnaround on
+ * the right), or live generating placeholder / image sheet preview.
  * Bottom half (`347px`): character header + `Use in Director` switch, inline Seed
  * Audio 1.5 voice audition panel (`A`/`B`/`C`), signature moves & vibe textarea,
  * and Generate / Update CTA.
@@ -290,7 +291,7 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
             <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1">
               <TileNode.Badge variant="solid">{imageRefTag}</TileNode.Badge>
               <TileNode.Badge variant="overlay">
-                0–5s close-up · 5–10s 360°
+                Left talking · Right 360°
               </TileNode.Badge>
             </div>
           </div>

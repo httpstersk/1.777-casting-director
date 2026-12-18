@@ -1636,8 +1636,9 @@ export interface GenerateVideoSheetClipOptions
 }
 
 /**
- * Generates one 16:9 Character Video Sheet clip (close-up speaking + full-body
- * silent turnaround & signature move) with the character's voice built in.
+ * Generates one 16:9 split-screen Character Video Sheet clip (left: talking
+ * head close-up; right: simultaneous silent full-body 360-degree turnaround &
+ * signature move) with the character's voice built in.
  *
  * Never throws for generation failures (returns `status: "error"`), but
  * re-throws when `abortSignal` is aborted.
@@ -1731,7 +1732,7 @@ export function createGenerateVideoSheetTool(
   const modelOption = resolveVideoModelOption(videoModel)
 
   return tool({
-    description: `Render one ${durationSeconds}-second 16:9 ${modelOption.longLabel} Character Video Sheet anchored to @Image1 with the character's voice bound (0–${Math.floor(durationSeconds / 2)}s close-up speaking, ${Math.floor(durationSeconds / 2)}–${durationSeconds}s full-body silent turnaround & signature move). Call this tool exactly once.`,
+    description: `Render one ${durationSeconds}-second 16:9 split-screen ${modelOption.longLabel} Character Video Sheet anchored to @Image1 with the character's voice bound (left half: locked talking head close-up; right half: simultaneous silent full-body 360-degree turnaround & signature move). Call this tool exactly once.`,
     execute: async (
       plan,
       { abortSignal }

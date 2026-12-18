@@ -743,7 +743,7 @@ export const VIDEO_SHEET_ASPECT_RATIO = "16:9" as const
 /** Default output resolution for Step 04 · Video Sheets. */
 export const DEFAULT_VIDEO_SHEET_RESOLUTION = "720p" as const
 
-/** Default duration in seconds for a Character Video Sheet (0–5s close-up speaking + 5–10s full-body silent turnaround). */
+/** Default duration in seconds for a split-screen Character Video Sheet (left: talking close-up, right: simultaneous silent full-body turnaround). */
 export const VIDEO_SHEET_DURATION_SECONDS = 10
 
 /** Maximum polling timeout in milliseconds for rendering one Character Video Sheet. */

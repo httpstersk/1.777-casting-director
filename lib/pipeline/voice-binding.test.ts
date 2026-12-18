@@ -42,6 +42,27 @@ describe("applyVoiceBindings", () => {
     expect(out.indexOf("VOICE REFERENCES")).toBeGreaterThan(out.indexOf("ASSETS:"))
     expect(out.indexOf("VOICE REFERENCES")).toBeLessThan(out.indexOf("GEOMETRY MAP:"))
   })
+
+  test("inserts VOICE REFERENCES between ASSETS and LEFT PANEL in split-screen video sheet prompts", () => {
+    const splitVideoSheetPrompt = [
+      "CAMERA AND LOOK: 50/50 vertical split-screen.",
+      "",
+      "ASSETS:",
+      "@Image1 character sheet. Voice: the attached voice reference.",
+      "",
+      "LEFT PANEL (TALKING CLOSE-UP): character speaks calmly.",
+      "",
+      "RIGHT PANEL (SILENT TURNAROUND): full-body 360 turnaround without speaking.",
+      "",
+      "SOUND AND LOCKS: dry voice left, subtle foley right.",
+    ].join("\n")
+
+    const out = applyVoiceBindings(splitVideoSheetPrompt, voices)
+    expect(out.indexOf("VOICE REFERENCES")).toBeGreaterThan(out.indexOf("ASSETS:"))
+    expect(out.indexOf("VOICE REFERENCES")).toBeLessThan(
+      out.indexOf("LEFT PANEL (TALKING CLOSE-UP):")
+    )
+  })
 })
 
 describe("applyVideoSheetBindings", () => {
@@ -62,6 +83,9 @@ describe("applyVideoSheetBindings", () => {
     expect(videoIndex).toBeGreaterThan(voiceIndex)
     expect(videoIndex).toBeLessThan(timedIndex)
     expect(withVideo).toContain("@Video1 — character video sheet for @Image1.")
+    expect(withVideo).toContain(
+      "Ignore @Video1's split-screen layout, dark studio backdrop, studio lighting, and turnaround staging."
+    )
   })
 
   test("inserts after ASSETS when no VOICE REFERENCES block is present and stays idempotent", () => {

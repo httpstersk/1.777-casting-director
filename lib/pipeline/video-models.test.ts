@@ -636,7 +636,7 @@ describe("buildVideoSheetRequest and Step 04 schemas", () => {
   test("builds 10s character video sheet requests across models with audio binding and draft capture", () => {
     const videoSheet = {
       prompt:
-        "0-5s locked 85mm close-up of @Image1 speaking calmly. 5-10s hard cut to silent 50mm full-body 360 turnaround.",
+        "50/50 split-screen continuous 10s take: LEFT PANEL (TALKING CLOSE-UP): locked 85mm close-up of @Image1 speaking calmly. RIGHT PANEL (SILENT TURNAROUND): simultaneous locked 50mm silent full-body 360 turnaround.",
       signatureMoveSummary: "Smooth twin-blade draw during the rear profile turn.",
       spokenLine: "You brought two guards for a polite conversation?",
     }
@@ -767,7 +767,7 @@ describe("buildVideoSheetRequest and Step 04 schemas", () => {
         slot: 1,
         videoSheet: {
           prompt:
-            "0-5s locked 85mm close-up of @Image1 speaking in a charcoal studio. 5-10s hard cut to locked 50mm silent full-body 360 turnaround with signature blade draw.",
+            "50/50 split-screen in a charcoal studio: LEFT PANEL (TALKING CLOSE-UP): locked 85mm close-up of @Image1 speaking. RIGHT PANEL (SILENT TURNAROUND): simultaneous locked 50mm silent full-body 360 turnaround with signature blade draw.",
           signatureMoveSummary: "Smooth twin-blade draw during the turnaround.",
           spokenLine: "You brought two guards for a polite conversation?",
         },

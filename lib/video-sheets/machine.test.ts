@@ -28,7 +28,8 @@ const READY_DRAFT_VIDEO_SHEET: CharacterVideoSheet = {
   draftModelId: "bytedance/seedance-2.5/us/reference-to-video",
   durationSeconds: 10,
   label: "Character 01",
-  prompt: "0-5s close-up speaking. 5-10s silent full-body 360 turnaround.",
+  prompt:
+    "50/50 split-screen: left talking close-up, right simultaneous silent full-body 360 turnaround.",
   resolution: "480p",
   signatureMoveSummary: "Draws twin blades on the rear profile turn.",
   sourceSheetImageUrl: "/generated/t1/03-sheets/sheet-01.jpg",

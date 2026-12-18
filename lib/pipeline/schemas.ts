@@ -1295,7 +1295,7 @@ export const generateVideoSheetInputSchema = z.object({
     .min(VIDEO_SHEET_PROMPT_MIN_LENGTH)
     .max(VIDEO_SHEET_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete paste-ready 10-second two-part Character Video Sheet prompt (0–5s locked close-up speaking with face/expressions/voice, hard cut at 5s to 5–10s locked full-body silent 360-degree turnaround with signature move)."
+      "Complete paste-ready 10-second split-screen Character Video Sheet prompt (left half: locked talking head close-up with face/expressions/voice; right half: simultaneous locked silent full-body 360-degree turnaround with signature move)."
     ),
   signatureMoveSummary: z
     .string()
@@ -1310,7 +1310,7 @@ export const generateVideoSheetInputSchema = z.object({
     .trim()
     .min(4)
     .max(220)
-    .describe("Exact 8–14 word line spoken during the 0–5s close-up."),
+    .describe("Exact 10–18 word line spoken by the left-panel talking head."),
 })
 
 /** Inferred TypeScript type for `generateVideoSheetInputSchema`. */

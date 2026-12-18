@@ -560,7 +560,7 @@ export const voiceAuditionsAtom = atom<Record<number, CharacterVoiceAudition>>(
   {}
 )
 
-/** Per-character 10s Video Sheets (`0–5s` close-up speaking + `5–10s` full-body turnaround) keyed by cast slot. */
+/** Per-character 10s split-screen Video Sheets (left: talking close-up, right: simultaneous silent full-body turnaround) keyed by cast slot. */
 export const characterVideoSheetsAtom = atom<
   Record<number, CharacterVideoSheet>
 >({})

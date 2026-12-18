@@ -94,7 +94,7 @@ export function applyVoiceBindings(
 /** One prompt line tying a character video sheet to its character's image sheet. */
 function buildVideoSheetLine(sheet: VideoSheetBinding): string {
   const { imageNumber, videoNumber } = sheet
-  return `@Video${videoNumber} — character video sheet for @Image${imageNumber}. Use @Video${videoNumber} for @Image${imageNumber}'s speaking voice, facial expressions, movement cadence, and signature moves. Ignore @Video${videoNumber}'s dark studio backdrop, studio lighting, and turnaround staging.`
+  return `@Video${videoNumber} — character video sheet for @Image${imageNumber}. Use @Video${videoNumber} for @Image${imageNumber}'s speaking voice, facial expressions, movement cadence, and signature moves. Ignore @Video${videoNumber}'s split-screen layout, dark studio backdrop, studio lighting, and turnaround staging.`
 }
 
 /** Drops an existing `CHARACTER VIDEO REFERENCES` section so the block is never doubled. */

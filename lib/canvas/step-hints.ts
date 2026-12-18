@@ -107,10 +107,10 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     shortcut: "5",
     stepId: "videoSheets",
     summary:
-      "Builds a 10-second talking + full-body turnaround video sheet per character with their voice built in, capturing face, expressions, voice, and signature moves.",
+      "Builds a 10-second split-screen video sheet per character (talking close-up on the left, simultaneous silent full-body 360° turnaround on the right) with their voice built in.",
     tips: [
       "No voice uploaded yet? Click Design 3 voices to invent three character-first personas with Seed Audio 1.5 and audition A, B, and C.",
-      "Describe signature moves or mannerisms (e.g. a wry laugh or drawing twin blades) before generating the 0–5s close-up speaking + 5–10s silent 360° turnaround clip.",
+      "Describe signature moves or mannerisms (e.g. a wry laugh or drawing twin blades) before generating the split-screen talking close-up + silent 360° turnaround clip.",
       "Keep Use in Director on to send finished video sheets downstream to Seedance 2.5 and HappyWan, or skip straight to 06—Scene.",
     ],
     title: "Video Sheets",

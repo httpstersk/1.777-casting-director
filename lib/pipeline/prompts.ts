@@ -1181,8 +1181,9 @@ export interface BuildVideoSheetSystemPromptOptions {
 /**
  * Builds the system instructions for the Character Video Sheet Director agent,
  * loading `.skills/video-sheet-director/SKILL.md` and writing one paste-ready
- * 10-second two-part screen-test prompt (`0–5s` close-up speaking + `5–10s`
- * full-body silent turnaround & signature move).
+ * 10-second split-screen screen-test prompt (left half: locked talking head
+ * close-up; right half: simultaneous silent full-body 360-degree turnaround &
+ * signature move).
  */
 export function buildVideoSheetSystemPrompt(
   options: BuildVideoSheetSystemPromptOptions
@@ -1200,15 +1201,14 @@ export function buildVideoSheetSystemPrompt(
     wardrobe,
   } = options
 
-  const splitAt = Math.floor(durationSeconds / 2)
   const contextLines = [
-    `- \`@Image1\` -> 16:9 Three-Panel Body Composite character sheet for "${label}". Supplies face, bone structure, hair, build, proportions, and complete wardrobe. Strip any triptych dividers, headless panel, text, or lime-green facial wireframe overlay: output one single living figure with clean photographic skin.`,
-    `- Voice: "${label}" has a voice file attached to the render. The studio automatically appends a \`VOICE REFERENCES\` block binding \`@Audio1\` to \`@Image1\`, so NEVER write an \`@Audio\` tag and NEVER describe static voice traits (timbre, pitch, accent). Direct only performance delivery (emotion, subtext, breath, pauses, laugh) in the first half.`,
+    `- \`@Image1\` -> 16:9 Three-Panel Body Composite character sheet for "${label}". Supplies face, bone structure, hair, build, proportions, and complete wardrobe for both split panels. Strip @Image1's three-panel triptych dividers, headless panel, text, or lime-green facial wireframe overlay: output strictly a clean two-panel side-by-side split-screen of the exact same living figure with clean photographic skin.`,
+    `- Voice: "${label}" has a voice file attached to the render. The studio automatically appends a \`VOICE REFERENCES\` block binding \`@Audio1\` to \`@Image1\`, so NEVER write an \`@Audio\` tag and NEVER describe static voice traits (timbre, pitch, accent). Direct only performance delivery (emotion, subtext, breath, pauses, laugh) for the talking head on the left panel.`,
     voicePersonaTitle || voicePersonaDescription
       ? `- Voice persona context (for acting & expression alignment only, do not re-describe static timbre): ${[voicePersonaTitle, voicePersonaDescription].filter(Boolean).join(" — ")}`
       : null,
     voiceSampleLine?.trim()
-      ? `- Audition line already heard in the voice sample (you may write a fresh short 8–14 word screen-test line in the same spirit, or adapt it tightly so it fits cleanly in 0–${splitAt}s): "${voiceSampleLine.trim()}"`
+      ? `- Audition line already heard in the voice sample (you may write a fresh natural 10–18 word screen-test line in the same spirit, or adapt it cleanly so it fits comfortably within the ${durationSeconds}s left-panel close-up with room for an expression beat): "${voiceSampleLine.trim()}"`
       : null,
     transformation?.trim()
       ? `- Casting look notes: ${transformation.trim()}`
@@ -1228,10 +1228,11 @@ MANDATORY EXECUTION PROTOCOL:
 1. First, call the \`skill\` tool with \`skillName: "${SkillName.VideoSheetDirector}"\` to load your full Video Sheet Director instructions.
 2. Study \`@Image1\` and the character context below:
 ${contextLines}
-3. REQUIRED TWO-PART ${durationSeconds}-SECOND STRUCTURE:
-   - \`0-${splitAt}s\`: Locked-off 85mm studio close-up of the character speaking one natural 8–14 word in-character line using the attached voice reference, showcasing clear lip-sync, real muscular facial expression shifts, and any vocal signature (such as a laugh or wry smile).
-   - \`${splitAt}-${durationSeconds}s\`: Clean hard cut at ${splitAt}.0s to a locked-off 50mm full-body head-to-shoes shot. **STRICTLY NO SPEAKING** (mouth closed or relaxed natural silent expression, zero speech, zero voiceover, zero music). Smooth full-body 360-degree turnaround (front, profile, rear, opposite profile, back to front) integrating the character's signature physical move with quiet studio foley only.
-   - Plain dark charcoal seamless studio backdrop and soft cinematic directional lighting matching \`@Image1\` throughout both shots. Single living person only; never a triptych, split-screen, or facial wireframe.
+3. REQUIRED SIMULTANEOUS SPLIT-SCREEN ${durationSeconds}-SECOND LAYOUT (0-${durationSeconds}s, continuous single take, zero cuts):
+   - Clean 50/50 vertical side-by-side two-panel split-screen across the entire 16:9 frame (crisp center vertical split, no panel borders, no text/labels, no panel swaps).
+   - **Left half (\`LEFT PANEL (TALKING CLOSE-UP)\`, \`0-${durationSeconds}s\`)**: Locked-off 85mm studio portrait close-up of the character speaking one natural 10–18 word in-character line using the attached voice reference, showcasing clear lip-sync, real muscular facial expression shifts, and any vocal signature (such as a dry laugh or wry smile).
+   - **Right half (\`RIGHT PANEL (SILENT TURNAROUND)\`, \`0-${durationSeconds}s\`)**: Running at the exact same time, locked-off 50mm full-body head-to-shoes shot of the exact same character. **STRICTLY NO SPEAKING ON THE RIGHT** (mouth closed or naturally relaxed silent expression throughout — zero lip movement for speech, never mimicking the talking head on the left). Smooth full-body 360-degree turnaround (front, profile, rear, opposite profile, back to front) integrating the character's signature physical move with subtle quiet studio foley only.
+   - Matching plain dark charcoal seamless studio backdrop (plus matte studio floor on the right) and identical soft cinematic directional lighting matching \`@Image1\` across both halves. Exact same living character on both sides with clean photographic skin; never a three-panel triptych, headless body, or facial wireframe.
 4. Never use \`@Audio\` or \`@Video\` tags, and never reference any \`@Image\` tag other than \`@Image1\`.
 5. Call the \`generateVideoSheet\` tool EXACTLY ONCE with \`spokenLine\`, \`signatureMoveSummary\`, and \`prompt\`.
 

@@ -7,6 +7,7 @@ import {
   buildEpicDirectorSystemPrompt,
   buildFaceVariationSystemPrompt,
   buildThreePanelCharacterSheetPrompt,
+  buildVideoSheetSystemPrompt,
   resolveDirectorSkillName,
 } from "./prompts"
 
@@ -127,5 +128,28 @@ describe("character prop integration in casting and sheet prompts", () => {
     )
     expect(withPropsAndLighting).toContain("no unrequested props or environment clutter")
     expect(withPropsAndLighting).not.toContain(", no props or environment clutter")
+  })
+})
+
+describe("video sheet director system prompt", () => {
+  test("mandates simultaneous split-screen layout (left talking close-up, right silent turnaround)", () => {
+    const prompt = buildVideoSheetSystemPrompt({
+      durationSeconds: 10,
+      label: "Character 01",
+      signatureNotes: "Dry laugh, spins twin blades smoothly",
+      skillInstructions: "SKILLS",
+      voiceSampleLine: "You brought two guards for a polite conversation?",
+    })
+
+    expect(prompt).toContain('skillName: "video-sheet-director"')
+    expect(prompt).toContain("SIMULTANEOUS SPLIT-SCREEN 10-SECOND LAYOUT")
+    expect(prompt).toContain("LEFT PANEL (TALKING CLOSE-UP)")
+    expect(prompt).toContain("RIGHT PANEL (SILENT TURNAROUND)")
+    expect(prompt).toContain("STRICTLY NO SPEAKING ON THE RIGHT")
+    expect(prompt).toContain("Dry laugh, spins twin blades smoothly")
+    expect(prompt).not.toContain("0-5s")
+    expect(prompt).not.toContain("5-10s")
+    expect(prompt).not.toContain("Clean hard cut")
+    expect(prompt).not.toContain("never a triptych, split-screen")
   })
 })

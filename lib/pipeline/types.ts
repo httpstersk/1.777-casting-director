@@ -190,11 +190,11 @@ export interface CharacterVoiceAudition {
 
 /** Planned video sheet specification produced by the Video Sheet Director agent. */
 export interface VideoSheetInputItem {
-  /** Complete paste-ready 10-second two-part video sheet prompt (`0–5s` close-up speaking + `5–10s` full-body silent turnaround & signature move). */
+  /** Complete paste-ready 10-second split-screen video sheet prompt (left: talking close-up; right: simultaneous silent full-body turnaround & signature move). */
   prompt: string
   /** 1-line summary of the expressions and signature move choreographed in the clip. */
   signatureMoveSummary: string
-  /** Exact 8–14 word line spoken in the `0–5s` close-up. */
+  /** Exact 10–18 word line spoken by the left-panel talking head. */
   spokenLine: string
 }
 
@@ -242,7 +242,7 @@ export interface CharacterVideoSheet {
   signatureMoveSummary?: string
   /** Optional user-entered signature moves & character notes used for this render. */
   signatureNotes?: string
-  /** Exact 8–14 word line spoken in `0–5s`. */
+  /** Exact 10–18 word line spoken by the left-panel talking head. */
   spokenLine?: string
   /** Source character sheet imageUrl this video sheet was built from (detects stale sheet). */
   sourceSheetImageUrl?: string

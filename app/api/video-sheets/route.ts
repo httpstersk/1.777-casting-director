@@ -26,8 +26,8 @@ export const runtime = "nodejs"
  * `POST /api/video-sheets`
  *
  * Streams NDJSON events (`status`, `videoSheet.plan`, `videoSheet.result`, `done`, `error`)
- * as the Video Sheet Director writes a 10-second two-part screen-test prompt
- * (`0–5s` close-up speaking + `5–10s` full-body silent turnaround & signature move)
+ * as the Video Sheet Director writes a 10-second split-screen screen-test prompt
+ * (left: talking close-up + right: simultaneous silent full-body turnaround & signature move)
  * and renders it with the character's voice built in.
  */
 export async function POST(request: Request): Promise<Response> {

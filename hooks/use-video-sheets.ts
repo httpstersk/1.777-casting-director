@@ -213,10 +213,10 @@ function abortThreadControllers(
  * - Designing 3 contrasting character voice auditions with Seed Audio 1.5
  *   (`POST /api/voice-design`), per-option retry (`PUT /api/voice-design`), and
  *   binding the user's chosen option directly into `characterVoicesAtom`.
- * - Directing and rendering a 10-second Character Video Sheet (`0–5s` close-up
- *   speaking + `5–10s` full-body silent turnaround & signature move) per
- *   character (`POST /api/video-sheets`) and completing 480p drafts at 1080p
- *   (`POST /api/video-sheets/upscale`).
+ * - Directing and rendering a 10-second split-screen Character Video Sheet
+ *   (left: talking close-up + right: simultaneous silent full-body turnaround)
+ *   per character (`POST /api/video-sheets`) and completing 480p drafts at
+ *   1080p (`POST /api/video-sheets/upscale`).
  */
 export function useVideoSheets() {
   const activeThreadId = useAtomValue(activeThreadIdAtom)
@@ -603,9 +603,9 @@ export function useVideoSheets() {
   }
 
   /**
-   * Streams `POST /api/video-sheets` to direct and render a 10-second Character
-   * Video Sheet (`0–5s` close-up speaking + `5–10s` full-body silent turnaround
-   * & signature move) for `slot`.
+   * Streams `POST /api/video-sheets` to direct and render a 10-second split-screen
+   * Character Video Sheet (left: talking close-up + right: simultaneous silent
+   * full-body turnaround & signature move) for `slot`.
    */
   async function generateCharacterVideoSheet(slot: number): Promise<void> {
     if (!isThreadsHydrated) return

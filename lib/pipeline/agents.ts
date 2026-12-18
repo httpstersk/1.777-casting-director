@@ -1027,8 +1027,9 @@ export interface RunVideoSheetDirectorAgentOptions {
 /**
  * Runs the Character Video Sheet Director agent (`ToolLoopAgent` vision),
  * loading `.skills/video-sheet-director/SKILL.md` and rendering one 10-second
- * 16:9 Character Video Sheet (`0–5s` close-up speaking + `5–10s` full-body
- * silent turnaround & signature move) with the character's voice built in.
+ * 16:9 split-screen Character Video Sheet (left half: locked talking head
+ * close-up; right half: simultaneous silent full-body 360-degree turnaround &
+ * signature move) with the character's voice built in.
  */
 export async function runVideoSheetDirectorAgent(
   options: RunVideoSheetDirectorAgentOptions
@@ -1091,7 +1092,6 @@ export async function runVideoSheetDirectorAgent(
     voiceDataUri,
   })
 
-  const splitAt = Math.floor(durationSeconds / 2)
   emit?.({
     message: `Directing ${durationSeconds}s video sheet for ${label}…`,
     type: "status",
@@ -1101,7 +1101,7 @@ export async function runVideoSheetDirectorAgent(
     ...toImageParts([sheetDataUri]),
     {
       text: [
-        `Load the "${SkillName.VideoSheetDirector}" skill first, inspect @Image1 (${label}'s 16:9 character sheet), and call generateVideoSheet once with a complete ${durationSeconds}-second Character Video Sheet prompt: 0–${splitAt}s locked close-up of ${label} speaking with expressive face and attached voice, hard cut at ${splitAt}s to ${splitAt}–${durationSeconds}s locked full-body silent 360-degree turnaround (no speaking) showcasing their signature move.`,
+        `Load the "${SkillName.VideoSheetDirector}" skill first, inspect @Image1 (${label}'s 16:9 character sheet), and call generateVideoSheet once with a complete ${durationSeconds}-second side-by-side split-screen Character Video Sheet prompt: continuous 0–${durationSeconds}s split layout with ${label}'s locked talking head close-up on the left (expressive face and attached voice) and ${label}'s locked silent full-body 360-degree turnaround (no speaking, mouth closed/relaxed) showcasing their signature move on the right at the same time.`,
         signatureNotes?.trim()
           ? `Signature moves & performance notes: ${signatureNotes.trim()}`
           : "No explicit signature move given — invent a grounded, character-true expression shift and physical signature move matching the wardrobe and demeanor on @Image1.",
