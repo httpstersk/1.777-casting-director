@@ -103,20 +103,171 @@ export interface BurstCharacterSheetRef {
   variantNumber: number
 }
 
-/** A character sheet reference with the character's voice, as the Epic Director receives it. */
+/** A character sheet reference with the character's voice and optional video sheet, as the Epic Director receives it. */
 export interface DirectorCastRef extends BurstCharacterSheetRef {
+  /** Optional signature moves / performance notes describing expressions, voice beats, or physical moves. */
+  signatureNotes?: string
+  /** Public `/generated/...` MP4 of the character's video sheet, bound as `@Video` when supported. */
+  videoSheetUrl?: string
   /** Public `/generated/...` MP3 of the character's voice; the Director binds it to the sheet. */
   voiceAudioUrl?: string
 }
 
-/** A user-uploaded voice that represents a character in Epic Director renders. */
+/** A user-uploaded or Seed Audio 1.5 designed voice that represents a character in Video Sheets and Epic Director renders. */
 export interface CharacterVoice {
   /** Public `/generated/...` URL of the converted MP3. */
   audioUrl: string
   /** Length of the stored MP3 in seconds. */
   durationSeconds: number
-  /** Original filename of the uploaded audio. */
+  /** Original filename of the uploaded audio, or synthesized label for generated voices. */
   fileName: string
+  /** Person-behind-the-voice description when invented by Voice Design. */
+  personaDescription?: string
+  /** Short persona title (e.g. "Calm & Dryly Witty") when invented by Voice Design. */
+  personaTitle?: string
+  /** Origin of this voice (`"uploaded"` when omitted for older threads). */
+  source?: "generated" | "uploaded"
+}
+
+/** Option slot for a 3-way Seed Audio 1.5 voice audition. */
+export type VoiceOptionId = "A" | "B" | "C"
+
+/** Input specification for one designed character voice option authored by the Voice Designer agent. */
+export interface VoiceDesignOptionInput {
+  /** Option letter (`A`, `B`, or `C`). */
+  optionId: VoiceOptionId
+  /** 1–2 sentence description of the person behind the voice (temperament, wit, posture, inner life). */
+  personaDescription: string
+  /** Spoken audition line (12–22 words) tailored to this character. */
+  sampleLine: string
+  /** Complete Seed Audio 1.5 prompt embedding `sampleLine` verbatim with dry studio recording lock. */
+  seedAudioPrompt: string
+  /** Evocative 2–4 word persona label (e.g. "Calm & Dryly Witty"). */
+  title: string
+}
+
+/** Output state for one Seed Audio 1.5 voice audition option. */
+export interface VoiceDesignOption extends VoiceDesignOptionInput {
+  /** Public `/generated/...` URL of the persisted MP3 audition clip. */
+  audioUrl?: string
+  /** Measured length of the stored MP3 in seconds. */
+  durationSeconds?: number
+  /** Error message if synthesis failed for this option. */
+  error?: string
+  /** Epoch milliseconds when synthesis started (client-side). */
+  startedAt?: number
+  /** Lifecycle status of this audition option. */
+  status: AssetStatus
+}
+
+/** Complete output returned by the Voice Designer agent. */
+export interface VoiceDesignBatchOutput {
+  /** 1-line forensic visual read of the character sheet. */
+  characterRead: string
+  /** Ordered array of 3 synthesized voice audition options (`A`, `B`, `C`). */
+  options: VoiceDesignOption[]
+}
+
+/** Progressive client-side & persisted state of one cast slot's Seed Audio 1.5 voice audition. */
+export interface CharacterVoiceAudition {
+  /** 1-line visual read of the character from the Voice Designer agent. */
+  characterRead?: string
+  /** Optional user direction or performance notes used for this audition pass. */
+  directionNote?: string
+  /** Run-level error message when `status` is `"error"`. */
+  error?: string
+  /** Latest human-readable progress message while directing/generating. */
+  message?: string
+  /** Ordered voice audition options (`A`, `B`, `C`). */
+  options: VoiceDesignOption[]
+  /** Option ID the user picked from this audition set, if any. */
+  selectedOptionId?: VoiceOptionId
+  /** Epoch milliseconds when this audition run started. */
+  startedAt?: number
+  /** Run lifecycle status. */
+  status: RunStatus
+}
+
+/** Planned video sheet specification produced by the Video Sheet Director agent. */
+export interface VideoSheetInputItem {
+  /** Complete paste-ready 10-second two-part video sheet prompt (`0–5s` close-up speaking + `5–10s` full-body silent turnaround & signature move). */
+  prompt: string
+  /** 1-line summary of the expressions and signature move choreographed in the clip. */
+  signatureMoveSummary: string
+  /** Exact 8–14 word line spoken in the `0–5s` close-up. */
+  spokenLine: string
+}
+
+/** Settled result returned when generating one Character Video Sheet. */
+export interface VideoSheetResultItem extends VideoSheetInputItem {
+  /** fal.ai `draft_id` when rendered in 480p draft mode, for 1080p completion. */
+  draftId?: string
+  /** fal.ai endpoint that produced `draftId`. */
+  draftModelId?: string
+  /** Clip duration in seconds (default 10). */
+  durationSeconds: number
+  /** Error message if video sheet rendering failed. */
+  error?: string
+  /** Output resolution rendered for this video sheet. */
+  resolution?: BurstVideoResolution
+  /** Lifecycle status of the video sheet render. */
+  status: AssetStatus
+  /** Cast slot (`1`–`21`). */
+  variantNumber: number
+  /** Video model that rendered this clip. */
+  videoModel?: VideoModelId
+  /** Public `/generated/...` URL of the persisted MP4. */
+  videoUrl?: string
+}
+
+/** Persisted client-side state for one cast slot's Step 04 Character Video Sheet. */
+export interface CharacterVideoSheet {
+  /** fal.ai `draft_id` when rendered at 480p Draft, for 1080p completion. */
+  draftId?: string
+  /** fal.ai endpoint that rendered the 480p draft. */
+  draftModelId?: string
+  /** Clip duration in seconds (default 10). */
+  durationSeconds: number
+  /** Error message if directing or rendering failed. */
+  error?: string
+  /** Character display label at generation time. */
+  label: string
+  /** Latest human-readable progress message while directing/generating. */
+  message?: string
+  /** Exact video prompt authored by the Video Sheet Director. */
+  prompt?: string
+  /** Output resolution rendered for this clip. */
+  resolution?: BurstVideoResolution
+  /** 1-line summary of the choreographed expressions and signature move. */
+  signatureMoveSummary?: string
+  /** Optional user-entered signature moves & character notes used for this render. */
+  signatureNotes?: string
+  /** Exact 8–14 word line spoken in `0–5s`. */
+  spokenLine?: string
+  /** Source character sheet imageUrl this video sheet was built from (detects stale sheet). */
+  sourceSheetImageUrl?: string
+  /** Source character voice audioUrl baked into this video sheet (detects voice change). */
+  sourceVoiceAudioUrl?: string
+  /** Epoch milliseconds when this video sheet run started. */
+  startedAt?: number
+  /** Run lifecycle (`directing` -> `generating` -> `done` | `error`). */
+  status: RunStatus
+  /** Public `/generated/...` URL of the 1080p MP4 completed from a 480p draft. */
+  upscaledVideoUrl?: string
+  /** Error message if completing the 480p draft at 1080p failed. */
+  upscaleError?: string
+  /** Epoch milliseconds when 1080p completion started. */
+  upscaleStartedAt?: number
+  /** Lifecycle status of 1080p completion; unset until requested. */
+  upscaleStatus?: AssetStatus
+  /** True when this finished video sheet should be passed to Step 11 Director as a `@Video` reference. */
+  useInDirector: boolean
+  /** 1-based cast slot (`1`–`21`). */
+  variantNumber: number
+  /** Video model that rendered this clip. */
+  videoModel?: VideoModelId
+  /** Public `/generated/...` URL of the rendered MP4 video sheet. */
+  videoUrl?: string
 }
 
 /** User-uploaded prop reference sheet shown as a node in the `Props` canvas group. */

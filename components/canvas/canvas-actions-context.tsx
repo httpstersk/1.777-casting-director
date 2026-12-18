@@ -10,6 +10,7 @@ import type {
   FaceVariantResultItem,
   PrevizCamera,
   PrevizEdit,
+  VoiceOptionId,
 } from "@/lib/pipeline/types"
 
 /** Stable callbacks exposed to custom React Flow nodes via context. */
@@ -31,8 +32,15 @@ export interface CanvasActionsContextValue {
   applyExtraCharacterWardrobe: (id: string) => Promise<void>
   /** Lays out the scene and builds a mesh for each character and prop that has none yet. */
   buildPreviz: () => Promise<void>
-  /** Confirms selected cast and glides viewport to Step 04 Scene. */
+  /** Confirms selected cast and glides viewport to Step 05 Scene. */
   confirmCastAndProceedToScene: () => void
+  /** Invents 3 persona-first Seed Audio 1.5 voice options (`A`, `B`, `C`) for `slot`. */
+  designCharacterVoices: (
+    slot: number,
+    directionNote?: string
+  ) => Promise<void>
+  /** Designs 3 Seed Audio 1.5 voices for every ready-sheet cast slot missing a voice. */
+  designMissingVoices: () => Promise<void>
   /** Copies a previz set piece beside the original and returns the copy's id. */
   duplicatePrevizSetPiece: (id: string) => string | null
   /** Drafts the unedited Step 09 shots from the selected stills right away. Hand-edited shots are kept. */
@@ -48,6 +56,10 @@ export interface CanvasActionsContextValue {
   setDirectorBrief: (value: string) => void
   /** Smoothly pans & zooms the canvas viewport to a step group. */
   focusStep: (stepId: CanvasStepId) => void
+  /** Generates 10s Character Video Sheets for all voiced cast members lacking a fresh sheet. */
+  generateAllVideoSheets: () => Promise<void>
+  /** Directs and renders a 10s Character Video Sheet (close-up speaking + silent turnaround) for `slot`. */
+  generateCharacterVideoSheet: (slot: number) => Promise<void>
   /** Uploads and persists the 16:9 Scene Visual Still (`@Image 1`). */
   handleSceneStillUpload: (file: File) => Promise<void>
   /** Uploads and persists the 3:4 reference portrait (`Image 1`). */
@@ -110,6 +122,14 @@ export interface CanvasActionsContextValue {
   showAllPrevizObjects: () => void
   /** Sets, or with `null` clears, the user's transform of one previz object other than the camera. */
   transformPrevizObject: (id: string, edit: PrevizEdit | null) => void
+  /** Binds a ready Seed Audio 1.5 audition option into `characterVoices` for `slot`. */
+  selectVoiceOption: (slot: number, optionId: VoiceOptionId) => void
+  /** Saves per-character signature moves & demeanor notes for Voice Design and Video Sheets. */
+  setCharacterPerformanceNotes: (slot: number, notes: string) => void
+  /** Toggles whether a character's Video Sheet is sent as a `@Video` reference to Epic Director. */
+  toggleVideoSheetUseInDirector: (slot: number, checked?: boolean) => void
+  /** Completes a ready 480p Draft Video Sheet at 1080p. */
+  upscaleCharacterVideoSheet: (slot: number) => Promise<void>
   /** Steps the previz world back one edit. */
   undoPreviz: () => void
   /** Sets the camera the blocking frame is rendered from; `null` follows the layout's camera. */
@@ -131,7 +151,9 @@ export interface CanvasActionsContextValue {
   retryCastingVariant: (variantNumber: number) => Promise<void>
   /** Retries a failed character sheet query. */
   retryCharacterSheet: (variantNumber: number) => void
-  /** Launches Step 07 Burst Shooting Director streaming run. */
+  /** Re-synthesizes a single failed Seed Audio 1.5 voice audition option. */
+  retryVoiceOption: (slot: number, optionId: VoiceOptionId) => Promise<void>
+  /** Launches Step 08 Burst Shooting Director streaming run. */
   runBurstShooting: () => Promise<void>
   /** Launches Step 02 Face Variation Casting Director streaming run. */
   runCastingDirector: () => Promise<void>

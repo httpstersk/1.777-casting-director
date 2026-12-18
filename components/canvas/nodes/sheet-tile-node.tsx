@@ -218,6 +218,11 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
         className="canvas-node-enter"
         isDetailVisible={isDetailVisible}
       >
+        <TileNode.Handle
+          position={Position.Right}
+          style={{ top: "50%" }}
+          type="source"
+        />
         <input
           accept={ACCEPTED_IMAGE_TYPES}
           aria-label={`Replace character sheet image for ${displayLabel}`}
@@ -319,6 +324,11 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
         position={Position.Left}
         style={{ top: "50%" }}
         type="target"
+      />
+      <TileNode.Handle
+        position={Position.Right}
+        style={{ top: "50%" }}
+        type="source"
       />
 
       {status === "ready" && sheetEntry?.sheetImageUrl ? (

@@ -27,6 +27,8 @@ import type {
   CastingStreamEvent,
   DirectorChatStreamEvent,
   DirectorStreamEvent,
+  VideoSheetStreamEvent,
+  VoiceDesignStreamEvent,
 } from "@/lib/pipeline/events"
 import type { DirectorChatHistoryMessage } from "@/lib/pipeline/director-chat"
 import type { DirectorChatTakeContext } from "@/lib/pipeline/prompts"
@@ -51,6 +53,10 @@ import type {
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
+  VideoSheetInputItem,
+  VideoSheetResultItem,
+  VoiceDesignOption,
+  VoiceDesignOptionInput,
 } from "@/lib/pipeline/types"
 import {
   deleteJson,
@@ -69,6 +75,8 @@ import { castingQueryKeys } from "./query-keys"
  * `withCastVoices`.
  */
 export type DirectorCastRequestRef = BurstCharacterSheetRef & {
+  signatureNotes?: string
+  videoSheetUrl?: string
   voiceAudioUrl: string | undefined
 }
 
@@ -884,6 +892,171 @@ export function uploadCharacterVoice(
     UploadCharacterVoiceInput,
     { audioUrl: string; durationSeconds: number }
   >("/api/character-voices", payload, "Failed to store the voice", signal)
+}
+
+/** Request payload for designing 3 Seed Audio 1.5 voice auditions (`POST /api/voice-design`). */
+export interface FetchVoiceDesignInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
+  /** Optional user voice direction or signature-move notes. */
+  directionNote?: string
+  /** Character display label. */
+  label: string
+  /** Character's 16:9 image sheet URL or data URI. */
+  sheetImageUrl: string
+  /** Cast slot (`1`–`21`). */
+  slot: number
+  /** Optional world/era steering note from Step 01. */
+  steeringNotes?: string
+  /** Thread identifier for folder scoping. */
+  threadId?: string
+  /** Optional casting look transformation note. */
+  transformation?: string
+  /** Optional wardrobe note. */
+  wardrobe?: string
+}
+
+/** Request payload for retrying a single Seed Audio 1.5 voice option (`PUT /api/voice-design`). */
+export interface RetryVoiceOptionInput {
+  option: VoiceDesignOptionInput
+  slot: number
+  threadId?: string
+}
+
+/** Request payload for directing & rendering a Character Video Sheet (`POST /api/video-sheets`). */
+export interface FetchVideoSheetInput {
+  /** Studio agent backend provider override (`openai` or `codex`). */
+  agentProvider?: AgentProviderId
+  /** Character display label. */
+  label: string
+  /** Output resolution (`480p`, `720p`, `1080p`, or `4k`). */
+  resolution?: BurstVideoResolution
+  /** Character's 16:9 image sheet URL or data URI. */
+  sheetImageUrl: string
+  /** Optional user signature moves & character notes. */
+  signatureNotes?: string
+  /** Cast slot (`1`–`21`). */
+  slot: number
+  /** Optional world/era steering note from Step 01. */
+  steeringNotes?: string
+  /** Thread identifier for folder scoping. */
+  threadId?: string
+  /** Optional casting look transformation note. */
+  transformation?: string
+  /** Video model override. Defaults to the global top-bar selection. */
+  videoModel?: VideoModelId
+  /** Character's bound voice MP3 URL. */
+  voiceAudioUrl: string
+  /** Optional voice persona description (from Seed Audio 1.5 design). */
+  voicePersonaDescription?: string
+  /** Optional voice persona title. */
+  voicePersonaTitle?: string
+  /** Optional audition line spoken in the voice sample. */
+  voiceSampleLine?: string
+  /** Optional wardrobe note. */
+  wardrobe?: string
+}
+
+/** Request payload for regenerating a Video Sheet from its stored prompt (`PUT /api/video-sheets`). */
+export interface RegenerateVideoSheetInput {
+  durationSeconds?: number
+  label: string
+  resolution?: BurstVideoResolution
+  sheetImageUrl: string
+  slot: number
+  threadId?: string
+  videoModel?: VideoModelId
+  videoSheet: VideoSheetInputItem
+  voiceAudioUrl: string
+}
+
+/** Request payload for completing a 480p video sheet draft at 1080p (`POST /api/video-sheets/upscale`). */
+export interface FetchVideoSheetUpscaleInput {
+  draftId: string
+  draftModelId: DirectorDraftModelId
+  slot: number
+  threadId?: string
+}
+
+/**
+ * Streams NDJSON events from `POST /api/voice-design` as the Voice Designer
+ * agent invents 3 contrasting character personas and synthesizes them with Seed Audio 1.5.
+ */
+export function streamVoiceDesign(
+  payload: FetchVoiceDesignInput,
+  onEvent: (event: VoiceDesignStreamEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return postNdjsonStream<FetchVoiceDesignInput, VoiceDesignStreamEvent>(
+    "/api/voice-design",
+    withAgentProvider(payload),
+    "Voice design failed",
+    onEvent,
+    signal
+  )
+}
+
+/**
+ * Calls `PUT /api/voice-design` to re-synthesize a single Seed Audio 1.5 voice option.
+ */
+export function retryVoiceOption(
+  payload: RetryVoiceOptionInput,
+  signal?: AbortSignal
+): Promise<VoiceDesignOption> {
+  return putJson<RetryVoiceOptionInput, VoiceDesignOption>(
+    "/api/voice-design",
+    payload,
+    "Voice synthesis retry failed",
+    signal
+  )
+}
+
+/**
+ * Streams NDJSON events from `POST /api/video-sheets` as the Video Sheet Director
+ * writes and renders a 10-second screen test (close-up speaking + full-body turnaround).
+ */
+export function streamVideoSheet(
+  payload: FetchVideoSheetInput,
+  onEvent: (event: VideoSheetStreamEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return postNdjsonStream<FetchVideoSheetInput, VideoSheetStreamEvent>(
+    "/api/video-sheets",
+    withAgentProvider({ videoModel: currentVideoModel(), ...payload }),
+    "Video sheet generation failed",
+    onEvent,
+    signal
+  )
+}
+
+/**
+ * Calls `PUT /api/video-sheets` to re-render a Character Video Sheet from its stored prompt.
+ */
+export function regenerateVideoSheet(
+  payload: RegenerateVideoSheetInput,
+  signal?: AbortSignal
+): Promise<VideoSheetResultItem> {
+  return putJson<RegenerateVideoSheetInput, VideoSheetResultItem>(
+    "/api/video-sheets",
+    { videoModel: currentVideoModel(), ...payload },
+    "Video sheet regeneration failed",
+    signal
+  )
+}
+
+/**
+ * Calls `POST /api/video-sheets/upscale` to complete a 480p draft video sheet at 1080p.
+ */
+export function fetchVideoSheetUpscale(
+  payload: FetchVideoSheetUpscaleInput,
+  signal?: AbortSignal
+): Promise<{ videoUrl: string }> {
+  return postJson<FetchVideoSheetUpscaleInput, { videoUrl: string }>(
+    "/api/video-sheets/upscale",
+    payload,
+    "Video sheet 1080p upscale failed",
+    signal
+  )
 }
 
 /**

@@ -27,6 +27,7 @@ import {
   CHARACTER_SHEET_HEIGHT,
   CHARACTER_SHEET_RESOLUTION,
   CHARACTER_SHEET_WIDTH,
+  DEFAULT_VIDEO_SHEET_RESOLUTION,
   DIRECTOR_VIDEO_ASPECT_RATIO,
   DIRECTOR_VIDEO_CONCURRENCY,
   DIRECTOR_VIDEO_MODEL_IDS,
@@ -54,7 +55,12 @@ import {
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
   SHOT_MIN_DURATION_SECONDS,
+  VIDEO_SHEET_ASPECT_RATIO,
+  VIDEO_SHEET_DURATION_SECONDS,
+  VIDEO_SHEET_POLL_TIMEOUT_MS,
   type VideoModelId,
+  VOICE_OPTION_IDS,
+  VOICE_OPTIONS_CONCURRENCY,
 } from "./constants"
 import type { DirectorReferenceSet } from "./director-references"
 import { createRecordingFalClient, downloadFalVideo } from "./fal-client"
@@ -70,6 +76,8 @@ import type {
   DirectorChatStreamEvent,
   DirectorStreamEvent,
   EmitEvent,
+  VideoSheetStreamEvent,
+  VoiceDesignStreamEvent,
 } from "./events"
 import {
   applyFaceVariantLightingGuardrail,
@@ -80,6 +88,8 @@ import {
   createGenerateBurstVideosInputSchema,
   generateDirectorVideosInputSchema,
   generateFaceVariantsInputSchema,
+  generateVideoSheetInputSchema,
+  generateVoiceOptionsInputSchema,
   proposeRevisionInputSchema,
   selectBurstFramesInputSchema,
   submitCameraReportInputSchema,
@@ -104,9 +114,15 @@ import type {
   FaceVariantsBatchOutput,
   SceneCameraReport,
   ShotListDraft,
+  VideoSheetInputItem,
+  VideoSheetResultItem,
+  VoiceDesignBatchOutput,
+  VoiceDesignOption,
+  VoiceDesignOptionInput,
 } from "./types"
 import type { SubmitPrevizLayoutInput } from "./schemas"
-import { applyVoiceBindings } from "./voice-binding"
+import { synthesizeSeedAudioVoice } from "./seed-audio"
+import { applyVideoSheetBindings, applyVoiceBindings } from "./voice-binding"
 
 /** Options for creating the `generateBurstVideos` agent tool. */
 export interface CreateGenerateBurstVideosToolOptions {
@@ -502,8 +518,13 @@ export function buildDirectorVideoRequest(options: {
   const { durationSeconds, references, video } = options
   const videoModel = resolveVideoModelId(options.videoModel)
   const modelOption = resolveVideoModelOption(videoModel)
-  const { frameDataUris, orderedReferenceImages, sheetDataUris, voices } =
-    references
+  const {
+    frameDataUris,
+    orderedReferenceImages,
+    sheetDataUris,
+    videoSheets = [],
+    voices,
+  } = references
 
   const effectiveReferenceImages = capReferenceImagesForVideoModel(
     orderedReferenceImages,
@@ -516,17 +537,24 @@ export function buildDirectorVideoRequest(options: {
   const activeVoices = modelOption.supportsVoiceReferences
     ? voices.slice(0, modelOption.falSchema.maxVoiceReferences)
     : []
+  const activeVideoSheets = modelOption.supportsVideoReferences
+    ? videoSheets.slice(0, modelOption.falSchema.maxVideoReferences)
+    : []
   const promptWithVoices =
     activeVoices.length > 0
       ? applyVoiceBindings(storedPrompt, activeVoices)
       : storedPrompt
+  const promptWithBindings =
+    activeVideoSheets.length > 0
+      ? applyVideoSheetBindings(promptWithVoices, activeVideoSheets)
+      : promptWithVoices
   const characterImageIndices = Array.from(
     { length: sheetDataUris.length },
     (_, idx) => idx + 1
   )
   const startImageIndex =
     frameDataUris.length > 0 ? sheetDataUris.length + 1 : 1
-  const prompt = formatPromptForVideoModel(promptWithVoices, {
+  const prompt = formatPromptForVideoModel(promptWithBindings, {
     characterImageIndices,
     startImageIndex,
     videoModel,
@@ -535,6 +563,7 @@ export function buildDirectorVideoRequest(options: {
   const resolution = modelOption.directorResolution
   const captureDraftId = modelOption.supportsDraftUpscale
   const audioUrls = activeVoices.map((voice) => voice.audioDataUri)
+  const videoUrls = activeVideoSheets.map((sheet) => sheet.videoUrl)
 
   const { aspectRatio, falOptions } = buildFalVideoProviderOptions({
     aspectRatio: DIRECTOR_VIDEO_ASPECT_RATIO,
@@ -546,6 +575,7 @@ export function buildDirectorVideoRequest(options: {
     resolution,
     startImageUrl: frameDataUris[0] ?? orderedReferenceImages[0],
     videoModel,
+    videoUrls,
   })
 
   const candidateModelIds: readonly string[] =
@@ -563,6 +593,7 @@ export function buildDirectorVideoRequest(options: {
     resolution,
     storedPrompt,
     videoModel,
+    videoUrls,
   }
 }
 
@@ -1342,4 +1373,343 @@ export async function generateCharacterSheet(
     sheetImageUrl,
     variantNumber,
   }
+}
+
+/** Options for synthesizing one Seed Audio 1.5 voice option clip. */
+export interface GenerateVoiceOptionAudioOptions {
+  /** Optional abort signal to cancel synthesis. */
+  abortSignal?: AbortSignal
+  /** Voice option specification authored by the Voice Designer agent. */
+  option: VoiceDesignOptionInput
+  /** 1-based cast slot (`1`–`21`). */
+  slot: number
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/**
+ * Synthesizes one character voice audition option through Seed Audio 1.5
+ * (`bytedance/seed-audio-1.5/text-to-audio`) and persists the normalized MP3.
+ *
+ * Never throws for synthesis failures (returns `status: "error"`), but
+ * re-throws when `abortSignal` is aborted.
+ */
+export async function generateVoiceOptionAudio(
+  options: GenerateVoiceOptionAudioOptions
+): Promise<VoiceDesignOption> {
+  const { abortSignal, option, slot, threadId } = options
+  try {
+    const { audioUrl, durationSeconds } = await synthesizeSeedAudioVoice({
+      abortSignal,
+      optionId: option.optionId,
+      prompt: option.seedAudioPrompt,
+      slot,
+      threadId,
+    })
+    return {
+      ...option,
+      audioUrl,
+      durationSeconds,
+      status: "ready",
+    }
+  } catch (error) {
+    if (abortSignal?.aborted) {
+      throw abortSignal.reason
+    }
+    return {
+      ...option,
+      error: getErrorMessage(error, "Voice audition synthesis failed."),
+      status: "error",
+    }
+  }
+}
+
+/** Options for creating the `generateVoiceOptions` agent tool. */
+export interface CreateGenerateVoiceOptionsToolOptions {
+  /** Optional callback invoked with the planned options and with each clip as it settles. */
+  emit?: EmitEvent<VoiceDesignStreamEvent>
+  /** 1-based cast slot (`1`–`21`). */
+  slot: number
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/**
+ * Creates the `generateVoiceOptions` AI SDK tool for the Voice Designer agent.
+ *
+ * Emits a `voice.plan` event as soon as the agent submits its 3 persona-driven
+ * options (`A`, `B`, `C`), then synthesizes all 3 in parallel with Seed Audio 1.5
+ * and emits a `voice.option` event as each clip settles.
+ */
+export function createGenerateVoiceOptionsTool(
+  options: CreateGenerateVoiceOptionsToolOptions
+) {
+  const { emit, slot, threadId } = options
+
+  return tool({
+    description:
+      "Generate 3 contrasting character voice auditions (A, B, C) via Seed Audio 1.5, describing the person behind each voice rather than pitch or speed. Call this tool exactly once.",
+    execute: async (
+      { characterRead, options: plannedOptions },
+      { abortSignal }
+    ): Promise<VoiceDesignBatchOutput> => {
+      const orderIndex = new Map<string, number>(
+        VOICE_OPTION_IDS.map((id, index) => [id, index])
+      )
+      const orderedPlan = [...plannedOptions].toSorted(
+        (a, b) =>
+          (orderIndex.get(a.optionId) ?? 99) -
+          (orderIndex.get(b.optionId) ?? 99)
+      )
+
+      emit?.({
+        characterRead,
+        options: orderedPlan,
+        type: "voice.plan",
+      })
+
+      const settled = await runWithConcurrency(
+        orderedPlan,
+        VOICE_OPTIONS_CONCURRENCY,
+        async (option) => {
+          const result = await generateVoiceOptionAudio({
+            abortSignal,
+            option,
+            slot,
+            threadId,
+          })
+          emit?.({ option: result, type: "voice.option" })
+          return result
+        }
+      )
+
+      return {
+        characterRead,
+        options: settled,
+      }
+    },
+    inputSchema: generateVoiceOptionsInputSchema,
+  })
+}
+
+/** Options for building a Character Video Sheet request for fal.ai. */
+export interface BuildVideoSheetRequestOptions {
+  /** Clip duration in seconds (default 10). */
+  durationSeconds?: number
+  /** Character display label used in voice binding metadata. */
+  label: string
+  /** Desired output resolution (coerced to the active video model's supported tiers). */
+  resolution?: BurstVideoResolution
+  /** Resolved data URI (or allowlisted URL) of the character's 16:9 image sheet (`@Image1`). */
+  sheetDataUri: string
+  /** Video model identifier (defaults to Seedance 2.5). */
+  videoModel?: VideoModelId
+  /** Authored Video Sheet prompt specification. */
+  videoSheet: VideoSheetInputItem
+  /** Resolved MP3 data URI of the character's bound voice (`@Audio1`). */
+  voiceDataUri: string
+}
+
+/**
+ * Builds the fal.ai request contract for a single Character Video Sheet clip,
+ * binding `@Image1` (the image sheet) and `@Audio1` (the character's voice)
+ * and adapting tag syntax to the active video model.
+ */
+export function buildVideoSheetRequest(options: BuildVideoSheetRequestOptions) {
+  const {
+    durationSeconds = VIDEO_SHEET_DURATION_SECONDS,
+    label,
+    sheetDataUri,
+    videoSheet,
+    voiceDataUri,
+  } = options
+  const videoModel = resolveVideoModelId(options.videoModel)
+  const modelOption = resolveVideoModelOption(videoModel)
+  const resolution = resolveBurstVideoResolutionForModel(
+    options.resolution ?? DEFAULT_VIDEO_SHEET_RESOLUTION,
+    videoModel
+  )
+  const captureDraftId = isBurstVideoDraftResolutionForModel(
+    resolution,
+    videoModel
+  )
+
+  const storedPrompt = normalizeSeedanceReferences(videoSheet.prompt, 1)
+  const activeVoices = modelOption.supportsVoiceReferences
+    ? [{ audioNumber: 1, imageNumber: 1, label }]
+    : []
+  const promptWithVoice =
+    activeVoices.length > 0
+      ? applyVoiceBindings(storedPrompt, activeVoices)
+      : storedPrompt
+  const prompt = formatPromptForVideoModel(promptWithVoice, {
+    characterImageIndices: [1],
+    startImageIndex: 1,
+    videoModel,
+  })
+
+  const audioUrls = modelOption.supportsVoiceReferences ? [voiceDataUri] : []
+  const { aspectRatio, falOptions } = buildFalVideoProviderOptions({
+    aspectRatio: VIDEO_SHEET_ASPECT_RATIO,
+    audioUrls,
+    draft: captureDraftId,
+    durationSeconds,
+    generateAudio: true,
+    orderedReferenceImages: [sheetDataUri],
+    resolution,
+    startImageUrl: sheetDataUri,
+    videoModel,
+  })
+
+  const candidateModelIds: readonly string[] =
+    videoModel === "seedance-2.5"
+      ? DIRECTOR_VIDEO_MODEL_IDS
+      : [modelOption.endpointId]
+
+  return {
+    aspectRatio,
+    audioUrls,
+    candidateModelIds,
+    captureDraftId,
+    durationSeconds,
+    falOptions,
+    prompt,
+    resolution,
+    storedPrompt,
+    videoModel,
+  }
+}
+
+/** Options for rendering one Character Video Sheet clip on fal.ai. */
+export interface GenerateVideoSheetClipOptions
+  extends BuildVideoSheetRequestOptions {
+  /** Optional abort signal to cancel rendering. */
+  abortSignal?: AbortSignal
+  /** 1-based cast slot (`1`–`21`). */
+  slot: number
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/**
+ * Generates one 16:9 Character Video Sheet clip (close-up speaking + full-body
+ * silent turnaround & signature move) with the character's voice built in.
+ *
+ * Never throws for generation failures (returns `status: "error"`), but
+ * re-throws when `abortSignal` is aborted.
+ */
+export async function generateVideoSheetClip(
+  options: GenerateVideoSheetClipOptions
+): Promise<VideoSheetResultItem> {
+  const { abortSignal, slot, threadId, videoSheet } = options
+  const request = buildVideoSheetRequest(options)
+
+  const result = await renderFalVideo({
+    abortSignal,
+    aspectRatio: request.aspectRatio,
+    candidateModelIds: request.candidateModelIds,
+    captureDraftId: request.captureDraftId,
+    category: MediaCategory.VideoSheets,
+    falOptions: request.falOptions,
+    pollTimeoutMs: VIDEO_SHEET_POLL_TIMEOUT_MS,
+    prefix: `video-sheet-${padTwoDigits(slot)}`,
+    prompt: request.prompt,
+    threadId,
+  })
+
+  if (result.videoUrl) {
+    return {
+      ...videoSheet,
+      ...(request.captureDraftId
+        ? { draftId: result.draftId, draftModelId: result.modelId }
+        : {}),
+      durationSeconds: request.durationSeconds,
+      prompt: request.storedPrompt,
+      resolution: request.resolution,
+      status: "ready",
+      variantNumber: slot,
+      videoModel: request.videoModel,
+      videoUrl: result.videoUrl,
+    }
+  }
+
+  return {
+    ...videoSheet,
+    durationSeconds: request.durationSeconds,
+    error: getErrorMessage(result.error, "Video sheet generation failed."),
+    prompt: request.storedPrompt,
+    resolution: request.resolution,
+    status: "error",
+    variantNumber: slot,
+    videoModel: request.videoModel,
+  }
+}
+
+/** Options for creating the `generateVideoSheet` agent tool. */
+export interface CreateGenerateVideoSheetToolOptions {
+  /** Target clip duration in seconds (default 10). */
+  durationSeconds?: number
+  /** Optional stream event emitter for plan + settled result updates. */
+  emit?: EmitEvent<VideoSheetStreamEvent>
+  /** Character display label. */
+  label: string
+  /** Desired output resolution. */
+  resolution?: BurstVideoResolution
+  /** Resolved data URI of the character's 16:9 image sheet. */
+  sheetDataUri: string
+  /** 1-based cast slot (`1`–`21`). */
+  slot: number
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Video model override. */
+  videoModel?: VideoModelId
+  /** Resolved MP3 data URI of the character's voice. */
+  voiceDataUri: string
+}
+
+/**
+ * Creates the `generateVideoSheet` AI SDK tool for the Character Video Sheet Director agent.
+ */
+export function createGenerateVideoSheetTool(
+  options: CreateGenerateVideoSheetToolOptions
+) {
+  const {
+    durationSeconds = VIDEO_SHEET_DURATION_SECONDS,
+    emit,
+    label,
+    resolution,
+    sheetDataUri,
+    slot,
+    threadId,
+    videoModel,
+    voiceDataUri,
+  } = options
+  const modelOption = resolveVideoModelOption(videoModel)
+
+  return tool({
+    description: `Render one ${durationSeconds}-second 16:9 ${modelOption.longLabel} Character Video Sheet anchored to @Image1 with the character's voice bound (0–${Math.floor(durationSeconds / 2)}s close-up speaking, ${Math.floor(durationSeconds / 2)}–${durationSeconds}s full-body silent turnaround & signature move). Call this tool exactly once.`,
+    execute: async (
+      plan,
+      { abortSignal }
+    ): Promise<VideoSheetResultItem> => {
+      emit?.({ plan, type: "videoSheet.plan" })
+
+      const result = await generateVideoSheetClip({
+        abortSignal,
+        durationSeconds,
+        label,
+        resolution,
+        sheetDataUri,
+        slot,
+        threadId,
+        videoModel,
+        videoSheet: plan,
+        voiceDataUri,
+      })
+
+      emit?.({ result, type: "videoSheet.result" })
+      return result
+    },
+    inputSchema: generateVideoSheetInputSchema,
+  })
 }

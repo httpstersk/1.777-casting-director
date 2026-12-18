@@ -27,6 +27,7 @@ export function normalizeSeedanceReferences(
       return `@Image${Math.min(parsed, Math.max(1, availableImages))}`
     })
     .replace(/ ?@Audio\s*\d+/gi, "")
+    .replace(/ ?@Video\s*\d+/gi, "")
 }
 
 /** Options for adapting a canonical `@ImageN` / `@AudioN` prompt to a target video model. */
@@ -63,6 +64,7 @@ export function formatPromptForVideoModel(
       return prompt
         .replace(/@Image\s*(\d+)/gi, "Image $1")
         .replace(/@Audio\s*(\d+)/gi, "Audio $1")
+        .replace(/@Video\s*(\d+)/gi, "Video $1")
     case "start-frame-only": {
       const characterSlotByImageIndex = new Map<number, number>(
         characterImageIndices.map((imageIndex, idx) => [imageIndex, idx + 1])
@@ -83,6 +85,7 @@ export function formatPromptForVideoModel(
           return "the scene"
         })
         .replace(/ ?@Audio\s*\d+/gi, "")
+        .replace(/ ?@Video\s*\d+/gi, "")
     }
   }
 }

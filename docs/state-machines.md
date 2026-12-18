@@ -9,10 +9,11 @@ Run `bun run check` (typecheck and unit tests) after any change here.
 | Agent run (casting, bursts, director) | `lib/runs/run-machine.ts` | `waiting, directing, generating, done, error` |
 | Generated asset (portrait, clip, draft, frame set) | `lib/runs/asset-machine.ts` | `generating, ready, error` |
 | Previz build | `lib/previz/machine.ts` | `idle, generating, done, error` |
+| Character video sheet & voice auditions | `lib/video-sheets/machine.ts` | `directing, generating, done, error` + draft upscale (`generating, ready, error`) + stale detection |
 | Director proposal | `lib/director/proposal-machine.ts` | `pending, rendering, rendered, dismissed` |
 | Tile view state | `lib/canvas/tile-status.ts` | `idle, directing, generating, ready, error` |
 | Pipeline step (header, dock, edges) | `lib/canvas/step-status.ts` | busy, unlocked, dimmed, pill, badge |
-| Restore detached work | `lib/storage/migrate-thread.ts`, `interruptPreviz` | in-flight states with no live session job become retryable ones |
+| Restore detached work | `lib/storage/migrate-thread.ts`, `interruptPreviz`, `restoreVideoSheet`, `restoreVoiceAudition` | in-flight states with no live session job become retryable ones |
 
 ## Rules
 
@@ -22,7 +23,7 @@ Run `bun run check` (typecheck and unit tests) after any change here.
 
 ## Thread switches
 
-- Media runs (casting, sheets, bursts, selects, director, takes, upscales, previz) survive a thread switch. Their abort controllers are scoped per thread (`useThreadedRuns`), and every result routes through `writeThreadField`: the studio atoms while the thread is active, or its `threadsListAtom` record plus IndexedDB while it generates in the background.
+- Media runs (casting, sheets, voice auditions, video sheets, bursts, selects, director, takes, upscales, previz) survive a thread switch. Their abort controllers are scoped per thread (`useThreadedRuns` or per-`(threadId, slot)` maps), and every result routes through `writeThreadField`: the studio atoms while the thread is active, or its `threadsListAtom` record plus IndexedDB while it generates in the background.
 - The cheap advisory agents (director chat reply, shot list draft, scene camera analysis) still abort on switch.
 - `hasLiveThreadJobs` tells restore whether an in-flight state has a live session job behind it. After a page reload the registry is empty, so every in-flight state restores as retryable, exactly as before.
 - Resetting or deleting a thread aborts its runs via `abortThreadRuns(threadId)`.

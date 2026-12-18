@@ -51,6 +51,15 @@ export function resolveStepFalModel(
         url: buildFalModelUrl(option.endpointId),
       }
     }
+    case "videoSheets": {
+      const option = resolveVideoModelOption(videoModel)
+      return {
+        endpointId: option.endpointId,
+        label: option.longLabel,
+        note: "10s video sheets + Seed Audio 1.5",
+        url: buildFalModelUrl(option.endpointId),
+      }
+    }
     case "previz":
       return {
         endpointId: PREVIZ_MODEL_ENDPOINT,

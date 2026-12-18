@@ -5,6 +5,7 @@ import path from "node:path"
 import {
   CHARACTER_VOICE_MAX_SECONDS,
   CHARACTER_VOICE_MIN_SECONDS,
+  type GeneratedMediaCategory,
   MAX_UPLOAD_BYTES,
   MediaCategory,
 } from "./constants"
@@ -113,22 +114,43 @@ async function readMp3Duration(filePath: string): Promise<number> {
   return duration
 }
 
+/** Options for {@link normalizeAndPersistVoiceBytes}. */
+export interface NormalizeAndPersistVoiceBytesOptions {
+  /** Optional abort signal to cancel ffmpeg conversion. */
+  abortSignal?: AbortSignal
+  /** Raw MP3, WAV, or M4A audio bytes. */
+  bytes: Uint8Array
+  /** Target category folder under `public/generated/<threadId>/`. Defaults to uploads. */
+  category?: GeneratedMediaCategory
+  /** Optional fal request payload saved as `.json`/`.txt` sidecars next to the MP3. */
+  falPayload?: unknown
+  /** Descriptive filename prefix (e.g. `voice-01` or `voice-opt-01-a`). */
+  prefix: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
 /**
- * Validates an uploaded voice, converts it to a small mono MP3 capped at
- * {@link CHARACTER_VOICE_MAX_SECONDS}, and stores it under the thread's uploads.
- *
- * The container comes from the file's bytes, not its declared type, and ffmpeg
- * is pinned to that demuxer and to local files only.
- *
- * @param options - Data URI, cast slot, and optional thread.
- * @returns The stored MP3's public URL and real duration.
- * @throws When the file is not MP3, WAV, or M4A audio, or is shorter than {@link CHARACTER_VOICE_MIN_SECONDS}.
+ * Validates raw audio bytes (MP3, WAV, or M4A), converts them to a small mono
+ * MP3 capped at {@link CHARACTER_VOICE_MAX_SECONDS}, verifies the length meets
+ * {@link CHARACTER_VOICE_MIN_SECONDS}, and persists the result locally.
  */
-export async function persistCharacterVoice(
-  options: PersistCharacterVoiceOptions
+export async function normalizeAndPersistVoiceBytes(
+  options: NormalizeAndPersistVoiceBytesOptions
 ): Promise<PersistedCharacterVoice> {
-  const { dataUri, slot, threadId } = options
-  const bytes = decodeAudioDataUri(dataUri)
+  const {
+    abortSignal,
+    bytes,
+    category = MediaCategory.Uploads,
+    falPayload,
+    prefix,
+    threadId,
+  } = options
+  if (bytes.length > MAX_UPLOAD_BYTES) {
+    throw new VoiceUploadError(
+      `Voice upload exceeds the ${MAX_UPLOAD_BYTES} byte size limit.`
+    )
+  }
   const container = detectAudioContainer(bytes)
   if (!container) {
     throw new VoiceUploadError("Voice must be an MP3, WAV, or M4A audio file.")
@@ -141,22 +163,26 @@ export async function persistCharacterVoice(
     await writeFile(inputPath, bytes)
 
     try {
-      await runFfmpeg([
-        "-hide_banner",
-        "-nostats",
-        "-loglevel",
-        "error",
-        ...inputSecurityArgs(container),
-        "-i",
-        inputPath,
-        "-t",
-        String(CHARACTER_VOICE_MAX_SECONDS),
-        ...VOICE_ENCODE_ARGS,
-        "-f",
-        "mp3",
-        outputPath,
-      ])
-    } catch {
+      await runFfmpeg(
+        [
+          "-hide_banner",
+          "-nostats",
+          "-loglevel",
+          "error",
+          ...inputSecurityArgs(container),
+          "-i",
+          inputPath,
+          "-t",
+          String(CHARACTER_VOICE_MAX_SECONDS),
+          ...VOICE_ENCODE_ARGS,
+          "-f",
+          "mp3",
+          outputPath,
+        ],
+        abortSignal
+      )
+    } catch (error) {
+      if (abortSignal?.aborted) throw error
       throw new VoiceUploadError(
         "Could not read audio from this file. Try another MP3, WAV, or M4A."
       )
@@ -173,15 +199,41 @@ export async function persistCharacterVoice(
 
     const audioUrl = await persistGeneratedMedia({
       bytes: new Uint8Array(await readFile(outputPath)),
-      category: MediaCategory.Uploads,
+      category,
       extension: "mp3",
-      prefix: `voice-${String(slot).padStart(2, "0")}`,
+      falPayload,
+      mediaType: "audio/mpeg",
+      prefix,
       threadId,
     })
     return { audioUrl, durationSeconds }
   } finally {
     await rm(workDir, { force: true, recursive: true })
   }
+}
+
+/**
+ * Validates an uploaded voice, converts it to a small mono MP3 capped at
+ * {@link CHARACTER_VOICE_MAX_SECONDS}, and stores it under the thread's uploads.
+ *
+ * The container comes from the file's bytes, not its declared type, and ffmpeg
+ * is pinned to that demuxer and to local files only.
+ *
+ * @param options - Data URI, cast slot, and optional thread.
+ * @returns The stored MP3's public URL and real duration.
+ * @throws When the file is not MP3, WAV, or M4A audio, or is shorter than {@link CHARACTER_VOICE_MIN_SECONDS}.
+ */
+export async function persistCharacterVoice(
+  options: PersistCharacterVoiceOptions
+): Promise<PersistedCharacterVoice> {
+  const { dataUri, slot, threadId } = options
+  const bytes = decodeAudioDataUri(dataUri)
+  return normalizeAndPersistVoiceBytes({
+    bytes,
+    category: MediaCategory.Uploads,
+    prefix: `voice-${String(slot).padStart(2, "0")}`,
+    threadId,
+  })
 }
 
 /**
@@ -237,4 +289,82 @@ export async function readVoiceDataUri(
  */
 export function readStoredVoiceDuration(audioUrl: string): Promise<number> {
   return readMp3Duration(resolveSafeGeneratedFilePath(audioUrl))
+}
+
+async function readMp4Duration(filePath: string): Promise<number> {
+  const stderr = await runFfmpeg([
+    "-hide_banner",
+    "-nostats",
+    "-protocol_whitelist",
+    FFMPEG_LOCAL_PROTOCOLS,
+    "-f",
+    "mp4",
+    "-i",
+    filePath,
+    "-f",
+    "null",
+    "-",
+  ])
+  const duration = parseFfmpegDuration(stderr)
+  if (duration === null) {
+    throw new Error("Could not read the video sheet's length.")
+  }
+  return duration
+}
+
+/**
+ * Reads the length in seconds of a stored `/generated/...` MP4 video sheet,
+ * used to share a video model's combined reference-video duration budget.
+ */
+export function readStoredVideoDuration(videoUrl: string): Promise<number> {
+  return readMp4Duration(resolveSafeGeneratedFilePath(videoUrl))
+}
+
+/**
+ * Reads a stored `/generated/...` MP4 video sheet as raw bytes, trimmed via
+ * stream copy to at most `maxSeconds` when multiple cast video sheets exceed
+ * the model's combined duration ceiling. The stored file is never modified.
+ */
+export async function readTrimmedVideoBytes(
+  videoUrl: string,
+  maxSeconds: number,
+  abortSignal?: AbortSignal
+): Promise<Uint8Array> {
+  const source = resolveSafeGeneratedFilePath(videoUrl)
+  const duration = await readMp4Duration(source)
+  if (maxSeconds >= duration - 0.05) {
+    return new Uint8Array(await readFile(source))
+  }
+
+  const workDir = await mkdtemp(path.join(os.tmpdir(), "video-sheet-cut-"))
+  try {
+    const outputPath = path.join(workDir, "cut.mp4")
+    await runFfmpeg(
+      [
+        "-hide_banner",
+        "-nostats",
+        "-loglevel",
+        "error",
+        "-protocol_whitelist",
+        FFMPEG_LOCAL_PROTOCOLS,
+        "-f",
+        "mp4",
+        "-i",
+        source,
+        "-t",
+        maxSeconds.toFixed(2),
+        "-c",
+        "copy",
+        "-movflags",
+        "+faststart",
+        "-f",
+        "mp4",
+        outputPath,
+      ],
+      abortSignal
+    )
+    return new Uint8Array(await readFile(outputPath))
+  } finally {
+    await rm(workDir, { force: true, recursive: true })
+  }
 }

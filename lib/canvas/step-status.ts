@@ -49,6 +49,8 @@ export function resolveStepBusy(
       return counts.castingIsBusy
     case "sheets":
       return counts.sheetsIsBusy
+    case "videoSheets":
+      return counts.videoSheetsIsBusy
     case "previz":
       return counts.previzIsBusy
     case "bursts":
@@ -78,6 +80,8 @@ export function resolveStepUnlocked(
       return Boolean(counts.selfieImage || counts.castingRun)
     case "sheets":
       return true
+    case "videoSheets":
+      return counts.selectedCount > 0 || counts.readyVideoSheetsCount > 0
     case "scene":
       return counts.selectedCount > 0 || Boolean(counts.sceneStillImage)
     case "props":
@@ -121,6 +125,8 @@ export function resolveEdgeUnlocked(
       return fromStep === "reference"
         ? counts.extraCharactersCount > 0
         : counts.mainSelectedCount > 0
+    case "videoSheets":
+      return counts.selectedCount > 0
     case "scene":
       return counts.selectedCount > 0
     case "props":
@@ -162,6 +168,18 @@ export function resolveStepPill(
       }
       return counts.selectedCount > 0
         ? `${counts.readySheetsCount} ready`
+        : null
+    case "videoSheets":
+      if (counts.videoSheetsIsBusy) {
+        return counts.videoSheetGeneratingCount > 0
+          ? `${counts.readyVideoSheetsCount}/${counts.selectedCount}`
+          : "Designing voices"
+      }
+      if (counts.readyVideoSheetsCount > 0) {
+        return `${counts.readyVideoSheetsCount}/${counts.selectedCount} ready`
+      }
+      return counts.voicedCastCount > 0
+        ? `${counts.voicedCastCount}/${counts.selectedCount} voiced`
         : null
     case "props":
       return counts.propCounts.total > 0
@@ -228,6 +246,13 @@ export function resolveStepBadge(
       return counts.sheetsIsBusy
         ? `${counts.readySheetsCount}/${counts.selectedCount}`
         : `${counts.selectedCount}`
+    case "videoSheets":
+      if (counts.videoSheetsIsBusy && counts.selectedCount > 0) {
+        return `${counts.readyVideoSheetsCount}/${counts.selectedCount}`
+      }
+      return counts.readyVideoSheetsCount > 0
+        ? `${counts.readyVideoSheetsCount}`
+        : undefined
     case "props":
       return counts.propCounts.included > 0
         ? `${counts.propCounts.included}`
@@ -304,6 +329,9 @@ export function resolveActiveStepId(
   if (counts.burstRun) return "bursts"
   if (counts.previzState) return "previz"
   if (counts.sceneStillImage) return "scene"
+  if (counts.readyVideoSheetsCount > 0 || counts.videoSheetsIsBusy) {
+    return "videoSheets"
+  }
   if (counts.selectedCount > 0) return "sheets"
   if (counts.castingRun) return "casting"
   return "reference"

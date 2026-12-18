@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   authors: [{ name: "1.777 Studio", url: "https://1777.studio" }],
   creator: "1.777 Studio",
   description:
-    "Local-first 10-step AI casting, 3D previz, multi-camera burst shooting, and video direction studio on an infinite canvas.",
+    "Local-first 11-step AI casting, voice design, character video sheets, 3D previz, multi-camera burst shooting, and video direction studio on an infinite canvas.",
   keywords: [
     "casting director",
     "AI filmmaking",
@@ -31,13 +31,14 @@ export const metadata: Metadata = {
     "Nano Banana 3",
     "Seedream",
     "Seedance",
+    "Seed Audio 1.5",
     "fal.ai",
     "Next.js",
   ],
   metadataBase: new URL("https://1777.studio"),
   openGraph: {
     description:
-      "Turn a reference portrait and a location still into character sheets, 3D previz, multi-camera burst clips, a storyboard, and directed 1080p video drafts.",
+      "Turn a reference portrait and a location still into character sheets, voiced video sheets, 3D previz, multi-camera burst clips, a storyboard, and directed 1080p video drafts.",
     siteName: "1.777 Casting Director",
     title: "1.777 Casting Director",
     type: "website",
@@ -46,7 +47,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     description:
-      "Local-first 10-step AI casting, 3D previz, multi-camera burst shooting, and video direction studio.",
+      "Local-first 11-step AI casting, voice design, character video sheets, 3D previz, multi-camera burst shooting, and video direction studio.",
     title: "1.777 Casting Director",
   },
 }

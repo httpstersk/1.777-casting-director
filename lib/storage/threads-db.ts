@@ -2,6 +2,7 @@ import {
   DEFAULT_BURST_VIDEO_RESOLUTION,
   DEFAULT_CASTING_VIVIDNESS,
   DEFAULT_ENABLED_BURST_IDS,
+  DEFAULT_VIDEO_SHEET_RESOLUTION,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
 } from "@/lib/pipeline/constants"
 import { truncateText } from "@/lib/utils"
@@ -109,6 +110,13 @@ export function collectThreadMediaUrls(thread: CastingThread): string[] {
     ),
     ...thread.uploadedCharacterSheets.map((sheet) => sheet.sheetImageUrl),
     ...Object.values(thread.characterVoices).map((voice) => voice.audioUrl),
+    ...Object.values(thread.voiceAuditions).flatMap((audition) =>
+      audition.options.map((option) => option.audioUrl)
+    ),
+    ...Object.values(thread.characterVideoSheets).flatMap((sheet) => [
+      sheet.videoUrl,
+      sheet.upscaledVideoUrl,
+    ]),
     ...(thread.burstRun?.bursts ?? []).flatMap((burst) => [
       burst.videoUrl,
       burst.upscaledVideoUrl,
@@ -227,6 +235,32 @@ export function rebaseThreadMediaUrls(
     ])
   )
 
+  const voiceAuditions = Object.fromEntries(
+    Object.entries(thread.voiceAuditions).map(([key, audition]) => [
+      Number(key),
+      {
+        ...audition,
+        options: audition.options.map((option) => ({
+          ...option,
+          audioUrl: rebase(option.audioUrl),
+        })),
+      },
+    ])
+  )
+
+  const characterVideoSheets = Object.fromEntries(
+    Object.entries(thread.characterVideoSheets).map(([key, sheet]) => [
+      Number(key),
+      {
+        ...sheet,
+        sourceSheetImageUrl: rebase(sheet.sourceSheetImageUrl),
+        sourceVoiceAudioUrl: rebase(sheet.sourceVoiceAudioUrl),
+        upscaledVideoUrl: rebase(sheet.upscaledVideoUrl),
+        videoUrl: rebase(sheet.videoUrl),
+      },
+    ])
+  )
+
   return {
     ...thread,
     burstRun: thread.burstRun
@@ -279,6 +313,7 @@ export function rebaseThreadMediaUrls(
         }
       : null,
     characterSheets,
+    characterVideoSheets,
     characterVoices,
     directorFrameUrls: thread.directorFrameUrls.map((url) => rebase(url)),
     directorTakes: thread.directorTakes.map((take) => ({
@@ -340,6 +375,7 @@ export function rebaseThreadMediaUrls(
       ...sheet,
       sheetImageUrl: rebase(sheet.sheetImageUrl),
     })),
+    voiceAuditions,
     wardrobeImages: thread.wardrobeImages.map((url) => rebase(url)),
   }
 }
@@ -357,7 +393,9 @@ export function createEmptyThread(id?: string): CastingThread {
     cameraLookLine: "",
     castingRun: null,
     castingVividness: DEFAULT_CASTING_VIVIDNESS,
+    characterPerformanceNotes: {},
     characterSheets: {},
+    characterVideoSheets: {},
     characterVoices: {},
     createdAt: now,
     directorBrief: "",
@@ -386,6 +424,8 @@ export function createEmptyThread(id?: string): CastingThread {
     titleManuallyEdited: false,
     updatedAt: now,
     uploadedCharacterSheets: [],
+    videoSheetResolution: DEFAULT_VIDEO_SHEET_RESOLUTION,
+    voiceAuditions: {},
     wardrobeImages: [],
     wardrobeNotes: "",
   }
@@ -480,7 +520,9 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.burstRun &&
     !thread.directorRun &&
     thread.shotList.length === 0 &&
-    Object.keys(thread.characterSheets).length === 0
+    Object.keys(thread.characterSheets).length === 0 &&
+    Object.keys(thread.characterVideoSheets).length === 0 &&
+    Object.keys(thread.voiceAuditions).length === 0
   )
 }
 

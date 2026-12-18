@@ -118,7 +118,7 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
             aria-label={`${isPlaying ? "Pause" : "Play"} voice for ${label}`}
             onClick={togglePlayback}
             size="icon-sm"
-            title={voice.fileName}
+            title={voice.personaTitle ?? voice.fileName}
             variant="raised"
           >
             {isPlaying ? (

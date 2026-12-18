@@ -7,7 +7,9 @@ import type {
   BurstRun,
   CastingRun,
   CharacterSheetResult,
+  CharacterVideoSheet,
   CharacterVoice,
+  CharacterVoiceAudition,
   DirectorChatMessage,
   DirectorRun,
   DirectorTake,
@@ -33,9 +35,13 @@ export interface CastingThread {
   castingVividness: CastingVividness
   /** Editable "Shot on ..." look line the Scene Camera Analyst read from the scene still. */
   cameraLookLine: string
+  /** Per-character signature moves & demeanor notes entered in Step 04 · Video Sheets, keyed by cast slot. */
+  characterPerformanceNotes: Record<number, string>
   /** Completed 16:9 Three-Panel Body Composite character sheets keyed by 1-based `variantNumber`. */
   characterSheets: Record<number, CharacterSheetResult>
-  /** Uploaded voices keyed by 1-based cast slot; the Epic Director sends each with its character's sheet. */
+  /** Per-character 10s Video Sheets generated in Step 04 · Video Sheets, keyed by cast slot. */
+  characterVideoSheets: Record<number, CharacterVideoSheet>
+  /** Uploaded or Seed Audio 1.5 designed voices keyed by 1-based cast slot. */
   characterVoices: Record<number, CharacterVoice>
   /** Epoch milliseconds when this thread was first created. */
   createdAt: number
@@ -91,6 +97,10 @@ export interface CastingThread {
   updatedAt: number
   /** User-uploaded character sheets added directly in Step 03 · Sheets (slots `16`–`21`). */
   uploadedCharacterSheets: UploadedCharacterSheet[]
+  /** Output resolution (`480p`, `720p`, `1080p`, or `4k`) selected in Step 04 · Video Sheets. */
+  videoSheetResolution: BurstVideoResolution
+  /** Seed Audio 1.5 voice audition sets (3 options per cast slot) for Step 04 · Video Sheets. */
+  voiceAuditions: Record<number, CharacterVoiceAudition>
   /** Optional clothing/wardrobe reference image URLs for the main character. */
   wardrobeImages: string[]
   /** Optional text notes describing the main character's wardrobe. */

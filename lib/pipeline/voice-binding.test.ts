@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
-import { applyVoiceBindings } from "./voice-binding"
+import {
+  applyVideoSheetBindings,
+  applyVoiceBindings,
+} from "./voice-binding"
 
 const voices = [{ audioNumber: 1, imageNumber: 1, label: "Casey" }]
 
@@ -38,5 +41,41 @@ describe("applyVoiceBindings", () => {
     const out = applyVoiceBindings("CAMERA: x\n\nASSETS:\n<Character> = @char_sheet_a\n\nGEOMETRY MAP: y", voices)
     expect(out.indexOf("VOICE REFERENCES")).toBeGreaterThan(out.indexOf("ASSETS:"))
     expect(out.indexOf("VOICE REFERENCES")).toBeLessThan(out.indexOf("GEOMETRY MAP:"))
+  })
+})
+
+describe("applyVideoSheetBindings", () => {
+  const videoSheets = [
+    { imageNumber: 1, label: "Casey", videoNumber: 1 },
+  ]
+
+  test("inserts CHARACTER VIDEO REFERENCES after VOICE REFERENCES when present", () => {
+    const withVoice = applyVoiceBindings(musePrompt, voices)
+    const withVideo = applyVideoSheetBindings(withVoice, videoSheets)
+    const lines = withVideo.split("\n")
+    const voiceIndex = lines.indexOf("VOICE REFERENCES")
+    const videoIndex = lines.indexOf("CHARACTER VIDEO REFERENCES")
+    const timedIndex = lines.findIndex((line) =>
+      line.startsWith("TIMED SHOTS:")
+    )
+
+    expect(videoIndex).toBeGreaterThan(voiceIndex)
+    expect(videoIndex).toBeLessThan(timedIndex)
+    expect(withVideo).toContain("@Video1 — character video sheet for @Image1.")
+  })
+
+  test("inserts after ASSETS when no VOICE REFERENCES block is present and stays idempotent", () => {
+    const base =
+      "CAMERA: x\n\nASSETS:\n<Character> = @Image1\n\nGEOMETRY MAP: y"
+    const once = applyVideoSheetBindings(base, videoSheets)
+    const twice = applyVideoSheetBindings(once, videoSheets)
+
+    expect(once.indexOf("CHARACTER VIDEO REFERENCES")).toBeGreaterThan(
+      once.indexOf("ASSETS:")
+    )
+    expect(once.indexOf("CHARACTER VIDEO REFERENCES")).toBeLessThan(
+      once.indexOf("GEOMETRY MAP:")
+    )
+    expect(twice).toBe(once)
   })
 })

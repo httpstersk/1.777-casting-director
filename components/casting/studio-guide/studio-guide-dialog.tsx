@@ -51,7 +51,7 @@ type GuideTab = "overview" | "shortcuts" | "steps"
 
 const GUIDE_TAB_OPTIONS: readonly { label: string; value: GuideTab }[] = [
   { label: "Overview", value: "overview" },
-  { label: "Steps (01–10)", value: "steps" },
+  { label: "Steps (01–11)", value: "steps" },
   { label: "Shortcuts", value: "shortcuts" },
 ]
 
@@ -75,13 +75,13 @@ function resolveHeadingCopy(mode: StudioGuideMode): {
     case "returning":
       return {
         subtitle:
-          "Here is how the 10-step canvas flows and where your current thread sits.",
+          "Here is how the 11-step canvas flows and where your current thread sits.",
         title: "Welcome back — quick refresher",
       }
     case "manual":
       return {
         subtitle:
-          "How the 10-step pipeline connects, plus on-canvas hints and keyboard shortcuts.",
+          "How the 11-step pipeline connects, plus on-canvas hints and keyboard shortcuts.",
         title: "Studio guide",
       }
   }
@@ -358,7 +358,8 @@ function StudioGuideModalBody({
                 />
               </a>
               <span>
-                {activeImageModelLabel} · Hunyuan3D v3 · {activeVideoModelLabel}
+                {activeImageModelLabel} · Seed Audio 1.5 · Hunyuan3D v3 ·{" "}
+                {activeVideoModelLabel}
               </span>
             </div>
           </div>

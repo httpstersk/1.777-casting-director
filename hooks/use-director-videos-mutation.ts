@@ -11,6 +11,8 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   cameraLookLineAtom,
+  characterPerformanceNotesAtom,
+  characterVideoSheetsAtom,
   characterVoicesAtom,
   directorBriefAtom,
   directorChatAtom,
@@ -199,7 +201,9 @@ export function useDirectorVideosMutation() {
           ...inputs,
           characterSheets: withCastVoices(
             inputs.characterSheets,
-            getDefaultStore().get(characterVoicesAtom)
+            getDefaultStore().get(characterVoicesAtom),
+            getDefaultStore().get(characterVideoSheetsAtom),
+            getDefaultStore().get(characterPerformanceNotesAtom)
           ),
           promptsOnly,
           shotList: isStoryboardDisabled
@@ -393,7 +397,9 @@ export function useDirectorVideosMutation() {
       const refreshed = await regenerateDirectorVideo({
         characterSheets: withCastVoices(
           inputs.characterSheets,
-          store.get(characterVoicesAtom)
+          store.get(characterVoicesAtom),
+          store.get(characterVideoSheetsAtom),
+          store.get(characterPerformanceNotesAtom)
         ),
         durationSeconds: inputs.durationSeconds,
         frames: inputs.frames,

@@ -41,6 +41,7 @@ import {
   MAX_PROP_SHEETS,
   MAX_WARDROBE_IMAGES,
   MEDIA_PREFIX_DEFAULT,
+  PERFORMANCE_NOTES_MAX_LENGTH,
   PREVIZ_MAX_EXTRAS,
   PREVIZ_MAX_SET_PIECES,
   PREVIZ_POSES,
@@ -57,6 +58,12 @@ import {
   STEERING_NOTES_MAX_LENGTH,
   THREAD_ID_MAX_LENGTH,
   VIDEO_MODEL_IDS,
+  VIDEO_SHEET_DURATION_SECONDS,
+  VIDEO_SHEET_PROMPT_MAX_LENGTH,
+  VIDEO_SHEET_PROMPT_MIN_LENGTH,
+  VOICE_OPTION_IDS,
+  VOICE_OPTIONS_COUNT,
+  VOICE_PROMPT_MAX_LENGTH,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
 import type { BurstId } from "./types"
@@ -137,12 +144,26 @@ const characterSheetsFieldSchema = z
   .describe("Generated 16:9 Three-Panel Body Composite character sheets.")
 
 /**
- * Character sheets plus each character's optional voice, as the Epic Director
- * endpoints receive them. A voice is only ever a persisted `/generated/` MP3.
+ * Character sheets plus each character's optional voice and video sheet, as the
+ * Epic Director endpoints receive them. Voices and video sheets are persisted
+ * `/generated/` files.
  */
 const directorCastFieldSchema = z
   .array(
     burstCharacterSheetRefSchema.extend({
+      signatureNotes: z
+        .string()
+        .max(PERFORMANCE_NOTES_MAX_LENGTH)
+        .optional()
+        .describe(
+          "Optional signature moves or vocal/expression notes for this character."
+        ),
+      videoSheetUrl: z
+        .string()
+        .startsWith("/generated/")
+        .max(MAX_DATA_URI_LENGTH)
+        .optional()
+        .describe("Public /generated/ MP4 of this character's video sheet."),
       voiceAudioUrl: z
         .string()
         .startsWith("/generated/")
@@ -159,7 +180,7 @@ const directorCastFieldSchema = z
     { message: `At most ${MAX_CHARACTER_VOICES} character voices per render.` }
   )
   .describe(
-    "Generated 16:9 Three-Panel Body Composite character sheets, each with its voice when one is set."
+    "Generated 16:9 Three-Panel Body Composite character sheets, each with its voice and optional video sheet."
   )
 
 /** Schema for a single prop sheet reference passed to `POST /api/burst-videos`. */
@@ -1168,4 +1189,209 @@ export const upscaleDirectorVideoRequestSchema = z.object({
   variationNumber: z
     .union([z.literal(1), z.literal(2)])
     .describe("1-based video slot (1 to 2)."),
+})
+
+/** Schema for one contrasting voice option submitted by the Voice Designer agent. */
+export const voiceDesignOptionItemSchema = z.object({
+  optionId: z
+    .enum(VOICE_OPTION_IDS)
+    .describe("Audition option identifier: A, B, or C."),
+  personaDescription: z
+    .string()
+    .trim()
+    .min(10)
+    .max(360)
+    .describe(
+      "1–2 concise sentences describing the person behind the voice (temperament, wit, posture, inner life — never pitch or speed metrics)."
+    ),
+  sampleLine: z
+    .string()
+    .trim()
+    .min(10)
+    .max(260)
+    .describe(
+      "Natural 12–22 word spoken audition line tailored to this character."
+    ),
+  seedAudioPrompt: z
+    .string()
+    .trim()
+    .min(30)
+    .max(VOICE_PROMPT_MAX_LENGTH)
+    .describe(
+      "Complete Seed Audio 1.5 prompt describing the person behind the voice, embedding sampleLine verbatim in quotes, and ending with the dry close-mic studio recording lock."
+    ),
+  title: z
+    .string()
+    .trim()
+    .min(2)
+    .max(60)
+    .describe("Evocative 2–4 word persona label (e.g. 'Calm & Dryly Witty')."),
+})
+
+/** Schema for the `generateVoiceOptions` tool input called by the Voice Designer agent. */
+export const generateVoiceOptionsInputSchema = z.object({
+  characterRead: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .describe("1-line forensic visual read of the character sheet."),
+  options: z
+    .array(voiceDesignOptionItemSchema)
+    .length(VOICE_OPTIONS_COUNT)
+    .refine(
+      (options) =>
+        new Set(options.map((option) => option.optionId)).size ===
+        VOICE_OPTIONS_COUNT,
+      { message: "Submit options A, B, and C exactly once each." }
+    )
+    .describe("Exactly 3 contrasting voice audition options (A, B, C)."),
+})
+
+/** Inferred TypeScript type for `generateVoiceOptionsInputSchema`. */
+export type GenerateVoiceOptionsInput = z.infer<
+  typeof generateVoiceOptionsInputSchema
+>
+
+/** Schema for `POST /api/voice-design` request body. */
+export const voiceDesignRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
+  directionNote: z
+    .string()
+    .max(PERFORMANCE_NOTES_MAX_LENGTH)
+    .optional()
+    .describe("Optional user voice or performance direction note."),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(EXTRA_CHARACTER_LABEL_MAX_LENGTH)
+    .describe("Character display name."),
+  sheetImageUrl: mediaRefFieldSchema.describe(
+    "Local /generated/ URL or base64 data URI of the 16:9 character sheet."
+  ),
+  slot: z.number().int().min(1).max(MAX_CAST_SIZE),
+  steeringNotes: z.string().max(STEERING_NOTES_MAX_LENGTH).optional(),
+  threadId: threadIdFieldSchema,
+  transformation: z.string().max(1_000).optional(),
+  wardrobe: z.string().max(1_000).optional(),
+})
+
+/** Schema for `PUT /api/voice-design` (re-synthesizing one Seed Audio 1.5 voice option). */
+export const retryVoiceOptionRequestSchema = z.object({
+  option: voiceDesignOptionItemSchema,
+  slot: z.number().int().min(1).max(MAX_CAST_SIZE),
+  threadId: threadIdFieldSchema,
+})
+
+/** Schema for the `generateVideoSheet` tool input called by the Video Sheet Director agent. */
+export const generateVideoSheetInputSchema = z.object({
+  prompt: z
+    .string()
+    .trim()
+    .min(VIDEO_SHEET_PROMPT_MIN_LENGTH)
+    .max(VIDEO_SHEET_PROMPT_MAX_LENGTH)
+    .describe(
+      "Complete paste-ready 10-second two-part Character Video Sheet prompt (0–5s locked close-up speaking with face/expressions/voice, hard cut at 5s to 5–10s locked full-body silent 360-degree turnaround with signature move)."
+    ),
+  signatureMoveSummary: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .describe(
+      "1-line summary of the expressions and signature move choreographed in the video sheet."
+    ),
+  spokenLine: z
+    .string()
+    .trim()
+    .min(4)
+    .max(220)
+    .describe("Exact 8–14 word line spoken during the 0–5s close-up."),
+})
+
+/** Inferred TypeScript type for `generateVideoSheetInputSchema`. */
+export type GenerateVideoSheetInput = z.infer<
+  typeof generateVideoSheetInputSchema
+>
+
+/** Schema for `POST /api/video-sheets` request body. */
+export const videoSheetRequestSchema = z.object({
+  agentProvider: agentProviderFieldSchema,
+  durationSeconds: z
+    .number()
+    .int()
+    .min(8)
+    .max(15)
+    .optional()
+    .default(VIDEO_SHEET_DURATION_SECONDS),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(EXTRA_CHARACTER_LABEL_MAX_LENGTH)
+    .describe("Character display name."),
+  resolution: burstResolutionFieldSchema,
+  sheetImageUrl: mediaRefFieldSchema.describe(
+    "Local /generated/ URL or base64 data URI of the 16:9 character image sheet."
+  ),
+  signatureNotes: z
+    .string()
+    .max(PERFORMANCE_NOTES_MAX_LENGTH)
+    .optional()
+    .describe(
+      "Optional signature moves, expressions, or character demeanor notes."
+    ),
+  slot: z.number().int().min(1).max(MAX_CAST_SIZE),
+  steeringNotes: z.string().max(STEERING_NOTES_MAX_LENGTH).optional(),
+  threadId: threadIdFieldSchema,
+  transformation: z.string().max(1_000).optional(),
+  videoModel: videoModelFieldSchema,
+  voiceAudioUrl: z
+    .string()
+    .startsWith("/generated/")
+    .max(MAX_DATA_URI_LENGTH)
+    .describe("Public /generated/ MP3 of the character's voice."),
+  voicePersonaDescription: z.string().max(400).optional(),
+  voicePersonaTitle: z.string().max(80).optional(),
+  voiceSampleLine: z.string().max(260).optional(),
+  wardrobe: z.string().max(1_000).optional(),
+})
+
+/** Schema for `PUT /api/video-sheets` (re-rendering a character video sheet from an existing prompt). */
+export const regenerateVideoSheetRequestSchema = z.object({
+  durationSeconds: z
+    .number()
+    .int()
+    .min(8)
+    .max(15)
+    .optional()
+    .default(VIDEO_SHEET_DURATION_SECONDS),
+  label: z.string().trim().min(1).max(EXTRA_CHARACTER_LABEL_MAX_LENGTH),
+  resolution: burstResolutionFieldSchema,
+  sheetImageUrl: mediaRefFieldSchema,
+  slot: z.number().int().min(1).max(MAX_CAST_SIZE),
+  threadId: threadIdFieldSchema,
+  videoModel: videoModelFieldSchema,
+  videoSheet: generateVideoSheetInputSchema,
+  voiceAudioUrl: z.string().startsWith("/generated/").max(MAX_DATA_URI_LENGTH),
+})
+
+/** Schema for completing one 480p Character Video Sheet draft at 1080p (`POST /api/video-sheets/upscale`). */
+export const upscaleVideoSheetRequestSchema = z.object({
+  draftId: z
+    .string()
+    .min(1)
+    .max(4096)
+    .describe("fal.ai draft_id returned when the video sheet draft rendered."),
+  draftModelId: z
+    .enum(
+      Object.keys(DIRECTOR_DRAFT_COMPLETE_MODEL_IDS) as [
+        DirectorDraftModelId,
+        ...DirectorDraftModelId[],
+      ]
+    )
+    .describe("fal.ai endpoint that rendered the video sheet draft."),
+  slot: z.number().int().min(1).max(MAX_CAST_SIZE),
+  threadId: threadIdFieldSchema,
 })

@@ -43,7 +43,13 @@ describe("fal.ai attribution links and step models", () => {
     })
   })
 
-  test("resolves 3D previz, burst, and director fal models", () => {
+  test("resolves video sheets, 3D previz, burst, and director fal models", () => {
+    expect(resolveStepFalModel("videoSheets", "seedream")).toEqual({
+      endpointId: "bytedance/seedance-2.5/us/reference-to-video",
+      label: "Seedance 2.5",
+      note: "10s video sheets + Seed Audio 1.5",
+      url: "https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video",
+    })
     expect(resolveStepFalModel("previz", "seedream")?.endpointId).toBe(
       "fal-ai/hunyuan3d-v3/image-to-3d"
     )

@@ -1,6 +1,11 @@
 import { isPrevizBuilding } from "@/lib/previz/machine"
 import { isRunInFlight } from "@/lib/runs/run-machine"
 import type { CastingThread } from "@/lib/storage"
+import {
+  isVideoSheetBusy,
+  isVideoSheetReady,
+  isVoiceAuditionBusy,
+} from "@/lib/video-sheets/machine"
 
 /** Formats a millisecond timestamp as a compact relative age (e.g. `"5m"`, `"3d"`). */
 export function formatRelativeTime(
@@ -54,6 +59,12 @@ export function threadHasActiveWork(thread: CastingThread): boolean {
     isPrevizBuilding(thread.previz) ||
     thread.directorTakes.some((take) =>
       take.videos.some((video) => video.status === "generating")
+    ) ||
+    Object.values(thread.characterVideoSheets).some((sheet) =>
+      isVideoSheetBusy(sheet)
+    ) ||
+    Object.values(thread.voiceAuditions).some((audition) =>
+      isVoiceAuditionBusy(audition)
     )
   )
 }
@@ -69,6 +80,13 @@ export function getThreadStageLabel(thread: CastingThread): string {
   }
 
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "Scene"
+
+  const readyVideoSheets = Object.values(thread.characterVideoSheets).filter(
+    (sheet) => isVideoSheetReady(sheet)
+  ).length
+  if (readyVideoSheets > 0) {
+    return `${readyVideoSheets} video sheet${readyVideoSheets === 1 ? "" : "s"}`
+  }
 
   const castCount =
     thread.selectedVariantNumbers.length +

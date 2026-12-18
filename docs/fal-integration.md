@@ -1,6 +1,6 @@
 # fal.ai integration
 
-Every image, 3D mesh, and video generated in 1.777 Casting Director runs on [fal.ai](https://fal.ai). A single end-to-end thread chains four fal model families across image editing, image-to-3D meshing, reference-to-video with audio binding, and draft-to-1080p completion.
+Every image, voice audition, 3D mesh, and video generated in 1.777 Casting Director runs on [fal.ai](https://fal.ai). A single end-to-end thread chains five fal model families across image editing, text-to-audio voice design, image-to-3D meshing, reference-to-video with audio and video-sheet binding, and draft-to-1080p completion.
 
 ## Pipeline flow
 
@@ -8,11 +8,14 @@ Every image, 3D mesh, and video generated in 1.777 Casting Director runs on [fal
 flowchart LR
   S01["01 Reference + Wardrobe"] --> S02["02 Casting<br/>Nano Banana 3 / Seedream 5.5 / GPT Image 2.6"]
   S02 --> S03["03 Character Sheets<br/>Nano Banana 3 / Seedream 5.5 / GPT Image 2.6"]
-  S03 --> S06["06 Previz Meshes (opt)<br/>Hunyuan3D v3 → GLB"]
-  S03 --> S07["07 Multi-Cam Bursts<br/>Seedance 2.5 / HappyWan / Muse Video 2 / Kling 4.5"]
-  S06 -. "Blocking frame" .-> S07
-  S07 --> S10A["10 Director Drafts / Videos<br/>Seedance 2.5 / HappyWan / Muse Video 2 / Kling 4.5"]
-  S10A -- "draft_id" --> S10B["10 Director Final (1080p)<br/>Seedance draft/complete · Kling draft-to-video"]
+  S03 -. "opt" .-> S04A["04 Voice Design<br/>Seed Audio 1.5 (3× auditions)"]
+  S04A --> S04B["04 Video Sheets (10s)<br/>Seedance 2.5 / HappyWan / Muse Video 2 / Kling 4.5"]
+  S03 --> S07["07 Previz Meshes (opt)<br/>Hunyuan3D v3 → GLB"]
+  S03 --> S08["08 Multi-Cam Bursts<br/>Seedance 2.5 / HappyWan / Muse Video 2 / Kling 4.5"]
+  S07 -. "Blocking frame" .-> S08
+  S04B -. "@Video ref" .-> S11A["11 Director Drafts / Videos<br/>Seedance 2.5 / HappyWan / Muse Video 2 / Kling 4.5"]
+  S08 --> S11A
+  S11A -- "draft_id" --> S11B["11 Director Final (1080p)<br/>Seedance draft/complete · Kling draft-to-video"]
 ```
 
 ## Endpoints and parameters
@@ -21,10 +24,12 @@ flowchart LR
 | :--- | :--- | :--- | :--- | :--- |
 | `02` Casting portraits (10×) | Multi-image edit | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) | `@ai-sdk/fal` (`generateImage`) | `3:4` at `2K` (`1536×2048` on pixel-sized models), up to 10 concurrent jobs, selfie + up to 3 wardrobe images (`useMultipleImages: true`) |
 | `03` Character sheets | Multi-image edit | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) | `@ai-sdk/fal` (`generateImage`) | `16:9` at `2K` (`2048×1152` on pixel-sized models) three-panel turnaround, optional scene lighting reference |
-| `06` 3D previz meshes (opt) | Image-to-3D (GLB) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) | Direct `queue.fal.run` | `generate_type: "LowPoly"`, `face_count: 40000`, `enable_pbr: false`; character sheets first get a `1:1` `1K` (`1024×1024`) full-body front render |
-| `07` Multi-camera bursts (up to 6×) | Reference-to-video / Image-to-video + optional draft completion | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (default), [`alibaba/happy-wan/reference-to-video`](https://fal.ai/models/alibaba/happy-wan/reference-to-video), [`meta/muse-video-2/reference-to-video`](https://fal.ai/models/meta/muse-video-2/reference-to-video), or [`kling/v4.5-preview/image-to-video`](https://fal.ai/models/kling/v4.5-preview/image-to-video) | `@ai-sdk/fal` (`experimental_generateVideo`) + direct `queue.fal.run` | `5s`, model-adapted resolution (`480p` draft on Seedance 2.5 & Kling 4.5 upscalable to `1080p`, `720p`/`1080p`, `720p` on Muse Video 2, plus `4k` on Seedance 2.5), concurrency 3, ordered references on Seedance/HappyWan/Muse Video 2 or `start_image_url` on Kling 4.5 |
-| `10` Directed videos (V1 + V2) | Reference-to-video + audio / Image-to-video | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (default), [`alibaba/happy-wan/reference-to-video`](https://fal.ai/models/alibaba/happy-wan/reference-to-video), [`meta/muse-video-2/reference-to-video`](https://fal.ai/models/meta/muse-video-2/reference-to-video), or [`kling/v4.5-preview/image-to-video`](https://fal.ai/models/kling/v4.5-preview/image-to-video) | `@ai-sdk/fal` (`experimental_generateVideo`) | `15s` / `20s` / `30s`, `480p` draft mode on Seedance 2.5 & Kling 4.5, direct `1080p` on HappyWan, or direct `720p` on Muse Video 2, concurrency 2, optional voice references on Seedance 2.5 (`audio_urls`), HappyWan (`reference_audio_urls`), & Muse Video 2 (`reference_audio_urls`, up to 5), first selected still (`start_image_url`) on Kling 4.5 |
-| `10` Draft upscale (1080p) | Draft completion | `bytedance/seedance-2.5/us/draft/complete`, `bytedance/seedance-2.5/draft/complete`, or [`kling/v4.5-preview/draft-to-video`](https://fal.ai/models/kling/v4.5-preview/draft-to-video) | Direct `queue.fal.run` | `{ draft_id, resolution: "1080p" }` for Seedance 2.5 (paired to the region endpoint) or `{ draft_id }` for Kling 4.5 |
+| `04` Voice design (opt, 3×) | Text-to-audio | [`bytedance/seed-audio-1.5/text-to-audio`](https://fal.ai/models/bytedance/seed-audio-1.5/text-to-audio) | Direct `queue.fal.run` | `output_format: "mp3"`, `sample_rate: 44100`; omits `speed`/`pitch`/`volume` so person-behind-the-voice prompting controls delivery; 3 parallel auditions (`A`/`B`/`C`) normalized to mono MP3 |
+| `04` Character video sheets (opt) | Reference-to-video + audio | Active video model (`Seedance 2.5`, `HappyWan`, `Muse Video 2`, or `Kling 4.5`) + optional draft completion | `@ai-sdk/fal` (`experimental_generateVideo`) + direct `queue.fal.run` | `10s` `16:9` (`0–5s` close-up speaking + `5–10s` silent full-body 360° turnaround & signature moves), default `720p` (`480p` draft upscalable to `1080p`), bound character image sheet + voice MP3 |
+| `07` 3D previz meshes (opt) | Image-to-3D (GLB) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) | Direct `queue.fal.run` | `generate_type: "LowPoly"`, `face_count: 40000`, `enable_pbr: false`; character sheets first get a `1:1` `1K` (`1024×1024`) full-body front render |
+| `08` Multi-camera bursts (up to 6×) | Reference-to-video / Image-to-video + optional draft completion | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (default), [`alibaba/happy-wan/reference-to-video`](https://fal.ai/models/alibaba/happy-wan/reference-to-video), [`meta/muse-video-2/reference-to-video`](https://fal.ai/models/meta/muse-video-2/reference-to-video), or [`kling/v4.5-preview/image-to-video`](https://fal.ai/models/kling/v4.5-preview/image-to-video) | `@ai-sdk/fal` (`experimental_generateVideo`) + direct `queue.fal.run` | `5s`, model-adapted resolution (`480p` draft on Seedance 2.5 & Kling 4.5 upscalable to `1080p`, `720p`/`1080p`, `720p` on Muse Video 2, plus `4k` on Seedance 2.5), concurrency 3, ordered references on Seedance/HappyWan/Muse Video 2 or `start_image_url` on Kling 4.5 |
+| `11` Directed videos (V1 + V2) | Reference-to-video + audio + video refs / Image-to-video | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (default), [`alibaba/happy-wan/reference-to-video`](https://fal.ai/models/alibaba/happy-wan/reference-to-video), [`meta/muse-video-2/reference-to-video`](https://fal.ai/models/meta/muse-video-2/reference-to-video), or [`kling/v4.5-preview/image-to-video`](https://fal.ai/models/kling/v4.5-preview/image-to-video) | `@ai-sdk/fal` (`experimental_generateVideo`) + fal CDN v3 upload | `15s` / `20s` / `30s`, `480p` draft mode on Seedance 2.5 & Kling 4.5, direct `1080p` on HappyWan, or direct `720p` on Muse Video 2, concurrency 2, optional voice references (`audio_urls` / `reference_audio_urls`) and optional Character Video Sheet references on Seedance 2.5 (`video_urls`, ≤30s combined) & HappyWan (`reference_video_urls`, ≤45s combined) |
+| `11` Draft upscale (1080p) | Draft completion | `bytedance/seedance-2.5/us/draft/complete`, `bytedance/seedance-2.5/draft/complete`, or [`kling/v4.5-preview/draft-to-video`](https://fal.ai/models/kling/v4.5-preview/draft-to-video) | Direct `queue.fal.run` | `{ draft_id, resolution: "1080p" }` for Seedance 2.5 (paired to the region endpoint) or `{ draft_id }` for Kling 4.5 |
 
 ## Typical compute profile per film run
 
@@ -32,10 +37,11 @@ One complete thread from casting through 1080p delivery dispatches:
 
 - **10** `1536×2048` casting portraits (`Step 02`)
 - **1–6** `2048×1152` three-panel character sheets (`Step 03`)
-- **0–6+** `1024×1024` front renders + `40k`-triangle GLB meshes when high-fidelity 3D previz is enabled (`Step 06`)
-- **1–6** `5s` coverage clips at `480p Draft`, `720p`, `1080p`, or `4K` (`Step 07`)
-- **2** `15–30s` `480p` directed drafts (`V1` continuous shot and `V2` multi-shot cut) plus iterative revision takes from Director chat (`Step 10`)
-- **1–2+** `1080p` draft completions via `draft/complete` (`Step 10`)
+- **0–3** Seed Audio 1.5 voice auditions + **0–1** `10s` Character Video Sheet per character when Step 04 is used (`Step 04`)
+- **0–6+** `1024×1024` front renders + `40k`-triangle GLB meshes when high-fidelity 3D previz is enabled (`Step 07`)
+- **1–6** `5s` coverage clips at `480p Draft`, `720p`, `1080p`, or `4K` (`Step 08`)
+- **2** `15–30s` `480p` directed drafts (`V1` continuous shot and `V2` multi-shot cut) plus iterative revision takes from Director chat (`Step 11`)
+- **1–2+** `1080p` draft completions via `draft/complete` (`Step 11`)
 
 ## Engineering details
 
@@ -44,6 +50,7 @@ A few production details in `lib/pipeline/` keep the `@ai-sdk/fal` and `queue.fa
 - **Partner queue route rewriting (`lib/pipeline/fal-client.ts`)**: `@ai-sdk/fal`'s `FalVideoModel` prefixes queue submission URLs with `/fal-ai/`, whereas partner endpoints (`bytedance/...`, `alibaba/...`, `meta/...`, `kling/...`) mount directly at `https://queue.fal.run/<partner>/...`. `falQueueAwareFetch` derives partner namespaces from `VIDEO_MODEL_OPTIONS` and rewrites misrouted `/fal-ai/<partner>/...` queue URLs before dispatch.
 - **FastAPI error normalization (`lib/pipeline/fal-client.ts`)**: `queue.fal.run` returns FastAPI `{ detail: ... }` payloads on validation and worker errors, while `FalVideoModel` expects `{ error: { code, message } }`. Non-OK queue responses are normalized (leaving the `"Request is still in progress"` polling sentinel untouched) so actionable fal messages reach the UI.
 - **Draft ID capture & region-paired completion (`lib/pipeline/fal-client.ts`, `lib/pipeline/draft-completion.ts`)**: Because `FalVideoModel`'s response schema omits `draft_id`, `createRecordingFalClient` clones the completed queue JSON response to capture `draft_id` alongside the endpoint that produced it. `completeDirectorDraft` then submits `{ draft_id, resolution: "1080p" }` directly to the matching region's `draft/complete` queue endpoint.
-- **Direct queue polling with origin pinning (`lib/pipeline/draft-completion.ts`, `lib/pipeline/previz-models.ts`)**: Both `draft/complete` and `hunyuan3d-v3/image-to-3d` validate that returned `status_url` and `response_url` origins match `https://queue.fal.run` before sending the `Authorization: Key ...` header, and verify downloaded GLB headers (`glTF` magic bytes) and remote media hostnames (`fal.ai`, `fal.media`) against a hard `150 MiB` cap.
-- **Request audit trail (`lib/pipeline/media-storage.ts`)**: Every generated image, GLB, and MP4 saves its exact outbound fal request payload next to the asset under `public/generated/`, and `Prompts only` mode in Step 10 exports the exact Seedance JSON payload without spending credits.
+- **Direct queue polling with origin pinning (`lib/pipeline/draft-completion.ts`, `lib/pipeline/previz-models.ts`, `lib/pipeline/seed-audio.ts`)**: `draft/complete`, `hunyuan3d-v3/image-to-3d`, and `bytedance/seed-audio-1.5/text-to-audio` validate that returned `status_url` and `response_url` origins match `https://queue.fal.run` before sending the `Authorization: Key ...` header, and verify downloaded GLB headers (`glTF` magic bytes) and remote media hostnames (`fal.ai`, `fal.media`) against hard byte caps.
+- **fal CDN v3 video-sheet uploads (`lib/pipeline/fal-storage.ts`)**: Opted-in Step 04 Character Video Sheets are budget-trimmed via ffmpeg stream copy and uploaded to fal CDN v3 (`rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3`) only when actually rendering Director video on models supporting `video_urls` / `reference_video_urls` (skipped on `promptsOnly`, chat, and shot-list calls).
+- **Request audit trail (`lib/pipeline/media-storage.ts`)**: Every generated image, audio, GLB, and MP4 saves its exact outbound fal request payload next to the asset under `public/generated/`, and `Prompts only` mode in Step 11 exports the exact model JSON payload without spending credits.
 - **Server-only key handling (`lib/pipeline/fal-credentials.ts`, `app/api/fal-key/route.ts`)**: API keys resolve in order from the UI-saved local override (`~/.config/1.777-casting-director/credentials.json` with `0600` permissions), then `FAL_API_KEY`, then `FAL_KEY`. Only masked status metadata is ever returned to the browser.

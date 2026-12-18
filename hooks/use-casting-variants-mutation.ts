@@ -54,6 +54,7 @@ import {
 import { getErrorMessage, resolveDirectWardrobeText } from "@/lib/utils"
 
 import { discardMainCastVoices } from "./use-character-voices"
+import { discardMainCastVideoSheets } from "./use-video-sheets"
 import type { UseWardrobeAnalysis } from "./use-wardrobe-analysis"
 
 /** True for a sheet query that belongs to the main character's variants, not an additional character. */
@@ -83,6 +84,7 @@ function clearMainCastSheets(
     queryKey: castingQueryKeys.characterSheets(threadId),
   })
   discardMainCastVoices()
+  discardMainCastVideoSheets()
   setCharacterSheetsRecord((prev) =>
     Object.fromEntries(
       Object.entries(prev).filter(

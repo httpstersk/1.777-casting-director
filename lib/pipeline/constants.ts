@@ -21,6 +21,7 @@ const MEDIA_CATEGORY_VALUES = {
   Sheets: "03-sheets",
   Uploads: "01-uploads",
   Variants: "02-variants",
+  VideoSheets: "08-video-sheets",
 } as const
 
 /** Maximum number of tool-loop steps permitted per agent invocation. */
@@ -311,6 +312,7 @@ export const CATEGORY_SUBDIRECTORY_MAP: Readonly<Record<string, string>> = {
   sheets: MEDIA_CATEGORY_VALUES.Sheets,
   uploads: MEDIA_CATEGORY_VALUES.Uploads,
   variants: MEDIA_CATEGORY_VALUES.Variants,
+  videoSheets: MEDIA_CATEGORY_VALUES.VideoSheets,
 }
 
 /** Aspect ratio for the 16:9 Three-Panel Body Composite character sheet. */
@@ -670,6 +672,7 @@ export const GENERATED_MEDIA_CATEGORIES = [
   MEDIA_CATEGORY_VALUES.Director,
   MEDIA_CATEGORY_VALUES.Selects,
   MEDIA_CATEGORY_VALUES.Previz,
+  MEDIA_CATEGORY_VALUES.VideoSheets,
   ...(Object.keys(
     CATEGORY_SUBDIRECTORY_MAP
   ) as (keyof typeof CATEGORY_SUBDIRECTORY_MAP)[]),
@@ -705,6 +708,55 @@ export const CHARACTER_VOICE_MIN_SECONDS = 2
 
 /** Combined audio length one Seedance render accepts (seconds); fal's limit is 30.2. */
 export const DIRECTOR_VOICE_BUDGET_SECONDS = 30
+
+/** Combined reference video length one Seedance 2.5 render accepts (seconds); fal's limit is 30.2. */
+export const DIRECTOR_VIDEO_BUDGET_SECONDS = 30
+
+/** fal.ai Seed Audio 1.5 endpoint used to synthesize designed character voice auditions. */
+export const SEED_AUDIO_ENDPOINT =
+  "bytedance/seed-audio-1.5/text-to-audio" as const
+
+/** Polling interval in milliseconds while awaiting Seed Audio 1.5 queue completion. */
+export const SEED_AUDIO_POLL_INTERVAL_MS = 2_000
+
+/** Maximum polling timeout in milliseconds for one Seed Audio 1.5 synthesis job. */
+export const SEED_AUDIO_POLL_TIMEOUT_MS = 180_000
+
+/** Ordered option identifiers for Voice Design auditions (`A`, `B`, `C`). */
+export const VOICE_OPTION_IDS = ["A", "B", "C"] as const
+
+/** Exact number of contrasting voice options designed per audition pass. */
+export const VOICE_OPTIONS_COUNT = VOICE_OPTION_IDS.length
+
+/** Maximum concurrent Seed Audio 1.5 synthesis jobs per audition pass. */
+export const VOICE_OPTIONS_CONCURRENCY = 3
+
+/** Maximum character length for a Seed Audio 1.5 prompt authored by the Voice Designer. */
+export const VOICE_PROMPT_MAX_LENGTH = 2_000
+
+/** Maximum character length for optional user voice/signature-move performance notes. */
+export const PERFORMANCE_NOTES_MAX_LENGTH = 400
+
+/** Aspect ratio enforced for all Character Video Sheets. */
+export const VIDEO_SHEET_ASPECT_RATIO = "16:9" as const
+
+/** Default output resolution for Step 04 · Video Sheets. */
+export const DEFAULT_VIDEO_SHEET_RESOLUTION = "720p" as const
+
+/** Default duration in seconds for a Character Video Sheet (0–5s close-up speaking + 5–10s full-body silent turnaround). */
+export const VIDEO_SHEET_DURATION_SECONDS = 10
+
+/** Maximum polling timeout in milliseconds for rendering one Character Video Sheet. */
+export const VIDEO_SHEET_POLL_TIMEOUT_MS = 360_000
+
+/** Maximum character length permitted for a single Character Video Sheet prompt. */
+export const VIDEO_SHEET_PROMPT_MAX_LENGTH = 6_000
+
+/** Minimum character length required for a single Character Video Sheet prompt. */
+export const VIDEO_SHEET_PROMPT_MIN_LENGTH = 40
+
+/** Output resolution produced when a 480p Character Video Sheet draft is completed. */
+export const VIDEO_SHEET_UPSCALE_RESOLUTION = "1080p" as const
 
 /** Maximum number of Step 08 stills the user may select as Director references. */
 export const MAX_DIRECTOR_FRAMES = 8
@@ -866,6 +918,8 @@ export const SkillName = {
   Shotcaller: "shotcaller-v2",
   ShotListFormat: "shot-list-format",
   ShotListPlanner: "shot-list-planner",
+  VideoSheetDirector: "video-sheet-director",
+  VoiceDesign: "voice-design",
 } as const
 
 /** Union of valid skill name literals. */
@@ -885,6 +939,8 @@ export const ToolName = {
   GenerateBurstVideos: "generateBurstVideos",
   GenerateDirectorVideos: "generateDirectorVideos",
   GenerateFaceVariants: "generateFaceVariants",
+  GenerateVideoSheet: "generateVideoSheet",
+  GenerateVoiceOptions: "generateVoiceOptions",
   ProposeRevision: "proposeRevision",
   SelectBurstFrames: "selectBurstFrames",
   SubmitCameraReport: "submitCameraReport",

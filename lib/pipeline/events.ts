@@ -6,6 +6,10 @@ import type {
   DirectorVideoResultItem,
   FaceVariantInputItem,
   FaceVariantResultItem,
+  VideoSheetInputItem,
+  VideoSheetResultItem,
+  VoiceDesignOption,
+  VoiceDesignOptionInput,
 } from "./types"
 
 /** Events shared by every NDJSON pipeline stream. */
@@ -93,6 +97,35 @@ export type DirectorChatStreamEvent =
         videos: DirectorRevisionVideo[]
       }
       type: "chat.proposal"
+    }
+
+/** NDJSON events streamed by `POST /api/voice-design`. */
+export type VoiceDesignStreamEvent =
+  | PipelineCommonEvent
+  | {
+      characterRead: string
+      options: VoiceDesignOptionInput[]
+      /** Emitted once the Voice Designer submits its 3 persona options (before audio lands). */
+      type: "voice.plan"
+    }
+  | {
+      /** Emitted as soon as a single Seed Audio 1.5 audition clip finishes or fails. */
+      option: VoiceDesignOption
+      type: "voice.option"
+    }
+
+/** NDJSON events streamed by `POST /api/video-sheets`. */
+export type VideoSheetStreamEvent =
+  | PipelineCommonEvent
+  | {
+      /** Emitted once the Video Sheet Director writes the 10-second prompt (before rendering finishes). */
+      plan: VideoSheetInputItem
+      type: "videoSheet.plan"
+    }
+  | {
+      /** Emitted when the Character Video Sheet finishes rendering or fails. */
+      result: VideoSheetResultItem
+      type: "videoSheet.result"
     }
 
 /** Callback used by server-side tools to push events into the response stream. */

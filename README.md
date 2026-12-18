@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/2ee04448-97f0-41f3-a906-1eba179ed2b9
 
 
 
-## The 10-step pipeline
+## The 11-step pipeline
 
 Everything lives left-to-right on a single React Flow canvas. Each step passes structured references (`@Image 1`, `@Image 2`, and so on) to the next, and you can skip steps when you already have assets or want a faster run.
 
@@ -28,14 +28,15 @@ flowchart LR
   S01["01 Reference"] --> S02["02 Casting"]
   S01 -. "Skip casting" .-> S03["03 Sheets"]
   S02 --> S03
-  S03 --> S04["04 Scene"]
-  S04 --> S05["05 Props (opt)"]
-  S05 --> S06["06 Previz (opt)"]
-  S06 --> S07["07 Bursts"]
-  S07 --> S08["08 Selects"]
-  S08 --> S09["09 Shot List"]
-  S09 --> S10["10 Director"]
-  S08 -. "Written brief" .-> S10
+  S03 --> S04["04 Video Sheets (opt)"]
+  S04 --> S05["05 Scene"]
+  S05 --> S06["06 Props (opt)"]
+  S06 --> S07["07 Previz (opt)"]
+  S07 --> S08["08 Bursts"]
+  S08 --> S09["09 Selects"]
+  S09 --> S10["10 Shot List"]
+  S10 --> S11["11 Director"]
+  S09 -. "Written brief" .-> S11
 ```
 
 | Step | Name | Role | What it does |
@@ -43,23 +44,25 @@ flowchart LR
 | `01` | **Reference** | Start | Drop a reference portrait, set Vividness (`Low` to `Extreme`), add optional wardrobe photos or era notes, toggle Facial wireframe, or skip casting entirely. |
 | `02` | **Casting** | Core | Generates 10 styled 3:4 portraits. Click any looks you want in your cast; each selection automatically queues a turnaround sheet. |
 | `03` | **Sheets** | Core | Builds 16:9 three-panel character sheets (`@Image 2+`), or lets you upload up to 6 of your own sheets directly. Attach optional 2–30s voice clips (`MP3`, `WAV`, `M4A`) and toggle Scene lighting. |
-| `04` | **Scene** | Core | Upload a 16:9 location still (`@Image 1`), add an optional dramatic brief, and pick which burst camera methods to shoot. Automatically reads the still's camera, lens, and stock look for Step 10. |
-| `05` | **Props** | Optional | Upload and name up to 6 prop sheets and toggle each in or out of Bursts and Previz. |
-| `06` | **Previz** | Optional | Interactive Three.js 3D blocking stage laid out from your scene still, cast, and props. Orbit, move/rotate/scale objects, optionally build 3D meshes, and lock a blocking frame for Bursts. |
-| `07` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `480p Draft`, `720p`, `1080p`, or `4K` with synced Play all / Pause all preview. |
-| `08` | **Selects** | Core | Runs ffmpeg cut detection and an editor agent on each finished burst clip. Scroll sideways and click `+` to pin up to 8 reference stills. |
-| `09` | **Shot List** | Core | Auto-drafts a timed storyboard (`15s`, `20s`, or `30s`) from your pinned stills with editable action, dialogue, camera, and duration. Hand-edited shots are never overwritten on redraft. |
-| `10` | **Director** | Output | Directs two 480p drafts (`V1` continuous shot and `V2` multi-shot cut), exports prompt files in `Prompts only` mode, upscales drafts to 1080p, and lets you iterate on new takes in Director chat (`⌘J`). |
+| `04` | **Video Sheets** | Optional | Designs 3 contrasting character-first voice auditions via Seed Audio 1.5 when no voice is uploaded, then renders a 10s Character Video Sheet (`0–5s` close-up speaking + `5–10s` silent full-body 360° turnaround & signature moves) usable downstream in Director. |
+| `05` | **Scene** | Core | Upload a 16:9 location still (`@Image 1`), add an optional dramatic brief, and pick which burst camera methods to shoot. Automatically reads the still's camera, lens, and stock look for Step 11. |
+| `06` | **Props** | Optional | Upload and name up to 6 prop sheets and toggle each in or out of Bursts and Previz. |
+| `07` | **Previz** | Optional | Interactive Three.js 3D blocking stage laid out from your scene still, cast, and props. Orbit, move/rotate/scale objects, optionally build 3D meshes, and lock a blocking frame for Bursts. |
+| `08` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `480p Draft`, `720p`, `1080p`, or `4K` with synced Play all / Pause all preview. |
+| `09` | **Selects** | Core | Runs ffmpeg cut detection and an editor agent on each finished burst clip. Scroll sideways and click `+` to pin up to 8 reference stills. |
+| `10` | **Shot List** | Core | Auto-drafts a timed storyboard (`15s`, `20s`, or `30s`) from your pinned stills with editable action, dialogue, camera, and duration. Hand-edited shots are never overwritten on redraft. |
+| `11` | **Director** | Output | Directs two 480p drafts (`V1` continuous shot and `V2` multi-shot cut), exports prompt files in `Prompts only` mode, upscales drafts to 1080p, and lets you iterate on new takes in Director chat (`⌘J`). |
 
 ## Powered by fal.ai
 
-Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.fal.run`, chaining four model families in a single studio workflow—from 10-way concurrent portrait casting and 3D GLB meshing to voice-bound reference-to-video and `draft_id` → `draft/complete` 1080p upscaling.
+Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.fal.run`, chaining five model families in a single studio workflow—from 10-way concurrent portrait casting, persona-driven Seed Audio 1.5 voice design, and 3D GLB meshing to voice- and video-sheet-bound reference-to-video and `draft_id` → `draft/complete` 1080p upscaling.
 
 | Stage | Provider | Model / endpoint |
 | :--- | :--- | :--- |
 | Casting portraits & character sheets | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) (toggleable in top bar) |
+| Character voice design auditions (3× per character) | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`bytedance/seed-audio-1.5/text-to-audio`](https://fal.ai/models/bytedance/seed-audio-1.5/text-to-audio) |
 | High-fidelity 3D previz meshes | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) |
-| Multi-camera burst clips (`5s`, `480p Draft`/`720p`/`1080p`/`4K`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (with `seedance-2.5` and `seedance-2.0/fast` fallbacks) |
+| Character video sheets (`10s`) & multi-camera bursts (`5s`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (plus HappyWan, Muse Video 2, and Kling 4.5 in top bar) |
 | Directed drafts (`480p`, `15–30s`) & `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) + `bytedance/seedance-2.5/us/draft/complete` |
 | Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
 
@@ -68,8 +71,8 @@ See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency setting
 ## Highlights
 
 - **Guided canvas for first-time and returning users.** Every step header has a contextual tips popover with a live "Right now" prompt, quiet on-canvas captions highlight your next step (toggleable anytime), and a built-in Studio Guide (`?`) welcomes first-time users or offers a quick refresher after a long break.
-- **Nine domain-specific agent skills.** Prompting and cinematography rules live as readable markdown files in [`.skills/`](./.skills) and are mounted into an in-memory `just-bash` sandbox when agents run.
-- **Interactive 3D blocking.** Step 06 builds a React Three Fiber stage from your scene still with transform gizmos (`W`/`E`/`R`), snapping, undo/redo, and a fullscreen focus view (`M`).
+- **Eleven domain-specific agent skills.** Prompting, voice design, video sheet direction, and cinematography rules live as readable markdown files in [`.skills/`](./.skills) and are mounted into an in-memory `just-bash` sandbox when agents run.
+- **Interactive 3D blocking.** Step 07 builds a React Three Fiber stage from your scene still with transform gizmos (`W`/`E`/`R`), snapping, undo/redo, and a fullscreen focus view (`M`).
 - **Director chat with revision takes.** Attach any finished draft (`⌘J`), discuss changes with the Director agent, approve structured revision proposals, and render new take rows right beside the originals.
 - **Local-first persistence.** Multi-thread history lives in browser IndexedDB (`⌘B`), generated media saves under `public/generated/`, and active media runs finish in the background even when you switch threads.
 - **Dark and light studio schemes.** Press `D` to switch schemes or `Shift + P` to cycle 10 subtle canvas grid patterns.
@@ -105,7 +108,7 @@ Open [http://localhost:3000](http://localhost:3000):
 
 1. Click **fal API** in the top-right bar to paste your [fal.ai API key](https://fal.ai/dashboard/keys) directly in the UI (saved server-side with `0600` permissions), or set `FAL_API_KEY` in `.env.local`.
 2. Add `OPENAI_API_KEY` to `.env.local`, or flip the top-right **OpenAI API | Codex** switch to **Codex** to use your local `codex login` session.
-3. On your first visit, the Studio Guide opens automatically to walk through the 10-step flow.
+3. On your first visit, the Studio Guide opens automatically to walk through the 11-step flow.
 
 ## Environment variables
 
@@ -132,17 +135,17 @@ Instead of supplying `OPENAI_API_KEY`, you can run all studio LLM agents against
 
 | Context | Shortcut | Action |
 | :--- | :--- | :--- |
-| Canvas | `1`–`9`, `0` | Glide camera to steps `01` through `10` |
-| Canvas | `F` | Fit entire 10-step pipeline in view |
+| Canvas | `1`–`9`, `0`, `⇧1` | Glide camera to steps `01` through `11` |
+| Canvas | `F` | Fit entire 11-step pipeline in view |
 | Canvas | `D` | Toggle dark / light theme |
 | Canvas | `Shift + P` | Cycle canvas background pattern |
 | Panels | `⌘B` / `Ctrl+B` | Toggle Threads history sidebar |
 | Panels | `⌘J` / `Ctrl+J` | Toggle Director chat sidebar |
 | Panels | `⌘.` / `Ctrl+.` | Collapse or reopen both sidebars |
 | Help | `?` | Open Studio guide |
-| 3D Previz (`06`) | `W`, `E`, `R` | Move, Rotate, Scale tool |
-| 3D Previz (`06`) | `X` / `Shift` | Toggle World/Object axes / flip snapping |
-| 3D Previz (`06`) | `M` | Expand 3D viewport to fullscreen |
+| 3D Previz (`07`) | `W`, `E`, `R` | Move, Rotate, Scale tool |
+| 3D Previz (`07`) | `X` / `Shift` | Toggle World/Object axes / flip snapping |
+| 3D Previz (`07`) | `M` | Expand 3D viewport to fullscreen |
 
 ## Architecture and development
 

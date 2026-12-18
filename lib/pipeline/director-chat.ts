@@ -31,7 +31,7 @@ import type {
   DirectorFrameRef,
   DirectorRevisionProposal,
 } from "./types"
-import type { VideoModelId } from "./video-models"
+import { resolveVideoModelOption, type VideoModelId } from "./video-models"
 
 /** One earlier chat message, trimmed to what the director needs to remember. */
 export interface DirectorChatHistoryMessage {
@@ -191,12 +191,18 @@ export async function runDirectorChat(
     videoModel,
   } = options
 
-  const [{ orderedReferenceImages, voices }, { instructions, skill }] =
+  const [{ orderedReferenceImages, videoSheets = [], voices }, { instructions, skill }] =
     await Promise.all([
-      resolveDirectorReferences({ characterSheets, frames }),
+      resolveDirectorReferences({
+        characterSheets,
+        frames,
+        skipVideoUpload: true,
+      }),
       getSkillTool(),
     ])
 
+  const supportsVideoReferences =
+    resolveVideoModelOption(videoModel).supportsVideoReferences
   const proposeRevision = createProposeRevisionTool({ emit })
   const systemPrompt = buildDirectorChatSystemPrompt({
     brief,
@@ -209,6 +215,12 @@ export async function runDirectorChat(
     skillInstructions: instructions,
     takes,
     videoModel,
+    videoSheetRefs: supportsVideoReferences
+      ? videoSheets.map((sheet) => ({
+          label: sheet.label,
+          signatureNotes: sheet.signatureNotes,
+        }))
+      : [],
     voicedLabels: voices.map((voice) => voice.label),
   })
   const modelMessages = buildModelMessages(messages, orderedReferenceImages)

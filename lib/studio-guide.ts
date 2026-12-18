@@ -87,34 +87,34 @@ export interface StudioOverviewStage {
   title: string
 }
 
-/** Four-phase mental model of the 10-step canvas pipeline. */
+/** Four-phase mental model of the 11-step canvas pipeline. */
 export const STUDIO_OVERVIEW_STAGES: readonly StudioOverviewStage[] = [
   {
     description:
-      "Drop a reference portrait, generate 10 casting looks (or skip casting), and build 16:9 character sheets with optional voices.",
+      "Drop a reference portrait, generate 10 casting looks (or skip casting), build 16:9 image sheets, and optionally design Seed Audio 1.5 voices + 10s talking/turnaround video sheets.",
     focusStepId: "reference",
-    range: "01–03",
+    range: "01–04",
     title: "Cast",
   },
   {
     description:
       "Upload a 16:9 scene still to set lighting and camera look. Optionally add props and block the room in 3D previz.",
     focusStepId: "scene",
-    range: "04–06",
+    range: "05–07",
     title: "Stage",
   },
   {
     description:
       "Shoot 5-second multi-camera bursts, then pin up to 8 extracted stills from the cuts you like best.",
     focusStepId: "bursts",
-    range: "07–08",
+    range: "08–09",
     title: "Shoot",
   },
   {
     description:
       "Fine-tune the auto-drafted shot list (or write a brief), direct two 480p drafts, upscale to 1080p, and iterate in Director chat.",
     focusStepId: "director",
-    range: "09–10",
+    range: "10–11",
     title: "Direct",
   },
 ]
@@ -131,8 +131,8 @@ export const STUDIO_QUICK_NOTES: readonly {
   },
   {
     detail:
-      "05—Props and 06—Previz are optional. Skip straight from 04—Scene to 07—Bursts whenever you want a quick run.",
-    title: "Optional staging steps",
+      "04—Video Sheets, 06—Props, and 07—Previz are optional. Audition Seed Audio 1.5 voices & 10s video sheets in 04, or jump straight from 03—Sheets to 05—Scene.",
+    title: "Optional voice & staging steps",
   },
   {
     detail:
@@ -154,8 +154,8 @@ export const STUDIO_SHORTCUT_GROUPS: readonly {
 }[] = [
   {
     items: [
-      { action: "Focus steps 01 through 10", keys: ["1–9", "0"] },
-      { action: "Fit entire 10-step pipeline", keys: ["F"] },
+      { action: "Focus steps 01 through 11", keys: ["1–9", "0", "⇧1"] },
+      { action: "Fit entire 11-step pipeline", keys: ["F"] },
       { action: "Pan canvas", keys: ["Drag", "Scroll"] },
       { action: "Zoom canvas", keys: ["Pinch"] },
       { action: "Toggle dark / light theme", keys: ["D"] },
@@ -180,6 +180,6 @@ export const STUDIO_SHORTCUT_GROUPS: readonly {
       { action: "Expand 3D viewport", keys: ["M"] },
       { action: "Undo / Redo blocking", keys: ["⌘", "Z"] },
     ],
-    title: "3D Previz (Step 06)",
+    title: "3D Previz (Step 07)",
   },
 ]

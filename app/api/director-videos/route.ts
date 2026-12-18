@@ -10,6 +10,7 @@ import {
   generateDirectorClip,
   regenerateDirectorVideoRequestSchema,
   resolveDirectorReferences,
+  resolveVideoModelOption,
   runEpicDirectorAgent,
 } from "@/lib/pipeline"
 
@@ -75,9 +76,15 @@ export async function PUT(request: Request): Promise<Response> {
   if (parsed.response) return parsed.response
 
   try {
+    const modelOption = resolveVideoModelOption(parsed.data.videoModel)
     const references = await resolveDirectorReferences({
+      abortSignal: request.signal,
       characterSheets: parsed.data.characterSheets,
       frames: parsed.data.frames,
+      maxCombinedVideoSeconds: modelOption.falSchema.maxCombinedVideoSeconds,
+      skipVideoUpload:
+        Boolean(parsed.data.promptsOnly) ||
+        !modelOption.supportsVideoReferences,
     })
 
     const result = await generateDirectorClip({

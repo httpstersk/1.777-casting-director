@@ -22,6 +22,7 @@ import {
   type CanvasStepId,
   sheetInheritSceneLightingAtom,
   videoModelAtom,
+  videoSheetResolutionAtom,
 } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
 import {
@@ -34,7 +35,14 @@ import {
   canSkipToSheets,
   resolveStepGroupStatus,
 } from "@/lib/canvas/step-status"
-import { PauseIcon, PlayIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
+import {
+  AuditionIcon,
+  PauseIcon,
+  PlayIcon,
+  ProceedIcon,
+  SkipIcon,
+  VideoSheetIcon,
+} from "@/lib/icons"
 import {
   getBurstVideoResolutionOptionsForModel,
   resolveBurstVideoResolutionForModel,
@@ -66,7 +74,7 @@ function SheetSceneLightingSwitch({
       title={
         hasSceneStill
           ? "Inherit lighting, color temperature, and contrast from the uploaded scene image instead of Cinematic Studio lighting. Applies the next time a sheet is generated."
-          : "Upload a scene image in Step 04 · Scene to inherit its lighting."
+          : "Upload a scene image in Step 05 · Scene to inherit its lighting."
       }
     >
       <span>Scene lighting</span>
@@ -80,7 +88,55 @@ function SheetSceneLightingSwitch({
   )
 }
 
-/** Step 07 header segmented control (or fixed-tier badge) for burst output resolution on the active video model. */
+/** Step 04 header segmented control (or fixed-tier badge) for video-sheet output resolution on the active video model. */
+function VideoSheetResolutionSwitch({ disabled }: { disabled: boolean }) {
+  const [videoSheetResolution, setVideoSheetResolution] = useAtom(
+    videoSheetResolutionAtom
+  )
+  const videoModel = useAtomValue(videoModelAtom)
+  const modelOption = resolveVideoModelOption(videoModel)
+  const effectiveResolution = resolveBurstVideoResolutionForModel(
+    videoSheetResolution,
+    videoModel
+  )
+  const options = getBurstVideoResolutionOptionsForModel(videoModel).map(
+    (option) => ({
+      label: option.label,
+      title: `${option.title}. Applies to the next character video sheet render.`,
+      value: option.id,
+    })
+  )
+
+  if (options.length <= 1) {
+    const fixedOption = options[0]
+    if (!fixedOption) return null
+    return (
+      <Badge
+        className="nodrag nopan tabular-nums"
+        title={`${modelOption.longLabel} renders video sheets at ${fixedOption.label} only.`}
+        variant="quiet"
+      >
+        {fixedOption.label}
+      </Badge>
+    )
+  }
+
+  return (
+    <SegmentedControl
+      aria-label="Video sheet resolution"
+      className="nodrag nopan"
+      disabled={disabled}
+      itemClassName="tabular-nums"
+      onValueChange={setVideoSheetResolution}
+      options={options}
+      size="xs"
+      value={effectiveResolution}
+      variant="surface"
+    />
+  )
+}
+
+/** Step 08 header segmented control (or fixed-tier badge) for burst output resolution on the active video model. */
 function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
   const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
   const videoModel = useAtomValue(videoModelAtom)
@@ -159,6 +215,8 @@ function StepHeaderControl({
           hasSceneStill={Boolean(counts.sceneStillImage)}
         />
       )
+    case "videoSheets":
+      return <VideoSheetResolutionSwitch disabled={isBusy} />
     case "bursts":
       return <BurstResolutionSwitch disabled={isBusy} />
     default:
@@ -177,7 +235,9 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { code, stepId, title } = data as StepGroupNodeData
   const {
     confirmCastAndProceedToScene,
+    designMissingVoices,
     focusStep,
+    generateAllVideoSheets,
     pauseAllBursts,
     playAllBursts,
   } = useCanvasActions()
@@ -194,7 +254,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const canStageSceneFromCasting =
     stepId === "casting" && counts.mainSelectedCount > 0 && !counts.isDirectCast
   const canStageSceneFromSheets =
-    stepId === "sheets" &&
+    (stepId === "sheets" || stepId === "videoSheets") &&
     counts.selectedCount > 0 &&
     counts.readySheetsCount === counts.selectedCount
 
@@ -308,9 +368,59 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
                 Pause all
               </StepAction>
             </>
+          ) : stepId === "sheets" ? (
+            <>
+              <StepAction
+                disabled={!canStageSceneFromSheets}
+                icon={<VideoSheetIcon aria-hidden="true" />}
+                onClick={() => focusStep("videoSheets")}
+                variant="secondary"
+              >
+                Video sheets
+              </StepAction>
+              <StepAction
+                disabled={!canStageSceneFromSheets}
+                icon={<ProceedIcon aria-hidden="true" />}
+                onClick={confirmCastAndProceedToScene}
+              >
+                Stage scene
+              </StepAction>
+            </>
+          ) : stepId === "videoSheets" ? (
+            <>
+              {counts.missingVoiceCount > 0 ? (
+                <StepAction
+                  disabled={counts.videoSheetsIsBusy}
+                  icon={<AuditionIcon aria-hidden="true" />}
+                  onClick={() => void designMissingVoices()}
+                  variant="secondary"
+                >
+                  Design voices
+                </StepAction>
+              ) : (
+                <StepAction
+                  disabled={
+                    counts.videoSheetMissingCount === 0 ||
+                    counts.videoSheetsIsBusy
+                  }
+                  icon={<VideoSheetIcon aria-hidden="true" />}
+                  onClick={() => void generateAllVideoSheets()}
+                  variant="secondary"
+                >
+                  Generate all
+                </StepAction>
+              )}
+              <StepAction
+                disabled={!canStageSceneFromSheets}
+                icon={<ProceedIcon aria-hidden="true" />}
+                onClick={confirmCastAndProceedToScene}
+              >
+                Stage scene
+              </StepAction>
+            </>
           ) : (
             <StepAction
-              disabled={!(canStageSceneFromCasting || canStageSceneFromSheets)}
+              disabled={!canStageSceneFromCasting}
               icon={<ProceedIcon aria-hidden="true" />}
               onClick={confirmCastAndProceedToScene}
             >

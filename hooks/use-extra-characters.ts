@@ -27,6 +27,7 @@ import {
 import { readFileAsDataUri } from "@/lib/utils"
 
 import { discardCharacterVoices } from "./use-character-voices"
+import { discardCharacterVideoSheets } from "./use-video-sheets"
 import type { UseWardrobeAnalysis } from "./use-wardrobe-analysis"
 
 /** Options for {@link useExtraCharacters}. */
@@ -170,6 +171,7 @@ export function useExtraCharacters({
 
     discardSheet(target.slot)
     discardCharacterVoices((slot) => slot === target.slot)
+    discardCharacterVideoSheets((slot) => slot === target.slot)
     setExtraCharacters((prev) =>
       prev.filter((character) => character.id !== id)
     )

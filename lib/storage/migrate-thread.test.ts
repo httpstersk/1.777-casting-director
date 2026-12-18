@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test"
 
-import { DEFAULT_BURST_VIDEO_RESOLUTION } from "@/lib/pipeline/constants"
+import {
+  DEFAULT_BURST_VIDEO_RESOLUTION,
+  DEFAULT_VIDEO_SHEET_RESOLUTION,
+} from "@/lib/pipeline/constants"
 
 import {
   migrateThreadRecord,
@@ -186,5 +189,122 @@ describe("migrateThreadRecord burstResolution", () => {
     })
     expect(recovered.burstRun?.bursts[1]?.upscaleStatus).toBe("error")
     expect(recovered.burstRun?.bursts[1]?.upscaleError).toContain("interrupted")
+  })
+})
+
+describe("migrateThreadRecord videoSheets and voiceAuditions", () => {
+  test("defaults legacy v2 threads without Step 04 fields cleanly", () => {
+    const migrated = migrateThreadRecord({ id: "legacy-no-video-sheets" })
+    expect(migrated.videoSheetResolution).toBe(DEFAULT_VIDEO_SHEET_RESOLUTION)
+    expect(migrated.voiceAuditions).toEqual({})
+    expect(migrated.characterVideoSheets).toEqual({})
+    expect(migrated.characterPerformanceNotes).toEqual({})
+  })
+
+  test("preserves voice persona metadata and restores interrupted auditions and video sheets", () => {
+    const migrated = migrateThreadRecord({
+      characterPerformanceNotes: {
+        1: "Dry laugh, twin-blade draw on the turnaround",
+      },
+      characterVideoSheets: {
+        1: {
+          draftId: "draft-1",
+          draftModelId: "bytedance/seedance-2.5/us/reference-to-video",
+          durationSeconds: 10,
+          label: "Character 01",
+          resolution: "480p",
+          status: "done",
+          upscaleStartedAt: 42,
+          upscaleStatus: "generating",
+          useInDirector: true,
+          variantNumber: 1,
+          videoUrl: "/generated/t5/08-video-sheets/vs-01.mp4",
+        },
+        2: {
+          durationSeconds: 10,
+          label: "Character 02",
+          resolution: "720p",
+          startedAt: 43,
+          status: "generating",
+          useInDirector: true,
+          variantNumber: 2,
+        },
+      },
+      characterVoices: {
+        1: {
+          audioUrl: "/generated/t5/08-video-sheets/voice-01-a.mp3",
+          durationSeconds: 6.2,
+          fileName: "Dry Strategist.mp3",
+          personaDescription:
+            "Calm, collected, quietly amused observer who speaks without haste.",
+          personaTitle: "Dry Strategist",
+          source: "generated",
+        },
+      },
+      id: "t5",
+      videoSheetResolution: "480p",
+      voiceAuditions: {
+        1: {
+          characterRead: "Poised fencer with sly confidence.",
+          options: [
+            {
+              audioUrl: "/generated/t5/08-video-sheets/voice-01-a.mp3",
+              durationSeconds: 6.2,
+              optionId: "A",
+              personaDescription:
+                "Calm, collected, quietly amused observer who speaks without haste.",
+              sampleLine: "Take a breath before you draw that steel.",
+              seedAudioPrompt:
+                'A calm, collected observer speaks in a dry studio: "Take a breath before you draw that steel."',
+              status: "ready",
+              title: "Dry Strategist",
+            },
+            {
+              optionId: "B",
+              personaDescription: "Sharp, impatient tactician.",
+              sampleLine: "We are burning daylight.",
+              seedAudioPrompt:
+                'A sharp tactician speaks in a dry studio: "We are burning daylight."',
+              startedAt: 50,
+              status: "generating",
+              title: "Brisk Commander",
+            },
+          ],
+          selectedOptionId: "A",
+          status: "generating",
+        },
+      },
+    })
+
+    expect(migrated.videoSheetResolution).toBe("480p")
+    expect(migrated.characterPerformanceNotes[1]).toBe(
+      "Dry laugh, twin-blade draw on the turnaround"
+    )
+    expect(migrated.characterVoices[1]?.personaTitle).toBe("Dry Strategist")
+    expect(migrated.characterVoices[1]?.source).toBe("generated")
+    expect(migrated.voiceAuditions[1]?.status).toBe("done")
+    expect(migrated.voiceAuditions[1]?.options[0]?.status).toBe("ready")
+    expect(migrated.voiceAuditions[1]?.options[1]?.status).toBe("error")
+    expect(migrated.characterVideoSheets[1]?.status).toBe("done")
+    expect(migrated.characterVideoSheets[1]?.upscaleStatus).toBe("error")
+    expect(migrated.characterVideoSheets[2]?.status).toBe("error")
+
+    const recovered = restoreInterruptedThreadRuns({
+      ...migrated,
+      characterVideoSheets: {
+        ...migrated.characterVideoSheets,
+        2: {
+          durationSeconds: 10,
+          label: "Character 02",
+          resolution: "720p",
+          startedAt: 99,
+          status: "directing",
+          useInDirector: true,
+          variantNumber: 2,
+        },
+      },
+    })
+    expect(recovered.characterVideoSheets[2]?.status).toBe("error")
+    expect(recovered.characterVideoSheets[2]?.error).toContain("interrupted")
   })
 })

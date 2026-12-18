@@ -15,6 +15,7 @@ import type {
   DirectorFrameRef,
   ShotListItem,
 } from "./types"
+import type { VideoSheetBinding } from "./voice-binding"
 
 /** Options for building the Burst Shooting Director system prompt. */
 export interface BuildBurstShootingSystemPromptOptions {
@@ -53,6 +54,11 @@ export interface BuildEpicDirectorSystemPromptOptions {
   skillInstructions: string
   /** Video model the drafts render on; selects the director skill. Defaults to the studio default. */
   videoModel?: VideoModelId
+  /** Characters that have a Character Video Sheet attached downstream (`CHARACTER VIDEO REFERENCES`). */
+  videoSheetRefs?: readonly Pick<
+    VideoSheetBinding,
+    "label" | "signatureNotes"
+  >[]
   /** Labels of the characters whose voice file is attached to the render. */
   voicedLabels?: readonly string[]
 }
@@ -265,6 +271,32 @@ VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file atta
 `
 }
 
+/**
+ * Tells the Epic Director which characters have a Character Video Sheet attached
+ * downstream. The studio uploads and binds them in `CHARACTER VIDEO REFERENCES`,
+ * so the director never writes `@Video` tags manually.
+ */
+function buildDirectorVideoSheetsSection(
+  videoSheetRefs: readonly Pick<
+    VideoSheetBinding,
+    "label" | "signatureNotes"
+  >[] = []
+): string {
+  if (videoSheetRefs.length === 0) return ""
+  const summaryLines = videoSheetRefs
+    .map((ref) =>
+      ref.signatureNotes?.trim()
+        ? `- "${ref.label}": video sheet attached (signature moves & demeanor: ${ref.signatureNotes.trim()})`
+        : `- "${ref.label}": video sheet attached (face, expressions, voice, and movement cadence)`
+    )
+    .join("\n")
+
+  return `
+CHARACTER VIDEO SHEETS: The studio attaches a Character Video Sheet for the listed cast below and appends a \`CHARACTER VIDEO REFERENCES\` block to the prompt, so never write a \`@Video\` tag yourself. Their face, expressions, voice, movement cadence, and signature physical moves are already demonstrated in their video sheet; you may weave their signature moves or vocal mannerisms organically into the scene whenever they serve the beat.
+${summaryLines}
+`
+}
+
 /** Lists what each `@Image` tag stands for in the Epic Director's reference set. */
 function buildDirectorImageMapping(
   options: Pick<
@@ -403,6 +435,7 @@ export function buildEpicDirectorSystemPrompt(
     shotList,
     skillInstructions,
     videoModel,
+    videoSheetRefs = [],
     voicedLabels = [],
   } = options
   const skillName = resolveDirectorSkillName(videoModel)
@@ -429,7 +462,7 @@ MANDATORY EXECUTION PROTOCOL:
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
-${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels, skillName)}
+${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels, skillName)}${buildDirectorVideoSheetsSection(videoSheetRefs)}
 3. TARGET DURATION: ${durationSeconds} seconds for both videos. ${isMuse ? "The shot timecodes in \`TIMED SHOTS\` of each prompt" : "The Header timecodes (Slot 3) of each prompt"} sum to exactly ${durationSeconds} seconds.
 4. ${isMuse ? MUSE_STRUCTURE_RULE : `OPENING CAMERA & LOOK BLOCKS: Open every prompt with Slot 1 (\`CAMERA\`) matched to the film's genre, tone, and rig — apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film (action sequences, chases, fights, confrontations, intense/urgent drama, horror/thriller tension, vehicular/aerial pursuits); for calm, formal, contemplative, product, or Shot-List-locked scenes, open with a Locked-Off / Controlled Rig block instead, and never call handheld motion "smooth". Follow immediately with Slot 2 (\`LOOK\`), opening with \`DO NOT DEVIATE:\` to lock capture format/lenses/stock, physically plausible motivated light sources only, \`No automatic face brightening or unmotivated beauty lighting\`, grain, natural 24fps 180-degree shutter motion blur, no digital smoothing, and clean photographic skin.`}
 5. ${isMuse ? `In the prompt body, bind every cast member's sheet \`@ImageN\` tag once, in \`IMAGE REFERENCES\`, with a short visual handle (face, hair, and body from the sheet, wardrobe written separately), and bind the stills' \`@ImageN\` tags there too with the location details that carry over. Elsewhere use the handle with its tag.` : `In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags.`} Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
@@ -506,6 +539,7 @@ export function buildDirectorChatSystemPrompt(
     skillInstructions,
     takes,
     videoModel,
+    videoSheetRefs = [],
     voicedLabels = [],
   } = options
   const skillName = resolveDirectorSkillName(videoModel)
@@ -520,7 +554,7 @@ You directed ${modelLabel} drafts: V1 is a continuous shot and V2 is a multi-sho
 REFERENCES (the same images are attached to the first user message):
 ${buildDirectorImageMapping({ characterLabels, frames })}
 ${buildDirectorBriefSection(brief)}
-${buildDirectorCameraReportSection(cameraReport, skillName)}${buildDirectorVoiceSection(voicedLabels, skillName)}
+${buildDirectorCameraReportSection(cameraReport, skillName)}${buildDirectorVoiceSection(voicedLabels, skillName)}${buildDirectorVideoSheetsSection(videoSheetRefs)}
 
 DURATION: ${durationSeconds} seconds for every draft. The ${isMuse ? "shots in \`TIMED SHOTS\` of a revised prompt" : "Action beats of a revised prompt"} still sum to exactly ${durationSeconds} seconds.
 
@@ -917,4 +951,152 @@ export function buildPrevizFrontImagePrompt(label: string): string {
     "If the Portrait panel has a lime-green facial topology overlay, take bone structure, skin, and hair from under it. If the portrait is already a clean face, take that face. Take the outfit, footwear, and proportions from the Body Front panel. The head is present and matches the portrait's identity exactly, but faces the camera straight on even though the portrait is a three-quarter view. Output a clean photographic face with no green lines, wireframe, or topology overlay.",
     "Output one single figure only: no triptych, no panel lines, no rear view, no text, no labels, no props, no ground plane details, no other people.",
   ].join(" ")
+}
+
+/** Options for building the Voice Designer system prompt. */
+export interface BuildVoiceDesignSystemPromptOptions {
+  /** Optional user direction or signature-move notes (e.g. "calm, witty; dry laugh"). */
+  directionNote?: string
+  /** Character display label. */
+  label: string
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+  /** Optional world/era steering note from Step 01. */
+  steeringNotes?: string
+  /** Optional physical transformation notes from casting. */
+  transformation?: string
+  /** Optional wardrobe notes from casting. */
+  wardrobe?: string
+}
+
+/**
+ * Builds the system instructions for the Voice Designer agent (`ToolLoopAgent` vision),
+ * loading `.skills/voice-design/SKILL.md` and inventing 3 contrasting Seed Audio 1.5
+ * voice auditions described through the person behind each voice.
+ */
+export function buildVoiceDesignSystemPrompt(
+  options: BuildVoiceDesignSystemPromptOptions
+): string {
+  const {
+    directionNote,
+    label,
+    skillInstructions,
+    steeringNotes,
+    transformation,
+    wardrobe,
+  } = options
+
+  const contextLines = [
+    `- Character: "${label}"`,
+    transformation?.trim()
+      ? `- Casting look notes: ${transformation.trim()}`
+      : null,
+    wardrobe?.trim() ? `- Wardrobe: ${wardrobe.trim()}` : null,
+    steeringNotes?.trim() ? `- World / era note: ${steeringNotes.trim()}` : null,
+    directionNote?.trim()
+      ? `- User voice & signature-move notes: ${directionNote.trim()}`
+      : null,
+  ]
+    .filter((line): line is string => Boolean(line))
+    .join("\n")
+
+  return `You are the 1.777 Studio Voice Designer agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.VoiceDesign}"\` to load your full Voice Design instructions.
+2. Study \`Image 1\` (the character's 16:9 Three-Panel Body Composite image sheet) and the character context below:
+${contextLines}
+3. DESCRIBE THE PERSON BEHIND THE VOICE, NOT SLIDERS:
+   - Invent 3 genuinely contrasting voices (\`A\`, \`B\`, \`C\`) that all plausibly belong to the face and body on \`Image 1\`.
+   - Describe who each person is (temperament, composure, wit, warmth, guardedness, social posture, lived history, conversational cadence) rather than pitch, Hz, semitones, or speaking speed numbers.
+   - Never imitate or name a real person or celebrity.
+   - Give each option a natural, speakable 12–22 word \`sampleLine\` that reveals character (weaving in any organic vocal signature like a brief dry laugh if it fits the character or notes).
+   - Every \`seedAudioPrompt\` must embed \`sampleLine\` verbatim in quotes and end with the clean, dry, close-mic single-speaker studio lock (zero background music, zero ambience, zero sound effects).
+4. Call the \`generateVoiceOptions\` tool EXACTLY ONCE with \`characterRead\` and all 3 options (\`A\`, \`B\`, \`C\`).
+
+${skillInstructions}`
+}
+
+/** Options for building the Character Video Sheet Director system prompt. */
+export interface BuildVideoSheetSystemPromptOptions {
+  /** Target clip duration in seconds (default 10). */
+  durationSeconds: number
+  /** Character display label. */
+  label: string
+  /** Optional user signature moves & character notes. */
+  signatureNotes?: string
+  /** Dynamic skill discovery instructions from `bash-tool`. */
+  skillInstructions: string
+  /** Optional world/era steering note from Step 01. */
+  steeringNotes?: string
+  /** Optional physical transformation notes from casting. */
+  transformation?: string
+  /** Optional persona description of the character's voice (when designed via Seed Audio 1.5). */
+  voicePersonaDescription?: string
+  /** Optional persona title of the character's voice. */
+  voicePersonaTitle?: string
+  /** Optional audition line spoken in the character's voice sample. */
+  voiceSampleLine?: string
+  /** Optional wardrobe notes from casting. */
+  wardrobe?: string
+}
+
+/**
+ * Builds the system instructions for the Character Video Sheet Director agent,
+ * loading `.skills/video-sheet-director/SKILL.md` and writing one paste-ready
+ * 10-second two-part screen-test prompt (`0–5s` close-up speaking + `5–10s`
+ * full-body silent turnaround & signature move).
+ */
+export function buildVideoSheetSystemPrompt(
+  options: BuildVideoSheetSystemPromptOptions
+): string {
+  const {
+    durationSeconds,
+    label,
+    signatureNotes,
+    skillInstructions,
+    steeringNotes,
+    transformation,
+    voicePersonaDescription,
+    voicePersonaTitle,
+    voiceSampleLine,
+    wardrobe,
+  } = options
+
+  const splitAt = Math.floor(durationSeconds / 2)
+  const contextLines = [
+    `- \`@Image1\` -> 16:9 Three-Panel Body Composite character sheet for "${label}". Supplies face, bone structure, hair, build, proportions, and complete wardrobe. Strip any triptych dividers, headless panel, text, or lime-green facial wireframe overlay: output one single living figure with clean photographic skin.`,
+    `- Voice: "${label}" has a voice file attached to the render. The studio automatically appends a \`VOICE REFERENCES\` block binding \`@Audio1\` to \`@Image1\`, so NEVER write an \`@Audio\` tag and NEVER describe static voice traits (timbre, pitch, accent). Direct only performance delivery (emotion, subtext, breath, pauses, laugh) in the first half.`,
+    voicePersonaTitle || voicePersonaDescription
+      ? `- Voice persona context (for acting & expression alignment only, do not re-describe static timbre): ${[voicePersonaTitle, voicePersonaDescription].filter(Boolean).join(" — ")}`
+      : null,
+    voiceSampleLine?.trim()
+      ? `- Audition line already heard in the voice sample (you may write a fresh short 8–14 word screen-test line in the same spirit, or adapt it tightly so it fits cleanly in 0–${splitAt}s): "${voiceSampleLine.trim()}"`
+      : null,
+    transformation?.trim()
+      ? `- Casting look notes: ${transformation.trim()}`
+      : null,
+    wardrobe?.trim() ? `- Wardrobe notes: ${wardrobe.trim()}` : null,
+    steeringNotes?.trim() ? `- World / era note: ${steeringNotes.trim()}` : null,
+    signatureNotes?.trim()
+      ? `- User signature moves & demeanor notes (MUST incorporate faithfully): ${signatureNotes.trim()}`
+      : "- No explicit signature move note provided: invent a grounded, character-true signature expression or physical move that fits their face, wardrobe, and demeanor.",
+  ]
+    .filter((line): line is string => Boolean(line))
+    .join("\n")
+
+  return `You are the 1.777 Studio Character Video Sheet Director agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. First, call the \`skill\` tool with \`skillName: "${SkillName.VideoSheetDirector}"\` to load your full Video Sheet Director instructions.
+2. Study \`@Image1\` and the character context below:
+${contextLines}
+3. REQUIRED TWO-PART ${durationSeconds}-SECOND STRUCTURE:
+   - \`0-${splitAt}s\`: Locked-off 85mm studio close-up of the character speaking one natural 8–14 word in-character line using the attached voice reference, showcasing clear lip-sync, real muscular facial expression shifts, and any vocal signature (such as a laugh or wry smile).
+   - \`${splitAt}-${durationSeconds}s\`: Clean hard cut at ${splitAt}.0s to a locked-off 50mm full-body head-to-shoes shot. **STRICTLY NO SPEAKING** (mouth closed or relaxed natural silent expression, zero speech, zero voiceover, zero music). Smooth full-body 360-degree turnaround (front, profile, rear, opposite profile, back to front) integrating the character's signature physical move with quiet studio foley only.
+   - Plain dark charcoal seamless studio backdrop and soft cinematic directional lighting matching \`@Image1\` throughout both shots. Single living person only; never a triptych, split-screen, or facial wireframe.
+4. Never use \`@Audio\` or \`@Video\` tags, and never reference any \`@Image\` tag other than \`@Image1\`.
+5. Call the \`generateVideoSheet\` tool EXACTLY ONCE with \`spokenLine\`, \`signatureMoveSummary\`, and \`prompt\`.
+
+${skillInstructions}`
 }

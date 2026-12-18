@@ -21,6 +21,7 @@ import { writeThreadField } from "@/lib/runs"
 import { readFileAsDataUri } from "@/lib/utils"
 
 import { discardCharacterVoices } from "./use-character-voices"
+import { discardCharacterVideoSheets } from "./use-video-sheets"
 
 const SUPPORTED_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
@@ -180,6 +181,7 @@ export function useUploadedCharacterSheets() {
     if (!target) return
 
     discardCharacterVoices((candidate) => candidate === slot)
+    discardCharacterVideoSheets((candidate) => candidate === slot)
     setUploadedCharacterSheets((prev) =>
       prev.filter((sheet) => sheet.slot !== slot)
     )

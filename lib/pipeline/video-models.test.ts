@@ -21,12 +21,22 @@ import { rewriteFalQueueUrl } from "./fal-client"
 import {
   burstVideosRequestSchema,
   directorVideosRequestSchema,
+  generateVoiceOptionsInputSchema,
   regenerateBurstVideoRequestSchema,
   regenerateDirectorVideoRequestSchema,
+  regenerateVideoSheetRequestSchema,
+  retryVoiceOptionRequestSchema,
   upscaleBurstVideoRequestSchema,
   upscaleDirectorVideoRequestSchema,
+  upscaleVideoSheetRequestSchema,
+  videoSheetRequestSchema,
+  voiceDesignRequestSchema,
 } from "./schemas"
-import { buildBurstVideoRequest, buildDirectorVideoRequest } from "./tools"
+import {
+  buildBurstVideoRequest,
+  buildDirectorVideoRequest,
+  buildVideoSheetRequest,
+} from "./tools"
 
 const VALID_SCENE_STILL = "/generated/thread-1/01-uploads/scene.jpg"
 const VALID_CHARACTER_SHEET = {
@@ -315,6 +325,34 @@ describe("formatPromptForVideoModel", () => {
       )
     ).toBe("subject 1 and subject 2 talk inside @image_1 before cutting to the scene.")
   })
+
+  test("formats @VideoN per video model (keeps for Seedance, Video N for HappyWan, strips for Kling)", () => {
+    const prompt =
+      "CHARACTER VIDEO REFERENCES\n@Video1 — character video sheet for @Image1."
+    expect(
+      formatPromptForVideoModel(prompt, {
+        characterImageIndices: [1],
+        startImageIndex: 2,
+        videoModel: "seedance-2.5",
+      })
+    ).toBe(prompt)
+    expect(
+      formatPromptForVideoModel(prompt, {
+        characterImageIndices: [1],
+        startImageIndex: 2,
+        videoModel: "happy-wan",
+      })
+    ).toBe(
+      "CHARACTER VIDEO REFERENCES\nVideo 1 — character video sheet for Image 1."
+    )
+    expect(
+      formatPromptForVideoModel(prompt, {
+        characterImageIndices: [1],
+        startImageIndex: 2,
+        videoModel: "kling-4.5",
+      })
+    ).not.toContain("@Video1")
+  })
 })
 
 describe("buildBurstVideoRequest across video models", () => {
@@ -528,6 +566,222 @@ describe("buildDirectorVideoRequest across video models", () => {
       resolution: "480p",
       start_image_url: "data:image/jpeg;base64,FRAME1",
     })
+  })
+
+  test("attaches video_urls on Seedance 2.5 and reference_video_urls on HappyWan, omitting them on Muse Video 2 and Kling 4.5", () => {
+    const refsWithVideoSheet: DirectorReferenceSet = {
+      ...DIRECTOR_REFERENCES,
+      videoSheets: [
+        {
+          imageNumber: 1,
+          label: "Character 01",
+          signatureNotes: "Dry laugh, twin-blade draw",
+          videoNumber: 1,
+          videoUrl: "https://v3.fal.media/files/test/video-sheet-01.mp4",
+        },
+      ],
+    }
+
+    const seedance = buildDirectorVideoRequest({
+      durationSeconds: 15,
+      references: refsWithVideoSheet,
+      video: VALID_DIRECTOR_VIDEO,
+      videoModel: "seedance-2.5",
+    })
+    expect(seedance.videoUrls).toEqual([
+      "https://v3.fal.media/files/test/video-sheet-01.mp4",
+    ])
+    expect(seedance.falOptions.video_urls).toEqual([
+      "https://v3.fal.media/files/test/video-sheet-01.mp4",
+    ])
+    expect(seedance.prompt).toContain("CHARACTER VIDEO REFERENCES")
+    expect(seedance.prompt).toContain("@Video1")
+
+    const happyWan = buildDirectorVideoRequest({
+      durationSeconds: 15,
+      references: refsWithVideoSheet,
+      video: VALID_DIRECTOR_VIDEO,
+      videoModel: "happy-wan",
+    })
+    expect(happyWan.falOptions.reference_video_urls).toEqual([
+      "https://v3.fal.media/files/test/video-sheet-01.mp4",
+    ])
+    expect(happyWan.prompt).toContain("CHARACTER VIDEO REFERENCES")
+    expect(happyWan.prompt).toContain("Video 1")
+    expect(happyWan.prompt).not.toContain("@Video1")
+
+    const muse = buildDirectorVideoRequest({
+      durationSeconds: 15,
+      references: refsWithVideoSheet,
+      video: VALID_DIRECTOR_VIDEO,
+      videoModel: "muse-video-2",
+    })
+    expect(muse.videoUrls).toEqual([])
+    expect(muse.falOptions.reference_video_urls).toBeUndefined()
+    expect(muse.prompt).not.toContain("CHARACTER VIDEO REFERENCES")
+
+    const kling = buildDirectorVideoRequest({
+      durationSeconds: 15,
+      references: refsWithVideoSheet,
+      video: VALID_DIRECTOR_VIDEO,
+      videoModel: "kling-4.5",
+    })
+    expect(kling.videoUrls).toEqual([])
+    expect(kling.falOptions.video_urls).toBeUndefined()
+    expect(kling.prompt).not.toContain("CHARACTER VIDEO REFERENCES")
+  })
+})
+
+describe("buildVideoSheetRequest and Step 04 schemas", () => {
+  test("builds 10s character video sheet requests across models with audio binding and draft capture", () => {
+    const videoSheet = {
+      prompt:
+        "0-5s locked 85mm close-up of @Image1 speaking calmly. 5-10s hard cut to silent 50mm full-body 360 turnaround.",
+      signatureMoveSummary: "Smooth twin-blade draw during the rear profile turn.",
+      spokenLine: "You brought two guards for a polite conversation?",
+    }
+
+    const seedance720 = buildVideoSheetRequest({
+      label: "Character 01",
+      resolution: "720p",
+      sheetDataUri: "data:image/png;base64,SHEET1",
+      videoModel: "seedance-2.5",
+      videoSheet,
+      voiceDataUri: "data:audio/mpeg;base64,VOICE1",
+    })
+    expect(seedance720.resolution).toBe("720p")
+    expect(seedance720.captureDraftId).toBe(false)
+    expect(seedance720.prompt).toContain("VOICE REFERENCES")
+    expect(seedance720.prompt).toContain("@Audio1")
+    expect(seedance720.falOptions).toEqual({
+      aspect_ratio: "16:9",
+      audio_urls: ["data:audio/mpeg;base64,VOICE1"],
+      draft: false,
+      duration: "10",
+      generate_audio: true,
+      image_urls: ["data:image/png;base64,SHEET1"],
+      resolution: "720p",
+      task: "reference",
+    })
+
+    const seedanceDraft = buildVideoSheetRequest({
+      label: "Character 01",
+      resolution: "480p",
+      sheetDataUri: "data:image/png;base64,SHEET1",
+      videoModel: "seedance-2.5",
+      videoSheet,
+      voiceDataUri: "data:audio/mpeg;base64,VOICE1",
+    })
+    expect(seedanceDraft.captureDraftId).toBe(true)
+    expect(seedanceDraft.falOptions.draft).toBe(true)
+
+    const happyWan = buildVideoSheetRequest({
+      label: "Character 01",
+      resolution: "1080p",
+      sheetDataUri: "data:image/png;base64,SHEET1",
+      videoModel: "happy-wan",
+      videoSheet,
+      voiceDataUri: "data:audio/mpeg;base64,VOICE1",
+    })
+    expect(happyWan.prompt).toContain("Image 1")
+    expect(happyWan.prompt).toContain("Audio 1")
+    expect(happyWan.falOptions.reference_audio_urls).toEqual([
+      "data:audio/mpeg;base64,VOICE1",
+    ])
+  })
+
+  test("validates voice design, video sheet, and video sheet upscale schemas", () => {
+    expect(
+      voiceDesignRequestSchema.safeParse({
+        directionNote: "Calm, collected, dry laugh",
+        label: "Character 01",
+        sheetImageUrl: "/generated/t1/03-sheets/sheet-01.jpg",
+        slot: 1,
+      }).success
+    ).toBe(true)
+
+    expect(
+      retryVoiceOptionRequestSchema.safeParse({
+        option: {
+          optionId: "A",
+          personaDescription:
+            "Calm, collected observer who speaks with unhurried dry wit and quiet amusement.",
+          sampleLine:
+            "You brought three men to a conversation meant for two chairs.",
+          seedAudioPrompt:
+            'A calm, collected observer with unhurried dry wit speaks in a dry close-mic studio: "You brought three men to a conversation meant for two chairs."',
+          title: "Dry Strategist",
+        },
+        slot: 1,
+      }).success
+    ).toBe(true)
+
+    expect(
+      generateVoiceOptionsInputSchema.safeParse({
+        characterRead: "Poised swordsman in worn dark wool with watchful eyes.",
+        options: ["A", "B", "C"].map((id) => ({
+          optionId: id,
+          personaDescription:
+            "Grounded, distinctive person with lived-in composure and a dry sense of humor.",
+          sampleLine:
+            "Keep your hand off the hilt until you actually intend to finish what you start.",
+          seedAudioPrompt:
+            'A composed, dryly amused speaker talks directly into a close studio mic with zero ambience: "Keep your hand off the hilt until you actually intend to finish what you start."',
+          title: `Persona ${id}`,
+        })),
+      }).success
+    ).toBe(true)
+
+    expect(
+      generateVoiceOptionsInputSchema.safeParse({
+        characterRead: "Poised swordsman in worn dark wool with watchful eyes.",
+        options: ["A", "A", "C"].map((id) => ({
+          optionId: id,
+          personaDescription:
+            "Grounded, distinctive person with lived-in composure and a dry sense of humor.",
+          sampleLine:
+            "Keep your hand off the hilt until you actually intend to finish what you start.",
+          seedAudioPrompt:
+            'A composed speaker talks directly into a close studio mic with zero ambience: "Keep your hand off the hilt until you actually intend to finish what you start."',
+          title: `Persona ${id}`,
+        })),
+      }).success
+    ).toBe(false)
+
+    expect(
+      videoSheetRequestSchema.safeParse({
+        label: "Character 01",
+        resolution: "720p",
+        sheetImageUrl: "/generated/t1/03-sheets/sheet-01.jpg",
+        signatureNotes: "Dry laugh, spins twin blades smoothly",
+        slot: 1,
+        voiceAudioUrl: "/generated/t1/08-video-sheets/voice-01-a.mp3",
+      }).success
+    ).toBe(true)
+
+    expect(
+      regenerateVideoSheetRequestSchema.safeParse({
+        label: "Character 01",
+        resolution: "480p",
+        sheetImageUrl: "/generated/t1/03-sheets/sheet-01.jpg",
+        slot: 1,
+        videoSheet: {
+          prompt:
+            "0-5s locked 85mm close-up of @Image1 speaking in a charcoal studio. 5-10s hard cut to locked 50mm silent full-body 360 turnaround with signature blade draw.",
+          signatureMoveSummary: "Smooth twin-blade draw during the turnaround.",
+          spokenLine: "You brought two guards for a polite conversation?",
+        },
+        voiceAudioUrl: "/generated/t1/08-video-sheets/voice-01-a.mp3",
+      }).success
+    ).toBe(true)
+
+    expect(
+      upscaleVideoSheetRequestSchema.safeParse({
+        draftId: "draft-vs-1",
+        draftModelId: "bytedance/seedance-2.5/us/reference-to-video",
+        slot: 1,
+      }).success
+    ).toBe(true)
   })
 })
 

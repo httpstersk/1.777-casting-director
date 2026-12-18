@@ -50,6 +50,8 @@ export interface PipelineCounts {
   isDirectCast: boolean
   /** Casting variants the user picked for the main character (excludes additional characters). */
   mainSelectedCount: number
+  /** Ready-sheet cast members that do not have a voice yet (can run Seed Audio 1.5 Voice Design). */
+  missingVoiceCount: number
   /** Cast members whose character sheet is still being composited. */
   pendingSheetsCount: number
   /** Total bursts expected for the current burst run. */
@@ -59,6 +61,8 @@ export interface PipelineCounts {
   readyDirectorVideosCount: number
   readySheetsCount: number
   readyVariantsCount: number
+  /** Cast members with a finished 10s Character Video Sheet in Step 04. */
+  readyVideoSheetsCount: number
   sceneStillImage: string | null
   /** Whole cast: the main character's selected variants plus every additional character. */
   selectedCount: number
@@ -71,4 +75,12 @@ export interface PipelineCounts {
   sheetsIsBusy: boolean
   /** Character sheets uploaded directly in Step 03 · Sheets. */
   uploadedSheetsCount: number
+  /** Cast members currently directing, rendering, or upscaling a Step 04 Video Sheet. */
+  videoSheetGeneratingCount: number
+  /** Voiced cast members with a ready image sheet that still lack a fresh Step 04 Video Sheet. */
+  videoSheetMissingCount: number
+  /** True while any character's voice audition or Video Sheet is in flight. */
+  videoSheetsIsBusy: boolean
+  /** Cast members that currently have a voice bound (uploaded or Seed Audio 1.5 designed). */
+  voicedCastCount: number
 }

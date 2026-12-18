@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
 import { buildCanvasGraph } from "./build-graph"
-import { getCanvasFitPadding } from "./layout"
+import {
+  computeVideoSheetsGroupHeight,
+  getCanvasFitPadding,
+  STEP_GROUP_SPECS,
+  VIDEO_SHEET_TILE_HEIGHT,
+} from "./layout"
 
 describe("getCanvasFitPadding", () => {
   test("returns asymmetric pixel padding clearing top header and bottom dock", () => {
@@ -95,5 +100,86 @@ describe("buildCanvasGraph", () => {
       expect(node.height!).toBeGreaterThan(0)
       expect(node.style).toBe(sharedStyle)
     }
+  })
+
+  test("includes 11 ordered step groups with Step 04 Video Sheets and per-character edges", () => {
+    expect(STEP_GROUP_SPECS).toHaveLength(11)
+    expect(STEP_GROUP_SPECS.map((spec) => [spec.code, spec.stepId])).toEqual([
+      ["01", "reference"],
+      ["02", "casting"],
+      ["03", "sheets"],
+      ["04", "videoSheets"],
+      ["05", "scene"],
+      ["06", "props"],
+      ["07", "previz"],
+      ["08", "bursts"],
+      ["09", "selects"],
+      ["10", "shotList"],
+      ["11", "director"],
+    ])
+    expect(computeVideoSheetsGroupHeight(0)).toBe(
+      computeVideoSheetsGroupHeight(1)
+    )
+    expect(computeVideoSheetsGroupHeight(2)).toBeGreaterThan(
+      computeVideoSheetsGroupHeight(1) + VIDEO_SHEET_TILE_HEIGHT
+    )
+
+    const populated = buildCanvasGraph({
+      directorTakes: [],
+      extraCharacters: [{ id: "extra-1", slot: 11 }],
+      isDirectCast: false,
+      propSheetIds: [],
+      selectBurstIds: ["E"],
+      selectedVariantNumbers: [1],
+      uploadedCharacterSheets: [],
+    })
+    const videoSheetTileIds = populated.nodes
+      .filter((node) => node.type === "videoSheetTile")
+      .map((node) => node.id)
+    expect(videoSheetTileIds).toEqual([
+      "node-video-sheet-1",
+      "node-video-sheet-11",
+    ])
+    expect(
+      populated.edges.some(
+        (edge) =>
+          edge.id === "edge-sheet-1-to-video-sheet" &&
+          edge.source === "node-sheet-1" &&
+          edge.target === "node-video-sheet-1"
+      )
+    ).toBe(true)
+    expect(
+      populated.edges.some(
+        (edge) =>
+          edge.id === "edge-video-sheets-to-scene" &&
+          edge.source === "group-video-sheets" &&
+          edge.target === "group-scene"
+      )
+    ).toBe(true)
+
+    const empty = buildCanvasGraph({
+      directorTakes: [],
+      extraCharacters: [],
+      isDirectCast: false,
+      propSheetIds: [],
+      selectBurstIds: ["E"],
+      selectedVariantNumbers: [],
+      uploadedCharacterSheets: [],
+    })
+    expect(
+      empty.nodes.some(
+        (node) =>
+          node.id === "node-video-sheet-empty" &&
+          node.type === "videoSheetEmpty"
+      )
+    ).toBe(true)
+    expect(
+      empty.edges.some(
+        (edge) =>
+          edge.id === "edge-sheets-to-video-sheets" &&
+          edge.source === "group-sheets" &&
+          edge.target === "group-video-sheets"
+      )
+    ).toBe(true)
   })
 })

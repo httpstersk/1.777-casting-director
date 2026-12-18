@@ -42,11 +42,15 @@ export function CastingStudioRoot() {
     confirmCastAndProceedToScene,
     createNewThread,
     deleteThread,
+    designCharacterVoices,
+    designMissingVoices,
     discussDirectorVideo,
     dismissProposal,
     draftShotList,
     duplicatePrevizSetPiece,
     focusStep,
+    generateAllVideoSheets,
+    generateCharacterVideoSheet,
     handleSceneStillUpload,
     handleSelfieUpload,
     isThreadsHydrated,
@@ -78,12 +82,15 @@ export function CastingStudioRoot() {
     retryCharacterSheet,
     retryDirectorVideo,
     retryPrevizAsset,
+    retryVoiceOption,
     runBurstShooting,
     runCastingDirector,
     runDirectCast,
     runDirector,
     savePrevizSnapshot,
     selectThread,
+    selectVoiceOption,
+    setCharacterPerformanceNotes,
     setPrevizBlockingCamera,
     setPrevizHighFidelity,
     setPrevizObjectHidden,
@@ -99,10 +106,12 @@ export function CastingStudioRoot() {
     toggleDirectorFrame,
     togglePropSheetIncluded,
     toggleVariantSelection,
+    toggleVideoSheetUseInDirector,
     transformPrevizObject,
     undoPreviz,
     uploadCharacterVoice,
     upscaleBurstVideo,
+    upscaleCharacterVideoSheet,
     upscaleDirectorVideo,
   } = useCastingWorkflow()
 
@@ -117,7 +126,9 @@ export function CastingStudioRoot() {
       Boolean(thread.castingRun) ||
       Boolean(thread.burstRun) ||
       Boolean(thread.directorRun) ||
-      thread.uploadedCharacterSheets.length > 0
+      thread.uploadedCharacterSheets.length > 0 ||
+      Object.keys(thread.characterVideoSheets).length > 0 ||
+      Object.keys(thread.voiceAuditions).length > 0
   )
 
   function playAllBursts() {
@@ -142,10 +153,14 @@ export function CastingStudioRoot() {
     applyExtraCharacterWardrobe,
     buildPreviz,
     confirmCastAndProceedToScene,
+    designCharacterVoices,
+    designMissingVoices,
     discussDirectorVideo,
     draftShotList,
     duplicatePrevizSetPiece,
     focusStep,
+    generateAllVideoSheets,
+    generateCharacterVideoSheet,
     handleSceneStillUpload,
     handleSelfieUpload,
     pauseAllBursts,
@@ -173,11 +188,14 @@ export function CastingStudioRoot() {
     retryCharacterSheet,
     retryDirectorVideo,
     retryPrevizAsset,
+    retryVoiceOption,
     runBurstShooting,
     runCastingDirector,
     runDirectCast,
     runDirector,
     savePrevizSnapshot,
+    selectVoiceOption,
+    setCharacterPerformanceNotes,
     setDirectorBrief,
     setExtraCharacterWardrobeNotes,
     setPrevizBlockingCamera,
@@ -190,10 +208,12 @@ export function CastingStudioRoot() {
     toggleDirectorFrame,
     togglePropSheetIncluded,
     toggleVariantSelection,
+    toggleVideoSheetUseInDirector,
     transformPrevizObject,
     undoPreviz,
     uploadCharacterVoice,
     upscaleBurstVideo,
+    upscaleCharacterVideoSheet,
     upscaleDirectorVideo,
   }
 

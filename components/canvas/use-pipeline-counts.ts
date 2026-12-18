@@ -8,6 +8,8 @@ import {
   castingRunAtom,
   castVariantNumbersAtom,
   characterSheetsStateMapAtom,
+  characterVideoSheetsAtom,
+  characterVoicesAtom,
   directCastModeAtom,
   directorFramesAtom,
   isStoryboardDisabledAtom,
@@ -23,9 +25,16 @@ import {
   shotListAtom,
   shotListStatusAtom,
   uploadedCharacterSheetSlotsAtom,
+  voiceAuditionsAtom,
 } from "@/lib/atoms"
 import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 import { isRunInFlight } from "@/lib/runs"
+import {
+  isVideoSheetBusy,
+  isVideoSheetReady,
+  isVideoSheetStale,
+  isVoiceAuditionBusy,
+} from "@/lib/video-sheets/machine"
 
 const propCountsAtom = selectAtom(
   propSheetsAtom,
@@ -50,6 +59,9 @@ export function usePipelineCounts(): PipelineCounts {
   ).length
   const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
   const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
+  const characterVoices = useAtomValue(characterVoicesAtom)
+  const voiceAuditions = useAtomValue(voiceAuditionsAtom)
+  const characterVideoSheets = useAtomValue(characterVideoSheetsAtom)
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const propCounts = useAtomValue(propCountsAtom)
   const previzState = useAtomValue(previzAtom)
@@ -75,6 +87,36 @@ export function usePipelineCounts(): PipelineCounts {
   const pendingSheetsCount = castVariantNumbers.filter(
     (num) => sheetsMap[num]?.status === "pending"
   ).length
+  const voicedCastCount = castVariantNumbers.filter((num) =>
+    Boolean(characterVoices[num]?.audioUrl)
+  ).length
+  const missingVoiceCount = castVariantNumbers.filter(
+    (num) =>
+      sheetsMap[num]?.status === "ready" &&
+      Boolean(sheetsMap[num]?.sheetImageUrl) &&
+      !characterVoices[num]?.audioUrl
+  ).length
+  const readyVideoSheetsCount = castVariantNumbers.filter((num) =>
+    isVideoSheetReady(characterVideoSheets[num])
+  ).length
+  const videoSheetGeneratingCount = castVariantNumbers.filter((num) =>
+    isVideoSheetBusy(characterVideoSheets[num])
+  ).length
+  const voiceAuditionsBusyCount = castVariantNumbers.filter((num) =>
+    isVoiceAuditionBusy(voiceAuditions[num])
+  ).length
+  const videoSheetMissingCount = castVariantNumbers.filter((num) => {
+    const entry = sheetsMap[num]
+    const voice = characterVoices[num]
+    const videoSheet = characterVideoSheets[num]
+    if (entry?.status !== "ready" || !entry.sheetImageUrl || !voice?.audioUrl) {
+      return false
+    }
+    return (
+      !isVideoSheetReady(videoSheet) ||
+      isVideoSheetStale(videoSheet, entry.sheetImageUrl, voice.audioUrl)
+    )
+  }).length
   const readyBurstsCount =
     burstRun?.bursts.filter(
       (burst) => burst.status === "ready" && Boolean(burst.videoUrl)
@@ -121,6 +163,7 @@ export function usePipelineCounts(): PipelineCounts {
     extraCharactersCount,
     isDirectCast,
     mainSelectedCount,
+    missingVoiceCount,
     pendingSheetsCount,
     plannedBurstsCount,
     propCounts,
@@ -128,6 +171,7 @@ export function usePipelineCounts(): PipelineCounts {
     readyDirectorVideosCount,
     readySheetsCount,
     readyVariantsCount,
+    readyVideoSheetsCount,
     sceneStillImage,
     selectedCount,
     selectedFramesCount,
@@ -136,5 +180,10 @@ export function usePipelineCounts(): PipelineCounts {
     selfieImage,
     sheetsIsBusy: pendingSheetsCount > 0,
     uploadedSheetsCount,
+    videoSheetGeneratingCount,
+    videoSheetMissingCount,
+    videoSheetsIsBusy:
+      videoSheetGeneratingCount > 0 || voiceAuditionsBusyCount > 0,
+    voicedCastCount,
   }
 }

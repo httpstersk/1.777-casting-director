@@ -136,7 +136,7 @@ const CanvasViewportController = memo(function CanvasViewportController({
   }, [focusRequest, isPanZoomReady, lastUserMoveAtRef])
 
   // Keyboard shortcuts: Shift + P cycles the background field,
-  // top-row 1–9 and 0 focus steps 01–10, F fits the entire pipeline,
+  // top-row 1–9, 0, and Shift+1 focus steps 01–11, F fits the entire pipeline,
   // and +/- zoom smoothly.
   useWindowKeydown((event) => {
     if (!isGlobalShortcutEvent(event)) return
@@ -168,10 +168,9 @@ const CanvasViewportController = memo(function CanvasViewportController({
       return
     }
 
-    const stepNumber = event.key === "0" ? 10 : Number(event.key)
-    if (stepNumber >= 1 && stepNumber <= STEP_GROUP_SPECS.length) {
+    if (event.shiftKey && event.code === "Digit1") {
       const spec = STEP_GROUP_SPECS.find(
-        (candidate) => Number(candidate.code) === stepNumber
+        (candidate) => Number(candidate.code) === 11
       )
       if (spec) {
         event.preventDefault()
@@ -179,6 +178,23 @@ const CanvasViewportController = memo(function CanvasViewportController({
           reason: "user",
           stepId: spec.stepId,
         })
+      }
+      return
+    }
+
+    if (!event.shiftKey) {
+      const stepNumber = event.key === "0" ? 10 : Number(event.key)
+      if (stepNumber >= 1 && stepNumber <= 10) {
+        const spec = STEP_GROUP_SPECS.find(
+          (candidate) => Number(candidate.code) === stepNumber
+        )
+        if (spec) {
+          event.preventDefault()
+          requestCanvasFocus({
+            reason: "user",
+            stepId: spec.stepId,
+          })
+        }
       }
     }
   })

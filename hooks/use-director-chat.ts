@@ -6,6 +6,8 @@ import { useCallback } from "react"
 import { regenerateDirectorVideo, streamDirectorChat } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  characterPerformanceNotesAtom,
+  characterVideoSheetsAtom,
   characterVoicesAtom,
   directorChatAtom,
   directorChatAttachmentsAtom,
@@ -166,7 +168,9 @@ export function useDirectorChat() {
           cameraReport: inputs.cameraReport,
           characterSheets: withCastVoices(
             inputs.characterSheets,
-            store.get(characterVoicesAtom)
+            store.get(characterVoicesAtom),
+            store.get(characterVideoSheetsAtom),
+            store.get(characterPerformanceNotesAtom)
           ),
           durationSeconds: inputs.durationSeconds,
           frames: inputs.frames,
@@ -388,7 +392,9 @@ export function useDirectorChat() {
             const rendered = await regenerateDirectorVideo({
               characterSheets: withCastVoices(
                 inputs.characterSheets,
-                store.get(characterVoicesAtom)
+                store.get(characterVoicesAtom),
+                store.get(characterVideoSheetsAtom),
+                store.get(characterPerformanceNotesAtom)
               ),
               durationSeconds: inputs.durationSeconds,
               frames: inputs.frames,

@@ -12,6 +12,7 @@ import {
   BURST_DEFINITIONS,
   type BurstVideoResolution,
   type CastingVividness,
+  CHARACTER_VOICE_MAX_SECONDS,
   DEFAULT_CASTING_VIVIDNESS,
   type ImageModelId,
   normalizeBurstIds,
@@ -19,6 +20,7 @@ import {
   resolveVideoModelOption,
   SkillName,
   ToolName,
+  VIDEO_SHEET_DURATION_SECONDS,
   type VideoModelId,
 } from "./constants"
 import { resolveDirectorReferences } from "./director-references"
@@ -27,6 +29,8 @@ import type {
   CastingStreamEvent,
   DirectorStreamEvent,
   EmitEvent,
+  VideoSheetStreamEvent,
+  VoiceDesignStreamEvent,
 } from "./events"
 import { extractCandidateFrames } from "./frame-extraction"
 import { resolveMediaToDataUri } from "./media-storage"
@@ -39,6 +43,8 @@ import {
   buildPrevizLayoutSystemPrompt,
   buildSceneCameraAnalystSystemPrompt,
   buildShotListPlannerSystemPrompt,
+  buildVideoSheetSystemPrompt,
+  buildVoiceDesignSystemPrompt,
   describeCastingVividness,
   resolveDirectorSkillName,
 } from "./prompts"
@@ -46,12 +52,15 @@ import {
   createGenerateBurstVideosTool,
   createGenerateDirectorVideosTool,
   createGenerateFaceVariantsTool,
+  createGenerateVideoSheetTool,
+  createGenerateVoiceOptionsTool,
   createSelectBurstFramesTool,
   createSubmitCameraReportTool,
   createSubmitPrevizLayoutTool,
   createSubmitShotListTool,
 } from "./tools"
 import type { SubmitPrevizLayoutInput } from "./schemas"
+import { readVoiceDataUri } from "./voice-audio"
 import type {
   BurstCharacterSheetRef,
   BurstId,
@@ -69,6 +78,8 @@ import type {
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
+  VideoSheetResultItem,
+  VoiceDesignBatchOutput,
 } from "./types"
 
 /** Options for running the Burst Shooting Director agent. */
@@ -363,8 +374,16 @@ export async function runEpicDirectorAgent(
     type: "status",
   })
 
+  const modelOption = resolveVideoModelOption(options.videoModel)
   const [references, { instructions, tools: skillTools }] = await Promise.all([
-    resolveDirectorReferences({ characterSheets, frames }),
+    resolveDirectorReferences({
+      abortSignal,
+      characterSheets,
+      frames,
+      maxCombinedVideoSeconds: modelOption.falSchema.maxCombinedVideoSeconds,
+      skipVideoUpload:
+        Boolean(promptsOnly) || !modelOption.supportsVideoReferences,
+    }),
     loadAgentSkillToolkit(),
   ])
   const { frameDataUris, sheetDataUris } = references
@@ -382,10 +401,15 @@ export async function runEpicDirectorAgent(
     shotList,
     skillInstructions: instructions,
     videoModel: options.videoModel,
+    videoSheetRefs: modelOption.supportsVideoReferences
+      ? (references.videoSheets ?? []).map((sheet) => ({
+          label: sheet.label,
+          signatureNotes: sheet.signatureNotes,
+        }))
+      : [],
     voicedLabels: references.voices.map((voice) => voice.label),
   })
 
-  const modelOption = resolveVideoModelOption(options.videoModel)
   const generateDirectorVideos = createGenerateDirectorVideosTool({
     durationSeconds,
     emit,
@@ -456,7 +480,11 @@ export async function runShotListPlannerAgent(
     { frameDataUris, sheetDataUris },
     { instructions, tools: skillTools },
   ] = await Promise.all([
-    resolveDirectorReferences({ characterSheets, frames }),
+    resolveDirectorReferences({
+      characterSheets,
+      frames,
+      skipVideoUpload: true,
+    }),
     loadAgentSkillToolkit(),
   ])
 
@@ -801,5 +829,245 @@ export async function runFaceVariationCastingAgent(
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateFaceVariants,
     tools: { ...skillTools, generateFaceVariants },
+  })
+}
+
+/** Options for running the Voice Designer agent. */
+export interface RunVoiceDesignAgentOptions {
+  /** Optional abort signal to cancel the agent and Seed Audio 1.5 synthesis jobs. */
+  abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
+  /** Optional user voice direction or signature-move notes. */
+  directionNote?: string
+  /** Optional stream event emitter for progressive NDJSON updates. */
+  emit?: EmitEvent<VoiceDesignStreamEvent>
+  /** Character display name. */
+  label: string
+  /** Local `/generated/...` URL or data URI of the 16:9 character image sheet. */
+  sheetImageUrl: string
+  /** 1-based cast slot (`1`–`21`). */
+  slot: number
+  /** Optional world/era steering notes from Step 01. */
+  steeringNotes?: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Optional casting physical transformation notes. */
+  transformation?: string
+  /** Optional casting wardrobe notes. */
+  wardrobe?: string
+}
+
+/**
+ * Runs the Voice Designer agent (`ToolLoopAgent` vision), loading
+ * `.skills/voice-design/SKILL.md`, designing 3 contrasting character voices by
+ * describing the person behind each voice, and synthesizing all 3 in parallel
+ * through Seed Audio 1.5.
+ */
+export async function runVoiceDesignAgent(
+  options: RunVoiceDesignAgentOptions
+): Promise<VoiceDesignBatchOutput> {
+  const {
+    abortSignal,
+    agentProvider,
+    directionNote,
+    emit,
+    label,
+    sheetImageUrl,
+    slot,
+    steeringNotes,
+    threadId,
+    transformation,
+    wardrobe,
+  } = options
+
+  emit?.({
+    message: `Voice Designer is studying ${label}'s character sheet…`,
+    type: "status",
+  })
+
+  const [sheetDataUri, { instructions, tools: skillTools }] = await Promise.all([
+    resolveMediaToDataUri(sheetImageUrl),
+    loadAgentSkillToolkit(),
+  ])
+
+  const systemPrompt = buildVoiceDesignSystemPrompt({
+    directionNote,
+    label,
+    skillInstructions: instructions,
+    steeringNotes,
+    transformation,
+    wardrobe,
+  })
+
+  const generateVoiceOptions = createGenerateVoiceOptionsTool({
+    emit,
+    slot,
+    threadId,
+  })
+
+  emit?.({
+    message: `Inventing 3 contrasting voices for ${label}…`,
+    type: "status",
+  })
+
+  const userContent = [
+    ...toImageParts([sheetDataUri]),
+    {
+      text: [
+        `Load the "${SkillName.VoiceDesign}" skill first, inspect Image 1 (${label}'s 16:9 character sheet), and call generateVoiceOptions once with 3 genuinely contrasting voices (A, B, C) described through the person behind each voice (never pitch or speed numbers).`,
+        directionNote?.trim()
+          ? `User voice & signature-move notes: ${directionNote.trim()}`
+          : "No explicit voice note provided — derive three plausible, contrasting human voices directly from the face, posture, and wardrobe on Image 1.",
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+
+  return runToolAgent<VoiceDesignBatchOutput>({
+    abortSignal,
+    agentLabel: "Voice Designer",
+    agentProvider,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
+    toolName: ToolName.GenerateVoiceOptions,
+    tools: { ...skillTools, generateVoiceOptions },
+  })
+}
+
+/** Options for running the Character Video Sheet Director agent. */
+export interface RunVideoSheetDirectorAgentOptions {
+  /** Optional abort signal to cancel directing and rendering. */
+  abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
+  /** Clip duration in seconds (default 10). */
+  durationSeconds?: number
+  /** Optional stream event emitter for progressive NDJSON updates. */
+  emit?: EmitEvent<VideoSheetStreamEvent>
+  /** Character display name. */
+  label: string
+  /** Output resolution (`480p`, `720p`, `1080p`, or `4k`). */
+  resolution?: BurstVideoResolution
+  /** Local `/generated/...` URL or data URI of the character's 16:9 image sheet (`@Image1`). */
+  sheetImageUrl: string
+  /** Optional user signature moves & demeanor notes. */
+  signatureNotes?: string
+  /** 1-based cast slot (`1`–`21`). */
+  slot: number
+  /** Optional world/era steering note from Step 01. */
+  steeringNotes?: string
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+  /** Optional casting physical transformation notes. */
+  transformation?: string
+  /** Video model for rendering the video sheet. Defaults to Seedance 2.5. */
+  videoModel?: VideoModelId
+  /** Public `/generated/...` MP3 URL of the character's bound voice. */
+  voiceAudioUrl: string
+  /** Optional person-behind-the-voice description when invented via Voice Design. */
+  voicePersonaDescription?: string
+  /** Optional persona title when invented via Voice Design. */
+  voicePersonaTitle?: string
+  /** Optional audition line spoken in the voice sample. */
+  voiceSampleLine?: string
+  /** Optional casting wardrobe notes. */
+  wardrobe?: string
+}
+
+/**
+ * Runs the Character Video Sheet Director agent (`ToolLoopAgent` vision),
+ * loading `.skills/video-sheet-director/SKILL.md` and rendering one 10-second
+ * 16:9 Character Video Sheet (`0–5s` close-up speaking + `5–10s` full-body
+ * silent turnaround & signature move) with the character's voice built in.
+ */
+export async function runVideoSheetDirectorAgent(
+  options: RunVideoSheetDirectorAgentOptions
+): Promise<VideoSheetResultItem> {
+  const {
+    abortSignal,
+    agentProvider,
+    durationSeconds = VIDEO_SHEET_DURATION_SECONDS,
+    emit,
+    label,
+    resolution,
+    sheetImageUrl,
+    signatureNotes,
+    slot,
+    steeringNotes,
+    threadId,
+    transformation,
+    videoModel,
+    voiceAudioUrl,
+    voicePersonaDescription,
+    voicePersonaTitle,
+    voiceSampleLine,
+    wardrobe,
+  } = options
+
+  emit?.({
+    message: `Preparing ${label}'s image sheet & bound voice…`,
+    type: "status",
+  })
+
+  const [sheetDataUri, voiceDataUri, { instructions, tools: skillTools }] =
+    await Promise.all([
+      resolveMediaToDataUri(sheetImageUrl),
+      readVoiceDataUri(voiceAudioUrl, CHARACTER_VOICE_MAX_SECONDS),
+      loadAgentSkillToolkit(),
+    ])
+
+  const systemPrompt = buildVideoSheetSystemPrompt({
+    durationSeconds,
+    label,
+    signatureNotes,
+    skillInstructions: instructions,
+    steeringNotes,
+    transformation,
+    voicePersonaDescription,
+    voicePersonaTitle,
+    voiceSampleLine,
+    wardrobe,
+  })
+
+  const generateVideoSheet = createGenerateVideoSheetTool({
+    durationSeconds,
+    emit,
+    label,
+    resolution,
+    sheetDataUri,
+    slot,
+    threadId,
+    videoModel,
+    voiceDataUri,
+  })
+
+  const splitAt = Math.floor(durationSeconds / 2)
+  emit?.({
+    message: `Directing ${durationSeconds}s video sheet for ${label}…`,
+    type: "status",
+  })
+
+  const userContent = [
+    ...toImageParts([sheetDataUri]),
+    {
+      text: [
+        `Load the "${SkillName.VideoSheetDirector}" skill first, inspect @Image1 (${label}'s 16:9 character sheet), and call generateVideoSheet once with a complete ${durationSeconds}-second Character Video Sheet prompt: 0–${splitAt}s locked close-up of ${label} speaking with expressive face and attached voice, hard cut at ${splitAt}s to ${splitAt}–${durationSeconds}s locked full-body silent 360-degree turnaround (no speaking) showcasing their signature move.`,
+        signatureNotes?.trim()
+          ? `Signature moves & performance notes: ${signatureNotes.trim()}`
+          : "No explicit signature move given — invent a grounded, character-true expression shift and physical signature move matching the wardrobe and demeanor on @Image1.",
+      ].join("\n"),
+      type: "text" as const,
+    },
+  ]
+
+  return runToolAgent<VideoSheetResultItem>({
+    abortSignal,
+    agentLabel: "Video Sheet Director",
+    agentProvider,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
+    toolName: ToolName.GenerateVideoSheet,
+    tools: { ...skillTools, generateVideoSheet },
   })
 }

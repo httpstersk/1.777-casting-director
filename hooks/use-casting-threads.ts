@@ -18,7 +18,9 @@ import {
   type CanvasStepId,
   castingRunAtom,
   castingVividnessAtom,
+  characterPerformanceNotesAtom,
   characterSheetsRecordAtom,
+  characterVideoSheetsAtom,
   characterVoicesAtom,
   characterVoiceUploadsAtom,
   directCastModeAtom,
@@ -46,6 +48,8 @@ import {
   steeringNotesAtom,
   threadsListAtom,
   uploadedCharacterSheetsAtom,
+  videoSheetResolutionAtom,
+  voiceAuditionsAtom,
   wardrobeImagesAtom,
   wardrobeNotesAtom,
 } from "@/lib/atoms"
@@ -98,7 +102,9 @@ type ThreadContentSignature = Pick<
   | "cameraLookLine"
   | "castingRun"
   | "castingVividness"
+  | "characterPerformanceNotes"
   | "characterSheets"
+  | "characterVideoSheets"
   | "characterVoices"
   | "directorBrief"
   | "directorChat"
@@ -122,6 +128,8 @@ type ThreadContentSignature = Pick<
   | "shotList"
   | "steeringNotes"
   | "uploadedCharacterSheets"
+  | "videoSheetResolution"
+  | "voiceAuditions"
   | "wardrobeImages"
   | "wardrobeNotes"
 >
@@ -146,7 +154,9 @@ function isSameThreadContent(
     synced.cameraLookLine === current.cameraLookLine &&
     synced.castingRun === current.castingRun &&
     synced.castingVividness === current.castingVividness &&
+    synced.characterPerformanceNotes === current.characterPerformanceNotes &&
     synced.characterSheets === current.characterSheets &&
+    synced.characterVideoSheets === current.characterVideoSheets &&
     synced.characterVoices === current.characterVoices &&
     synced.directorBrief === current.directorBrief &&
     synced.directorChat === current.directorChat &&
@@ -170,6 +180,8 @@ function isSameThreadContent(
     synced.shotList === current.shotList &&
     synced.steeringNotes === current.steeringNotes &&
     synced.uploadedCharacterSheets === current.uploadedCharacterSheets &&
+    synced.videoSheetResolution === current.videoSheetResolution &&
+    synced.voiceAuditions === current.voiceAuditions &&
     synced.wardrobeImages === current.wardrobeImages &&
     synced.wardrobeNotes === current.wardrobeNotes
   )
@@ -187,6 +199,12 @@ function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
   if (thread.previz) return "previz"
   if (thread.propSheets.length > 0) return "props"
   if (thread.sceneStillImage || thread.sceneBrief.trim()) return "scene"
+  if (
+    Object.keys(thread.characterVideoSheets).length > 0 ||
+    Object.keys(thread.voiceAuditions).length > 0
+  ) {
+    return "videoSheets"
+  }
   if (
     thread.selectedVariantNumbers.length > 0 ||
     thread.extraCharacters.length > 0 ||
@@ -314,6 +332,16 @@ export function useCastingThreads({
     sheetInheritSceneLightingAtom
   )
   const [characterVoices, setCharacterVoices] = useAtom(characterVoicesAtom)
+  const [voiceAuditions, setVoiceAuditions] = useAtom(voiceAuditionsAtom)
+  const [characterVideoSheets, setCharacterVideoSheets] = useAtom(
+    characterVideoSheetsAtom
+  )
+  const [characterPerformanceNotes, setCharacterPerformanceNotes] = useAtom(
+    characterPerformanceNotesAtom
+  )
+  const [videoSheetResolution, setVideoSheetResolution] = useAtom(
+    videoSheetResolutionAtom
+  )
   const clearVoiceUploads = useSetAtom(characterVoiceUploadsAtom)
   const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
   const [sceneStillFileName, setSceneStillFileName] = useAtom(
@@ -404,6 +432,10 @@ export function useCastingThreads({
     setCharacterSheetsRecord(thread.characterSheets)
     setSheetInheritSceneLighting(thread.sheetInheritSceneLighting ?? false)
     setCharacterVoices(thread.characterVoices)
+    setVoiceAuditions(thread.voiceAuditions)
+    setCharacterVideoSheets(thread.characterVideoSheets)
+    setCharacterPerformanceNotes(thread.characterPerformanceNotes)
+    setVideoSheetResolution(thread.videoSheetResolution)
     setSceneStillImage(thread.sceneStillImage)
     setSceneStillFileName(thread.sceneStillFileName)
     setSceneBrief(thread.sceneBrief)
@@ -485,7 +517,9 @@ export function useCastingThreads({
       cameraLookLine,
       castingRun,
       castingVividness,
+      characterPerformanceNotes,
       characterSheets: characterSheetsRecord,
+      characterVideoSheets,
       characterVoices,
       directorBrief,
       directorChat,
@@ -509,6 +543,8 @@ export function useCastingThreads({
       shotList,
       steeringNotes,
       uploadedCharacterSheets,
+      videoSheetResolution,
+      voiceAuditions,
       wardrobeImages,
       wardrobeNotes,
     }),
@@ -519,7 +555,9 @@ export function useCastingThreads({
       cameraLookLine,
       castingRun,
       castingVividness,
+      characterPerformanceNotes,
       characterSheetsRecord,
+      characterVideoSheets,
       characterVoices,
       directorBrief,
       directorChat,
@@ -542,6 +580,8 @@ export function useCastingThreads({
       shotList,
       steeringNotes,
       uploadedCharacterSheets,
+      videoSheetResolution,
+      voiceAuditions,
       wardrobeImages,
       wardrobeNotes,
     ]

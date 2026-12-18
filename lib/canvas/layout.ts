@@ -11,9 +11,9 @@ import {
   MAX_UPLOADED_SHEETS,
 } from "@/lib/pipeline/constants"
 
-/** Metadata and geometry for each of the 10 pipeline step groups on the canvas. */
+/** Metadata and geometry for each of the 11 pipeline step groups on the canvas. */
 export interface StepGroupLayoutSpec {
-  /** Two-digit step badge, from "01" to "10". */
+  /** Two-digit step badge, from "01" to "11". */
   code: string
   /** Height in canvas pixels with no cast or props yet; Sheets and Props grow past it. */
   defaultHeight: number
@@ -54,7 +54,12 @@ const STEP_GROUP_GAP = 72
 
 /** Steps whose group closes with a bottom action bar instead of a header action. */
 export function hasStepFooter(stepId: CanvasStepId): boolean {
-  return stepId === "casting" || stepId === "sheets" || stepId === "bursts"
+  return (
+    stepId === "casting" ||
+    stepId === "sheets" ||
+    stepId === "videoSheets" ||
+    stepId === "bursts"
+  )
 }
 
 /*
@@ -93,6 +98,9 @@ const VARIANT_GRID_ROWS = Math.ceil(FACE_VARIANT_COUNT / VARIANT_GRID_COLS)
 
 export const SHEET_TILE_WIDTH = MODULE_WIDTH
 export const SHEET_TILE_HEIGHT = MODULE_HEIGHT
+
+export const VIDEO_SHEET_TILE_WIDTH = MODULE_WIDTH
+export const VIDEO_SHEET_TILE_HEIGHT = TALL_MODULE_HEIGHT
 
 export const SCENE_INPUT_WIDTH = MODULE_WIDTH
 export const SCENE_INPUT_HEIGHT = TALL_MODULE_HEIGHT
@@ -217,7 +225,15 @@ export function computeSheetsGroupHeight(
 }
 
 /**
- * Computes the height of the `05 · Props` group for `propCount` prop nodes
+ * Computes the height of the `04 · Video Sheets` group for `castCount`
+ * character video-sheet cards (or 1 empty slot when no cast is picked yet).
+ */
+export function computeVideoSheetsGroupHeight(castCount: number): number {
+  return groupHeight(span(Math.max(1, castCount), VIDEO_SHEET_TILE_HEIGHT))
+}
+
+/**
+ * Computes the height of the `06 · Props` group for `propCount` prop nodes
  * plus the trailing "Add props" tile (hidden once the cap is reached).
  */
 export function computePropsGroupHeight(propCount: number): number {
@@ -269,6 +285,8 @@ function computeStepContentGroupHeight(
       return groupHeight(span(VARIANT_GRID_ROWS, VARIANT_TILE_HEIGHT))
     case "sheets":
       return computeSheetsGroupHeight(selectedCount, uploadedSheetCount)
+    case "videoSheets":
+      return computeVideoSheetsGroupHeight(selectedCount)
     case "scene":
       return groupHeight(SCENE_INPUT_HEIGHT)
     case "props":
@@ -335,48 +353,55 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
   },
   {
     code: "04",
+    groupId: "group-video-sheets",
+    stepId: "videoSheets",
+    title: "Video Sheets",
+    width: groupWidth(VIDEO_SHEET_TILE_WIDTH),
+  },
+  {
+    code: "05",
     groupId: "group-scene",
     stepId: "scene",
     title: "Scene",
     width: groupWidth(SCENE_INPUT_WIDTH),
   },
   {
-    code: "05",
+    code: "06",
     groupId: "group-props",
     stepId: "props",
     title: "Props",
     width: groupWidth(PROP_TILE_WIDTH),
   },
   {
-    code: "06",
+    code: "07",
     groupId: "group-previz",
     stepId: "previz",
     title: "Previz",
     width: groupWidth(PREVIZ_NODE_WIDTH),
   },
   {
-    code: "07",
+    code: "08",
     groupId: "group-bursts",
     stepId: "bursts",
     title: "Bursts",
     width: groupWidth(span(BURST_GRID_COLS, BURST_TILE_WIDTH)),
   },
   {
-    code: "08",
+    code: "09",
     groupId: "group-selects",
     stepId: "selects",
     title: "Selects",
     width: groupWidth(SELECT_ROW_WIDTH),
   },
   {
-    code: "09",
+    code: "10",
     groupId: "group-shotlist",
     stepId: "shotList",
     title: "Shot List",
     width: groupWidth(SHOT_LIST_WIDTH),
   },
   {
-    code: "10",
+    code: "11",
     groupId: "group-director",
     stepId: "director",
     title: "Director",
@@ -508,6 +533,21 @@ export function getSheetTilePosition(castIndex: number): {
   return {
     x: GROUP_PADDING_X,
     y: GROUP_HEADER_OFFSET_Y + castIndex * (SHEET_TILE_HEIGHT + TILE_GAP),
+  }
+}
+
+/**
+ * Computes the child position of a character video-sheet tile (`0..N-1`) relative to `group-video-sheets`.
+ */
+export function getVideoSheetTilePosition(castIndex: number): {
+  x: number
+  y: number
+} {
+  return {
+    x: GROUP_PADDING_X,
+    y:
+      GROUP_HEADER_OFFSET_Y +
+      castIndex * (VIDEO_SHEET_TILE_HEIGHT + TILE_GAP),
   }
 }
 

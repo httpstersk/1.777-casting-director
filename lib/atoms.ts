@@ -15,6 +15,7 @@ import {
   DEFAULT_ENABLED_BURST_IDS,
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VIDEO_MODEL,
+  DEFAULT_VIDEO_SHEET_RESOLUTION,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   FACE_VARIANT_COUNT,
   type ImageModelId,
@@ -41,7 +42,9 @@ import type {
   CastingRun,
   CharacterSheetResult,
   CharacterSheetStateEntry,
+  CharacterVideoSheet,
   CharacterVoice,
+  CharacterVoiceAudition,
   DirectorChatAttachment,
   DirectorChatMessage,
   DirectorFrameRef,
@@ -60,7 +63,7 @@ import { isRunInFlight } from "@/lib/runs/run-status"
 import type { StudioGuideMode } from "@/lib/studio-guide"
 import type { CastingThread } from "@/lib/storage"
 
-/** Identifier for the ten pipeline step groups on the React Flow canvas. */
+/** Identifier for the eleven pipeline step groups on the React Flow canvas. */
 export type CanvasStepId =
   | "bursts"
   | "casting"
@@ -72,6 +75,7 @@ export type CanvasStepId =
   | "selects"
   | "sheets"
   | "shotList"
+  | "videoSheets"
 
 /** Summary metrics for background character sheet generation. */
 export interface CharacterSheetsProgress {
@@ -548,8 +552,26 @@ export const characterSheetsRecordAtom = atom<
   Record<number, CharacterSheetResult>
 >({})
 
-/** Uploaded character voices for the active thread, keyed by cast slot (`1`–`15`). */
+/** Uploaded or designed character voices for the active thread, keyed by cast slot (`1`–`21`). */
 export const characterVoicesAtom = atom<Record<number, CharacterVoice>>({})
+
+/** Seed Audio 1.5 voice audition sets (3 options per cast slot) for Step 04 · Video Sheets. */
+export const voiceAuditionsAtom = atom<Record<number, CharacterVoiceAudition>>(
+  {}
+)
+
+/** Per-character 10s Video Sheets (`0–5s` close-up speaking + `5–10s` full-body turnaround) keyed by cast slot. */
+export const characterVideoSheetsAtom = atom<
+  Record<number, CharacterVideoSheet>
+>({})
+
+/** Per-character signature moves / performance notes entered in Step 04 · Video Sheets, keyed by cast slot. */
+export const characterPerformanceNotesAtom = atom<Record<number, string>>({})
+
+/** Output resolution (`480p`, `720p`, `1080p`, or `4k`) selected in Step 04 · Video Sheets. */
+export const videoSheetResolutionAtom = atom<BurstVideoResolution>(
+  DEFAULT_VIDEO_SHEET_RESOLUTION
+)
 
 /** Voice upload progress per cast slot: absent when idle, so a tile only re-renders for its own upload. */
 export interface CharacterVoiceUploadState {
@@ -786,6 +808,15 @@ const characterVoiceAtoms = indexAtoms(castSlots, (n) =>
 const characterVoiceUploadAtoms = indexAtoms(castSlots, (n) =>
   selectAtom(characterVoiceUploadsAtom, (uploads) => uploads[n])
 )
+const voiceAuditionAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(voiceAuditionsAtom, (auditions) => auditions[n])
+)
+const videoSheetAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(characterVideoSheetsAtom, (sheets) => sheets[n])
+)
+const characterPerformanceNotesAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(characterPerformanceNotesAtom, (notes) => notes[n] ?? "")
+)
 const burstIds = BURST_DEFINITIONS.map(({ burstId }) => burstId)
 const burstEnabledAtoms = indexAtoms(burstIds, (burstId) =>
   selectAtom(enabledBurstIdsAtom, (ids) => ids.includes(burstId))
@@ -859,6 +890,30 @@ export function getCharacterVoiceUploadAtom(
   return (
     characterVoiceUploadAtoms.get(variantNumber) ??
     characterVoiceUploadAtoms.get(1)!
+  )
+}
+
+/** Returns a stable atom selecting the Seed Audio 1.5 voice audition for cast slot `variantNumber`. */
+export function getVoiceAuditionAtom(
+  variantNumber: number
+): Atom<CharacterVoiceAudition | undefined> {
+  return voiceAuditionAtoms.get(variantNumber) ?? voiceAuditionAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting the Step 04 Character Video Sheet for cast slot `variantNumber`. */
+export function getVideoSheetAtom(
+  variantNumber: number
+): Atom<CharacterVideoSheet | undefined> {
+  return videoSheetAtoms.get(variantNumber) ?? videoSheetAtoms.get(1)!
+}
+
+/** Returns a stable atom selecting the signature-move / performance notes for cast slot `variantNumber`. */
+export function getCharacterPerformanceNotesAtom(
+  variantNumber: number
+): Atom<string> {
+  return (
+    characterPerformanceNotesAtoms.get(variantNumber) ??
+    characterPerformanceNotesAtoms.get(1)!
   )
 }
 

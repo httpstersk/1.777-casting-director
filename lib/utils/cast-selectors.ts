@@ -8,11 +8,16 @@ import type {
   BurstCharacterSheetRef,
   CastingRun,
   CharacterSheetResult,
+  CharacterVideoSheet,
   CharacterVoice,
   CharacterSheetStateEntry,
   ExtraCharacter,
   FaceVariantResultItem,
 } from "@/lib/pipeline/types"
+import {
+  getVideoSheetPlaybackUrl,
+  isVideoSheetReady,
+} from "@/lib/video-sheets/machine"
 
 /** Input snapshot for deriving a single variant's character sheet state entry. */
 export interface BuildCharacterSheetEntryInput {
@@ -103,21 +108,39 @@ export function buildCharacterSheetStateEntry({
 }
 
 /**
- * Attaches each character's current voice to their sheet reference, for every
- * Epic Director request. Voices are keyed by cast slot, so a sheet whose
- * character has none gets `voiceAudioUrl: undefined`.
+ * Attaches each character's current voice, opted-in Character Video Sheet, and
+ * signature moves notes to their sheet reference, for every Epic Director request.
+ * All maps are keyed by cast slot.
  *
  * @param sheets - Sheet references of the cast the Director uses.
  * @param voices - The thread's voices keyed by cast slot.
+ * @param videoSheets - Optional Step 04 Character Video Sheets keyed by cast slot.
+ * @param performanceNotes - Optional per-character signature-move notes keyed by cast slot.
  */
 export function withCastVoices(
   sheets: readonly BurstCharacterSheetRef[],
-  voices: Readonly<Record<number, CharacterVoice | undefined>>
+  voices: Readonly<Record<number, CharacterVoice | undefined>>,
+  videoSheets?: Readonly<Record<number, CharacterVideoSheet | undefined>>,
+  performanceNotes?: Readonly<Record<number, string | undefined>>
 ): DirectorCastRequestRef[] {
-  return sheets.map((sheet) => ({
-    ...sheet,
-    voiceAudioUrl: voices[sheet.variantNumber]?.audioUrl,
-  }))
+  return sheets.map((sheet) => {
+    const videoSheet = videoSheets?.[sheet.variantNumber]
+    const playbackUrl =
+      isVideoSheetReady(videoSheet) && videoSheet.useInDirector
+        ? getVideoSheetPlaybackUrl(videoSheet)
+        : undefined
+    const signatureNotes =
+      performanceNotes?.[sheet.variantNumber]?.trim() ||
+      videoSheet?.signatureNotes?.trim() ||
+      undefined
+
+    return {
+      ...sheet,
+      ...(signatureNotes ? { signatureNotes } : {}),
+      ...(playbackUrl ? { videoSheetUrl: playbackUrl } : {}),
+      voiceAudioUrl: voices[sheet.variantNumber]?.audioUrl,
+    }
+  })
 }
 
 /**

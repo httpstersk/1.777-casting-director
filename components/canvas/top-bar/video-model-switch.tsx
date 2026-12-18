@@ -56,7 +56,7 @@ export const VideoModelSwitch = memo(function VideoModelSwitch() {
       activeLabel={activeOption.label}
       ariaLabel="AI video model"
       categoryLabel="Video"
-      description="Renders Step 07 multi-camera bursts, Step 10 Director takes, and prompt exports."
+      description="Renders Step 04 video sheets, Step 08 multi-camera bursts, Step 11 Director takes, and prompt exports."
       footer={
         <a
           className="focus-ring flex items-center justify-between gap-2 rounded-field bg-secondary/60 px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

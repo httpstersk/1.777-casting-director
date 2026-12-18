@@ -117,14 +117,20 @@ export interface VideoModelFalSchema {
   durationFormat: "integer" | "string"
   /** Field name for visual reference input(s). */
   imageInputParam: "image_urls" | "reference_image_urls" | "start_image_url"
+  /** Maximum combined duration (seconds) across all attached reference videos. */
+  maxCombinedVideoSeconds?: number
   /** Optional ceiling on attached reference images enforced by the endpoint. */
   maxReferenceImages?: number
+  /** Maximum number of attached reference video clips (`0` when video references are unsupported). */
+  maxVideoReferences: number
   /** Maximum number of attached reference audio clips (`0` when voice references are unsupported). */
   maxVoiceReferences: number
   /** Optional static provider fields always sent with every request (e.g. `{ task: "reference" }`). */
   staticParams?: Readonly<Record<string, boolean | number | string>>
   /** Whether the endpoint expects an explicit boolean `draft` flag alongside `resolution`. */
   supportsDraftFlag: boolean
+  /** Field name for reference video URLs when video references are supported. */
+  videoUrlsParam?: "reference_video_urls" | "video_urls"
 }
 
 /** Default video model used for Step 07 Bursts and Step 10 Epic Director. */
@@ -165,6 +171,8 @@ export interface VideoModelOption {
   supportedBurstResolutions: readonly BurstVideoResolution[]
   /** Whether `480p` runs in draft mode and returns a `draft_id` completable at `1080p`. */
   supportsDraftUpscale: boolean
+  /** Whether the model accepts character video sheet references (`video_urls` / `reference_video_urls`). */
+  supportsVideoReferences: boolean
   /** Whether the model accepts uploaded character voice audio references. */
   supportsVoiceReferences: boolean
 }
@@ -185,9 +193,12 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
       audioUrlsParam: "audio_urls",
       durationFormat: "string",
       imageInputParam: "image_urls",
+      maxCombinedVideoSeconds: 30,
+      maxVideoReferences: 10,
       maxVoiceReferences: 10,
       staticParams: { task: "reference" },
       supportsDraftFlag: true,
+      videoUrlsParam: "video_urls",
     },
     id: "seedance-2.5",
     inputMode: "reference",
@@ -196,6 +207,7 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
     promptSyntax: "at-tags",
     supportedBurstResolutions: ["480p", "720p", "1080p", "4k"],
     supportsDraftUpscale: true,
+    supportsVideoReferences: true,
     supportsVoiceReferences: true,
   },
   {
@@ -208,9 +220,12 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
       audioUrlsParam: "reference_audio_urls",
       durationFormat: "integer",
       imageInputParam: "reference_image_urls",
+      maxCombinedVideoSeconds: 45,
       maxReferenceImages: 50,
+      maxVideoReferences: 10,
       maxVoiceReferences: 10,
       supportsDraftFlag: false,
+      videoUrlsParam: "reference_video_urls",
     },
     id: "happy-wan",
     inputMode: "reference",
@@ -219,6 +234,7 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
     promptSyntax: "plain-words",
     supportedBurstResolutions: ["480p", "720p", "1080p"],
     supportsDraftUpscale: false,
+    supportsVideoReferences: true,
     supportsVoiceReferences: true,
   },
   {
@@ -231,6 +247,7 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
       durationFormat: "integer",
       imageInputParam: "reference_image_urls",
       maxReferenceImages: 20,
+      maxVideoReferences: 0,
       maxVoiceReferences: 5,
       supportsDraftFlag: false,
     },
@@ -241,6 +258,7 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
     promptSyntax: "at-tags",
     supportedBurstResolutions: ["720p"],
     supportsDraftUpscale: false,
+    supportsVideoReferences: false,
     supportsVoiceReferences: true,
   },
   {
@@ -252,6 +270,7 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
       durationFormat: "integer",
       imageInputParam: "start_image_url",
       maxReferenceImages: 1,
+      maxVideoReferences: 0,
       maxVoiceReferences: 0,
       supportsDraftFlag: false,
     },
@@ -262,6 +281,7 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
     promptSyntax: "start-frame-only",
     supportedBurstResolutions: ["480p", "1080p"],
     supportsDraftUpscale: true,
+    supportsVideoReferences: false,
     supportsVoiceReferences: false,
   },
 ] as const
@@ -412,6 +432,7 @@ export interface BuildFalVideoProviderOptionsInput<AspectRatio extends string> {
   resolution: BurstVideoResolution
   startImageUrl?: string
   videoModel: VideoModelId
+  videoUrls?: readonly string[]
 }
 
 /**
@@ -434,6 +455,7 @@ export function buildFalVideoProviderOptions<AspectRatio extends string>(
     resolution,
     startImageUrl,
     videoModel,
+    videoUrls = [],
   } = options
   const { falSchema } = resolveVideoModelOption(videoModel)
 
@@ -468,6 +490,13 @@ export function buildFalVideoProviderOptions<AspectRatio extends string>(
     const cappedAudioUrls = audioUrls.slice(0, falSchema.maxVoiceReferences)
     if (cappedAudioUrls.length > 0) {
       falOptions[falSchema.audioUrlsParam] = cappedAudioUrls
+    }
+  }
+
+  if (falSchema.videoUrlsParam && falSchema.maxVideoReferences > 0) {
+    const cappedVideoUrls = videoUrls.slice(0, falSchema.maxVideoReferences)
+    if (cappedVideoUrls.length > 0) {
+      falOptions[falSchema.videoUrlsParam] = cappedVideoUrls
     }
   }
 

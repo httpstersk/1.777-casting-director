@@ -12,7 +12,20 @@ export interface VoiceBinding {
   label: string
 }
 
+/** A character video sheet as the prompt refers to it. */
+export interface VideoSheetBinding {
+  /** 1-based `@Image` index of the character's sheet. */
+  imageNumber: number
+  /** Character display label, used in system prompts and logging. */
+  label: string
+  /** Optional signature moves / performance notes for system-prompt alignment. */
+  signatureNotes?: string
+  /** 1-based `@Video` index in `video_urls` / `reference_video_urls`. */
+  videoNumber: number
+}
+
 const VOICE_REFERENCES_HEADING = "VOICE REFERENCES"
+const VIDEO_SHEET_REFERENCES_HEADING = "CHARACTER VIDEO REFERENCES"
 
 /**
  * A prompt section start: a standalone all-caps heading (`LOCATION MAP`,
@@ -70,6 +83,56 @@ export function applyVoiceBindings(
   const anchor = lines.findIndex((line) =>
     REFERENCES_SECTION.test(line.trim())
   )
+  const next = anchor === -1 ? lines.length : nextSectionIndex(lines, anchor)
+  if (next >= lines.length) {
+    return `${lines.join("\n").trimEnd()}\n\n${block.join("\n").trimEnd()}`
+  }
+
+  return [...lines.slice(0, next), ...block, ...lines.slice(next)].join("\n")
+}
+
+/** One prompt line tying a character video sheet to its character's image sheet. */
+function buildVideoSheetLine(sheet: VideoSheetBinding): string {
+  const { imageNumber, videoNumber } = sheet
+  return `@Video${videoNumber} — character video sheet for @Image${imageNumber}. Use @Video${videoNumber} for @Image${imageNumber}'s speaking voice, facial expressions, movement cadence, and signature moves. Ignore @Video${videoNumber}'s dark studio backdrop, studio lighting, and turnaround staging.`
+}
+
+/** Drops an existing `CHARACTER VIDEO REFERENCES` section so the block is never doubled. */
+function removeVideoSheetSection(lines: string[]): string[] {
+  const start = lines.findIndex(
+    (line) => line.trim() === VIDEO_SHEET_REFERENCES_HEADING
+  )
+  if (start === -1) return lines
+  const end = nextSectionIndex(lines, start)
+  return [...lines.slice(0, start), ...lines.slice(end)]
+}
+
+/**
+ * Adds a `CHARACTER VIDEO REFERENCES` section binding every character's video
+ * sheet (`@Video1..N`) to their image sheet (`@Image1..N`), right after
+ * `VOICE REFERENCES` (when present) or the references section (`ASSETS` /
+ * `IMAGE REFERENCES` / `ACTIVE REFERENCES`). Idempotent across repeated calls.
+ */
+export function applyVideoSheetBindings(
+  prompt: string,
+  videoSheets: readonly VideoSheetBinding[]
+): string {
+  if (videoSheets.length === 0) return prompt
+
+  const block = [
+    VIDEO_SHEET_REFERENCES_HEADING,
+    ...videoSheets.map(buildVideoSheetLine),
+    "",
+  ]
+  const lines = removeVideoSheetSection(prompt.split("\n"))
+
+  const voiceAnchor = lines.findIndex(
+    (line) => line.trim() === VOICE_REFERENCES_HEADING
+  )
+  const refAnchor = lines.findIndex((line) =>
+    REFERENCES_SECTION.test(line.trim())
+  )
+  const anchor = voiceAnchor !== -1 ? voiceAnchor : refAnchor
   const next = anchor === -1 ? lines.length : nextSectionIndex(lines, anchor)
   if (next >= lines.length) {
     return `${lines.join("\n").trimEnd()}\n\n${block.join("\n").trimEnd()}`

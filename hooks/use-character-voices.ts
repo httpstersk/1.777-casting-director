@@ -11,6 +11,7 @@ import {
   characterVoicesAtom,
   characterVoiceUploadsAtom,
   isThreadsHydratedAtom,
+  voiceAuditionsAtom,
 } from "@/lib/atoms"
 import {
   FACE_VARIANT_COUNT,
@@ -71,13 +72,37 @@ export function discardCharacterVoices(
   )
   if (discarded.length === 0) return
 
+  const auditions = store.get(voiceAuditionsAtom)
+  const auditionAudioUrls = new Set(
+    Object.values(auditions).flatMap((audition) =>
+      audition.options
+        .map((option) => option.audioUrl)
+        .filter((url): url is string => Boolean(url))
+    )
+  )
+
   store.set(
     characterVoicesAtom,
     Object.fromEntries(
       Object.entries(voices).filter(([slot]) => !shouldDiscard(Number(slot)))
     )
   )
-  deleteVoiceFiles(discarded.map(([, voice]) => voice.audioUrl))
+  store.set(voiceAuditionsAtom, (prev) =>
+    Object.fromEntries(
+      Object.entries(prev).map(([slotKey, audition]) => {
+        const slot = Number(slotKey)
+        if (!shouldDiscard(slot) || !audition.selectedOptionId) {
+          return [slot, audition]
+        }
+        return [slot, { ...audition, selectedOptionId: undefined }]
+      })
+    )
+  )
+  deleteVoiceFiles(
+    discarded
+      .map(([, voice]) => voice.audioUrl)
+      .filter((url) => !auditionAudioUrls.has(url))
+  )
 }
 
 /** Drops the voices of the main character's ten variants, which a new cast replaces. */
@@ -138,11 +163,36 @@ export function useCharacterVoices() {
       // The upload belongs to the thread that started it, so it still lands
       // when the user switched to another thread while it converted.
       const replaced = readThreadField(threadId, "characterVoices")?.[slot]
+      const auditionForSlot = readThreadField(threadId, "voiceAuditions")?.[
+        slot
+      ]
+      const auditionUrls = new Set(
+        (auditionForSlot?.options ?? [])
+          .map((option) => option.audioUrl)
+          .filter((url): url is string => Boolean(url))
+      )
       writeThreadField(threadId, "characterVoices", (prev) => ({
         ...prev,
-        [slot]: { audioUrl, durationSeconds, fileName: file.name },
+        [slot]: {
+          audioUrl,
+          durationSeconds,
+          fileName: file.name,
+          source: "uploaded",
+        },
       }))
-      if (replaced) deleteVoiceFiles([replaced.audioUrl])
+      if (auditionForSlot?.selectedOptionId) {
+        writeThreadField(threadId, "voiceAuditions", (prev) => {
+          const current = prev[slot]
+          if (!current) return prev
+          return {
+            ...prev,
+            [slot]: { ...current, selectedOptionId: undefined },
+          }
+        })
+      }
+      if (replaced && !auditionUrls.has(replaced.audioUrl)) {
+        deleteVoiceFiles([replaced.audioUrl])
+      }
       setUploadState(slot, null)
     } catch (error) {
       if (isCurrentUpload()) {

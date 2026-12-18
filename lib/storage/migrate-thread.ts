@@ -4,6 +4,7 @@ import {
   type BurstVideoResolution,
   type CastingVividness,
   DEFAULT_ENABLED_BURST_IDS,
+  DEFAULT_VIDEO_SHEET_RESOLUTION,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   DIRECTOR_DURATION_OPTIONS,
   FIRST_EXTRA_CHARACTER_SLOT,
@@ -13,6 +14,7 @@ import {
   isCastingVividness,
   MAX_CAST_SIZE,
   MAX_WARDROBE_IMAGES,
+  PERFORMANCE_NOTES_MAX_LENGTH,
   resolveBurstVideoResolution,
   resolveCastingVividness,
   resolveCharacterLabel,
@@ -26,7 +28,9 @@ import type {
   BurstVideoResultItem,
   CastingRun,
   CharacterSheetResult,
+  CharacterVideoSheet,
   CharacterVoice,
+  CharacterVoiceAudition,
   DirectorChatMessage,
   DirectorRun,
   DirectorTake,
@@ -42,6 +46,12 @@ import type {
 import { restoreProposal } from "@/lib/director/proposal-machine"
 import { interruptPreviz } from "@/lib/previz/state"
 import { isRunInFlight, restoreRunOutcome } from "@/lib/runs/run-machine"
+import {
+  isVideoSheetBusy,
+  isVoiceAuditionBusy,
+  restoreVideoSheet,
+  restoreVoiceAudition,
+} from "@/lib/video-sheets/machine"
 
 import { type CastingThread, DEFAULT_THREAD_TITLE } from "./thread-types"
 
@@ -70,7 +80,9 @@ export interface LegacyOrV2ThreadRecord {
   castingRun?: CastingRun | null
   castingVividness?: CastingVividness
   cameraLookLine?: string
+  characterPerformanceNotes?: Record<number, string>
   characterSheets?: Record<number, CharacterSheetResult>
+  characterVideoSheets?: Record<number, CharacterVideoSheet>
   characterVoices?: Record<number, CharacterVoice>
   createdAt?: number
   directorBrief?: string
@@ -99,6 +111,8 @@ export interface LegacyOrV2ThreadRecord {
   titleManuallyEdited?: boolean
   updatedAt?: number
   uploadedCharacterSheets?: UploadedCharacterSheet[]
+  videoSheetResolution?: BurstVideoResolution
+  voiceAuditions?: Record<number, CharacterVoiceAudition>
   wardrobeImages?: string[]
   wardrobeNotes?: string
 }
@@ -191,9 +205,71 @@ function sanitizeRestoredVoices(
                 typeof voice.fileName === "string"
                   ? voice.fileName
                   : "voice.mp3",
+              ...(typeof voice.personaDescription === "string" &&
+              voice.personaDescription.trim()
+                ? { personaDescription: voice.personaDescription }
+                : {}),
+              ...(typeof voice.personaTitle === "string" &&
+              voice.personaTitle.trim()
+                ? { personaTitle: voice.personaTitle }
+                : {}),
+              ...(voice.source === "generated" || voice.source === "uploaded"
+                ? { source: voice.source }
+                : {}),
             },
           ],
         ]
+      }
+    )
+  )
+}
+
+/** Keeps saved per-character signature moves / performance notes for real cast slots. */
+function sanitizeRestoredPerformanceNotes(
+  notes: Record<number, string> | undefined
+): Record<number, string> {
+  return Object.fromEntries(
+    Object.entries(notes ?? {}).flatMap(([key, value]): [number, string][] => {
+      const slot = Number(key)
+      if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE) return []
+      if (typeof value !== "string") return []
+      const trimmed = value.slice(0, PERFORMANCE_NOTES_MAX_LENGTH)
+      return trimmed.length > 0 ? [[slot, trimmed]] : []
+    })
+  )
+}
+
+/** Restores Seed Audio 1.5 voice auditions keyed by cast slot, converting interrupted runs into retryable errors. */
+function sanitizeRestoredVoiceAuditions(
+  auditions: Record<number, CharacterVoiceAudition> | undefined
+): Record<number, CharacterVoiceAudition> {
+  return Object.fromEntries(
+    Object.entries(auditions ?? {}).flatMap(
+      ([key, audition]): [number, CharacterVoiceAudition][] => {
+        const slot = Number(key)
+        if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE) {
+          return []
+        }
+        const restored = restoreVoiceAudition(audition)
+        return restored ? [[slot, restored]] : []
+      }
+    )
+  )
+}
+
+/** Restores Step 04 Character Video Sheets keyed by cast slot, converting interrupted renders/upscales into retryable errors. */
+function sanitizeRestoredVideoSheets(
+  sheets: Record<number, CharacterVideoSheet> | undefined
+): Record<number, CharacterVideoSheet> {
+  return Object.fromEntries(
+    Object.entries(sheets ?? {}).flatMap(
+      ([key, sheet]): [number, CharacterVideoSheet][] => {
+        const slot = Number(key)
+        if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE) {
+          return []
+        }
+        const restored = restoreVideoSheet(sheet)
+        return restored ? [[slot, restored]] : []
       }
     )
   )
@@ -551,13 +627,21 @@ export function restoreInterruptedThreadRuns(
   const recoverProposals = thread.directorChat.some(
     (message) => message.proposal?.state === "rendering"
   )
+  const recoverVoiceAuditions = Object.values(thread.voiceAuditions).some(
+    (audition) => isVoiceAuditionBusy(audition)
+  )
+  const recoverVideoSheets = Object.values(thread.characterVideoSheets).some(
+    (sheet) => isVideoSheetBusy(sheet)
+  )
 
   if (
     !recoverCasting &&
     !recoverBursts &&
     !recoverDirector &&
     !recoverTakes &&
-    !recoverProposals
+    !recoverProposals &&
+    !recoverVoiceAuditions &&
+    !recoverVideoSheets
   ) {
     return thread
   }
@@ -573,6 +657,9 @@ export function restoreInterruptedThreadRuns(
     ...thread,
     burstRun: recoverBursts ? restoreBurstRun(thread) : burstRun,
     castingRun: recoverCasting ? restoreCastingRun(thread) : castingRun,
+    characterVideoSheets: recoverVideoSheets
+      ? sanitizeRestoredVideoSheets(thread.characterVideoSheets)
+      : thread.characterVideoSheets,
     directorChat: recoverProposals
       ? sanitizeRestoredDirectorChat(thread.directorChat, takes)
       : thread.directorChat,
@@ -580,6 +667,9 @@ export function restoreInterruptedThreadRuns(
       ? sanitizeRestoredDirectorRun(directorRun)
       : directorRun,
     directorTakes: takes,
+    voiceAuditions: recoverVoiceAuditions
+      ? sanitizeRestoredVoiceAuditions(thread.voiceAuditions)
+      : thread.voiceAuditions,
   }
 }
 
@@ -674,7 +764,11 @@ export function migrateThreadRecord(
     cameraLookLine: raw.cameraLookLine ?? "",
     castingRun: restoreCastingRun(raw),
     castingVividness: resolveCastingVividness(raw.castingVividness),
+    characterPerformanceNotes: sanitizeRestoredPerformanceNotes(
+      raw.characterPerformanceNotes
+    ),
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
+    characterVideoSheets: sanitizeRestoredVideoSheets(raw.characterVideoSheets),
     characterVoices: sanitizeRestoredVoices(raw.characterVoices),
     createdAt: raw.createdAt ?? now,
     directorBrief: raw.directorBrief ?? "",
@@ -711,6 +805,10 @@ export function migrateThreadRecord(
     uploadedCharacterSheets: sanitizeRestoredUploadedCharacterSheets(
       raw.uploadedCharacterSheets
     ),
+    videoSheetResolution: isBurstVideoResolution(raw.videoSheetResolution)
+      ? raw.videoSheetResolution
+      : DEFAULT_VIDEO_SHEET_RESOLUTION,
+    voiceAuditions: sanitizeRestoredVoiceAuditions(raw.voiceAuditions),
     wardrobeImages: sanitizeWardrobeImages(raw.wardrobeImages),
     wardrobeNotes: sanitizeWardrobeNotes(raw.wardrobeNotes),
   }

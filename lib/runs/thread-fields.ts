@@ -4,7 +4,9 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   castingRunAtom,
+  characterPerformanceNotesAtom,
   characterSheetsRecordAtom,
+  characterVideoSheetsAtom,
   characterVoicesAtom,
   directorChatAtom,
   directorRunAtom,
@@ -12,6 +14,7 @@ import {
   previzAtom,
   threadsListAtom,
   uploadedCharacterSheetsAtom,
+  voiceAuditionsAtom,
 } from "@/lib/atoms"
 import { type CastingThread, saveThreadToDb } from "@/lib/storage"
 
@@ -25,26 +28,32 @@ const FIELD_ATOMS: {
 } = {
   burstRun: burstRunAtom,
   castingRun: castingRunAtom,
+  characterPerformanceNotes: characterPerformanceNotesAtom,
   characterSheets: characterSheetsRecordAtom,
+  characterVideoSheets: characterVideoSheetsAtom,
   characterVoices: characterVoicesAtom,
   directorChat: directorChatAtom,
   directorRun: directorRunAtom,
   directorTakes: directorTakesAtom,
   previz: previzAtom,
   uploadedCharacterSheets: uploadedCharacterSheetsAtom,
+  voiceAuditions: voiceAuditionsAtom,
 }
 
 /** Thread fields a job can route through {@link writeThreadField}. */
 export type ThreadField =
   | "burstRun"
   | "castingRun"
+  | "characterPerformanceNotes"
   | "characterSheets"
+  | "characterVideoSheets"
   | "characterVoices"
   | "directorChat"
   | "directorRun"
   | "directorTakes"
   | "previz"
   | "uploadedCharacterSheets"
+  | "voiceAuditions"
 
 /** True while `threadId` is the thread on screen. */
 export function isActiveThread(threadId: string): boolean {

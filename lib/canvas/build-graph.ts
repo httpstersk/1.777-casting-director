@@ -35,6 +35,7 @@ import {
   getSelectRowPosition,
   getSheetTilePosition,
   getVariantTilePosition,
+  getVideoSheetTilePosition,
   SHOW_EXTRA_CHARACTER_ADD_TILE,
   GROUP_HEADER_OFFSET_Y,
   GROUP_PADDING_X,
@@ -55,6 +56,8 @@ import {
   STEP_GROUP_SPECS,
   VARIANT_TILE_HEIGHT,
   VARIANT_TILE_WIDTH,
+  VIDEO_SHEET_TILE_HEIGHT,
+  VIDEO_SHEET_TILE_WIDTH,
 } from "./layout"
 
 /** Data payload for a `stepGroup` container node. */
@@ -73,6 +76,12 @@ export interface VariantTileNodeData extends Record<string, unknown> {
 
 /** Data payload for a `sheetTile` node (carries only the 1-based variant number & cast index). */
 export interface SheetTileNodeData extends Record<string, unknown> {
+  castIndex: number
+  variantNumber: number
+}
+
+/** Data payload for a `videoSheetTile` node inside `04 · Video Sheets`. */
+export interface VideoSheetTileNodeData extends Record<string, unknown> {
   castIndex: number
   variantNumber: number
 }
@@ -325,7 +334,35 @@ export function buildCanvasGraph({
       : []
   const sheets: Node[] = [...sheetTiles, ...addSheet]
 
-  // 5. Step 04 · Scene input node inside group-scene
+  // 4b. Step 04 · Character Video Sheets (one card per cast slot, or one empty slot).
+  const videoSheets: Node[] =
+    castVariantNumbers.length > 0
+      ? castVariantNumbers.map((variantNumber, castIndex) =>
+          childNode({
+            data: {
+              castIndex,
+              variantNumber,
+            } satisfies VideoSheetTileNodeData,
+            id: `node-video-sheet-${variantNumber}`,
+            parentId: "group-video-sheets",
+            position: getVideoSheetTilePosition(castIndex),
+            height: VIDEO_SHEET_TILE_HEIGHT,
+            width: VIDEO_SHEET_TILE_WIDTH,
+            type: "videoSheetTile",
+          })
+        )
+      : [
+          childNode({
+            id: "node-video-sheet-empty",
+            parentId: "group-video-sheets",
+            position: getVideoSheetTilePosition(0),
+            height: VIDEO_SHEET_TILE_HEIGHT,
+            width: VIDEO_SHEET_TILE_WIDTH,
+            type: "videoSheetEmpty",
+          }),
+        ]
+
+  // 5. Step 05 · Scene input node inside group-scene
   const scene: Node = childNode({
     id: "node-scene-input",
     parentId: "group-scene",
@@ -494,6 +531,25 @@ export function buildCanvasGraph({
     })
   )
 
+  const videoSheetEdges: Edge<PipelineEdgeData>[] =
+    castVariantNumbers.length > 0
+      ? castVariantNumbers.map((variantNumber) => ({
+          data: { fromStep: "sheets", toStep: "videoSheets" },
+          id: `edge-sheet-${variantNumber}-to-video-sheet`,
+          source: `node-sheet-${variantNumber}`,
+          target: `node-video-sheet-${variantNumber}`,
+          type: "pipelineEdge",
+        }))
+      : [
+          {
+            data: { fromStep: "sheets", toStep: "videoSheets" },
+            id: "edge-sheets-to-video-sheets",
+            source: "group-sheets",
+            target: "group-video-sheets",
+            type: "pipelineEdge",
+          },
+        ]
+
   const edges: Edge<PipelineEdgeData>[] = [
     {
       data: { fromStep: "reference", toStep: "casting" },
@@ -504,10 +560,11 @@ export function buildCanvasGraph({
     },
     ...castEdges,
     ...extraEdges,
+    ...videoSheetEdges,
     {
-      data: { fromStep: "sheets", toStep: "scene" },
-      id: "edge-sheets-to-scene",
-      source: "group-sheets",
+      data: { fromStep: "videoSheets", toStep: "scene" },
+      id: "edge-video-sheets-to-scene",
+      source: "group-video-sheets",
       target: "group-scene",
       type: "pipelineEdge",
     },
@@ -562,6 +619,7 @@ export function buildCanvasGraph({
     ...addExtra,
     ...variants,
     ...sheets,
+    ...videoSheets,
     scene,
     ...propNodes,
     ...addProp,

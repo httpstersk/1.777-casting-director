@@ -8,6 +8,7 @@ import {
   DRAFT_COMPLETE_ACCEPTS_RESOLUTION,
   type GeneratedMediaCategory,
   MediaCategory,
+  VIDEO_SHEET_UPSCALE_RESOLUTION,
 } from "./constants"
 import {
   downloadFalVideo,
@@ -256,6 +257,39 @@ export function completeBurstDraft(
     draftModelId,
     prefix: `burst-${burstId.toLowerCase()}-${BURST_UPSCALE_RESOLUTION}`,
     resolution: BURST_UPSCALE_RESOLUTION,
+    threadId,
+  })
+}
+
+/** Options for {@link completeVideoSheetDraft}. */
+export interface CompleteVideoSheetDraftOptions {
+  /** Optional abort signal to cancel the completion request. */
+  abortSignal?: AbortSignal
+  /** fal.ai `draft_id` returned when the 480p video sheet draft was rendered. */
+  draftId: string
+  /** fal.ai endpoint that rendered the video sheet draft. */
+  draftModelId: DirectorDraftModelId
+  /** Cast slot (`1`–`21`), used to name the persisted file. */
+  slot: number
+  /** Optional thread identifier for folder scoping. */
+  threadId?: string
+}
+
+/**
+ * Completes a 480p Character Video Sheet draft at 1080p through the matching
+ * fal draft completion endpoint and persists the finished clip under `08-video-sheets`.
+ */
+export function completeVideoSheetDraft(
+  options: CompleteVideoSheetDraftOptions
+): Promise<CompleteDirectorDraftResult> {
+  const { abortSignal, draftId, draftModelId, slot, threadId } = options
+  return completeVideoDraft({
+    abortSignal,
+    category: MediaCategory.VideoSheets,
+    draftId,
+    draftModelId,
+    prefix: `video-sheet-${String(slot).padStart(2, "0")}-${VIDEO_SHEET_UPSCALE_RESOLUTION}`,
+    resolution: VIDEO_SHEET_UPSCALE_RESOLUTION,
     threadId,
   })
 }
