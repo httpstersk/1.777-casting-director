@@ -39,6 +39,7 @@ export {
   FastForwardIcon as SkipIcon,
   FilmSlateIcon as VideoSheetIcon,
   FilmStripIcon as VideoModelIcon,
+  GlobeHemisphereWestIcon as AccentIcon,
   ImageIcon as ImageModelIcon,
   InfoIcon as HintIcon,
   KeyboardIcon as ShortcutsIcon,

@@ -112,7 +112,7 @@ export const STUDIO_OVERVIEW_STAGES: readonly StudioOverviewStage[] = [
   },
   {
     description:
-      "Fine-tune the auto-drafted shot list (or write a brief), direct two 480p drafts, upscale to 1080p, and iterate in Director chat.",
+      "Fine-tune the auto-drafted shot list (or write a brief), direct two videos (V1 continuous + V2 multi-shot), and iterate in Director chat.",
     focusStepId: "director",
     range: "10–11",
     title: "Direct",

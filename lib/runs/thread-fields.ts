@@ -7,6 +7,7 @@ import {
   characterPerformanceNotesAtom,
   characterSheetsRecordAtom,
   characterVideoSheetsAtom,
+  characterVoiceAccentsAtom,
   characterVoicesAtom,
   directorChatAtom,
   directorRunAtom,
@@ -31,6 +32,7 @@ const FIELD_ATOMS: {
   characterPerformanceNotes: characterPerformanceNotesAtom,
   characterSheets: characterSheetsRecordAtom,
   characterVideoSheets: characterVideoSheetsAtom,
+  characterVoiceAccents: characterVoiceAccentsAtom,
   characterVoices: characterVoicesAtom,
   directorChat: directorChatAtom,
   directorRun: directorRunAtom,
@@ -47,6 +49,7 @@ export type ThreadField =
   | "characterPerformanceNotes"
   | "characterSheets"
   | "characterVideoSheets"
+  | "characterVoiceAccents"
   | "characterVoices"
   | "directorChat"
   | "directorRun"

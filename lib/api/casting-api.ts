@@ -80,6 +80,7 @@ import { castingQueryKeys } from "./query-keys"
 export type DirectorCastRequestRef = BurstCharacterSheetRef & {
   signatureNotes?: string
   videoSheetUrl?: string
+  voiceAccent?: string
   voiceAudioUrl: string | undefined
 }
 
@@ -431,7 +432,7 @@ export interface FetchCastingVariantsInput {
   steeringNotes?: string
   /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
   threadId?: string
-  /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
+  /** Vividness / avant-gardeness tier controlling facial features, styling, and wardrobe. */
   vividness?: CastingVividness
   /** Optional clothing/wardrobe reference image URLs or data URIs (`Image R+1..`). */
   wardrobeImages?: readonly string[]
@@ -611,7 +612,7 @@ export function renameThreadMediaFolder(payload: {
 
 /**
  * Streams NDJSON events from `POST /api/burst-videos` as the Burst Shooting Director
- * agent stages and generates three 5-second Seedance 2.5 Draft burst videos (`Burst A`–`Burst C`).
+ * agent stages and generates the requested 5-second burst videos (`Burst A`–`Burst F`).
  *
  * @param payload - Scene still URL/data URI, resolved character sheets, and optional brief.
  * @param onEvent - Callback invoked for each streamed `BurstStreamEvent`.
@@ -997,6 +998,8 @@ export interface FetchVoiceDesignInput {
   threadId?: string
   /** Optional casting look transformation note. */
   transformation?: string
+  /** Optional requested voice accent (e.g. "British (RP)", "Scottish", "French"). */
+  voiceAccent?: string
   /** Optional wardrobe note. */
   wardrobe?: string
 }
@@ -1030,6 +1033,8 @@ export interface FetchVideoSheetInput {
   transformation?: string
   /** Video model override. Defaults to the global top-bar selection. */
   videoModel?: VideoModelId
+  /** Optional voice accent override for the talking close-up. */
+  voiceAccent?: string
   /** Character's bound voice MP3 URL. */
   voiceAudioUrl: string
   /** Optional voice persona description (from Seed Audio 1.5 design). */
@@ -1052,6 +1057,7 @@ export interface RegenerateVideoSheetInput {
   threadId?: string
   videoModel?: VideoModelId
   videoSheet: VideoSheetInputItem
+  voiceAccent?: string
   voiceAudioUrl: string
 }
 

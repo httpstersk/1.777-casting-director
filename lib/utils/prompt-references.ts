@@ -44,7 +44,7 @@ export interface FormatVideoPromptOptions {
  * Adapts a canonical `@ImageN` / `@AudioN` prompt to the reference syntax
  * declared by `videoModel`'s {@link VideoModelOption.promptSyntax}:
  *
- * - `"at-tags"` (`seedance-2.5`, `muse-video-2`): keeps `@ImageN` and `@AudioN` unchanged.
+ * - `"at-tags"` (`seedance-2.6`, `muse-video-2`): keeps `@ImageN` and `@AudioN` unchanged.
  * - `"plain-words"` (`happy-wan`): converts `@ImageN` → `Image N` and `@AudioN` → `Audio N`.
  * - `"start-frame-only"` (`kling-4.5`): maps the start-frame index (`startImageIndex`, default `1`)
  *   to `@image_1`, replaces unattached multi-reference `@ImageN` tags with plain English role

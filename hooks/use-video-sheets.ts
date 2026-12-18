@@ -18,6 +18,7 @@ import {
   characterSheetsRecordAtom,
   characterSheetsStateMapAtom,
   characterVideoSheetsAtom,
+  characterVoiceAccentsAtom,
   characterVoicesAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
@@ -34,6 +35,7 @@ import {
   resolveBurstVideoResolutionForModel,
   resolveCharacterLabel,
   resolveVideoModelOption,
+  VOICE_ACCENT_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import type {
   CharacterVideoSheet,
@@ -93,6 +95,7 @@ export function discardCharacterVideoSheets(
   const auditions = store.get(voiceAuditionsAtom)
   const videoSheets = store.get(characterVideoSheetsAtom)
   const notes = store.get(characterPerformanceNotesAtom)
+  const accents = store.get(characterVoiceAccentsAtom)
 
   const discardedUrls: string[] = []
 
@@ -127,9 +130,16 @@ export function discardCharacterVideoSheets(
     if (!shouldDiscard(slot)) nextNotes[slot] = note
   }
 
+  const nextAccents: Record<number, string> = {}
+  for (const [key, accent] of Object.entries(accents)) {
+    const slot = Number(key)
+    if (!shouldDiscard(slot)) nextAccents[slot] = accent
+  }
+
   store.set(voiceAuditionsAtom, nextAuditions)
   store.set(characterVideoSheetsAtom, nextVideoSheets)
   store.set(characterPerformanceNotesAtom, nextNotes)
+  store.set(characterVoiceAccentsAtom, nextAccents)
   deleteMediaFiles(discardedUrls)
 }
 
@@ -248,6 +258,21 @@ export function useVideoSheets() {
     })
   }
 
+  /** Saves an optional per-character voice accent override (used for Voice Design, Video Sheet, and Epic Director). */
+  function setCharacterVoiceAccent(slot: number, accent: string): void {
+    const normalized = accent.trim().slice(0, VOICE_ACCENT_MAX_LENGTH)
+    getDefaultStore().set(characterVoiceAccentsAtom, (prev) => {
+      if (!normalized) {
+        if (!(slot in prev)) return prev
+        const next = { ...prev }
+        delete next[slot]
+        return next
+      }
+      if (prev[slot] === normalized) return prev
+      return { ...prev, [slot]: normalized }
+    })
+  }
+
   /** Toggles whether a character's Video Sheet is sent as a `@Video` reference to Epic Director. */
   function toggleVideoSheetUseInDirector(
     slot: number,
@@ -291,6 +316,8 @@ export function useVideoSheets() {
       directionNote?.trim() ||
       store.get(characterPerformanceNotesAtom)[slot]?.trim() ||
       undefined
+    const voiceAccent =
+      store.get(characterVoiceAccentsAtom)[slot]?.trim() || undefined
 
     const previousAudioUrls = (currentAudition?.options ?? [])
       .map((option) => option.audioUrl)
@@ -309,6 +336,7 @@ export function useVideoSheets() {
         options: [],
         startedAt,
         status: "directing",
+        ...(voiceAccent ? { voiceAccent } : {}),
       },
     }))
 
@@ -326,6 +354,7 @@ export function useVideoSheets() {
           steeringNotes: context.steeringNotes,
           threadId,
           transformation: context.transformation,
+          ...(voiceAccent ? { voiceAccent } : {}),
           wardrobe: context.wardrobe,
         },
         (event) => {
@@ -361,6 +390,9 @@ export function useVideoSheets() {
                   })),
                   startedAt: current?.startedAt ?? startedAt,
                   status: "generating",
+                  ...(current?.voiceAccent || voiceAccent
+                    ? { voiceAccent: current?.voiceAccent ?? voiceAccent }
+                    : {}),
                 },
               }
             })
@@ -442,6 +474,9 @@ export function useVideoSheets() {
             options: failPendingItems(current?.options ?? [], message),
             selectedOptionId: current?.selectedOptionId,
             status: "error",
+            ...(current?.voiceAccent || voiceAccent
+              ? { voiceAccent: current?.voiceAccent ?? voiceAccent }
+              : {}),
           },
         }
       })
@@ -637,6 +672,8 @@ export function useVideoSheets() {
     )
     const signatureNotes =
       store.get(characterPerformanceNotesAtom)[slot]?.trim() || undefined
+    const voiceAccent =
+      store.get(characterVoiceAccentsAtom)[slot]?.trim() || undefined
     const audition = store.get(voiceAuditionsAtom)[slot]
     const selectedOption = audition?.options.find(
       (item) => item.audioUrl === voice.audioUrl
@@ -654,6 +691,7 @@ export function useVideoSheets() {
         resolution,
         signatureNotes,
         sourceSheetImageUrl: context.sheetImageUrl,
+        sourceVoiceAccent: voiceAccent,
         sourceVoiceAudioUrl: voice.audioUrl,
         startedAt,
         status: "directing",
@@ -678,6 +716,7 @@ export function useVideoSheets() {
           threadId,
           transformation: context.transformation,
           videoModel,
+          ...(voiceAccent ? { voiceAccent } : {}),
           voiceAudioUrl: voice.audioUrl,
           voicePersonaDescription: voice.personaDescription,
           voicePersonaTitle: voice.personaTitle,
@@ -836,6 +875,7 @@ export function useVideoSheets() {
     const cast = store.get(castVariantNumbersAtom)
     const voices = store.get(characterVoicesAtom)
     const videoSheets = store.get(characterVideoSheetsAtom)
+    const voiceAccents = store.get(characterVoiceAccentsAtom)
 
     const targets = cast.filter((slot) => {
       const context = readCharacterSlotContext(slot)
@@ -845,7 +885,12 @@ export function useVideoSheets() {
       if (isVideoSheetBusy(sheet)) return false
       return (
         !isVideoSheetReady(sheet) ||
-        isVideoSheetStale(sheet, context.sheetImageUrl, voice.audioUrl)
+        isVideoSheetStale(
+          sheet,
+          context.sheetImageUrl,
+          voice.audioUrl,
+          voiceAccents[slot] ?? ""
+        )
       )
     })
     if (targets.length === 0) return
@@ -920,6 +965,7 @@ export function useVideoSheets() {
     retryVoiceOption,
     selectVoiceOption,
     setCharacterPerformanceNotes,
+    setCharacterVoiceAccent,
     toggleVideoSheetUseInDirector,
     upscaleCharacterVideoSheet,
   }

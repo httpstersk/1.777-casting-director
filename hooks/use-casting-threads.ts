@@ -21,6 +21,7 @@ import {
   characterPerformanceNotesAtom,
   characterSheetsRecordAtom,
   characterVideoSheetsAtom,
+  characterVoiceAccentsAtom,
   characterVoicesAtom,
   characterVoiceUploadsAtom,
   directCastModeAtom,
@@ -105,6 +106,7 @@ type ThreadContentSignature = Pick<
   | "characterPerformanceNotes"
   | "characterSheets"
   | "characterVideoSheets"
+  | "characterVoiceAccents"
   | "characterVoices"
   | "directorBrief"
   | "directorChat"
@@ -158,6 +160,7 @@ function isSameThreadContent(
     synced.characterPerformanceNotes === current.characterPerformanceNotes &&
     synced.characterSheets === current.characterSheets &&
     synced.characterVideoSheets === current.characterVideoSheets &&
+    synced.characterVoiceAccents === current.characterVoiceAccents &&
     synced.characterVoices === current.characterVoices &&
     synced.directorBrief === current.directorBrief &&
     synced.directorChat === current.directorChat &&
@@ -342,6 +345,9 @@ export function useCastingThreads({
   const [characterPerformanceNotes, setCharacterPerformanceNotes] = useAtom(
     characterPerformanceNotesAtom
   )
+  const [characterVoiceAccents, setCharacterVoiceAccents] = useAtom(
+    characterVoiceAccentsAtom
+  )
   const [videoSheetResolution, setVideoSheetResolution] = useAtom(
     videoSheetResolutionAtom
   )
@@ -443,6 +449,7 @@ export function useCastingThreads({
     setCharacterVoices(thread.characterVoices)
     setVoiceAuditions(thread.voiceAuditions)
     setCharacterVideoSheets(thread.characterVideoSheets)
+    setCharacterVoiceAccents(thread.characterVoiceAccents)
     setCharacterPerformanceNotes(thread.characterPerformanceNotes)
     setVideoSheetResolution(thread.videoSheetResolution)
     setSceneStillImage(thread.sceneStillImage)
@@ -529,6 +536,7 @@ export function useCastingThreads({
       characterPerformanceNotes,
       characterSheets: characterSheetsRecord,
       characterVideoSheets,
+      characterVoiceAccents,
       characterVoices,
       directorBrief,
       directorChat,
@@ -568,6 +576,7 @@ export function useCastingThreads({
       characterPerformanceNotes,
       characterSheetsRecord,
       characterVideoSheets,
+      characterVoiceAccents,
       characterVoices,
       directorBrief,
       directorChat,

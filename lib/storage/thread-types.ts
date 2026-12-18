@@ -31,7 +31,7 @@ export interface CastingThread {
   burstRun: BurstRun | null
   /** Progressive or completed Face Variation Casting Director run (10 variants). */
   castingRun: CastingRun | null
-  /** Vividness / avant-gardeness tier selected in Step 01 · Reference (`low`–`extreme`). */
+  /** Vividness / avant-gardeness tier selected in Step 01 · Reference (`low`–`high`). */
   castingVividness: CastingVividness
   /** Editable "Shot on ..." look line the Scene Camera Analyst read from the scene still. */
   cameraLookLine: string
@@ -41,6 +41,8 @@ export interface CastingThread {
   characterSheets: Record<number, CharacterSheetResult>
   /** Per-character 10s Video Sheets generated in Step 04 · Video Sheets, keyed by cast slot. */
   characterVideoSheets: Record<number, CharacterVideoSheet>
+  /** Per-character voice accent overrides adjusted in Step 05 · Video Sheets, keyed by cast slot. */
+  characterVoiceAccents: Record<number, string>
   /** Uploaded or Seed Audio 1.5 designed voices keyed by 1-based cast slot. */
   characterVoices: Record<number, CharacterVoice>
   /** Epoch milliseconds when this thread was first created. */
@@ -53,7 +55,7 @@ export interface CastingThread {
   directorDurationSeconds: number
   /** Ordered `imageUrl`s of the Step 08 stills selected as Epic Director references. */
   directorFrameUrls: string[]
-  /** Progressive or completed Epic Director run (two 480p Seedance 2.5 drafts). */
+  /** Progressive or completed Epic Director run (two directed videos). */
   directorRun: DirectorRun | null
   /** Takes rendered from the director chat; `directorRun` is Take 1. */
   directorTakes: DirectorTake[]

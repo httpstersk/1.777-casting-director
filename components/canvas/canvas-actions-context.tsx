@@ -136,6 +136,8 @@ export interface CanvasActionsContextValue {
   selectVoiceOption: (slot: number, optionId: VoiceOptionId) => void
   /** Saves per-character signature moves & demeanor notes for Voice Design and Video Sheets. */
   setCharacterPerformanceNotes: (slot: number, notes: string) => void
+  /** Saves an optional per-character voice accent override for Voice Design, Video Sheets, and Epic Director. */
+  setCharacterVoiceAccent: (slot: number, accent: string) => void
   /** Toggles whether a character's Video Sheet is sent as a `@Video` reference to Epic Director. */
   toggleVideoSheetUseInDirector: (slot: number, checked?: boolean) => void
   /** Completes a ready 480p Draft Video Sheet at 1080p. */
@@ -169,7 +171,7 @@ export interface CanvasActionsContextValue {
   runCastingDirector: () => Promise<void>
   /** Skips Step 02 entirely and generates the character sheet directly from the selfie. */
   runDirectCast: () => void
-  /** Launches the Step 10 Epic Director run (two 480p Seedance 2.5 drafts). */
+  /** Launches the Step 10 Epic Director run (two directed videos). */
   runDirector: () => Promise<void>
   /** Adds or removes a Step 08 still (by `imageUrl`) from the Director's selection. */
   toggleDirectorFrame: (imageUrl: string) => void

@@ -6,7 +6,7 @@ import type {
   VideoModelId,
 } from "./constants"
 
-/** Identifier for one of the six 5-second Seedance 2.5 bursts (A through F, alphabetical). */
+/** Identifier for one of the six 5-second bursts (A through F, alphabetical). */
 export type BurstId = "A" | "B" | "C" | "D" | "E" | "F"
 
 /** Lifecycle status of a single generated asset (portrait, sheet, or video). */
@@ -27,7 +27,7 @@ export interface BurstVideoInputItem {
   burstId: BurstId
   /** Primary camera grammar axis explored in this burst. */
   grammar: string
-  /** Full Seedance 2.5 multi-cut or continuous prompt with `@Image 1+` anchors. */
+  /** Full Seedance 2.6 multi-cut or continuous prompt with `@Image 1+` anchors. */
   prompt: string
   /** Display title for the burst monitor card. */
   title: string
@@ -57,7 +57,7 @@ export interface BurstVideoResultItem extends BurstVideoInputItem {
   upscaleStartedAt?: number
   /** Lifecycle status of the 1080p completion; unset until the user requests it. */
   upscaleStatus?: AssetStatus
-  /** Video model that rendered this clip. Defaults to Seedance 2.5 when omitted. */
+  /** Video model that rendered this clip. Defaults to Seedance 2.6 when omitted. */
   videoModel?: VideoModelId
   /** Public or data-URI video URL for playback. */
   videoUrl?: string
@@ -109,6 +109,8 @@ export interface DirectorCastRef extends BurstCharacterSheetRef {
   signatureNotes?: string
   /** Public `/generated/...` MP4 of the character's video sheet, bound as `@Video` when supported. */
   videoSheetUrl?: string
+  /** Optional voice accent override adjusted in Step 05 · Video Sheets. */
+  voiceAccent?: string
   /** Public `/generated/...` MP3 of the character's voice; the Director binds it to the sheet. */
   voiceAudioUrl?: string
 }
@@ -190,6 +192,8 @@ export interface CharacterVoiceAudition {
   startedAt?: number
   /** Run lifecycle status. */
   status: RunStatus
+  /** Optional requested voice accent used for this audition pass. */
+  voiceAccent?: string
 }
 
 /** Planned video sheet specification produced by the Video Sheet Director agent. */
@@ -250,6 +254,8 @@ export interface CharacterVideoSheet {
   spokenLine?: string
   /** Source character sheet imageUrl this video sheet was built from (detects stale sheet). */
   sourceSheetImageUrl?: string
+  /** Source voice accent override baked into this video sheet (detects accent change). */
+  sourceVoiceAccent?: string
   /** Source character voice audioUrl baked into this video sheet (detects voice change). */
   sourceVoiceAudioUrl?: string
   /** Epoch milliseconds when this video sheet run started. */
@@ -530,7 +536,7 @@ export interface DirectorFrameRef {
 
 /** Input item describing one of the two Epic Director videos (continuous shot or multi-shot cut). */
 export interface DirectorVideoInputItem {
-  /** Full paste-ready Seedance 2.5 prompt (Shotcaller v2 16-slot spine, CAMERA and LOOK through LOCKS) with `@Image` references and timed action. */
+  /** Full paste-ready Seedance 2.6 prompt (Shotcaller v2 16-slot spine, CAMERA and LOOK through LOCKS) with `@Image` references and timed action. */
   prompt: string
   /** Compact beat list (time, event, placement, end state) plus the Landing frame and Maintain consistency lines. */
   stageArchitecture: string
@@ -554,7 +560,7 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   promptJsonUrl?: string
   /** Public URL of the saved prompt TXT, set when the run only wrote prompts. */
   promptTxtUrl?: string
-  /** Output resolution rendered for this clip (`480p` draft on Seedance/Kling, `1080p` direct on HappyWan, `720p` direct on Muse Video 2). */
+  /** Output resolution rendered for this clip (`1080p` direct on Seedance 2.6/HappyWan, `720p` direct on Muse Video 2, `480p` draft on Kling 4.5). */
   resolution?: BurstVideoResolution
   /** Epoch milliseconds when generation of this clip started (client-side). */
   startedAt?: number
@@ -568,7 +574,7 @@ export interface DirectorVideoResultItem extends DirectorVideoInputItem {
   upscaleStartedAt?: number
   /** Lifecycle status of the 1080p completion; unset until the user requests it. */
   upscaleStatus?: AssetStatus
-  /** Video model that rendered this clip. Defaults to Seedance 2.5 when omitted. */
+  /** Video model that rendered this clip. Defaults to Seedance 2.6 when omitted. */
   videoModel?: VideoModelId
   /** Public `/generated/...` URL of the rendered MP4. */
   videoUrl?: string

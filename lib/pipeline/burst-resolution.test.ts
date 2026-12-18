@@ -80,20 +80,22 @@ describe("burst video resolution helpers", () => {
 })
 
 describe("buildBurstVideoRequest", () => {
-  test("enables Seedance 2.5 draft mode for 480p and excludes Seedance 2.0 fallback", () => {
+  test("coerces 480p to 1080p on Seedance 2.6 without a draft flag and excludes Seedance 2.0 fallback", () => {
     const request = buildBurstVideoRequest({
       orderedReferenceImageCount: 2,
       resolution: "480p",
     })
 
-    expect(request.resolution).toBe("480p")
+    expect(request.resolution).toBe("1080p")
+    expect(request.captureDraftId).toBe(false)
     expect(request.falOptions).toEqual({
-      draft: true,
       duration: "5",
       generate_audio: false,
-      resolution: "480p",
+      resolution: "1080p",
     })
-    expect(request.candidateModelIds.length).toBeGreaterThan(0)
+    expect(request.candidateModelIds[0]).toBe(
+      "bytedance/seedance-2.6/reference-to-video"
+    )
     expect(
       request.candidateModelIds.some((id) =>
         id.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX)
@@ -101,12 +103,12 @@ describe("buildBurstVideoRequest", () => {
     ).toBe(false)
   })
 
-  test("disables draft mode for 720p, 1080p, and 4k, keeping Seedance 2.0 fallback only for 720p within the image cap", () => {
+  test("omits draft flag for 720p, 1080p, and 4k, keeping Seedance 2.0 fallback only for 720p within the image cap", () => {
     const req720 = buildBurstVideoRequest({
       orderedReferenceImageCount: SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
       resolution: "720p",
     })
-    expect(req720.falOptions.draft).toBe(false)
+    expect(req720.falOptions.draft).toBeUndefined()
     expect(req720.falOptions.resolution).toBe("720p")
     expect(
       req720.candidateModelIds.some((id) =>
@@ -129,7 +131,7 @@ describe("buildBurstVideoRequest", () => {
         orderedReferenceImageCount: 2,
         resolution,
       })
-      expect(req.falOptions.draft).toBe(false)
+      expect(req.falOptions.draft).toBeUndefined()
       expect(req.falOptions.resolution).toBe(resolution)
       expect(
         req.candidateModelIds.some((id) =>

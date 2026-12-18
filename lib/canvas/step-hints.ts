@@ -48,7 +48,7 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     summary: `Start with 1 to ${MAX_REFERENCE_IMAGES} clear photos of the same person (front, 3/4, profile) for stronger likeness. Set how far to push styling, add optional wardrobe photos or era notes, optionally attach character props in 02—Props, and launch casting.`,
     tips: [
       `Upload up to ${MAX_REFERENCE_IMAGES} angles of the same person so Casting and the final 16:9 Character Sheet capture true 3D facial likeness.`,
-      "Vividness runs from Low (natural, everyday) to Extreme (avant-garde looks, tattoos, and statement accessories).",
+      "Vividness runs from Low (natural, everyday) to High (avant-garde features, bold styling, and sculptural wardrobe).",
       "Attach clothing logos, specific jewelry, or signature objects in 02—Props before clicking Generate cast or Generate sheet to bake them into the character.",
       "Turn on Skip casting to generate a character sheet straight from your photos, or click Skip to Sheets if you already have sheets.",
       "Facial wireframe adds a green facial topology guide to the portrait panel of generated sheets.",
@@ -111,8 +111,9 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
       "Builds a 10-second split-screen video sheet per character (talking close-up on the left, simultaneous silent full-body 360° turnaround on the right) with their voice built in.",
     tips: [
       "No voice uploaded yet? Click Design 3 voices to invent three character-first personas with Seed Audio 1.5 and audition A, B, and C.",
+      "Use Voice accent to pick a regional preset or type any custom accent—applied to both voice auditions and the talking video sheet.",
       "Describe signature moves or mannerisms (e.g. a wry laugh or drawing twin blades) before generating the split-screen talking close-up + silent 360° turnaround clip.",
-      "Keep Use in Director on to send finished video sheets downstream to Seedance 2.5 and HappyWan, or skip straight to 06—Scene.",
+      "Keep Use in Director on to send finished video sheets downstream to Seedance 2.6 and HappyWan, or skip straight to 06—Scene.",
     ],
     title: "Video Sheets",
   },
@@ -194,13 +195,13 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     title: "Shot List",
   },
   director: {
-    canvasCaption: "Direct two 480p drafts, upscale to 1080p, or iterate in chat",
+    canvasCaption: "Direct two videos, export prompts, or iterate in chat",
     code: "11",
     requirement: "Output",
     shortcut: "⇧1",
     stepId: "director",
     summary:
-      "Directs two 480p drafts — V1 (continuous shot) and V2 (multi-shot cut) — from your sheets, video sheets, stills, camera report, and shot list or brief.",
+      "Directs two videos — V1 (continuous shot) and V2 (multi-shot cut) — from your sheets, video sheets, stills, camera report, and shot list or brief.",
     tips: [
       "Pick 15s, 20s, or 30s duration, or switch on Prompts only to export the prompt files without rendering video.",
       "On any finished draft, click the HD icon to upscale to 1080p or the chat icon (⌘J) to revise it with the Director.",
@@ -418,7 +419,7 @@ export function resolveStepLiveHint(
       if (isBusy) {
         return counts.readyDirectorVideosCount > 0
           ? `${counts.readyDirectorVideosCount} of 2 drafts ready — rendering the remaining variation…`
-          : "Directing your two 480p drafts (V1 continuous shot & V2 multi-shot cut)…"
+          : "Directing your two videos (V1 continuous shot & V2 multi-shot cut)…"
       }
       if (counts.readyDirectorVideosCount > 0) {
         return "Drafts ready. Upscale your favorite to 1080p, or click the chat icon (⌘J) to iterate on new takes."

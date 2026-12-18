@@ -31,7 +31,7 @@ export const BURST_VIDEO_RESOLUTION_OPTIONS: readonly BurstVideoResolutionOption
       draft: true,
       id: "480p",
       label: "480p Draft",
-      title: "480p Draft — Fastest Seedance 2.5 draft mode",
+      title: "480p Draft — Fastest draft mode (upscalable to 1080p)",
     },
     {
       draft: false,
@@ -134,7 +134,7 @@ export interface VideoModelFalSchema {
 }
 
 /** Default video model used for Step 07 Bursts and Step 10 Epic Director. */
-export const DEFAULT_VIDEO_MODEL = "seedance-2.5" as const
+export const DEFAULT_VIDEO_MODEL = "seedance-2.6" as const
 
 /** Selectable video model identifiers (Step 07 Bursts and Step 10 Epic Director). */
 export const VIDEO_MODEL_IDS = [
@@ -185,8 +185,8 @@ export interface VideoModelOption {
 export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
   {
     defaultBurstResolution: "1080p",
-    directorResolution: "480p",
-    endpointId: "bytedance/seedance-2.5/us/reference-to-video",
+    directorResolution: "1080p",
+    endpointId: "bytedance/seedance-2.6/reference-to-video",
     falSchema: {
       acceptsAspectRatio: true,
       audioToggleParam: "generate_audio",
@@ -194,19 +194,20 @@ export const VIDEO_MODEL_OPTIONS: readonly VideoModelOption[] = [
       durationFormat: "string",
       imageInputParam: "image_urls",
       maxCombinedVideoSeconds: 30,
+      maxReferenceImages: 30,
       maxVideoReferences: 10,
       maxVoiceReferences: 10,
       staticParams: { task: "reference" },
-      supportsDraftFlag: true,
+      supportsDraftFlag: false,
       videoUrlsParam: "video_urls",
     },
-    id: "seedance-2.5",
+    id: "seedance-2.6",
     inputMode: "reference",
-    label: "Seedance 2.5",
-    longLabel: "Seedance 2.5",
+    label: "Seedance 2.6",
+    longLabel: "Seedance 2.6",
     promptSyntax: "at-tags",
-    supportedBurstResolutions: ["480p", "720p", "1080p", "4k"],
-    supportsDraftUpscale: true,
+    supportedBurstResolutions: ["720p", "1080p", "4k"],
+    supportsDraftUpscale: false,
     supportsVideoReferences: true,
     supportsVoiceReferences: true,
   },
@@ -328,8 +329,8 @@ export function resolveVideoModelOption(id?: VideoModelId): VideoModelOption {
 /**
  * Resolves a burst resolution against `videoModel`'s supported tiers, falling
  * back to the model's {@link VideoModelOption.defaultBurstResolution} when the
- * requested tier is unavailable on that model (e.g. `"4k"` on HappyWan,
- * `"1080p"` on Muse Video 2, or `"720p"`/`"4k"` on Kling 4.5).
+ * requested tier is unavailable on that model (e.g. `"480p"` on Seedance 2.6,
+ * `"4k"` on HappyWan, `"1080p"` on Muse Video 2, or `"720p"`/`"4k"` on Kling 4.5).
  */
 export function resolveBurstVideoResolutionForModel(
   resolution: unknown,

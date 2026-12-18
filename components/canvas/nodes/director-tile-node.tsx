@@ -258,11 +258,14 @@ function DirectorTileReadyBody({
     Boolean(video.draftId && video.draftModelId) &&
     !isUpscaling &&
     !upscaledVideoUrl
-  const baseResolution = video.resolution ?? DIRECTOR_VIDEO_RESOLUTION
-  const isBaseDraft = isBurstVideoDraftResolutionForModel(
-    baseResolution,
-    video.videoModel
-  )
+  const baseResolution =
+    video.resolution ??
+    (video.videoModel
+      ? resolveVideoModelOption(video.videoModel).directorResolution
+      : DIRECTOR_VIDEO_RESOLUTION)
+  const isBaseDraft =
+    Boolean(video.draftId) ||
+    isBurstVideoDraftResolutionForModel(baseResolution, video.videoModel)
   const resolution = upscaledVideoUrl
     ? DIRECTOR_UPSCALE_RESOLUTION
     : baseResolution
@@ -407,7 +410,7 @@ function DirectorNotesCard({
 }
 
 /**
- * Step 10 · One of two 16:9 Seedance 2.5 480p draft tiles (`V1`–`V2`) inside
+ * Step 10 · One of two 16:9 Director video tiles (`V1`–`V2`) inside
  * `group-director`: `V1` is the continuous shot and `V2` is the multi-shot cut.
  * Tiles in later rows are chat takes (`Take 2` and on): drafts the director
  * rendered after the user approved a revision, beside the originals.

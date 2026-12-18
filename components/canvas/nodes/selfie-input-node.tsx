@@ -60,7 +60,7 @@ const VIVIDNESS_SEGMENT_OPTIONS = CASTING_VIVIDNESS_OPTIONS.map((option) => ({
 /**
  * Step 01 · Reference node inside `group-reference`.
  * Houses the multi-angle portrait dropzone (1–5 photos of the same person),
- * Skip casting and Wireframe switches, the four-level Vividness segmented
+ * Skip casting and Wireframe switches, the three-level Vividness segmented
  * control, wardrobe and style notes, and the morphing cast/sheet generation
  * action button directly on the canvas.
  */

@@ -25,7 +25,9 @@ function describeVideoModel(option: VideoModelOption): string {
     ? option.supportedBurstResolutions.includes("4k")
       ? "480p Draft → 1080p & 4K"
       : "480p Draft → 1080p"
-    : `Direct ${option.directorResolution}`
+    : option.supportedBurstResolutions.includes("4k")
+      ? `Direct ${option.directorResolution} & 4K`
+      : `Direct ${option.directorResolution}`
   return [mode, voices, delivery].filter(Boolean).join(" · ")
 }
 

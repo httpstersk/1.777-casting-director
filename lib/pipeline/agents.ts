@@ -112,7 +112,7 @@ export interface RunBurstShootingDirectorAgentOptions {
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Video model for rendering burst clips. Defaults to Seedance 2.5. */
+  /** Video model for rendering burst clips. Defaults to Seedance 2.6. */
   videoModel?: VideoModelId
 }
 
@@ -140,7 +140,7 @@ export interface RunEpicDirectorAgentOptions {
   shotList?: readonly ShotListItem[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Video model for rendering Director clips. Defaults to Seedance 2.5. */
+  /** Video model for rendering Director clips. Defaults to Seedance 2.6. */
   videoModel?: VideoModelId
 }
 
@@ -207,7 +207,7 @@ export interface RunFaceVariationCastingAgentOptions {
   steeringNotes?: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
+  /** Vividness / avant-gardeness tier controlling facial features, styling, and wardrobe. */
   vividness?: CastingVividness
   /** Optional clothing/wardrobe reference image URLs or data URIs (`Image 2..K`). */
   wardrobeImages?: readonly string[]
@@ -218,7 +218,7 @@ export interface RunFaceVariationCastingAgentOptions {
 /**
  * Runs the Burst Shooting Director agent (`ToolLoopAgent`),
  * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
- * and generating the requested 5-second Seedance 2.5 Draft burst videos (`A`–`F`).
+ * and generating the requested 5-second Seedance 2.6 burst videos (`A`–`F`).
  *
  * @param options - Scene visual still, character sheets, requested burst IDs, optional scene brief, and optional `emit`.
  * @returns The generated 5-second burst videos.
@@ -330,7 +330,7 @@ export async function runBurstShootingDirectorAgent(
             : []),
         ].join(
           ", "
-        )}, and then call generateBurstVideos with ONLY these ${burstCount} 5-second Seedance 2.5 Draft ${burstNoun} in order: ${requestedBurstLabel}.`,
+        )}, and then call generateBurstVideos with ONLY these ${burstCount} 5-second Seedance 2.6 ${burstNoun} in order: ${requestedBurstLabel}.`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         "If @Image 1 contains one or more people, replace the matching person(s) completely and naturally with the attached character sheet(s) (@Image 2+) and refer to them by their exact bound labels throughout every prompt.",
         sceneBrief?.trim()
@@ -354,7 +354,7 @@ export async function runBurstShootingDirectorAgent(
 /**
  * Runs the Epic Director agent (`ToolLoopAgent`), loading
  * `.skills/shotcaller-v2/SKILL.md` via `bash-tool` + `just-bash` and
- * rendering two Seedance 2.5 Draft (480p) videos (a continuous shot and a multi-shot cut) from the
+ * rendering two directed videos (a continuous shot and a multi-shot cut) from the
  * character sheets, selected stills, and the user's brief.
  *
  * @param options - Character sheets, selected stills, duration, optional brief, and optional `emit`.
@@ -413,6 +413,11 @@ export async function runEpicDirectorAgent(
           signatureNotes: sheet.signatureNotes,
         }))
       : [],
+    voicedAccentOverrides: references.voices.flatMap((voice) =>
+      voice.voiceAccent
+        ? [{ label: voice.label, voiceAccent: voice.voiceAccent }]
+        : []
+    ),
     voicedLabels: references.voices.map((voice) => voice.label),
   })
 
@@ -922,6 +927,8 @@ export interface RunVoiceDesignAgentOptions {
   threadId?: string
   /** Optional casting physical transformation notes. */
   transformation?: string
+  /** Optional requested voice accent (e.g. "British (RP)", "Scottish", "French"). */
+  voiceAccent?: string
   /** Optional casting wardrobe notes. */
   wardrobe?: string
 }
@@ -946,6 +953,7 @@ export async function runVoiceDesignAgent(
     steeringNotes,
     threadId,
     transformation,
+    voiceAccent,
     wardrobe,
   } = options
 
@@ -965,6 +973,7 @@ export async function runVoiceDesignAgent(
     skillInstructions: instructions,
     steeringNotes,
     transformation,
+    voiceAccent,
     wardrobe,
   })
 
@@ -984,10 +993,15 @@ export async function runVoiceDesignAgent(
     {
       text: [
         `Load the "${SkillName.VoiceDesign}" skill first, inspect Image 1 (${label}'s 16:9 character sheet), and call generateVoiceOptions once with 3 genuinely contrasting voices (A, B, C) described through the person behind each voice (never pitch or speed numbers).`,
+        voiceAccent?.trim()
+          ? `Requested voice accent (REQUIRED for all 3 options A, B, and C): ${voiceAccent.trim()}`
+          : null,
         directionNote?.trim()
           ? `User voice & signature-move notes: ${directionNote.trim()}`
           : "No explicit voice note provided — derive three plausible, contrasting human voices directly from the face, posture, and wardrobe on Image 1.",
-      ].join("\n"),
+      ]
+        .filter((line): line is string => Boolean(line))
+        .join("\n"),
       type: "text" as const,
     },
   ]
@@ -1029,8 +1043,10 @@ export interface RunVideoSheetDirectorAgentOptions {
   threadId?: string
   /** Optional casting physical transformation notes. */
   transformation?: string
-  /** Video model for rendering the video sheet. Defaults to Seedance 2.5. */
+  /** Video model for rendering the video sheet. Defaults to Seedance 2.6. */
   videoModel?: VideoModelId
+  /** Optional user-requested voice accent override for the talking close-up. */
+  voiceAccent?: string
   /** Public `/generated/...` MP3 URL of the character's bound voice. */
   voiceAudioUrl: string
   /** Optional person-behind-the-voice description when invented via Voice Design. */
@@ -1067,6 +1083,7 @@ export async function runVideoSheetDirectorAgent(
     threadId,
     transformation,
     videoModel,
+    voiceAccent,
     voiceAudioUrl,
     voicePersonaDescription,
     voicePersonaTitle,
@@ -1093,6 +1110,7 @@ export async function runVideoSheetDirectorAgent(
     skillInstructions: instructions,
     steeringNotes,
     transformation,
+    voiceAccent,
     voicePersonaDescription,
     voicePersonaTitle,
     voiceSampleLine,
@@ -1108,6 +1126,7 @@ export async function runVideoSheetDirectorAgent(
     slot,
     threadId,
     videoModel,
+    voiceAccent,
     voiceDataUri,
   })
 
@@ -1121,10 +1140,15 @@ export async function runVideoSheetDirectorAgent(
     {
       text: [
         `Load the "${SkillName.VideoSheetDirector}" skill first, inspect @Image1 (${label}'s 16:9 character sheet), and call generateVideoSheet once with a complete ${durationSeconds}-second side-by-side split-screen Character Video Sheet prompt: continuous 0–${durationSeconds}s split layout with ${label}'s locked talking head close-up on the left (expressive face and attached voice) and ${label}'s locked silent full-body 360-degree turnaround (no speaking, mouth closed/relaxed) showcasing their signature move on the right at the same time.`,
+        voiceAccent?.trim()
+          ? `Voice accent override (REQUIRED): ${label} speaks with a natural ${voiceAccent.trim()} accent.`
+          : null,
         signatureNotes?.trim()
           ? `Signature moves & performance notes: ${signatureNotes.trim()}`
           : "No explicit signature move given — invent a grounded, character-true expression shift and physical signature move matching the wardrobe and demeanor on @Image1.",
-      ].join("\n"),
+      ]
+        .filter((line): line is string => Boolean(line))
+        .join("\n"),
       type: "text" as const,
     },
   ]

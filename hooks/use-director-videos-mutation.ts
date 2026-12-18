@@ -13,6 +13,7 @@ import {
   cameraLookLineAtom,
   characterPerformanceNotesAtom,
   characterVideoSheetsAtom,
+  characterVoiceAccentsAtom,
   characterVoicesAtom,
   directorBriefAtom,
   directorChatAtom,
@@ -158,7 +159,7 @@ export function useDirectorVideosMutation() {
 
   /**
    * Step 10: Streams the Epic Director agent (`POST /api/director-videos`) to
-   * write a continuous shot and a multi-shot cut and render each as a Seedance 2.5 480p draft from
+   * write a continuous shot and a multi-shot cut and render each on the selected video model from
    * the character sheets, selected stills, and brief.
    */
   async function runDirector(): Promise<void> {
@@ -203,7 +204,8 @@ export function useDirectorVideosMutation() {
             inputs.characterSheets,
             getDefaultStore().get(characterVoicesAtom),
             getDefaultStore().get(characterVideoSheetsAtom),
-            getDefaultStore().get(characterPerformanceNotesAtom)
+            getDefaultStore().get(characterPerformanceNotesAtom),
+            getDefaultStore().get(characterVoiceAccentsAtom)
           ),
           promptsOnly,
           shotList: isStoryboardDisabled
@@ -399,7 +401,8 @@ export function useDirectorVideosMutation() {
           inputs.characterSheets,
           store.get(characterVoicesAtom),
           store.get(characterVideoSheetsAtom),
-          store.get(characterPerformanceNotesAtom)
+          store.get(characterPerformanceNotesAtom),
+          store.get(characterVoiceAccentsAtom)
         ),
         durationSeconds: inputs.durationSeconds,
         frames: inputs.frames,

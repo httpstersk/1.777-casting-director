@@ -48,6 +48,7 @@ export async function POST(request: Request): Promise<Response> {
         steeringNotes: parsed.data.steeringNotes,
         threadId: parsed.data.threadId,
         transformation: parsed.data.transformation,
+        voiceAccent: parsed.data.voiceAccent,
         wardrobe: parsed.data.wardrobe,
       })
       emit({ type: "done" })

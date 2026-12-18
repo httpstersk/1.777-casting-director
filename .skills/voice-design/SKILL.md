@@ -17,7 +17,7 @@ description: >
 ## Input Model
 
 1. **`Image 1` (Required)**: The character's 16:9 Three-Panel Body Composite image sheet (or uploaded character sheet). Study the face, gaze, resting muscular tension, apparent age band, gender presentation, grooming, posture, and wardrobe fabric/wear. Ignore any lime-green facial topology wireframe overlay, dark studio backdrop, headless panel, or triptych dividers.
-2. **Optional character context**: Character label, casting transformation & wardrobe notes, world/era steering notes, and any user **signature-move or voice direction notes** (for example, *"draws twin blades, dry sideways laugh"* or *"older, guarded, warm under the surface"*).
+2. **Optional character context**: Character label, casting transformation & wardrobe notes, world/era steering notes, an optional **requested voice accent** (e.g., *"British (RP)"*, *"Scottish"*, *"French"*), and any user **signature-move or voice direction notes** (for example, *"draws twin blades, dry sideways laugh"* or *"older, guarded, warm under the surface"*).
 
 ---
 
@@ -53,6 +53,7 @@ Every audition must give the user **three genuinely distinct choices** (`A`, `B`
   - **Option B**: Warmer, more open or lived-in — approachable humanity with an edge of experience.
   - **Option C**: Sharper, more guarded, enigmatic, or wryly intense — coiled energy beneath the surface.
 - If the user supplied a specific voice direction note, honor that core direction across all three while varying **three distinct shades of the person** within it.
+- If the user supplied a **requested voice accent**, anchor all three options (`A`, `B`, and `C`) authentically to that accent in every `seedAudioPrompt` (grounded and natural, never caricature or phonetic spelling) while still contrasting temperament, warmth, composure, and phrasing across the three reads.
 - Match the character's apparent age band and gender presentation from `Image 1` unless the user explicitly asks otherwise. Never imitate or reference a named real person or celebrity.
 
 ### 3. Character-Revealing Audition Lines

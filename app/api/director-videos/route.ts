@@ -14,7 +14,7 @@ import {
   runEpicDirectorAgent,
 } from "@/lib/pipeline"
 
-/** Allow up to 10 minutes for the Epic Director agent + 2 parallel Seedance 2.5 480p drafts. */
+/** Allow up to 10 minutes for the Epic Director agent + 2 parallel directed videos. */
 export const maxDuration = 600
 
 /** Run in the full Node.js runtime for `just-bash` skill loading and video persistence. */
@@ -25,7 +25,7 @@ export const runtime = "nodejs"
  *
  * Streams NDJSON events (`status`, `director.plan`, `director.video`, `done`, `error`)
  * as the Epic Director agent writes a continuous shot and a multi-shot cut and renders each as a
- * Seedance 2.5 draft (480p) from the character sheets and selected stills.
+ * video on the selected model from the character sheets and selected stills.
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(
@@ -64,7 +64,7 @@ export async function POST(request: Request): Promise<Response> {
 /**
  * `PUT /api/director-videos`
  *
- * Regenerates a single Seedance 2.5 draft from its stored variation prompt
+ * Regenerates a single Director clip from its stored variation prompt
  * without re-running the Epic Director agent.
  */
 export async function PUT(request: Request): Promise<Response> {

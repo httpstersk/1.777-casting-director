@@ -121,7 +121,8 @@ export function withCastVoices(
   sheets: readonly BurstCharacterSheetRef[],
   voices: Readonly<Record<number, CharacterVoice | undefined>>,
   videoSheets?: Readonly<Record<number, CharacterVideoSheet | undefined>>,
-  performanceNotes?: Readonly<Record<number, string | undefined>>
+  performanceNotes?: Readonly<Record<number, string | undefined>>,
+  voiceAccents?: Readonly<Record<number, string | undefined>>
 ): DirectorCastRequestRef[] {
   return sheets.map((sheet) => {
     const videoSheet = videoSheets?.[sheet.variantNumber]
@@ -133,11 +134,16 @@ export function withCastVoices(
       performanceNotes?.[sheet.variantNumber]?.trim() ||
       videoSheet?.signatureNotes?.trim() ||
       undefined
+    const voiceAccent =
+      voiceAccents?.[sheet.variantNumber]?.trim() ||
+      videoSheet?.sourceVoiceAccent?.trim() ||
+      undefined
 
     return {
       ...sheet,
       ...(signatureNotes ? { signatureNotes } : {}),
       ...(playbackUrl ? { videoSheetUrl: playbackUrl } : {}),
+      ...(voiceAccent ? { voiceAccent } : {}),
       voiceAudioUrl: voices[sheet.variantNumber]?.audioUrl,
     }
   })

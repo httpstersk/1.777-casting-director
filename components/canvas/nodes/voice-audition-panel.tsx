@@ -4,6 +4,7 @@ import { useAtomValue } from "jotai"
 import { type ChangeEvent, memo, useRef, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
+import { VoiceAccentPicker } from "@/components/canvas/nodes/voice-accent-picker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -13,6 +14,7 @@ import {
 } from "@/hooks/use-character-voices"
 import {
   characterVoicesAtom,
+  getCharacterVoiceAccentAtom,
   getCharacterVoiceAtom,
   getCharacterVoiceUploadAtom,
   getVoiceAuditionAtom,
@@ -66,11 +68,13 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
     removeCharacterVoice,
     retryVoiceOption,
     selectVoiceOption,
+    setCharacterVoiceAccent,
     toggleEnhancedCharacterVoice,
     uploadCharacterVoice,
   } = useCanvasActions()
 
   const voice = useAtomValue(getCharacterVoiceAtom(variantNumber))
+  const voiceAccent = useAtomValue(getCharacterVoiceAccentAtom(variantNumber))
   const upload = useAtomValue(getCharacterVoiceUploadAtom(variantNumber))
   const audition = useAtomValue(getVoiceAuditionAtom(variantNumber))
   const voices = useAtomValue(characterVoicesAtom)
@@ -145,7 +149,7 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
     return (
       <div
         className={cn(
-          "flex items-center gap-1.5 rounded-inset px-2 py-1.5 transition-colors",
+          "flex items-center gap-1.5 rounded-inset px-2 py-1 transition-colors",
           isSelected ? "bg-raised" : "bg-card/80 hover:bg-card"
         )}
         key={option.optionId}
@@ -424,6 +428,16 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
           {upload.error}
         </p>
       )}
+
+      {/* Per-character voice accent override */}
+      <VoiceAccentPicker
+        disabled={isAuditionBusy}
+        label={label}
+        onChange={(nextAccent) =>
+          setCharacterVoiceAccent(variantNumber, nextAccent)
+        }
+        value={voiceAccent}
+      />
 
       {/* Audition body */}
       {hasOptions ? (

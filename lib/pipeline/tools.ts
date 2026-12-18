@@ -143,7 +143,7 @@ export interface CreateGenerateBurstVideosToolOptions {
   sceneStillDataUri: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Video model for rendering burst clips. Defaults to Seedance 2.5. */
+  /** Video model for rendering burst clips. Defaults to Seedance 2.6. */
   videoModel?: VideoModelId
 }
 
@@ -159,7 +159,7 @@ export interface CreateGenerateDirectorVideosToolOptions {
   promptsOnly?: boolean
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Video model for rendering Director clips. Defaults to Seedance 2.5. */
+  /** Video model for rendering Director clips. Defaults to Seedance 2.6. */
   videoModel?: VideoModelId
 }
 
@@ -203,7 +203,7 @@ export interface GenerateBurstClipOptions {
   resolution?: BurstVideoResolution
   /** Optional thread identifier for folder scoping. */
   threadId?: string
-  /** Video model for rendering this clip. Defaults to Seedance 2.5. */
+  /** Video model for rendering this clip. Defaults to Seedance 2.6. */
   videoModel?: VideoModelId
 }
 
@@ -221,7 +221,7 @@ export interface GenerateDirectorClipOptions {
   threadId?: string
   /** Variation specification (slot, style label, prompt). */
   video: DirectorVideoInputItem
-  /** Video model for rendering this clip. Defaults to Seedance 2.5. */
+  /** Video model for rendering this clip. Defaults to Seedance 2.6. */
   videoModel?: VideoModelId
 }
 
@@ -353,11 +353,11 @@ async function renderFalVideo(
 
 /**
  * Resolves the fal candidate endpoints and options for a 5-second burst clip
- * on the requested `videoModel` (Seedance 2.5 by default).
+ * on the requested `videoModel` (Seedance 2.6 by default).
  *
- * - Seedance 2.5: `"480p"` runs in draft mode (`draft: true`) and excludes
- *   Seedance 2.0 fallback; Seedance 2.0 is only eligible at `"720p"` within
- *   its 9-image reference ceiling.
+ * - Seedance 2.6: supports `"720p"`, `"1080p"`, and `"4k"` (`"480p"` coerces to
+ *   `"1080p"`), with no draft flag. Seedance 2.0 fallback is only eligible at
+ *   `"720p"` within its 9-image reference ceiling.
  * - HappyWan: supports `"480p"`, `"720p"`, and `"1080p"` (`"4k"` coerces to
  *   `"1080p"`), using `reference_image_urls`, integer `duration`, and `audio`.
  * - Muse Video 2: fixed `"720p"` using `reference_image_urls` (up to 20) and
@@ -380,14 +380,13 @@ export function buildBurstVideoRequest(options: {
   )
   const draft = isBurstVideoDraftResolutionForModel(resolution, videoModel)
 
-  if (videoModel === "seedance-2.5") {
+  if (videoModel === "seedance-2.6") {
     const canFallbackToSeedance20 =
       !draft &&
       options.orderedReferenceImageCount <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES &&
       resolution === "720p"
 
-    const baseFalOptions = {
-      draft,
+    const baseFalOptions: FalVideoProviderOptions = {
       duration: String(BURST_VIDEO_DURATION_SECONDS),
       generate_audio: false,
       resolution,
@@ -596,7 +595,7 @@ export function buildDirectorVideoRequest(options: {
   })
 
   const candidateModelIds: readonly string[] =
-    videoModel === "seedance-2.5"
+    videoModel === "seedance-2.6"
       ? DIRECTOR_VIDEO_MODEL_IDS
       : [modelOption.endpointId]
 
@@ -616,8 +615,8 @@ export function buildDirectorVideoRequest(options: {
 
 /**
  * Generates a single Director clip on the selected video model:
- * - Seedance 2.5: 480p draft (`draft: true`) with multi-image + voice references,
- *   capturing `draftId` for 1080p completion.
+ * - Seedance 2.6: direct 1080p render with multi-image, video-sheet, and voice
+ *   references (`image_urls`, `video_urls`, `audio_urls`).
  * - HappyWan: direct 1080p render with `reference_image_urls` + `reference_audio_urls`.
  * - Muse Video 2: direct 720p render with `reference_image_urls` (up to 20) +
  *   `reference_audio_urls` (up to 5) and synchronized native audio.
@@ -1285,7 +1284,7 @@ export function createProposeRevisionTool(
 
   return tool({
     description:
-      "Show the user a proposed revision of one or both Epic Director drafts: complete new Seedance 2.5 prompts for only the slots that must change. This does not render anything; the user reads the proposal and presses Render. Call this tool at most once per reply, and only after the user asked for a change or agreed to one.",
+      "Show the user a proposed revision of one or both Epic Director drafts: complete new prompts for only the slots that must change. This does not render anything; the user reads the proposal and presses Render. Call this tool at most once per reply, and only after the user asked for a change or agreed to one.",
     execute: async ({ summary, videos }): Promise<string> => {
       if (reply.proposal) {
         throw new Error(
@@ -1644,10 +1643,12 @@ export interface BuildVideoSheetRequestOptions {
   resolution?: BurstVideoResolution
   /** Resolved data URI (or allowlisted URL) of the character's 16:9 image sheet (`@Image1`). */
   sheetDataUri: string
-  /** Video model identifier (defaults to Seedance 2.5). */
+  /** Video model identifier (defaults to Seedance 2.6). */
   videoModel?: VideoModelId
   /** Authored Video Sheet prompt specification. */
   videoSheet: VideoSheetInputItem
+  /** Optional user-requested voice accent override for the talking close-up. */
+  voiceAccent?: string
   /** Resolved MP3 data URI of the character's bound voice (`@Audio1`). */
   voiceDataUri: string
 }
@@ -1663,6 +1664,7 @@ export function buildVideoSheetRequest(options: BuildVideoSheetRequestOptions) {
     label,
     sheetDataUri,
     videoSheet,
+    voiceAccent,
     voiceDataUri,
   } = options
   const videoModel = resolveVideoModelId(options.videoModel)
@@ -1677,8 +1679,16 @@ export function buildVideoSheetRequest(options: BuildVideoSheetRequestOptions) {
   )
 
   const storedPrompt = normalizeSeedanceReferences(videoSheet.prompt, 1)
+  const trimmedAccent = voiceAccent?.trim() || undefined
   const activeVoices = modelOption.supportsVoiceReferences
-    ? [{ audioNumber: 1, imageNumber: 1, label }]
+    ? [
+        {
+          audioNumber: 1,
+          imageNumber: 1,
+          label,
+          ...(trimmedAccent ? { voiceAccent: trimmedAccent } : {}),
+        },
+      ]
     : []
   const promptWithVoice =
     activeVoices.length > 0
@@ -1704,7 +1714,7 @@ export function buildVideoSheetRequest(options: BuildVideoSheetRequestOptions) {
   })
 
   const candidateModelIds: readonly string[] =
-    videoModel === "seedance-2.5"
+    videoModel === "seedance-2.6"
       ? DIRECTOR_VIDEO_MODEL_IDS
       : [modelOption.endpointId]
 
@@ -1806,6 +1816,8 @@ export interface CreateGenerateVideoSheetToolOptions {
   threadId?: string
   /** Video model override. */
   videoModel?: VideoModelId
+  /** Optional user-requested voice accent override for the talking close-up. */
+  voiceAccent?: string
   /** Resolved MP3 data URI of the character's voice. */
   voiceDataUri: string
 }
@@ -1825,6 +1837,7 @@ export function createGenerateVideoSheetTool(
     slot,
     threadId,
     videoModel,
+    voiceAccent,
     voiceDataUri,
   } = options
   const modelOption = resolveVideoModelOption(videoModel)
@@ -1847,6 +1860,7 @@ export function createGenerateVideoSheetTool(
         threadId,
         videoModel,
         videoSheet: plan,
+        voiceAccent,
         voiceDataUri,
       })
 

@@ -430,6 +430,7 @@ export function createEmptyThread(id?: string): CastingThread {
     characterPerformanceNotes: {},
     characterSheets: {},
     characterVideoSheets: {},
+    characterVoiceAccents: {},
     characterVoices: {},
     createdAt: now,
     directorBrief: "",

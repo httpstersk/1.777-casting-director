@@ -25,7 +25,7 @@ import {
 
 const READY_DRAFT_VIDEO_SHEET: CharacterVideoSheet = {
   draftId: "draft-vs-01",
-  draftModelId: "bytedance/seedance-2.5/us/reference-to-video",
+  draftModelId: "kling/v4.5-preview/image-to-video",
   durationSeconds: 10,
   label: "Character 01",
   prompt:
@@ -38,7 +38,7 @@ const READY_DRAFT_VIDEO_SHEET: CharacterVideoSheet = {
   status: "done",
   useInDirector: true,
   variantNumber: 1,
-  videoModel: "seedance-2.5",
+  videoModel: "kling-4.5",
   videoUrl: "/generated/t1/08-video-sheets/video-sheet-01.mp4",
 }
 
@@ -69,6 +69,46 @@ describe("video-sheets machine", () => {
         READY_DRAFT_VIDEO_SHEET,
         "/generated/t1/03-sheets/sheet-01.jpg",
         "/generated/t1/08-video-sheets/voice-01-b.mp3"
+      )
+    ).toBe(true)
+    expect(
+      isVideoSheetStale(
+        READY_DRAFT_VIDEO_SHEET,
+        "/generated/t1/03-sheets/sheet-01.jpg",
+        "/generated/t1/08-video-sheets/voice-01-a.mp3",
+        ""
+      )
+    ).toBe(false)
+    expect(
+      isVideoSheetStale(
+        READY_DRAFT_VIDEO_SHEET,
+        "/generated/t1/03-sheets/sheet-01.jpg",
+        "/generated/t1/08-video-sheets/voice-01-a.mp3",
+        "Scottish"
+      )
+    ).toBe(true)
+    expect(
+      isVideoSheetStale(
+        { ...READY_DRAFT_VIDEO_SHEET, sourceVoiceAccent: "Scottish" },
+        "/generated/t1/03-sheets/sheet-01.jpg",
+        "/generated/t1/08-video-sheets/voice-01-a.mp3",
+        "Scottish"
+      )
+    ).toBe(false)
+    expect(
+      isVideoSheetStale(
+        { ...READY_DRAFT_VIDEO_SHEET, sourceVoiceAccent: "Scottish" },
+        "/generated/t1/03-sheets/sheet-01.jpg",
+        "/generated/t1/08-video-sheets/voice-01-a.mp3",
+        "British (RP)"
+      )
+    ).toBe(true)
+    expect(
+      isVideoSheetStale(
+        { ...READY_DRAFT_VIDEO_SHEET, sourceVoiceAccent: "Scottish" },
+        "/generated/t1/03-sheets/sheet-01.jpg",
+        "/generated/t1/08-video-sheets/voice-01-a.mp3",
+        ""
       )
     ).toBe(true)
 

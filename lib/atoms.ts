@@ -245,7 +245,7 @@ export const toggleDirectorFrameAtom = atom(
   }
 )
 
-/** Progressive state of the Epic Director run (two 480p Seedance 2.5 drafts). This run is Take 1. */
+/** Progressive state of the Epic Director run (two directed videos). This run is Take 1. */
 export const directorRunAtom = atom<DirectorRun | null>(null)
 
 /** Takes rendered from the director chat, oldest first. Each is one or two drafts in its own canvas row. */
@@ -568,6 +568,9 @@ export const characterVideoSheetsAtom = atom<
 /** Per-character signature moves / performance notes entered in Step 04 · Video Sheets, keyed by cast slot. */
 export const characterPerformanceNotesAtom = atom<Record<number, string>>({})
 
+/** Per-character voice accent overrides adjusted in Step 05 · Video Sheets, keyed by cast slot. */
+export const characterVoiceAccentsAtom = atom<Record<number, string>>({})
+
 /** Output resolution (`480p`, `720p`, `1080p`, or `4k`) selected in Step 04 · Video Sheets. */
 export const videoSheetResolutionAtom = atom<BurstVideoResolution>(
   DEFAULT_VIDEO_SHEET_RESOLUTION
@@ -732,7 +735,7 @@ export const selfieImageAtom = atom<string | null>(
   (get) => get(selfieImagesAtom)[0] ?? null
 )
 
-/** Vividness / avant-gardeness tier (`low`, `medium`, `high`, or `extreme`) for Step 01 · Reference casting. */
+/** Vividness / avant-gardeness tier (`low`, `medium`, or `high`) for Step 01 · Reference casting. */
 export const castingVividnessAtom = atom<CastingVividness>(
   DEFAULT_CASTING_VIVIDNESS
 )
@@ -823,6 +826,9 @@ const videoSheetAtoms = indexAtoms(castSlots, (n) =>
 )
 const characterPerformanceNotesAtoms = indexAtoms(castSlots, (n) =>
   selectAtom(characterPerformanceNotesAtom, (notes) => notes[n] ?? "")
+)
+const characterVoiceAccentAtoms = indexAtoms(castSlots, (n) =>
+  selectAtom(characterVoiceAccentsAtom, (accents) => accents[n] ?? "")
 )
 const burstIds = BURST_DEFINITIONS.map(({ burstId }) => burstId)
 const burstEnabledAtoms = indexAtoms(burstIds, (burstId) =>
@@ -921,6 +927,16 @@ export function getCharacterPerformanceNotesAtom(
   return (
     characterPerformanceNotesAtoms.get(variantNumber) ??
     characterPerformanceNotesAtoms.get(1)!
+  )
+}
+
+/** Returns a stable atom selecting the voice accent override for cast slot `variantNumber`. */
+export function getCharacterVoiceAccentAtom(
+  variantNumber: number
+): Atom<string> {
+  return (
+    characterVoiceAccentAtoms.get(variantNumber) ??
+    characterVoiceAccentAtoms.get(1)!
   )
 }
 

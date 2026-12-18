@@ -62,6 +62,11 @@ export interface BuildEpicDirectorSystemPromptOptions {
   >[]
   /** Labels of the characters whose voice file is attached to the render. */
   voicedLabels?: readonly string[]
+  /** Optional per-character voice accent overrides adjusted in Step 05 · Video Sheets. */
+  voicedAccentOverrides?: readonly {
+    label: string
+    voiceAccent: string
+  }[]
 }
 
 /** Options for building the Shot List Planner system prompt. */
@@ -138,7 +143,7 @@ export interface BuildFaceVariationSystemPromptOptions {
   skillInstructions: string
   /** Optional 1-line creative direction or world/era steering note from the user. */
   steeringNotes?: string
-  /** Vividness / avant-gardeness tier controlling facial features, wardrobe, and (at extreme) accessories. */
+  /** Vividness / avant-gardeness tier controlling facial features, styling, and wardrobe. */
   vividness?: CastingVividness
   /** Number of wardrobe reference images attached after the person reference photo(s). */
   wardrobeImageCount?: number
@@ -250,7 +255,7 @@ ${briefSection}
 4. REQUESTED BURSTS ONLY (${requestedBurstDefs.length}):
    - Generate ONLY these ${requestedBurstDefs.length} ${burstNoun} in order: ${requestedBurstSummary}. Do not include any unselected burst.
 5. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
-   - \`bursts\`: Exactly ${requestedBurstDefs.length} 5-second Seedance 2.5 Draft ${burstNoun} in order (${requestedBurstIds.map((id) => `\`${id}\``).join(", ")}), each with \`0–1s\`, \`1–2s\`, \`2–3s\`, \`3–4s\`, \`4–5s\` stages and an \`Audio:\` line.
+   - \`bursts\`: Exactly ${requestedBurstDefs.length} 5-second Seedance 2.6 ${burstNoun} in order (${requestedBurstIds.map((id) => `\`${id}\``).join(", ")}), each with \`0–1s\`, \`1–2s\`, \`2–3s\`, \`3–4s\`, \`4–5s\` stages and an \`Audio:\` line.
 
 ${skillInstructions}`
 }
@@ -271,14 +276,34 @@ export function resolveDirectorSkillName(
  */
 function buildDirectorVoiceSection(
   voicedLabels: readonly string[],
-  skillName: string = SkillName.Shotcaller
+  skillName: string = SkillName.Shotcaller,
+  voicedAccentOverrides: readonly {
+    label: string
+    voiceAccent: string
+  }[] = []
 ): string {
-  if (voicedLabels.length === 0) return ""
+  const accentOverrides = voicedAccentOverrides
+    .map((entry) => ({
+      label: entry.label,
+      voiceAccent: entry.voiceAccent.trim(),
+    }))
+    .filter((entry) => entry.voiceAccent.length > 0)
+  if (voicedLabels.length === 0 && accentOverrides.length === 0) return ""
   const isMuse = skillName === SkillName.MuseVideoDirector
   const names = voicedLabels.map((label) => `"${label}"`).join(", ")
+  const accentClause =
+    accentOverrides.length > 0
+      ? `\nVOICE ACCENT OVERRIDES: ${accentOverrides
+          .map((entry) => `"${entry.label}" speaks with a natural ${entry.voiceAccent} accent`)
+          .join("; ")}. For ${accentOverrides.length === 1 ? "this character" : "these characters"}, keep their vocal timbre and pitch anchored to the attached voice reference (never describe pitch/Hz/timbre metrics) while directing their spoken lines to use the specified accent consistently.`
+      : ""
+
+  if (voicedLabels.length === 0) {
+    return `${accentClause}\n`
+  }
 
   return `
-VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Their ${isMuse ? "`IMAGE REFERENCES` line" : "Asset"} voice clause reads \`Voice: the attached voice reference.\` and you never describe their static voice traits (timbre, pitch, or accent), as the uploaded voice supplies those. Still write the full delivery spec — emotion, pace, volume, stress, breaths, distance — on every line they speak, so the voice performs the emotion naturally.
+VOICES: ${names} ${voicedLabels.length === 1 ? "has" : "have"} a voice file attached to the render. The studio sends each voice with that character's sheet and adds a VOICE REFERENCES section to the prompt that binds it, so you never write an \`@Audio\` tag. Their ${isMuse ? "`IMAGE REFERENCES` line" : "Asset"} voice clause reads \`Voice: the attached voice reference.\` and you never describe their static voice traits (timbre, pitch${accentOverrides.length > 0 ? "; or accent unless overridden below" : ", or accent"}), as the uploaded voice supplies those. Still write the full delivery spec — emotion, pace, volume, stress, breaths, distance — on every line they speak, so the voice performs the emotion naturally.${accentClause}
 `
 }
 
@@ -447,6 +472,7 @@ export function buildEpicDirectorSystemPrompt(
     skillInstructions,
     videoModel,
     videoSheetRefs = [],
+    voicedAccentOverrides = [],
     voicedLabels = [],
   } = options
   const skillName = resolveDirectorSkillName(videoModel)
@@ -473,7 +499,7 @@ MANDATORY EXECUTION PROTOCOL:
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
-${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels, skillName)}${buildDirectorVideoSheetsSection(videoSheetRefs)}
+${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels, skillName, voicedAccentOverrides)}${buildDirectorVideoSheetsSection(videoSheetRefs)}
 3. TARGET DURATION: ${durationSeconds} seconds for both videos. ${isMuse ? "The shot timecodes in \`TIMED SHOTS\` of each prompt" : "The Header timecodes (Slot 3) of each prompt"} sum to exactly ${durationSeconds} seconds.
 4. ${isMuse ? MUSE_STRUCTURE_RULE : `OPENING CAMERA & LOOK BLOCKS: Open every prompt with Slot 1 (\`CAMERA\`) matched to the film's genre, tone, and rig — apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film (action sequences, chases, fights, confrontations, intense/urgent drama, horror/thriller tension, vehicular/aerial pursuits); for calm, formal, contemplative, product, or Shot-List-locked scenes, open with a Locked-Off / Controlled Rig block instead, and never call handheld motion "smooth". Follow immediately with Slot 2 (\`LOOK\`), opening with \`DO NOT DEVIATE:\` to lock capture format/lenses/stock, physically plausible motivated light sources only, \`No automatic face brightening or unmotivated beauty lighting\`, grain, natural 24fps 180-degree shutter motion blur, no digital smoothing, and clean photographic skin.`}
 5. ${isMuse ? `In the prompt body, bind every cast member's sheet \`@ImageN\` tag once, in \`IMAGE REFERENCES\`, with a short visual handle (face, hair, and body from the sheet, wardrobe written separately), and bind the stills' \`@ImageN\` tags there too with the location details that carry over. Elsewhere use the handle with its tag.` : `In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags.`} Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
@@ -551,6 +577,7 @@ export function buildDirectorChatSystemPrompt(
     takes,
     videoModel,
     videoSheetRefs = [],
+    voicedAccentOverrides = [],
     voicedLabels = [],
   } = options
   const skillName = resolveDirectorSkillName(videoModel)
@@ -565,7 +592,7 @@ You directed ${modelLabel} drafts: V1 is a continuous shot and V2 is a multi-sho
 REFERENCES (the same images are attached to the first user message):
 ${buildDirectorImageMapping({ characterLabels, frames })}
 ${buildDirectorBriefSection(brief)}
-${buildDirectorCameraReportSection(cameraReport, skillName)}${buildDirectorVoiceSection(voicedLabels, skillName)}${buildDirectorVideoSheetsSection(videoSheetRefs)}
+${buildDirectorCameraReportSection(cameraReport, skillName)}${buildDirectorVoiceSection(voicedLabels, skillName, voicedAccentOverrides)}${buildDirectorVideoSheetsSection(videoSheetRefs)}
 
 DURATION: ${durationSeconds} seconds for every draft. The ${isMuse ? "shots in \`TIMED SHOTS\` of a revised prompt" : "Action beats of a revised prompt"} still sum to exactly ${durationSeconds} seconds.
 
@@ -698,18 +725,6 @@ const CASTING_VIVIDNESS_DIRECTIVES = {
     variationOpenWardrobe:
       "Push facial feature reshaping (ears, nose, jaw/chin/cheeks, brows, eyes/mouth), sculptural or vivid hair, facial hair, editorial makeup, charismatic expressions, and avant-garde/sculptural collars and wardrobe hard across all 10 variants. Add no tattoos, piercings, or accessories.",
   },
-  extreme: {
-    lookDirection:
-      "Design 10 maximalist, boundary-pushing avant-garde character variants",
-    rules:
-      "EXTREME (Maximalist Avant-Garde + Tattoos, Piercings & Accessories): Push facial feature transformations, sculptural or hyper-vivid hair, bold graphic makeup/face paint, and maximalist avant-garde/couture wardrobe to the outer edge — AND actively add tattoos (face, neck, collar, temple, brow, or jawline ink), piercings (septum, nostril, bridge, eyebrow, lip/labret, multiple or stretched ear piercings), and statement accessories (architectural eyewear/glasses, heavy chains, chokers, ear cuffs/earrings, hair ornaments, hats or headpieces) across the 10 variants. Give every variant a distinct, cohesive combination of body art, piercings, and accessories, and record them in each variant's `transformation`, `wardrobe`, and `prompt` so Step 04 character sheets preserve them. Every tattoo, piercing, and accessory must look physically attached, real-material, and photographic on real skin under the off-axis studio Light Lock (never illustrated, sticker-like, filtered, or horror/medical deformity).",
-    userSummary:
-      "maximalist avant-garde facial features and wardrobe, plus tattoos, piercings, and statement accessories",
-    variationLockedWardrobe:
-      "Push facial feature reshaping, sculptural/vivid hair, facial hair, graphic makeup, AND tattoos (face/neck), piercings (facial/ear), and head/neck/ear statement accessories (eyewear, chains, chokers, ear cuffs, headpieces) to the extreme across all 10 variants while keeping the locked base garments faithful to the wardrobe reference(s).",
-    variationOpenWardrobe:
-      "Push facial feature reshaping, sculptural/vivid hair, facial hair, graphic makeup, maximalist avant-garde wardrobe silhouettes, AND distinct combinations of tattoos (face/neck/collar), piercings (septum/brow/lip/nostril/ear), and statement accessories (eyewear, jewellery, chains, chokers, ear cuffs, headpieces) to the extreme across all 10 variants.",
-  },
 } as const satisfies Record<CastingVividness, CastingVividnessDirective>
 
 /** Short summary of a vividness tier for echoing inside the casting agent's user message. */
@@ -825,7 +840,7 @@ export function buildFaceVariationSystemPrompt(
   )
 
   const vividnessBlock = `\nVIVIDNESS / AVANT-GARDE LEVEL:\n${directive.rules}${
-    hasProps && vividness !== "extreme"
+    hasProps
       ? " Exception for attached character props: ALWAYS include every attached character prop listed below across all 10 variants while still adding no unrelated extra tattoos, piercings, or unrequested accessories."
       : ""
   }`
@@ -842,9 +857,7 @@ export function buildFaceVariationSystemPrompt(
         : ""
 
   const wardrobeLockDistinction =
-    vividness === "extreme"
-      ? "hairstyle, facial hair, brows, facial feature reshaping, makeup, tattoos, piercings, head/neck/ear accessories, and expression"
-      : "hairstyle, facial hair, brows, grooming, facial styling, and expression"
+    "hairstyle, facial hair, brows, grooming, facial styling, and expression"
 
   const wardrobeBlock = hasWardrobeLock
     ? [
@@ -876,18 +889,17 @@ export function buildFaceVariationSystemPrompt(
   const baseVariationDirection = hasWardrobeLock
     ? directive.variationLockedWardrobe
     : directive.variationOpenWardrobe
-  const variationDirection =
-    hasProps && vividness !== "extreme"
-      ? baseVariationDirection
-          .replace(
-            /\s*and add no tattoos, piercings, or accessories\.$/i,
-            ", incorporating every attached character prop while adding no unrelated tattoos, piercings, or unrequested accessories."
-          )
-          .replace(
-            /\s*Add no tattoos, piercings, or accessories\.$/i,
-            " Incorporate every attached character prop faithfully while adding no unrelated tattoos, piercings, or unrequested accessories."
-          )
-      : baseVariationDirection
+  const variationDirection = hasProps
+    ? baseVariationDirection
+        .replace(
+          /\s*and add no tattoos, piercings, or accessories\.$/i,
+          ", incorporating every attached character prop while adding no unrelated tattoos, piercings, or unrequested accessories."
+        )
+        .replace(
+          /\s*Add no tattoos, piercings, or accessories\.$/i,
+          " Incorporate every attached character prop faithfully while adding no unrelated tattoos, piercings, or unrequested accessories."
+        )
+    : baseVariationDirection
 
   const forensicReadLine = hasMultipleRefs
     ? `2. Perform a cross-photo forensic anatomical read across ${subjectRefRange} (all ${layout.subjectImageCount} photos show the exact same person from different angles/lighting — synthesize them as one subject):`
@@ -1221,6 +1233,8 @@ export interface BuildVoiceDesignSystemPromptOptions {
   steeringNotes?: string
   /** Optional physical transformation notes from casting. */
   transformation?: string
+  /** Optional user-requested voice accent (e.g. "British (RP)", "Scottish", "French"). */
+  voiceAccent?: string
   /** Optional wardrobe notes from casting. */
   wardrobe?: string
 }
@@ -1239,8 +1253,10 @@ export function buildVoiceDesignSystemPrompt(
     skillInstructions,
     steeringNotes,
     transformation,
+    voiceAccent,
     wardrobe,
   } = options
+  const accent = voiceAccent?.trim()
 
   const contextLines = [
     `- Character: "${label}"`,
@@ -1249,12 +1265,19 @@ export function buildVoiceDesignSystemPrompt(
       : null,
     wardrobe?.trim() ? `- Wardrobe: ${wardrobe.trim()}` : null,
     steeringNotes?.trim() ? `- World / era note: ${steeringNotes.trim()}` : null,
+    accent
+      ? `- Requested voice accent (REQUIRED across all 3 options A, B, and C): ${accent}`
+      : null,
     directionNote?.trim()
       ? `- User voice & signature-move notes: ${directionNote.trim()}`
       : null,
   ]
     .filter((line): line is string => Boolean(line))
     .join("\n")
+
+  const accentDirective = accent
+    ? `\n   - ACCENT LOCK: All three options (\`A\`, \`B\`, \`C\`) MUST speak with an authentic, natural ${accent} accent (explicitly written into every \`seedAudioPrompt\` as part of the speaker's identity and regional register, without caricature or phonetic misspelling), while still contrasting temperament, composure, warmth, and phrasing across A, B, and C.`
+    : ""
 
   return `You are the 1.777 Studio Voice Designer agent.
 
@@ -1264,7 +1287,7 @@ MANDATORY EXECUTION PROTOCOL:
 ${contextLines}
 3. DESCRIBE THE PERSON BEHIND THE VOICE, NOT SLIDERS:
    - Invent 3 genuinely contrasting voices (\`A\`, \`B\`, \`C\`) that all plausibly belong to the face and body on \`Image 1\`.
-   - Describe who each person is (temperament, composure, wit, warmth, guardedness, social posture, lived history, conversational cadence) rather than pitch, Hz, semitones, or speaking speed numbers.
+   - Describe who each person is (temperament, composure, wit, warmth, guardedness, social posture, lived history, conversational cadence) rather than pitch, Hz, semitones, or speaking speed numbers.${accentDirective}
    - Never imitate or name a real person or celebrity.
    - Give each option a natural, speakable 12–22 word \`sampleLine\` that reveals character (weaving in any organic vocal signature like a brief dry laugh if it fits the character or notes).
    - Every \`seedAudioPrompt\` must embed \`sampleLine\` verbatim in quotes and end with the clean, dry, close-mic single-speaker studio lock (zero background music, zero ambience, zero sound effects).
@@ -1287,6 +1310,8 @@ export interface BuildVideoSheetSystemPromptOptions {
   steeringNotes?: string
   /** Optional physical transformation notes from casting. */
   transformation?: string
+  /** Optional user-requested voice accent override for the talking close-up. */
+  voiceAccent?: string
   /** Optional persona description of the character's voice (when designed via Seed Audio 1.5). */
   voicePersonaDescription?: string
   /** Optional persona title of the character's voice. */
@@ -1314,15 +1339,21 @@ export function buildVideoSheetSystemPrompt(
     skillInstructions,
     steeringNotes,
     transformation,
+    voiceAccent,
     voicePersonaDescription,
     voicePersonaTitle,
     voiceSampleLine,
     wardrobe,
   } = options
+  const accent = voiceAccent?.trim()
+
+  const voiceContextLine = accent
+    ? `- Voice & accent override: "${label}" has a voice file attached to the render AND the user explicitly requested a **${accent}** accent. The studio automatically appends a \`VOICE REFERENCES\` block binding \`@Audio1\` to \`@Image1\` for vocal timbre and pitch while overriding the accent to ${accent}, so NEVER write an \`@Audio\` tag and NEVER describe static timbre or pitch metrics. You MUST state the natural ${accent} accent explicitly in \`ASSETS\` (\`Voice: the attached voice reference, spoken with a natural ${accent} accent.\`), in \`LEFT PANEL (TALKING CLOSE-UP)\`, and in \`SOUND AND LOCKS\`, alongside performance delivery (emotion, subtext, breath, pauses, laugh).`
+    : `- Voice: "${label}" has a voice file attached to the render. The studio automatically appends a \`VOICE REFERENCES\` block binding \`@Audio1\` to \`@Image1\`, so NEVER write an \`@Audio\` tag and NEVER describe static voice traits (timbre, pitch, accent). Direct only performance delivery (emotion, subtext, breath, pauses, laugh) for the talking head on the left panel.`
 
   const contextLines = [
     `- \`@Image1\` -> 16:9 Three-Panel Body Composite character sheet for "${label}". Supplies face, bone structure, hair, build, proportions, and complete wardrobe for both split panels. Strip @Image1's three-panel triptych dividers, headless panel, text, or lime-green facial wireframe overlay: output strictly a clean two-panel side-by-side split-screen of the exact same living figure with clean photographic skin.`,
-    `- Voice: "${label}" has a voice file attached to the render. The studio automatically appends a \`VOICE REFERENCES\` block binding \`@Audio1\` to \`@Image1\`, so NEVER write an \`@Audio\` tag and NEVER describe static voice traits (timbre, pitch, accent). Direct only performance delivery (emotion, subtext, breath, pauses, laugh) for the talking head on the left panel.`,
+    voiceContextLine,
     voicePersonaTitle || voicePersonaDescription
       ? `- Voice persona context (for acting & expression alignment only, do not re-describe static timbre): ${[voicePersonaTitle, voicePersonaDescription].filter(Boolean).join(" — ")}`
       : null,

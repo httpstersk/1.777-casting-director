@@ -13,7 +13,7 @@ import {
   runBurstShootingDirectorAgent,
 } from "@/lib/pipeline"
 
-/** Allow up to 10 minutes for the Burst Shooting Director agent + 6 Seedance 2.5 Draft videos. */
+/** Allow up to 10 minutes for the Burst Shooting Director agent + 6 burst videos. */
 export const maxDuration = 600
 
 /** Run in the full Node.js runtime for `just-bash` skill loading and video persistence. */
@@ -24,7 +24,7 @@ export const runtime = "nodejs"
  *
  * Streams NDJSON events (`status`, `burst.plan`, `burst.video`, `done`, `error`)
  * as the Burst Shooting Director agent stages and generates the requested 5-second
- * Seedance 2.5 Draft burst videos (`A`–`F`).
+ * burst videos (`A`–`F`).
  */
 export async function POST(request: Request): Promise<Response> {
   const parsed = await parseJsonBody(
@@ -59,7 +59,7 @@ export async function POST(request: Request): Promise<Response> {
 /**
  * `PUT /api/burst-videos`
  *
- * Regenerates a single 5-second Seedance 2.5 Draft burst clip from its stored
+ * Regenerates a single 5-second burst clip from its stored
  * specification without re-running the Burst Shooting Director agent.
  */
 export async function PUT(request: Request): Promise<Response> {

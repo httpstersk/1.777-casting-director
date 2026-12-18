@@ -62,6 +62,7 @@ import {
   VIDEO_SHEET_DURATION_SECONDS,
   VIDEO_SHEET_PROMPT_MAX_LENGTH,
   VIDEO_SHEET_PROMPT_MIN_LENGTH,
+  VOICE_ACCENT_MAX_LENGTH,
   VOICE_OPTION_IDS,
   VOICE_OPTIONS_COUNT,
   VOICE_PROMPT_MAX_LENGTH,
@@ -102,14 +103,14 @@ const imageModelFieldSchema = z
 const videoModelFieldSchema = z
   .enum(VIDEO_MODEL_IDS)
   .optional()
-  .describe("Video model for generation. Defaults to Seedance 2.5.")
+  .describe("Video model for generation. Defaults to Seedance 2.6.")
 
 /** Optional vividness / avant-gardeness tier for Step 02 Face Variation Casting. */
 const castingVividnessFieldSchema = z
   .enum(CASTING_VIVIDNESS_LEVELS)
   .optional()
   .describe(
-    "Casting vividness / avant-gardeness tier (low, medium, high, or extreme). Defaults to medium."
+    "Casting vividness / avant-gardeness tier (low, medium, or high). Defaults to medium."
   )
 
 /** Optional additional reference photos of the same subject for stronger likeness. */
@@ -183,6 +184,12 @@ const directorCastFieldSchema = z
         .max(MAX_DATA_URI_LENGTH)
         .optional()
         .describe("Public /generated/ MP4 of this character's video sheet."),
+      voiceAccent: z
+        .string()
+        .trim()
+        .max(VOICE_ACCENT_MAX_LENGTH)
+        .optional()
+        .describe("Optional voice accent override for this character."),
       voiceAudioUrl: z
         .string()
         .startsWith("/generated/")
@@ -222,12 +229,12 @@ const previzImageFieldSchema = mediaRefFieldSchema
   .optional()
   .describe("Optional previz blocking frame, appended after the prop sheets.")
 
-/** Reusable schema for the Seedance 2.5 burst output resolution (`480p` draft, `720p`, `1080p`, or `4k`). */
+/** Reusable schema for the burst output resolution (`480p` draft on draft-capable models, `720p`, `1080p`, or `4k`). */
 const burstResolutionFieldSchema = z
   .enum(BURST_VIDEO_RESOLUTIONS)
   .optional()
   .describe(
-    "Output resolution for Seedance 2.5 burst clips (480p draft mode, 720p, 1080p, or 4k). Defaults to 1080p."
+    "Output resolution for burst clips (480p draft on draft-capable models, 720p, 1080p, or 4k). Defaults to 1080p."
   )
 
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
@@ -244,7 +251,7 @@ export const burstVideoItemSchema = z.object({
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete 5-second Seedance 2.5 prompt opening with the locked-off motor-drive Camera Block (never handheld) and 'DO NOT DEVIATE:' Look Block, followed by @Image 1+ references (scene, character sheets, and any prop sheets), brief with subject light landing, 5 timed stages (0–1s through 4–5s), and consistency/Audio tail."
+      "Complete 5-second Seedance 2.6 prompt opening with the locked-off motor-drive Camera Block (never handheld) and 'DO NOT DEVIATE:' Look Block, followed by @Image 1+ references (scene, character sheets, and any prop sheets), brief with subject light landing, 5 timed stages (0–1s through 4–5s), and consistency/Audio tail."
     ),
   title: z
     .string()
@@ -465,7 +472,7 @@ export const directorVideoItemSchema = z.object({
     .min(DIRECTOR_PROMPT_MIN_LENGTH)
     .max(DIRECTOR_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete paste-ready Seedance 2.5 prompt on the Shotcaller v2 16-slot spine, opening with CAMERA (Slot 1) and LOOK ('DO NOT DEVIATE:', Slot 2) through LOCKS (Slot 16), with every reference tagged inline as @ImageN."
+      "Complete paste-ready Seedance 2.6 prompt on the Shotcaller v2 16-slot spine, opening with CAMERA (Slot 1) and LOOK ('DO NOT DEVIATE:', Slot 2) through LOCKS (Slot 16), with every reference tagged inline as @ImageN."
     ),
   stageArchitecture: z
     .string()
@@ -1189,7 +1196,7 @@ export const saveFalKeyRequestSchema = z.object({
 /** Schema for removing the UI-saved fal.ai API key override (`DELETE /api/fal-key`). */
 export const clearFalKeyRequestSchema = z.object({}).strict()
 
-/** Schema for completing one 480p Seedance 2.5 burst draft at 1080p (`POST /api/burst-videos/upscale`). */
+/** Schema for completing one 480p burst draft at 1080p (`POST /api/burst-videos/upscale`). */
 export const upscaleBurstVideoRequestSchema = z.object({
   burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
   draftId: z
@@ -1312,6 +1319,12 @@ export const voiceDesignRequestSchema = z.object({
   steeringNotes: z.string().max(STEERING_NOTES_MAX_LENGTH).optional(),
   threadId: threadIdFieldSchema,
   transformation: z.string().max(1_000).optional(),
+  voiceAccent: z
+    .string()
+    .trim()
+    .max(VOICE_ACCENT_MAX_LENGTH)
+    .optional()
+    .describe("Optional requested voice accent (e.g. 'British (RP)', 'Scottish')."),
   wardrobe: z.string().max(1_000).optional(),
 })
 
@@ -1385,6 +1398,12 @@ export const videoSheetRequestSchema = z.object({
   threadId: threadIdFieldSchema,
   transformation: z.string().max(1_000).optional(),
   videoModel: videoModelFieldSchema,
+  voiceAccent: z
+    .string()
+    .trim()
+    .max(VOICE_ACCENT_MAX_LENGTH)
+    .optional()
+    .describe("Optional voice accent override for the person in the video sheet."),
   voiceAudioUrl: z
     .string()
     .startsWith("/generated/")
@@ -1412,6 +1431,12 @@ export const regenerateVideoSheetRequestSchema = z.object({
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
   videoSheet: generateVideoSheetInputSchema,
+  voiceAccent: z
+    .string()
+    .trim()
+    .max(VOICE_ACCENT_MAX_LENGTH)
+    .optional()
+    .describe("Optional voice accent override for the person in the video sheet."),
   voiceAudioUrl: z.string().startsWith("/generated/").max(MAX_DATA_URI_LENGTH),
 })
 

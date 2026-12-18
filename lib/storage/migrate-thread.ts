@@ -22,6 +22,7 @@ import {
   resolveCastingVividness,
   resolveCharacterLabel,
   sortBurstIds,
+  VOICE_ACCENT_MAX_LENGTH,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import type {
@@ -87,6 +88,7 @@ export interface LegacyOrV2ThreadRecord {
   characterPerformanceNotes?: Record<number, string>
   characterSheets?: Record<number, CharacterSheetResult>
   characterVideoSheets?: Record<number, CharacterVideoSheet>
+  characterVoiceAccents?: Record<number, string>
   characterVoices?: Record<number, CharacterVoice>
   createdAt?: number
   directorBrief?: string
@@ -296,6 +298,21 @@ function sanitizeRestoredPerformanceNotes(
       if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE) return []
       if (typeof value !== "string") return []
       const trimmed = value.slice(0, PERFORMANCE_NOTES_MAX_LENGTH)
+      return trimmed.length > 0 ? [[slot, trimmed]] : []
+    })
+  )
+}
+
+/** Keeps saved per-character voice accent overrides for real cast slots. */
+function sanitizeRestoredVoiceAccents(
+  accents: Record<number, string> | undefined
+): Record<number, string> {
+  return Object.fromEntries(
+    Object.entries(accents ?? {}).flatMap(([key, value]): [number, string][] => {
+      const slot = Number(key)
+      if (!Number.isInteger(slot) || slot < 1 || slot > MAX_CAST_SIZE) return []
+      if (typeof value !== "string") return []
+      const trimmed = value.trim().slice(0, VOICE_ACCENT_MAX_LENGTH)
       return trimmed.length > 0 ? [[slot, trimmed]] : []
     })
   )
@@ -839,6 +856,9 @@ export function migrateThreadRecord(
     ),
     characterSheets: sanitizeRestoredSheets(raw.characterSheets),
     characterVideoSheets: sanitizeRestoredVideoSheets(raw.characterVideoSheets),
+    characterVoiceAccents: sanitizeRestoredVoiceAccents(
+      raw.characterVoiceAccents
+    ),
     characterVoices: sanitizeRestoredVoices(raw.characterVoices),
     createdAt: raw.createdAt ?? now,
     directorBrief: raw.directorBrief ?? "",

@@ -41,17 +41,17 @@ flowchart LR
 
 | Step | Name | Role | What it does |
 | :--- | :--- | :--- | :--- |
-| `01` | **Reference** | Start | Drop a reference portrait, set Vividness (`Low` to `Extreme`), add optional wardrobe photos or era notes, toggle Facial wireframe, or skip casting entirely. |
+| `01` | **Reference** | Start | Drop a reference portrait, set Vividness (`Low` to `High`), add optional wardrobe photos or era notes, toggle Facial wireframe, or skip casting entirely. |
 | `02` | **Props** | Optional | Upload and name up to 6 character props (logos on clothing, specific necklaces/jewelry, or favourite signature objects) to include in Casting, Character Sheets, Previz, and Bursts. |
 | `03` | **Casting** | Core | Generates 10 styled 3:4 portraits incorporating any attached character props. Click any looks you want in your cast; each selection automatically queues a turnaround sheet. |
 | `04` | **Sheets** | Core | Builds 16:9 three-panel character sheets (`@Image 2+`) with attached character props baked in, or lets you upload up to 6 of your own sheets directly. Attach optional 2–30s voice clips (`MP3`, `WAV`, `M4A`) and toggle Scene lighting. |
 | `05` | **Video Sheets** | Optional | Designs 3 contrasting character-first voice auditions via Seed Audio 1.5 when no voice is uploaded, then renders a 10s split-screen Character Video Sheet (talking close-up on the left + simultaneous silent full-body 360° turnaround & signature moves on the right) usable downstream in Director. |
 | `06` | **Scene** | Core | Upload a 16:9 location still (`@Image 1`), add an optional dramatic brief, and pick which burst camera methods to shoot. Automatically reads the still's camera, lens, and stock look for Step 11. |
 | `07` | **Previz** | Optional | Interactive Three.js 3D blocking stage laid out from your scene still, cast, and props. Orbit, move/rotate/scale objects, optionally build 3D meshes, and lock a blocking frame for Bursts. |
-| `08` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `480p Draft`, `720p`, `1080p`, or `4K` with synced Play all / Pause all preview. |
+| `08` | **Bursts** | Auto | Shoots up to 6 five-second coverage clips (`3D Orbit`, `Camera`, `Elevation`, `Focal Length`, `Framing`, `Occlusion`) at `720p`, `1080p`, or `4K` (plus `480p` / `480p Draft` on models that support it) with synced Play all / Pause all preview. |
 | `09` | **Selects** | Core | Runs ffmpeg cut detection and an editor agent on each finished burst clip. Scroll sideways and click `+` to pin up to 8 reference stills. |
 | `10` | **Shot List** | Core | Auto-drafts a timed storyboard (`15s`, `20s`, or `30s`) from your pinned stills with editable action, dialogue, camera, and duration. Hand-edited shots are never overwritten on redraft. |
-| `11` | **Director** | Output | Directs two 480p drafts (`V1` continuous shot and `V2` multi-shot cut), exports prompt files in `Prompts only` mode, upscales drafts to 1080p, and lets you iterate on new takes in Director chat (`⌘J`). |
+| `11` | **Director** | Output | Directs two videos (`V1` continuous shot and `V2` multi-shot cut — direct `1080p` on Seedance 2.6 & HappyWan, `720p` on Muse Video 2, or `480p` drafts upscalable to `1080p` on Kling 4.5), exports prompt files in `Prompts only` mode, and lets you iterate on new takes in Director chat (`⌘J`). |
 
 ## Powered by fal.ai
 
@@ -62,8 +62,8 @@ Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.
 | Casting portraits & character sheets | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) (toggleable in top bar) |
 | Character voice design auditions (3× per character) | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`bytedance/seed-audio-1.5/text-to-audio`](https://fal.ai/models/bytedance/seed-audio-1.5/text-to-audio) |
 | High-fidelity 3D previz meshes | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`fal-ai/hunyuan3d-v3/image-to-3d`](https://fal.ai/models/fal-ai/hunyuan3d-v3/image-to-3d) |
-| Character video sheets (`10s`) & multi-camera bursts (`5s`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) (plus HappyWan, Muse Video 2, and Kling 4.5 in top bar) |
-| Directed drafts (`480p`, `15–30s`) & `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.5/us/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.5/us/reference-to-video) + `bytedance/seedance-2.5/us/draft/complete` |
+| Character video sheets (`10s`) & multi-camera bursts (`5s`) | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`bytedance/seedance-2.6/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.6/reference-to-video) (plus HappyWan, Muse Video 2, and Kling 4.5 in top bar) |
+| Directed videos (`15–30s`) & draft `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.6/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.6/reference-to-video) (direct `1080p`), plus `kling/v4.5-preview/draft-to-video` for Kling 4.5 drafts |
 | Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
 
 See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency settings, compute profile per run, partner queue routing, `draft_id` completion pairing, and media security details.

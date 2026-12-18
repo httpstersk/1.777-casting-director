@@ -71,7 +71,7 @@ function formatFalQueueErrorMessage(
  *
  * `@ai-sdk/fal`'s `FalVideoModel` unconditionally prefixes queue submission
  * URLs with `/fal-ai/`. Partner endpoints such as
- * `bytedance/seedance-2.5/us/reference-to-video`,
+ * `bytedance/seedance-2.6/reference-to-video`,
  * `alibaba/happy-wan/reference-to-video`,
  * `meta/muse-video-2/reference-to-video`, and
  * `kling/v4.5-preview/image-to-video` are mounted directly at

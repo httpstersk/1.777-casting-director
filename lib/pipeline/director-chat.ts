@@ -221,6 +221,11 @@ export async function runDirectorChat(
           signatureNotes: sheet.signatureNotes,
         }))
       : [],
+    voicedAccentOverrides: voices.flatMap((voice) =>
+      voice.voiceAccent
+        ? [{ label: voice.label, voiceAccent: voice.voiceAccent }]
+        : []
+    ),
     voicedLabels: voices.map((voice) => voice.label),
   })
   const modelMessages = buildModelMessages(messages, orderedReferenceImages)

@@ -463,4 +463,22 @@ describe("migrateThreadRecord multi-reference selfieImages", () => {
       "/generated/2026-12-18-133000/01-uploads/voice-01-enhanced.mp3"
     )
   })
+
+  test("defaults and sanitizes per-character voice accents", () => {
+    const legacy = migrateThreadRecord({ id: "t-accent-legacy" })
+    expect(legacy.characterVoiceAccents).toEqual({})
+
+    const migrated = migrateThreadRecord({
+      characterVoiceAccents: {
+        0: "Invalid slot zero",
+        1: "  Scottish  ",
+        2: "   ",
+        99: "Out of range",
+      },
+      id: "t-accent",
+    })
+    expect(migrated.characterVoiceAccents).toEqual({
+      1: "Scottish",
+    })
+  })
 })

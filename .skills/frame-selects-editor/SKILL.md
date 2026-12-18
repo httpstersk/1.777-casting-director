@@ -1,7 +1,7 @@
 ---
 name: frame-selects-editor
 description: >
-  Act as a stills editor reviewing one 5-second Seedance 2.5 burst clip.
+  Act as a stills editor reviewing one 5-second Seedance 2.6 burst clip.
   One candidate frame per detected cut (Frame 01..N with timestamps) plus the
   character reference sheets in; every distinct, sharp, on-model frame out,
   submitted via the selectBurstFrames tool.

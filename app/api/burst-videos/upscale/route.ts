@@ -14,7 +14,7 @@ export const runtime = "nodejs"
 /**
  * `POST /api/burst-videos/upscale`
  *
- * Completes one 480p Seedance 2.5 burst draft at 1080p from its fal `draft_id`
+ * Completes one 480p burst draft at 1080p from its fal `draft_id`
  * and returns the persisted `{ videoUrl }`. fal rejects expired drafts and
  * drafts owned by another account; that message is returned to the client.
  */

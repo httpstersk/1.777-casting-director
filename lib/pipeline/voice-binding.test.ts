@@ -62,6 +62,17 @@ describe("applyVoiceBindings", () => {
     expect(out.indexOf("VOICE REFERENCES")).toBeLessThan(
       out.indexOf("LEFT PANEL (TALKING CLOSE-UP):")
     )
+    expect(out).toContain("uses this voice's timbre, pitch, and accent.")
+  })
+
+  test("overrides the sample accent while keeping vocal timbre and pitch when voiceAccent is set", () => {
+    const out = applyVoiceBindings(musePrompt, [
+      { audioNumber: 1, imageNumber: 1, label: "Casey", voiceAccent: "Scottish" },
+    ])
+    expect(out).toContain(
+      "@Audio1 — the speaking voice of @Image1. Every line @Image1 speaks uses this voice's vocal timbre and pitch, spoken with a natural Scottish accent (overriding the sample's original accent)."
+    )
+    expect(out).not.toContain("uses this voice's timbre, pitch, and accent.")
   })
 })
 

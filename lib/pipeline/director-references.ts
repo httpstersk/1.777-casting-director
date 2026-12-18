@@ -29,6 +29,7 @@ export interface ResolveDirectorReferencesOptions {
     | "signatureNotes"
     | "variantNumber"
     | "videoSheetUrl"
+    | "voiceAccent"
     | "voiceAudioUrl"
   >[]
   /** Selected Step 09 stills, referenced after the character sheets. */
@@ -83,6 +84,7 @@ async function resolveDirectorVoices(
             audioUrl: sheet.voiceAudioUrl,
             imageNumber: index + 1,
             label: sheet.label,
+            voiceAccent: sheet.voiceAccent?.trim() || undefined,
           },
         ]
       : []
@@ -100,6 +102,7 @@ async function resolveDirectorVoices(
       audioNumber: index + 1,
       imageNumber: voice.imageNumber,
       label: voice.label,
+      ...(voice.voiceAccent ? { voiceAccent: voice.voiceAccent } : {}),
     }))
   )
 }

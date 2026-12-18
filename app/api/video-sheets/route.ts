@@ -55,6 +55,7 @@ export async function POST(request: Request): Promise<Response> {
         threadId: parsed.data.threadId,
         transformation: parsed.data.transformation,
         videoModel: parsed.data.videoModel,
+        voiceAccent: parsed.data.voiceAccent,
         voiceAudioUrl: parsed.data.voiceAudioUrl,
         voicePersonaDescription: parsed.data.voicePersonaDescription,
         voicePersonaTitle: parsed.data.voicePersonaTitle,
@@ -96,6 +97,7 @@ export async function PUT(request: Request): Promise<Response> {
       threadId: parsed.data.threadId,
       videoModel: parsed.data.videoModel,
       videoSheet: parsed.data.videoSheet,
+      voiceAccent: parsed.data.voiceAccent,
       voiceDataUri,
     })
     return settledResultResponse(result, "Video sheet generation failed.")

@@ -117,7 +117,7 @@ export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [
   "fal.media",
 ] as const
 
-/** Canonical metadata for the six 5-second Seedance 2.5 Draft bursts, ordered alphabetically by title. */
+/** Canonical metadata for the six 5-second camera grammar bursts, ordered alphabetically by title. */
 export const BURST_DEFINITIONS = [
   {
     burstId: "A",
@@ -192,32 +192,32 @@ export const BURST_PROMPT_MAX_LENGTH = 4_000
 /** Minimum character length required for a single burst video prompt. */
 export const BURST_PROMPT_MIN_LENGTH = 20
 
-/** Aspect ratio enforced for all Seedance 2.5 Draft burst videos. */
+/** Aspect ratio enforced for all burst videos. */
 export const BURST_VIDEO_ASPECT_RATIO = "16:9" as const
 
-/** Maximum concurrent Seedance 2.5 video jobs dispatched in parallel. */
+/** Maximum concurrent burst video jobs dispatched in parallel. */
 export const BURST_VIDEO_CONCURRENCY = 3
 
 /** Total number of available 5-second burst methods in {@link BURST_DEFINITIONS}. */
 export const BURST_VIDEO_COUNT = BURST_DEFINITIONS.length
 
-/** Fixed clip duration in seconds for every Seedance 2.5 burst video. */
+/** Fixed clip duration in seconds for every burst video. */
 export const BURST_VIDEO_DURATION_SECONDS = 5
 
-/** Ordered fal.ai video model identifiers to try for Seedance 2.5 Draft generation. */
+/** Ordered fal.ai video model identifiers to try for Seedance 2.6 burst generation. */
 export const BURST_VIDEO_FALLBACK_MODEL_IDS = [
+  "bytedance/seedance-2.6/reference-to-video",
   "bytedance/seedance-2.5/us/reference-to-video",
-  "bytedance/seedance-2.5/reference-to-video",
   "bytedance/seedance-2.0/fast/reference-to-video",
 ] as const
 
 /** Polling interval in milliseconds while awaiting fal.ai video queue completion. */
 export const BURST_VIDEO_POLL_INTERVAL_MS = 5_000
 
-/** Maximum polling timeout in milliseconds for a single Seedance 2.5 burst video. */
+/** Maximum polling timeout in milliseconds for a single burst video. */
 export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
 
-/** Output resolution produced when a 480p Seedance 2.5 burst draft is completed. */
+/** Output resolution produced when a 480p burst draft is completed. */
 export const BURST_UPSCALE_RESOLUTION = "1080p" as const
 
 export {
@@ -243,10 +243,9 @@ export const CASTING_VIVIDNESS_LEVELS = [
   "low",
   DEFAULT_CASTING_VIVIDNESS,
   "high",
-  "extreme",
 ] as const
 
-/** Vividness / avant-gardeness tier governing casting facial features, wardrobe, and (at extreme) accessories. */
+/** Vividness / avant-gardeness tier governing casting facial features, styling, and wardrobe. */
 export type CastingVividness = (typeof CASTING_VIVIDNESS_LEVELS)[number]
 
 /** Display option for one segment of the Step 01 Vividness segmented control. */
@@ -261,8 +260,8 @@ export interface CastingVividnessOption {
 
 /**
  * Options for the Step 01 · Reference vividness segmented control.
- * Ordered from grounded everyday casting (`low`) to maximalist avant-garde
- * with tattoos, piercings, and statement accessories (`extreme`).
+ * Ordered from grounded everyday casting (`low`) to heightened avant-garde
+ * facial reshaping and sculptural wardrobe (`high`).
  */
 export const CASTING_VIVIDNESS_OPTIONS: readonly CastingVividnessOption[] = [
   {
@@ -281,12 +280,6 @@ export const CASTING_VIVIDNESS_OPTIONS: readonly CastingVividnessOption[] = [
     label: "High",
     title:
       "Avant-garde facial reshaping, bold hair and makeup, and sculptural wardrobe",
-  },
-  {
-    id: "extreme",
-    label: "Extreme",
-    title:
-      "Maximalist avant-garde features and wardrobe, plus tattoos, piercings, and accessories",
   },
 ] as const
 
@@ -500,7 +493,7 @@ export const DIRECTOR_CHAT_MAX_STEPS = 6
 /** Default setpiece duration in seconds preselected in the Director step. */
 export const DIRECTOR_DEFAULT_DURATION_SECONDS = 15
 
-/** Setpiece durations (seconds) the Seedance 2.5 Epic Director supports. */
+/** Setpiece durations (seconds) the Epic Director supports. */
 export const DIRECTOR_DURATION_OPTIONS = [15, 20, 30] as const
 
 /** Longest setpiece duration the Director supports, and so the longest a single shot can run. */
@@ -513,8 +506,9 @@ export type DirectorDurationSeconds = (typeof DIRECTOR_DURATION_OPTIONS)[number]
  * Maps the fal.ai endpoint that rendered a 480p draft (Burst or Director) to
  * the endpoint that completes it at 1080p.
  *
- * - Seedance 2.5 drafts must be completed through the exact region they were
- *   created in (`us/` pairs with `us/`), passing `{ draft_id, resolution }`.
+ * - Legacy Seedance 2.5 drafts must be completed through the exact region they
+ *   were created in (`us/` pairs with `us/`), passing `{ draft_id, resolution }`.
+ *   (Seedance 2.6 renders directly at `720p`/`1080p`/`4k` without draft mode.)
  * - Kling 4.5 Preview drafts complete through `kling/v4.5-preview/draft-to-video`
  *   passing `{ draft_id }` only.
  */
@@ -558,22 +552,23 @@ export const DIRECTOR_UPSCALE_POLL_TIMEOUT_MS = 600_000
 /** Output resolution produced when a Director draft is completed. */
 export const DIRECTOR_UPSCALE_RESOLUTION = "1080p" as const
 
-/** Aspect ratio enforced for all Seedance 2.5 Director draft videos. */
+/** Aspect ratio enforced for all Director videos. */
 export const DIRECTOR_VIDEO_ASPECT_RATIO = "16:9" as const
 
-/** Maximum concurrent Seedance 2.5 draft jobs dispatched in parallel by the Director. */
+/** Maximum concurrent Director video jobs dispatched in parallel. */
 export const DIRECTOR_VIDEO_CONCURRENCY = 2
 
-/** Exact number of draft videos produced by the Epic Director: V1 continuous shot, V2 multi-shot cut. */
+/** Exact number of videos produced by the Epic Director: V1 continuous shot, V2 multi-shot cut. */
 export const DIRECTOR_VIDEO_COUNT = 2
 
 /**
- * Ordered fal.ai model identifiers for Director draft generation. Draft mode is
- * a Seedance 2.5 feature, so the Seedance 2.0 fallback used by bursts is excluded.
+ * Ordered fal.ai model identifiers for Seedance 2.6 Director and Video Sheet
+ * generation (with Seedance 2.5 US as a 404 fallback; Seedance 2.0 is excluded
+ * because it caps at 9 images and 720p).
  */
 export const DIRECTOR_VIDEO_MODEL_IDS = [
+  "bytedance/seedance-2.6/reference-to-video",
   "bytedance/seedance-2.5/us/reference-to-video",
-  "bytedance/seedance-2.5/reference-to-video",
 ] as const
 
 /** Maximum polling timeout in milliseconds for a single Director draft (up to 30s of footage). */
@@ -702,7 +697,7 @@ export const LIGHT_LOCK_MIN_LENGTH = 20
  */
 export const MAX_DATA_URI_LENGTH = Math.ceil((UPLOAD_BYTE_LIMIT * 4) / 3) + 64
 
-/** Most voice files one render accepts: fal's `audio_urls` limit for Seedance 2.5 reference-to-video. */
+/** Most voice files one render accepts: fal's `audio_urls` limit for Seedance 2.6 reference-to-video. */
 export const MAX_CHARACTER_VOICES = 10
 
 /** Longest a stored character voice is kept (seconds); longer uploads are cut here. */
@@ -714,7 +709,7 @@ export const CHARACTER_VOICE_MIN_SECONDS = 2
 /** Combined audio length one Seedance render accepts (seconds); fal's limit is 30.2. */
 export const DIRECTOR_VOICE_BUDGET_SECONDS = 30
 
-/** Combined reference video length one Seedance 2.5 render accepts (seconds); fal's limit is 30.2. */
+/** Combined reference video length one Seedance 2.6 render accepts (seconds); fal's limit is 30.2. */
 export const DIRECTOR_VIDEO_BUDGET_SECONDS = 30
 
 /** fal.ai Seed Audio 1.5 endpoint used to synthesize designed character voice auditions. */
@@ -753,6 +748,29 @@ export const VOICE_PROMPT_MAX_LENGTH = 2_000
 
 /** Maximum character length for optional user voice/signature-move performance notes. */
 export const PERFORMANCE_NOTES_MAX_LENGTH = 400
+
+/** Maximum character length for an optional per-character voice accent override. */
+export const VOICE_ACCENT_MAX_LENGTH = 80
+
+/** Curated voice accent presets offered in Step 05 · Video Sheets (users may also enter any custom accent). */
+export const VOICE_ACCENT_PRESETS = [
+  "American (General)",
+  "Southern US",
+  "New York",
+  "British (RP)",
+  "London",
+  "Scottish",
+  "Irish",
+  "Australian",
+  "French",
+  "Italian",
+  "Spanish",
+  "German",
+  "Eastern European",
+  "Japanese",
+  "Indian",
+  "West African",
+] as const
 
 /** Aspect ratio enforced for all Character Video Sheets. */
 export const VIDEO_SHEET_ASPECT_RATIO = "16:9" as const

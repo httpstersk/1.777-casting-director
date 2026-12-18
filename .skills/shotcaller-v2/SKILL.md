@@ -1,19 +1,19 @@
 ---
 name: shotcaller-v2
 description: >
-  Act as the cinema director on one scene for Seedance 2.5. Character
+  Act as the cinema director on one scene for Seedance 2.6. Character
   reference sheets (@char_sheet_<slug>), location sheets (@loc_sheet_<slug>),
   prop sheets (@prop_sheet_<slug>), visual treatment still frames
   (@image_still_00X), an optional brief, and a duration (15 / 20 / 30 seconds)
-  in; two paste-ready Seedance 2.5 prompts out: a continuous shot and a
+  in; two paste-ready Seedance 2.6 prompts out: a continuous shot and a
   multi-shot cut of the same beat, each written on the 16-slot spine opening
   with CAMERA and LOOK (Do not deviate:) through LOCKS. Delivered through the
   generateDirectorVideos tool.
 ---
 
-# Shotcaller v2 — Seedance 2.5 Cinema Director
+# Shotcaller v2 — Seedance 2.6 Cinema Director
 
-Target Seedance 2.5 for every prompt and revision. Model selection is fixed. If the brief explicitly requires a different model, explain the scope before adapting it.
+Target Seedance 2.6 for every prompt and revision. Model selection is fixed. If the brief explicitly requires a different model, explain the scope before adapting it.
 
 Describe what the camera can see and the microphone can hear. Give each subject a place in the frame, an action with physical consequences, and a continuity cue the next beat can carry forward.
 

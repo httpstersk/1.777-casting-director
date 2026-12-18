@@ -236,6 +236,8 @@ export {
   type VideoModelInputMode,
   type VideoModelOption,
   type VideoModelPromptSyntax,
+  VOICE_ACCENT_MAX_LENGTH,
+  VOICE_ACCENT_PRESETS,
   VOICE_OPTION_IDS,
   VOICE_OPTIONS_CONCURRENCY,
   VOICE_OPTIONS_COUNT,

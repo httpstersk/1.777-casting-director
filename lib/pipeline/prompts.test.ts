@@ -8,6 +8,7 @@ import {
   buildFaceVariationSystemPrompt,
   buildThreePanelCharacterSheetPrompt,
   buildVideoSheetSystemPrompt,
+  buildVoiceDesignSystemPrompt,
   resolveDirectorSkillName,
 } from "./prompts"
 
@@ -23,7 +24,7 @@ describe("director skill resolution", () => {
     expect(resolveDirectorSkillName("muse-video-2")).toBe(
       SkillName.MuseVideoDirector
     )
-    for (const model of ["seedance-2.5", "happy-wan", "kling-4.5", undefined] as const) {
+    for (const model of ["seedance-2.6", "happy-wan", "kling-4.5", undefined] as const) {
       expect(resolveDirectorSkillName(model)).toBe(SkillName.Shotcaller)
     }
   })
@@ -38,7 +39,7 @@ describe("director skill resolution", () => {
   })
 
   test("other models keep the Shotcaller prompt", () => {
-    const prompt = buildEpicDirectorSystemPrompt({ ...base, videoModel: "seedance-2.5" })
+    const prompt = buildEpicDirectorSystemPrompt({ ...base, videoModel: "seedance-2.6" })
     expect(prompt).toBe(buildEpicDirectorSystemPrompt(base))
     expect(prompt).toContain('skillName: "shotcaller-v2"')
     expect(prompt).toContain("DO NOT DEVIATE")
@@ -51,7 +52,7 @@ describe("director skill resolution", () => {
     expect(muse).toContain("You directed Muse Video 2 drafts")
     const def = buildDirectorChatSystemPrompt({ ...base, takes })
     expect(def).toContain('skillName: "shotcaller-v2"')
-    expect(def).toContain("You directed Seedance 2.5 drafts")
+    expect(def).toContain("You directed Seedance 2.6 drafts")
   })
 })
 
@@ -240,5 +241,48 @@ describe("video sheet director system prompt", () => {
     expect(prompt).not.toContain("5-10s")
     expect(prompt).not.toContain("Clean hard cut")
     expect(prompt).not.toContain("never a triptych, split-screen")
+  })
+
+  test("directs an explicit voice accent override when provided", () => {
+    const prompt = buildVideoSheetSystemPrompt({
+      durationSeconds: 10,
+      label: "Character 01",
+      skillInstructions: "SKILLS",
+      voiceAccent: "British (RP)",
+    })
+
+    expect(prompt).toContain("Voice & accent override")
+    expect(prompt).toContain("spoken with a natural British (RP) accent.")
+    expect(prompt).not.toContain("static voice traits (timbre, pitch, accent)")
+  })
+})
+
+describe("voice design and director voice accent prompts", () => {
+  test("locks all three voice design auditions to the requested voice accent", () => {
+    const withAccent = buildVoiceDesignSystemPrompt({
+      label: "Character 01",
+      skillInstructions: "SKILLS",
+      voiceAccent: "French",
+    })
+    expect(withAccent).toContain(
+      "Requested voice accent (REQUIRED across all 3 options A, B, and C): French"
+    )
+    expect(withAccent).toContain("ACCENT LOCK")
+
+    const withoutAccent = buildVoiceDesignSystemPrompt({
+      label: "Character 01",
+      skillInstructions: "SKILLS",
+    })
+    expect(withoutAccent).not.toContain("ACCENT LOCK")
+  })
+
+  test("includes voice accent overrides in Epic Director prompts when provided", () => {
+    const prompt = buildEpicDirectorSystemPrompt({
+      ...base,
+      voicedAccentOverrides: [{ label: "Casey", voiceAccent: "Irish" }],
+      voicedLabels: ["Casey"],
+    })
+    expect(prompt).toContain("VOICE ACCENT OVERRIDES")
+    expect(prompt).toContain('"Casey" speaks with a natural Irish accent')
   })
 })

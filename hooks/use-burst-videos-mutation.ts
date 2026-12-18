@@ -202,7 +202,7 @@ export function useBurstVideosMutation({
 
   /**
    * Step 07: Synchronizes background character sheets and streams the Burst Shooting
-   * Director agent (`POST /api/burst-videos`) to generate the selected 5-second Seedance 2.5 bursts,
+   * Director agent (`POST /api/burst-videos`) to generate the selected 5-second bursts,
    * passing along any Step 05 props that are switched on and the Step 06 blocking frame when it is turned on.
    */
   async function runBurstShooting(): Promise<void> {

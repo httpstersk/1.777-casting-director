@@ -8,6 +8,7 @@ import {
   activeThreadIdAtom,
   characterPerformanceNotesAtom,
   characterVideoSheetsAtom,
+  characterVoiceAccentsAtom,
   characterVoicesAtom,
   directorChatAtom,
   directorChatAttachmentsAtom,
@@ -170,7 +171,8 @@ export function useDirectorChat() {
             inputs.characterSheets,
             store.get(characterVoicesAtom),
             store.get(characterVideoSheetsAtom),
-            store.get(characterPerformanceNotesAtom)
+            store.get(characterPerformanceNotesAtom),
+            store.get(characterVoiceAccentsAtom)
           ),
           durationSeconds: inputs.durationSeconds,
           frames: inputs.frames,
@@ -394,7 +396,8 @@ export function useDirectorChat() {
                 inputs.characterSheets,
                 store.get(characterVoicesAtom),
                 store.get(characterVideoSheetsAtom),
-                store.get(characterPerformanceNotesAtom)
+                store.get(characterPerformanceNotesAtom),
+                store.get(characterVoiceAccentsAtom)
               ),
               durationSeconds: inputs.durationSeconds,
               frames: inputs.frames,

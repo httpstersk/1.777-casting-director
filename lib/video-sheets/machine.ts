@@ -32,11 +32,12 @@ export function isVideoSheetBusy(
   return isRunInFlight(sheet) || isAssetUpscaling(asUpscalable(sheet))
 }
 
-/** True when a ready video sheet was built from an older image sheet or a different voice. */
+/** True when a ready video sheet was built from an older image sheet, a different voice, or a different voice accent. */
 export function isVideoSheetStale(
   sheet: CharacterVideoSheet | null | undefined,
   currentSheetImageUrl: string | undefined,
-  currentVoiceAudioUrl: string | undefined
+  currentVoiceAudioUrl: string | undefined,
+  currentVoiceAccent?: string
 ): boolean {
   if (!isVideoSheetReady(sheet)) return false
   const sheetChanged =
@@ -47,7 +48,10 @@ export function isVideoSheetStale(
     Boolean(sheet.sourceVoiceAudioUrl) &&
     Boolean(currentVoiceAudioUrl) &&
     sheet.sourceVoiceAudioUrl !== currentVoiceAudioUrl
-  return sheetChanged || voiceChanged
+  const accentChanged =
+    currentVoiceAccent !== undefined &&
+    (sheet.sourceVoiceAccent?.trim() ?? "") !== currentVoiceAccent.trim()
+  return sheetChanged || voiceChanged || accentChanged
 }
 
 /** Returns the best playable URL for a character video sheet (1080p upscale when ready, else base clip). */
@@ -206,6 +210,7 @@ export function restoreVoiceAudition(
     options,
     selectedOptionId: audition.selectedOptionId,
     status: outcome.status,
+    ...(audition.voiceAccent ? { voiceAccent: audition.voiceAccent } : {}),
   }
 }
 

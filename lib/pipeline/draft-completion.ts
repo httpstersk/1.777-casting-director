@@ -156,8 +156,9 @@ async function waitForQueueCompletion(options: {
 
 /**
  * Completes a 480p video draft at 1080p through fal's draft completion
- * endpoint (`draft/complete` for Seedance 2.5, `draft-to-video` for Kling 4.5)
- * and persists the finished clip under the requested media category.
+ * endpoint (`draft-to-video` for Kling 4.5, or `draft/complete` for legacy
+ * Seedance 2.5 drafts) and persists the finished clip under the requested
+ * media category.
  *
  * Calls the queue directly rather than through `@ai-sdk/fal`: draft completion
  * endpoints accept only `draft_id` (and `resolution` for Seedance), while the
@@ -239,8 +240,8 @@ async function completeVideoDraft(
 }
 
 /**
- * Completes a 480p Seedance 2.5 burst draft at 1080p through fal's
- * `draft/complete` endpoint and persists the finished clip under the thread's
+ * Completes a 480p burst draft at 1080p through the matching fal draft
+ * completion endpoint and persists the finished clip under the thread's
  * Bursts folder.
  *
  * @param options - Draft id, the endpoint that issued it, and burst file naming context.

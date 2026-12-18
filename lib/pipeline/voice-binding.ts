@@ -10,6 +10,8 @@ export interface VoiceBinding {
    * carry character names.
    */
   label: string
+  /** Optional requested accent overriding the sample clip's original accent while preserving timbre and pitch. */
+  voiceAccent?: string
 }
 
 /** A character video sheet as the prompt refers to it. */
@@ -39,7 +41,11 @@ const REFERENCES_SECTION = /^(ACTIVE REFERENCES|ASSETS|IMAGE REFERENCES)(:|$)/
 
 /** One prompt line tying a voice file to its character's sheet. */
 function buildVoiceLine(voice: VoiceBinding): string {
-  const { audioNumber, imageNumber } = voice
+  const { audioNumber, imageNumber, voiceAccent } = voice
+  const accent = voiceAccent?.trim()
+  if (accent) {
+    return `@Audio${audioNumber} — the speaking voice of @Image${imageNumber}. Every line @Image${imageNumber} speaks uses this voice's vocal timbre and pitch, spoken with a natural ${accent} accent (overriding the sample's original accent). Do not use its words, background noise, or music.`
+  }
   return `@Audio${audioNumber} — the speaking voice of @Image${imageNumber}. Every line @Image${imageNumber} speaks uses this voice's timbre, pitch, and accent. Do not use its words, background noise, or music.`
 }
 

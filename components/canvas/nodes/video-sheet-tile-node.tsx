@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import {
   getCharacterPerformanceNotesAtom,
+  getCharacterVoiceAccentAtom,
   getCharacterVoiceAtom,
   getExtraCharacterBySlotAtom,
   getSheetStateEntryAtom,
@@ -107,6 +108,7 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
   )
   const sheetEntry = useAtomValue(getSheetStateEntryAtom(variantNumber))
   const voice = useAtomValue(getCharacterVoiceAtom(variantNumber))
+  const voiceAccent = useAtomValue(getCharacterVoiceAccentAtom(variantNumber))
   const audition = useAtomValue(getVoiceAuditionAtom(variantNumber))
   const videoSheet = useAtomValue(getVideoSheetAtom(variantNumber))
   const performanceNotes = useAtomValue(
@@ -139,7 +141,8 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
   const isStale = isVideoSheetStale(
     videoSheet,
     sheetImageUrl,
-    voice?.audioUrl
+    voice?.audioUrl,
+    voiceAccent
   )
   const playbackUrl = getVideoSheetPlaybackUrl(videoSheet)
   const resolutionLabel = isUpscaled
@@ -299,7 +302,7 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
       </div>
 
       {/* Bottom panel: header, VoiceAuditionPanel, signature moves, and CTA */}
-      <div className="nodrag nopan flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
+      <div className="nodrag nopan flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden p-2.5">
         {/* Character header + Use in Director toggle */}
         <div className="flex shrink-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -329,7 +332,7 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
             htmlFor={directorSwitchId}
             title={
               isReady
-                ? "Send this character video sheet as a @Video reference to Epic Director (supported on Seedance 2.5 and HappyWan)."
+                ? "Send this character video sheet as a @Video reference to Epic Director (supported on Seedance 2.6 and HappyWan)."
                 : "Generate a video sheet to include it as a reference in Epic Director."
             }
           >
@@ -361,7 +364,7 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
             Signature moves &amp; demeanor
           </label>
           <Textarea
-            className="min-h-11 px-2.5 py-1.5 text-xs leading-4"
+            className="min-h-10 px-2.5 py-1 text-xs leading-4"
             id={notesInputId}
             maxLength={PERFORMANCE_NOTES_MAX_LENGTH}
             onChange={(event) =>
