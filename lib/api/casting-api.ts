@@ -4,14 +4,16 @@ import { getDefaultStore } from "jotai"
 import {
   activeThreadIdAtom,
   agentProviderAtom,
+  effectiveImageModelAtom,
+  effectiveVideoModelAtom,
   facialWireframeAtom,
-  imageModelAtom,
+  mediaProviderAtom,
   propSheetsAtom,
   sceneStillImageAtom,
   sheetInheritSceneLightingAtom,
   threadsListAtom,
-  videoModelAtom,
 } from "@/lib/atoms"
+import type { MediaProviderId } from "@/lib/pipeline/providers/provider-ids"
 import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
   AgentProviderId,
@@ -184,6 +186,8 @@ export interface FetchPrevizLayoutInput {
 
 /** Request payload for building one previz mesh (`POST /api/previz-models`). */
 export interface FetchPrevizModelInput {
+  /** Provider override. Defaults to the top-bar selection. */
+  mediaProvider?: MediaProviderId
   imageModel?: ImageModelId
   kind: "character" | "prop"
   label: string
@@ -210,6 +214,8 @@ export interface FetchShotListInput {
 
 /** Request payload for regenerating a single Director draft (`PUT /api/director-videos`). */
 export interface RegenerateDirectorVideoInput {
+  /** Provider override. Defaults to the top-bar selection. */
+  mediaProvider?: MediaProviderId
   /** Ordered character sheets (`@Image 1..N`), each with its current voice. */
   characterSheets: readonly DirectorCastRequestRef[]
   /** Setpiece duration in seconds. */
@@ -308,71 +314,80 @@ export function agentProviderQueryOptions() {
   })
 }
 
-/** Where the active server-side fal.ai API key comes from. */
-export type FalKeySource = "env" | "none" | "ui"
-
-/** Safe, non-secret status payload returned by `/api/fal-key`. */
-export interface FalKeyStatus {
+/** Safe, non-secret status of one provider's key, returned by `/api/provider-keys`. */
+export interface ProviderKeyStatus {
   available: boolean
   hasEnvKey: boolean
   hasUiKey: boolean
   maskedKey?: string
-  source: FalKeySource
+  source: "env" | "none" | "ui"
 }
 
-/** Fetches the server-side fal.ai API key status (`GET /api/fal-key`). */
-export function fetchFalKeyStatus(
+/** Key status for every media provider. */
+export type ProviderKeyStatuses = Record<MediaProviderId, ProviderKeyStatus>
+
+/** Fetches the key status of every media provider (`GET /api/provider-keys`). */
+export function fetchProviderKeyStatuses(
   signal?: AbortSignal
-): Promise<FalKeyStatus> {
-  return getJson<FalKeyStatus>(
-    "/api/fal-key",
-    "Failed to check fal.ai API key status",
+): Promise<ProviderKeyStatuses> {
+  return getJson<ProviderKeyStatuses>(
+    "/api/provider-keys",
+    "Failed to check provider API key status",
     signal
   )
 }
 
-/** Reusable TanStack Query `queryOptions` for probing `GET /api/fal-key`. */
-export function falKeyQueryOptions() {
+/** Reusable TanStack Query `queryOptions` for probing `GET /api/provider-keys`. */
+export function providerKeysQueryOptions() {
   return queryOptions({
-    queryFn: ({ signal }) => fetchFalKeyStatus(signal),
-    queryKey: castingQueryKeys.falKey,
+    queryFn: ({ signal }) => fetchProviderKeyStatuses(signal),
+    queryKey: castingQueryKeys.providerKeys,
     refetchOnWindowFocus: false,
     retry: false,
     staleTime: 30_000,
   })
 }
 
-/** Saves a local fal.ai API key override on the server (`PUT /api/fal-key`). */
-export function saveFalApiKey(
+/** Saves a local key for one provider on the server (`PUT /api/provider-keys`). */
+export function saveProviderApiKey(
+  provider: MediaProviderId,
   apiKey: string,
   signal?: AbortSignal
-): Promise<FalKeyStatus> {
-  return putJson<{ apiKey: string }, FalKeyStatus>(
-    "/api/fal-key",
-    { apiKey },
-    "Failed to save fal.ai API key",
+): Promise<ProviderKeyStatus> {
+  return putJson<{ apiKey: string; provider: MediaProviderId }, ProviderKeyStatus>(
+    "/api/provider-keys",
+    { apiKey, provider },
+    "Failed to save API key",
     signal
   )
 }
 
-/** Removes any UI-saved fal.ai API key override (`DELETE /api/fal-key`). */
-export function clearFalApiKey(signal?: AbortSignal): Promise<FalKeyStatus> {
-  return deleteJson<Record<string, never>, FalKeyStatus>(
-    "/api/fal-key",
-    {},
-    "Failed to remove fal.ai API key",
+/** Removes a provider's UI-saved key (`DELETE /api/provider-keys`). */
+export function clearProviderApiKey(
+  provider: MediaProviderId,
+  signal?: AbortSignal
+): Promise<ProviderKeyStatus> {
+  return deleteJson<{ provider: MediaProviderId }, ProviderKeyStatus>(
+    "/api/provider-keys",
+    { provider },
+    "Failed to remove API key",
     signal
   )
+}
+
+/** Reads the globally selected media provider at request time (top-bar switch). */
+function currentMediaProvider(): MediaProviderId {
+  return getDefaultStore().get(mediaProviderAtom)
 }
 
 /** Reads the globally selected image model at request time (top-right switch). */
 function currentImageModel(): ImageModelId {
-  return getDefaultStore().get(imageModelAtom)
+  return getDefaultStore().get(effectiveImageModelAtom)
 }
 
 /** Reads the globally selected video model at request time (top-right switch). */
 function currentVideoModel(): VideoModelId {
-  return getDefaultStore().get(videoModelAtom)
+  return getDefaultStore().get(effectiveVideoModelAtom)
 }
 
 /** Reads the Sheets wireframe switch at request time. */
@@ -442,6 +457,8 @@ export interface FetchCastingVariantsInput {
 
 /** Request payload for regenerating a single face variant (`PUT /api/casting-variants`). */
 export interface RegenerateCastingVariantInput {
+  /** Provider override. Defaults to the top-bar selection. */
+  mediaProvider?: MediaProviderId
   /** Image model override. Defaults to the global top-bar selection. */
   imageModel?: ImageModelId
   /** Optional attached character prop references used for this run. */
@@ -460,6 +477,8 @@ export interface RegenerateCastingVariantInput {
 
 /** Request payload for regenerating a single burst clip (`PUT /api/burst-videos`). */
 export interface RegenerateBurstVideoInput {
+  /** Provider override. Defaults to the top-bar selection. */
+  mediaProvider?: MediaProviderId
   /** Stored burst specification to re-run on the selected video model. */
   burst: BurstVideoInputItem
   /** Ordered character sheets (`@Image 2..N`). */
@@ -625,7 +644,7 @@ export function streamBurstVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchBurstVideosInput, BurstStreamEvent>(
     "/api/burst-videos",
-    withAgentProvider({ videoModel: currentVideoModel(), ...payload }),
+    withAgentProvider({ videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload }),
     "Burst Shooting Director failed",
     onEvent,
     signal
@@ -647,7 +666,7 @@ export function streamDirectorVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchDirectorVideosInput, DirectorStreamEvent>(
     "/api/director-videos",
-    withAgentProvider({ videoModel: currentVideoModel(), ...payload }),
+    withAgentProvider({ videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload }),
     "Epic Director failed",
     onEvent,
     signal
@@ -745,7 +764,7 @@ export async function fetchPrevizModel(
     { modelUrl: string }
   >(
     "/api/previz-models",
-    { imageModel: currentImageModel(), ...payload },
+    { imageModel: currentImageModel(), mediaProvider: currentMediaProvider(), ...payload },
     "Previz model build failed",
     signal
   )
@@ -783,7 +802,7 @@ export function regenerateDirectorVideo(
 ): Promise<DirectorVideoResultItem> {
   return putJson<RegenerateDirectorVideoInput, DirectorVideoResultItem>(
     "/api/director-videos",
-    { videoModel: currentVideoModel(), ...payload },
+    { videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload },
     "Director video regeneration failed",
     signal
   )
@@ -838,7 +857,7 @@ export function streamCastingVariants(
 ): Promise<void> {
   return postNdjsonStream<FetchCastingVariantsInput, CastingStreamEvent>(
     "/api/casting-variants",
-    withAgentProvider({ imageModel: currentImageModel(), ...payload }),
+    withAgentProvider({ imageModel: currentImageModel(), mediaProvider: currentMediaProvider(), ...payload }),
     "Face Variation Casting Director failed",
     onEvent,
     signal
@@ -854,7 +873,7 @@ export function regenerateCastingVariant(
 ): Promise<FaceVariantResultItem> {
   return putJson<RegenerateCastingVariantInput, FaceVariantResultItem>(
     "/api/casting-variants",
-    { imageModel: currentImageModel(), ...payload },
+    { imageModel: currentImageModel(), mediaProvider: currentMediaProvider(), ...payload },
     "Variant portrait regeneration failed",
     signal
   )
@@ -869,7 +888,7 @@ export function regenerateBurstVideo(
 ): Promise<BurstVideoResultItem> {
   return putJson<RegenerateBurstVideoInput, BurstVideoResultItem>(
     "/api/burst-videos",
-    { videoModel: currentVideoModel(), ...payload },
+    { videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload },
     "Burst video regeneration failed",
     signal
   )
@@ -907,11 +926,11 @@ export function fetchCharacterSheet(
   const propSheets =
     payload.propSheets ??
     (includedPropSheets.length > 0 ? includedPropSheets : undefined)
-  return postJson<CharacterSheetInput, CharacterSheetResult>(
+  return postJson<CharacterSheetInput & { mediaProvider?: MediaProviderId }, CharacterSheetResult>(
     "/api/character-sheets",
     {
       facialWireframe: currentFacialWireframe(),
-      imageModel: currentImageModel(),
+      imageModel: currentImageModel(), mediaProvider: currentMediaProvider(),
       ...(sceneLightingImageUrl ? { sceneLightingImageUrl } : {}),
       ...payload,
       ...(propSheets ? { propSheets } : {}),
@@ -951,6 +970,8 @@ export function uploadCharacterVoice(
 
 /** Request payload for enhancing an uploaded character voice (`POST /api/character-voices/enhance`). */
 export interface EnhanceCharacterVoiceInput {
+  /** Provider override. Defaults to the top-bar selection. */
+  mediaProvider?: MediaProviderId
   /** Local `/generated/...` URL of the uploaded voice MP3 to enhance. */
   audioUrl: string
   /** Cast slot the voice belongs to. */
@@ -974,7 +995,7 @@ export function enhanceCharacterVoice(
     { audioUrl: string; durationSeconds: number }
   >(
     "/api/character-voices/enhance",
-    payload,
+    { mediaProvider: currentMediaProvider(), ...payload },
     "Failed to enhance the voice",
     signal
   )
@@ -1006,6 +1027,8 @@ export interface FetchVoiceDesignInput {
 
 /** Request payload for retrying a single Seed Audio 1.5 voice option (`PUT /api/voice-design`). */
 export interface RetryVoiceOptionInput {
+  /** Provider override. Defaults to the top-bar selection. */
+  mediaProvider?: MediaProviderId
   option: VoiceDesignOptionInput
   slot: number
   threadId?: string
@@ -1049,6 +1072,8 @@ export interface FetchVideoSheetInput {
 
 /** Request payload for regenerating a Video Sheet from its stored prompt (`PUT /api/video-sheets`). */
 export interface RegenerateVideoSheetInput {
+  /** Provider override. Defaults to the top-bar selection. */
+  mediaProvider?: MediaProviderId
   durationSeconds?: number
   label: string
   resolution?: BurstVideoResolution
@@ -1080,7 +1105,7 @@ export function streamVoiceDesign(
 ): Promise<void> {
   return postNdjsonStream<FetchVoiceDesignInput, VoiceDesignStreamEvent>(
     "/api/voice-design",
-    withAgentProvider(payload),
+    withAgentProvider({ mediaProvider: currentMediaProvider(), ...payload }),
     "Voice design failed",
     onEvent,
     signal
@@ -1096,7 +1121,7 @@ export function retryVoiceOption(
 ): Promise<VoiceDesignOption> {
   return putJson<RetryVoiceOptionInput, VoiceDesignOption>(
     "/api/voice-design",
-    payload,
+    { mediaProvider: currentMediaProvider(), ...payload },
     "Voice synthesis retry failed",
     signal
   )
@@ -1113,7 +1138,7 @@ export function streamVideoSheet(
 ): Promise<void> {
   return postNdjsonStream<FetchVideoSheetInput, VideoSheetStreamEvent>(
     "/api/video-sheets",
-    withAgentProvider({ videoModel: currentVideoModel(), ...payload }),
+    withAgentProvider({ videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload }),
     "Video sheet generation failed",
     onEvent,
     signal
@@ -1129,7 +1154,7 @@ export function regenerateVideoSheet(
 ): Promise<VideoSheetResultItem> {
   return putJson<RegenerateVideoSheetInput, VideoSheetResultItem>(
     "/api/video-sheets",
-    { videoModel: currentVideoModel(), ...payload },
+    { videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload },
     "Video sheet regeneration failed",
     signal
   )

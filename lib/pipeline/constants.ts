@@ -115,6 +115,9 @@ export function resolveCodexReasoningEffort(): string | undefined {
 export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [
   "fal.ai",
   "fal.media",
+  "replicate.com",
+  "replicate.delivery",
+  "pika.art",
 ] as const
 
 /** Canonical metadata for the six 5-second camera grammar bursts, ordered alphabetically by title. */

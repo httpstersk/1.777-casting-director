@@ -5,22 +5,23 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { memo, useId, useRef, useState } from "react"
 
 import { StepAction } from "@/components/canvas/step-action/step-action"
-import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
+import { MediaProviderLogo } from "@/components/canvas/top-bar/provider-logos"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
 import { useMountEffect } from "@/hooks/use-mount-effect"
-import { falKeyQueryOptions } from "@/lib/api/casting-api"
+import { providerKeysQueryOptions } from "@/lib/api/casting-api"
 import {
   canvasHintsVisibleAtom,
   type CanvasStepId,
-  falKeyPopoverOpenAtom,
-  imageModelAtom,
+  effectiveImageModelAtom,
+  effectiveVideoModelAtom,
+  mediaProviderAtom,
+  providerKeyPopoverOpenAtom,
   studioGuideModeAtom,
   studioGuideOpenAtom,
-  videoModelAtom,
 } from "@/lib/atoms"
 import {
   ORDERED_STEP_HINTS,
@@ -32,12 +33,12 @@ import {
   canSkipToSheets,
   resolveStepGroupStatus,
 } from "@/lib/canvas/step-status"
-import { FAL_HOME_URL, FAL_KEYS_URL } from "@/lib/fal-links"
 import { CloseIcon, NextStepIcon, ProceedIcon, SkipIcon } from "@/lib/icons"
 import {
   resolveImageModelOption,
   resolveVideoModelOption,
 } from "@/lib/pipeline/constants"
+import { MEDIA_PROVIDERS } from "@/lib/pipeline/providers/provider-ids"
 import {
   STUDIO_OVERVIEW_STAGES,
   STUDIO_QUICK_NOTES,
@@ -117,11 +118,13 @@ function StudioGuideModalBody({
   onFocusStep,
 }: StudioGuideModalBodyProps) {
   const counts = usePipelineCounts()
-  const { data: falKeyStatus } = useQuery(falKeyQueryOptions())
+  const { data: keyStatuses } = useQuery(providerKeysQueryOptions())
+  const provider = useAtomValue(mediaProviderAtom)
+  const providerInfo = MEDIA_PROVIDERS[provider]
   const [hintsVisible, setHintsVisible] = useAtom(canvasHintsVisibleAtom)
-  const imageModel = useAtomValue(imageModelAtom)
-  const videoModel = useAtomValue(videoModelAtom)
-  const setFalKeyPopoverOpen = useSetAtom(falKeyPopoverOpenAtom)
+  const imageModel = useAtomValue(effectiveImageModelAtom)
+  const videoModel = useAtomValue(effectiveVideoModelAtom)
+  const setProviderKeyPopoverOpen = useSetAtom(providerKeyPopoverOpenAtom)
   const activeImageModelLabel = resolveImageModelOption(imageModel).longLabel
   const activeVideoModelLabel = resolveVideoModelOption(videoModel).longLabel
   const [tab, setTab] = useState<GuideTab>("overview")
@@ -129,8 +132,8 @@ function StudioGuideModalBody({
   const titleId = useId()
   const hintsSwitchId = useId()
 
-  const isFalKeyMissing =
-    falKeyStatus !== undefined && !falKeyStatus.available
+  const isProviderKeyMissing =
+    keyStatuses !== undefined && !keyStatuses[provider].available
   const nextStepId = resolveRecommendedNextStepId(counts)
   const nextStepHint = STEP_HINTS[nextStepId]
   const showSkipToSheets = mode === "first-time" && canSkipToSheets(counts)
@@ -198,10 +201,10 @@ function StudioGuideModalBody({
     onClose()
   }
 
-  function handleOpenFalKeySettings() {
+  function handleOpenProviderKeySettings() {
     dialogRef.current?.close()
     onClose()
-    setFalKeyPopoverOpen(true)
+    setProviderKeyPopoverOpen(true)
   }
 
   return (
@@ -257,18 +260,18 @@ function StudioGuideModalBody({
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         {tab === "overview" && (
           <div className="space-y-3">
-            {isFalKeyMissing && (
+            {isProviderKeyMissing && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-tile bg-raised p-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <FalLogo />
-                    <span>Connect your fal.ai API key</span>
+                    <MediaProviderLogo provider={provider} />
+                    <span>Connect your {providerInfo.label} {providerInfo.keyLabel}</span>
                   </p>
                   <p className="text-xs leading-5 text-muted-foreground">
                     Portraits, character sheets, 3D previz meshes, bursts, and
-                    directed videos run on fal.ai. Paste your key locally or set{" "}
+                    directed videos run on {providerInfo.label}. Paste your key locally or set{" "}
                     <code className="font-mono text-foreground/85">
-                      FAL_API_KEY
+                      {providerInfo.envVars[0]}
                     </code>{" "}
                     in{" "}
                     <code className="font-mono text-foreground/85">
@@ -281,7 +284,7 @@ function StudioGuideModalBody({
                 <div className="flex shrink-0 items-center gap-2">
                   <a
                     className="focus-ring inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                    href={FAL_KEYS_URL}
+                    href={providerInfo.keysUrl}
                     rel="noopener noreferrer"
                     target="_blank"
                   >
@@ -289,11 +292,11 @@ function StudioGuideModalBody({
                     <ProceedIcon aria-hidden="true" className="size-3" />
                   </a>
                   <Button
-                    onClick={handleOpenFalKeySettings}
+                    onClick={handleOpenProviderKeySettings}
                     size="sm"
                     type="button"
                   >
-                    Add fal key
+                    Add {providerInfo.label} key
                   </Button>
                 </div>
               </div>
@@ -346,12 +349,12 @@ function StudioGuideModalBody({
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-secondary/60 px-3 py-2.5 text-xs text-muted-foreground">
               <a
                 className="focus-ring inline-flex items-center gap-1.5 rounded-full font-medium text-foreground transition-opacity hover:opacity-80"
-                href={FAL_HOME_URL}
+                href={providerInfo.homeUrl}
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                <FalLogo />
-                <span>Powered by fal.ai</span>
+                <MediaProviderLogo provider={provider} />
+                <span>Powered by {providerInfo.label}</span>
                 <ProceedIcon
                   aria-hidden="true"
                   className="size-3 text-muted-foreground"

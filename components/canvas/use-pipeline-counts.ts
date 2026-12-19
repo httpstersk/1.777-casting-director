@@ -17,7 +17,7 @@ import {
   enabledBurstIdsAtom,
   extraCharacterSlotsAtom,
   previzAtom,
-  previzHighFidelityAtom,
+  effectivePrevizHighFidelityAtom,
   propSheetsAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
@@ -65,7 +65,7 @@ export function usePipelineCounts(): PipelineCounts {
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const propCounts = useAtomValue(propCountsAtom)
   const previzState = useAtomValue(previzAtom)
-  const previzHighFidelity = useAtomValue(previzHighFidelityAtom)
+  const previzHighFidelity = useAtomValue(effectivePrevizHighFidelityAtom)
   const burstRun = useAtomValue(burstRunAtom)
   const enabledBurstsCount = useAtomValue(enabledBurstIdsAtom).length
   const directorRun = useAtomValue(directorRunAtom)

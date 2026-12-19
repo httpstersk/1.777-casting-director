@@ -19,6 +19,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
   burstResolutionAtom,
+  mediaProviderAtom,
+  providerCapabilitiesAtom,
   type CanvasStepId,
   sheetInheritSceneLightingAtom,
   videoModelAtom,
@@ -48,6 +50,7 @@ import {
   resolveBurstVideoResolutionForModel,
   resolveVideoModelOption,
 } from "@/lib/pipeline/constants"
+import { unavailableReason } from "@/lib/pipeline/providers/availability"
 import { cn } from "@/lib/utils"
 
 const HEADER_INTERACTIVE_SELECTOR =
@@ -233,6 +236,8 @@ function StepHeaderControl({
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { code, stepId, title } = data as StepGroupNodeData
+  const provider = useAtomValue(mediaProviderAtom)
+  const capabilities = useAtomValue(providerCapabilitiesAtom)
   const {
     confirmCastAndProceedToScene,
     designMissingVoices,
@@ -390,9 +395,14 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
             <>
               {counts.missingVoiceCount > 0 ? (
                 <StepAction
-                  disabled={counts.videoSheetsIsBusy}
+                  disabled={counts.videoSheetsIsBusy || !capabilities.voiceDesign}
                   icon={<AuditionIcon aria-hidden="true" />}
                   onClick={() => void designMissingVoices()}
+                  title={
+                    capabilities.voiceDesign
+                      ? undefined
+                      : `Voice design: ${unavailableReason(provider)}. Upload a voice per character instead.`
+                  }
                   variant="secondary"
                 >
                   Design voices

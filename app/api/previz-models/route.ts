@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
 import { buildPrevizModel, previzModelRequestSchema } from "@/lib/pipeline"
 
@@ -21,6 +22,10 @@ export async function POST(request: Request): Promise<Response> {
     "Invalid previz model request payload."
   )
   if (parsed.response) return parsed.response
+
+  const media = guardMediaRequest(parsed.data, ["previzMesh"])
+  if (media.response) return media.response
+  media.enter()
 
   try {
     const { modelUrl } = await buildPrevizModel({

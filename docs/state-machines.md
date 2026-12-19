@@ -46,6 +46,10 @@ A run that stops without `done` or `error` (the stream closed, or the page reloa
 
 A tile retry is stamped with `startedAt`. `resolveAttempt` applies the result only if the tile is still that attempt, so a late result cannot overwrite a newer run.
 
+## Media provider
+
+The provider is not a status. `lib/pipeline/providers/availability.ts` is the one place that says what a provider offers, and components read it through `providerCapabilitiesAtom`, `effectiveImageModelAtom`, and `effectiveVideoModelAtom` instead of comparing provider ids. Draft ids encode their provider (`encodeDraftId`/`parseDraftId`), so no thread field changed. See [media-providers.md](./media-providers.md).
+
 ## Add a state
 
 1. Add it to the type in `lib/pipeline/types.ts` (optional fields only if it adds data).

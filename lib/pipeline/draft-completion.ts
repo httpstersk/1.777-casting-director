@@ -17,6 +17,8 @@ import {
 } from "./fal-client"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { persistGeneratedMedia } from "./media-storage"
+import { parseDraftId } from "./providers/draft-id"
+import { completeProviderDraft } from "./providers/media"
 import type { BurstId, DirectorVariationNumber } from "./types"
 
 const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
@@ -178,6 +180,26 @@ async function completeVideoDraft(
     threadId,
   } = options
 
+  const parsedDraft = parseDraftId(draftId)
+  if (parsedDraft.provider !== "fal") {
+    const completed = await completeProviderDraft({
+      abortSignal,
+      draftId: parsedDraft.id,
+      provider: parsedDraft.provider,
+      timeoutMs: DIRECTOR_UPSCALE_POLL_TIMEOUT_MS,
+    })
+    const videoUrl = await persistGeneratedMedia({
+      bytes: completed.bytes,
+      category,
+      extension: "mp4",
+      mediaType: completed.mediaType || "video/mp4",
+      prefix,
+      requestPayload: completed.requestPayload,
+      threadId,
+    })
+    return { videoUrl }
+  }
+
   const authorization = { Authorization: `Key ${getFalApiKey()}` }
   const completeModelId = DIRECTOR_DRAFT_COMPLETE_MODEL_IDS[draftModelId]
 
@@ -230,7 +252,7 @@ async function completeVideoDraft(
     bytes: data,
     category,
     extension: "mp4",
-    falPayload: payload,
+    requestPayload: payload,
     mediaType: mediaType || "video/mp4",
     prefix,
     threadId,

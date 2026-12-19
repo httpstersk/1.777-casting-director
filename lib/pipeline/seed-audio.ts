@@ -6,6 +6,8 @@ import {
   SEED_AUDIO_POLL_TIMEOUT_MS,
 } from "./constants"
 import { getFalApiKey, readFalQueueErrorMessage } from "./fal-client"
+import { getActiveMediaProvider } from "./providers/context"
+import { generateProviderAudio } from "./providers/media"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import type { VoiceOptionId } from "./types"
 import {
@@ -133,13 +135,32 @@ export async function synthesizeSeedAudioVoice(
   options: SynthesizeSeedAudioVoiceOptions
 ): Promise<PersistedCharacterVoice> {
   const { abortSignal, optionId, prompt, slot, threadId } = options
-  const authorization = { Authorization: `Key ${getFalApiKey()}` }
 
   const payload = {
     output_format: "mp3",
     prompt: prompt.trim(),
     sample_rate: 44100,
   }
+
+  const provider = getActiveMediaProvider()
+  if (provider !== "fal") {
+    const generated = await generateProviderAudio({
+      abortSignal,
+      input: payload,
+      provider,
+      timeoutMs: SEED_AUDIO_POLL_TIMEOUT_MS,
+    })
+    return normalizeAndPersistVoiceBytes({
+      abortSignal,
+      bytes: generated.bytes,
+      category: MediaCategory.VideoSheets,
+      prefix: `voice-opt-${String(slot).padStart(2, "0")}-${optionId.toLowerCase()}`,
+      requestPayload: generated.requestPayload,
+      threadId,
+    })
+  }
+
+  const authorization = { Authorization: `Key ${getFalApiKey()}` }
 
   const submitResponse = await fetch(
     `${FAL_QUEUE_ORIGIN}/${SEED_AUDIO_ENDPOINT}`,
@@ -183,7 +204,7 @@ export async function synthesizeSeedAudioVoice(
     abortSignal,
     bytes,
     category: MediaCategory.VideoSheets,
-    falPayload: {
+    requestPayload: {
       ...payload,
       model: SEED_AUDIO_ENDPOINT,
     },

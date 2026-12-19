@@ -140,7 +140,7 @@ export interface NormalizeAndPersistVoiceBytesOptions {
   /** Target category folder under `public/generated/<threadId>/`. Defaults to uploads. */
   category?: GeneratedMediaCategory
   /** Optional fal request payload saved as `.json`/`.txt` sidecars next to the MP3. */
-  falPayload?: unknown
+  requestPayload?: unknown
   /** Descriptive filename prefix (e.g. `voice-01` or `voice-opt-01-a`). */
   prefix: string
   /** Optional thread identifier for folder scoping. */
@@ -160,7 +160,7 @@ export async function normalizeAndPersistVoiceBytes(
     audioFilter,
     bytes,
     category = MediaCategory.Uploads,
-    falPayload,
+    requestPayload,
     prefix,
     threadId,
   } = options
@@ -220,7 +220,7 @@ export async function normalizeAndPersistVoiceBytes(
       bytes: new Uint8Array(await readFile(outputPath)),
       category,
       extension: "mp3",
-      falPayload,
+      requestPayload,
       mediaType: "audio/mpeg",
       prefix,
       threadId,

@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { MEDIA_PROVIDER_IDS } from "./providers/provider-ids"
+
 import {
   AGENT_PROVIDER_IDS,
   BURST_IDS,
@@ -92,6 +94,12 @@ const agentProviderFieldSchema = z
   .enum(AGENT_PROVIDER_IDS)
   .optional()
   .describe("Studio agent backend provider override (`openai` or `codex`).")
+
+/** Optional media provider (fal, Replicate, or Pika API) that renders the request. Defaults to fal. */
+const mediaProviderFieldSchema = z
+  .enum(MEDIA_PROVIDER_IDS)
+  .optional()
+  .describe("Media generation provider. Defaults to fal.")
 
 /** Optional image model selector shared by the casting, sheet, and previz routes. */
 const imageModelFieldSchema = z
@@ -311,12 +319,14 @@ export const burstVideosRequestSchema = z.object({
   ),
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
 })
 
 /** Schema for `POST /api/casting-variants` request body. */
 export const castingVariantsRequestSchema = z.object({
   agentProvider: agentProviderFieldSchema,
   imageModel: imageModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
   propSheets: propSheetsFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the primary uploaded user selfie."
@@ -343,6 +353,7 @@ export const characterSheetRequestSchema = z.object({
       "When true, the Portrait panel carries a lime-green facial topology wireframe."
     ),
   imageModel: imageModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
   label: z
     .string()
     .max(EXTRA_CHARACTER_LABEL_MAX_LENGTH)
@@ -516,6 +527,7 @@ export const directorVideosRequestSchema = z.object({
     .describe("Save the JSON + TXT prompts without rendering videos."),
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
 })
 
 /** Slot of an Epic Director draft: `1` is the continuous shot, `2` is the multi-shot cut. */
@@ -626,6 +638,7 @@ export const directorChatRequestSchema = z.object({
   takes: z.array(directorChatTakeSchema).min(1).max(DIRECTOR_CHAT_MAX_TAKES),
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
 })
 
 /** Schema for a single face variant item passed to the `generateFaceVariants` agent tool. */
@@ -795,6 +808,7 @@ export const uploadCharacterVoiceRequestSchema = z.object({
 
 /** Schema for `POST /api/character-voices/enhance` request body (enhancing an uploaded character voice). */
 export const enhanceCharacterVoiceRequestSchema = z.object({
+  mediaProvider: mediaProviderFieldSchema,
   audioUrl: z
     .string()
     .trim()
@@ -817,6 +831,7 @@ export const regenerateBurstVideoRequestSchema = z.object({
   ),
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
 })
 
 /** Schema for regenerating a single Epic Director draft from its stored specification. */
@@ -832,11 +847,13 @@ export const regenerateDirectorVideoRequestSchema = z.object({
       .describe("1-based video slot (1 to 2)."),
   }),
   videoModel: videoModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
 })
 
 /** Schema for regenerating a single face variant portrait from its stored specification. */
 export const regenerateVariantRequestSchema = z.object({
   imageModel: imageModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
   propSheets: propSheetsFieldSchema,
   selfieDataUri: mediaRefFieldSchema.describe(
     "Base64 data URI or local /generated/ URL of the primary uploaded user selfie."
@@ -1038,6 +1055,7 @@ export const previzLayoutRequestSchema = z.object({
 export const previzModelRequestSchema = z.object({
   kind: z.enum(["character", "prop"]),
   imageModel: imageModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
   label: z.string().min(1).max(EXTRA_CHARACTER_LABEL_MAX_LENGTH),
   sourceImageUrl: z.string().min(1).max(MAX_DATA_URI_LENGTH),
   threadId: threadIdFieldSchema,
@@ -1196,6 +1214,16 @@ export const saveFalKeyRequestSchema = z.object({
 /** Schema for removing the UI-saved fal.ai API key override (`DELETE /api/fal-key`). */
 export const clearFalKeyRequestSchema = z.object({}).strict()
 
+/** Schema for saving a provider key (`PUT /api/provider-keys`). */
+export const saveProviderKeyRequestSchema = saveFalKeyRequestSchema.extend({
+  provider: z.enum(MEDIA_PROVIDER_IDS),
+})
+
+/** Schema for removing a UI-saved provider key (`DELETE /api/provider-keys`). */
+export const clearProviderKeyRequestSchema = z
+  .object({ provider: z.enum(MEDIA_PROVIDER_IDS) })
+  .strict()
+
 /** Schema for completing one 480p burst draft at 1080p (`POST /api/burst-videos/upscale`). */
 export const upscaleBurstVideoRequestSchema = z.object({
   burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
@@ -1300,6 +1328,7 @@ export type GenerateVoiceOptionsInput = z.infer<
 
 /** Schema for `POST /api/voice-design` request body. */
 export const voiceDesignRequestSchema = z.object({
+  mediaProvider: mediaProviderFieldSchema,
   agentProvider: agentProviderFieldSchema,
   directionNote: z
     .string()
@@ -1330,6 +1359,7 @@ export const voiceDesignRequestSchema = z.object({
 
 /** Schema for `PUT /api/voice-design` (re-synthesizing one Seed Audio 1.5 voice option). */
 export const retryVoiceOptionRequestSchema = z.object({
+  mediaProvider: mediaProviderFieldSchema,
   option: voiceDesignOptionItemSchema,
   slot: z.number().int().min(1).max(MAX_CAST_SIZE),
   threadId: threadIdFieldSchema,
@@ -1398,6 +1428,7 @@ export const videoSheetRequestSchema = z.object({
   threadId: threadIdFieldSchema,
   transformation: z.string().max(1_000).optional(),
   videoModel: videoModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
   voiceAccent: z
     .string()
     .trim()
@@ -1430,6 +1461,7 @@ export const regenerateVideoSheetRequestSchema = z.object({
   slot: z.number().int().min(1).max(MAX_CAST_SIZE),
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
+  mediaProvider: mediaProviderFieldSchema,
   videoSheet: generateVideoSheetInputSchema,
   voiceAccent: z
     .string()

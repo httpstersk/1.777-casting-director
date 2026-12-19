@@ -1,3 +1,5 @@
+import type { MediaProviderId } from "@/lib/pipeline/providers/provider-ids"
+
 /** Monochrome brand marks sized for top-bar HUD controls (`size-3.5`). */
 
 export function OpenAILogo() {
@@ -49,4 +51,39 @@ export function FalLogo() {
       />
     </svg>
   )
+}
+
+export function ReplicateLogo() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5 shrink-0"
+      fill="currentColor"
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M2 2h20v3.4H5.4V22H2V2zm6.4 6.4H22v3.4H11.8V22H8.4V8.4zm6.4 6.4H22v3.4h-7.2v-3.4z" />
+    </svg>
+  )
+}
+
+export function PikaLogo() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5 shrink-0"
+      fill="currentColor"
+      viewBox="0 0 24 24"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M6 2h7.5a6.5 6.5 0 010 13H10v7H6V2zm4 3.6v5.8h3.5a2.9 2.9 0 000-5.8H10z" />
+    </svg>
+  )
+}
+
+/** Brand mark for a media provider. */
+export function MediaProviderLogo({ provider }: { provider: MediaProviderId }) {
+  if (provider === "replicate") return <ReplicateLogo />
+  if (provider === "pika") return <PikaLogo />
+  return <FalLogo />
 }

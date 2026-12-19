@@ -14,6 +14,8 @@ import {
   characterVoicesAtom,
   getCharacterVoiceAtom,
   getCharacterVoiceUploadAtom,
+  mediaProviderAtom,
+  providerCapabilitiesAtom,
 } from "@/lib/atoms"
 import {
   DeleteIcon,
@@ -23,6 +25,7 @@ import {
   SwapIcon,
   UploadIcon,
 } from "@/lib/icons"
+import { unavailableReason } from "@/lib/pipeline/providers/availability"
 
 /** Formats seconds as `m:ss`. */
 function formatDuration(seconds: number): string {
@@ -52,6 +55,8 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
     toggleEnhancedCharacterVoice,
     uploadCharacterVoice,
   } = useCanvasActions()
+  const provider = useAtomValue(mediaProviderAtom)
+  const canEnhance = useAtomValue(providerCapabilitiesAtom).voiceCleanup
   const voice = useAtomValue(getCharacterVoiceAtom(variantNumber))
   const upload = useAtomValue(getCharacterVoiceUploadAtom(variantNumber))
   const voices = useAtomValue(characterVoicesAtom)
@@ -178,9 +183,10 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
             ) : (
               <Button
                 aria-label={`Enhance uploaded voice for ${label}`}
+                disabled={!canEnhance}
                 onClick={handleEnhanceClick}
                 size="icon-sm"
-                title="Enhance voice (VEED Clean Audio + EQ)"
+                title={canEnhance ? "Enhance voice (VEED Clean Audio + EQ)" : `Voice cleanup: ${unavailableReason(provider)}`}
                 variant="raised"
               >
                 <EnhanceVoiceIcon aria-hidden="true" />

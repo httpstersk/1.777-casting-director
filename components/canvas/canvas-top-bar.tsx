@@ -4,9 +4,10 @@ import { useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
 import { AgentProviderSwitch } from "@/components/canvas/top-bar/agent-provider-switch"
-import { FalApiKeyControl } from "@/components/canvas/top-bar/fal-api-key-control"
 import { ImageModelSwitch } from "@/components/canvas/top-bar/image-model-switch"
-import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
+import { MediaProviderSwitch } from "@/components/canvas/top-bar/media-provider-switch"
+import { ProviderApiKeyControl } from "@/components/canvas/top-bar/provider-api-key-control"
+import { MediaProviderLogo } from "@/components/canvas/top-bar/provider-logos"
 import { VideoModelSwitch } from "@/components/canvas/top-bar/video-model-switch"
 import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
 import { Button } from "@/components/ui/button"
@@ -23,6 +24,7 @@ import {
   canvasFocusRequestAtom,
   directorChatOpenAtom,
   directorChatUnreadAtom,
+  mediaProviderAtom,
   openStudioGuideAtom,
   studioGuideOpenAtom,
   toggleDirectorChatAtom,
@@ -35,8 +37,8 @@ import {
   resolveStepBusy,
   resolveStepDimmed,
 } from "@/lib/canvas/step-status"
-import { FAL_HOME_URL } from "@/lib/fal-links"
 import { AddIcon, DiscussIcon, HelpIcon, ResetIcon } from "@/lib/icons"
+import { MEDIA_PROVIDERS } from "@/lib/pipeline/providers/provider-ids"
 import { cn } from "@/lib/utils"
 
 /** Props for {@link CanvasTopBar}. */
@@ -76,6 +78,8 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const toggleChat = useSetAtom(toggleDirectorChatAtom)
   const isGuideOpen = useAtomValue(studioGuideOpenAtom)
   const openStudioGuide = useSetAtom(openStudioGuideAtom)
+  const provider = useAtomValue(mediaProviderAtom)
+  const providerInfo = MEDIA_PROVIDERS[provider]
 
   return (
     <header className="pointer-events-none absolute inset-0 z-20">
@@ -100,27 +104,30 @@ export const CanvasTopBar = memo(function CanvasTopBar({
         >
           <AgentProviderSwitch />
           <span aria-hidden="true" className="hud-divider" />
+          <MediaProviderSwitch />
           <ImageModelSwitch />
           <VideoModelSwitch />
           <span aria-hidden="true" className="hud-divider" />
-          <FalApiKeyControl />
+          <ProviderApiKeyControl />
         </div>
       </div>
 
-      {/* Bottom-left: quiet fal.ai attribution balancing the bottom-right zoom pill */}
+      {/* Bottom-left: quiet provider attribution balancing the bottom-right zoom pill */}
       <a
-        aria-label="Powered by fal.ai"
+        aria-label={`Powered by ${providerInfo.label}`}
         className={cn(
           "focus-ring pointer-events-auto absolute bottom-4 left-[calc(var(--chrome-left,0px)+1rem)] hidden h-9 items-center gap-1.5 rounded-full px-1 text-xs text-frame-muted transition-colors hover:text-frame-foreground md:inline-flex",
           STUDIO_CHROME_MOTION
         )}
-        href={FAL_HOME_URL}
+        href={providerInfo.homeUrl}
         rel="noopener noreferrer"
         target="_blank"
       >
         <span>Powered by</span>
-        <FalLogo />
-        <span className="font-medium text-frame-foreground/85">fal</span>
+        <MediaProviderLogo provider={provider} />
+        <span className="font-medium text-frame-foreground/85">
+          {providerInfo.label}
+        </span>
       </a>
 
       {/* Bottom center: the dock */}

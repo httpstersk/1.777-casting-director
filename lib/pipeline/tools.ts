@@ -65,9 +65,16 @@ import {
 } from "./constants"
 import type { DirectorReferenceSet } from "./director-references"
 import { createRecordingFalClient, downloadFalVideo } from "./fal-client"
+import { getActiveMediaProvider } from "./providers/context"
+import { encodeDraftId } from "./providers/draft-id"
+import { isCapabilityAvailable } from "./providers/availability"
+import {
+  generateProviderImage,
+  generateProviderVideo,
+} from "./providers/media"
 import type { ExtractedFrame } from "./frame-extraction"
 import {
-  persistFalRequestRecord,
+  persistRequestRecord,
   persistGeneratedMedia,
   resolveMediaToDataUri,
 } from "./media-storage"
@@ -267,6 +274,8 @@ interface RenderFalVideoOptions {
   prefix: string
   prompt: string
   threadId?: string
+  /** Selected video model, used to pick the endpoint on Replicate and Pika API. */
+  videoModel: VideoModelId
 }
 
 /**
@@ -298,7 +307,43 @@ async function renderFalVideo(
     prefix,
     prompt,
     threadId,
+    videoModel,
   } = options
+
+  const provider = getActiveMediaProvider()
+  if (provider !== "fal") {
+    try {
+      const canDraft =
+        captureDraftId && isCapabilityAvailable(provider, "draftUpscale")
+      const video = await generateProviderVideo({
+        abortSignal,
+        captureDraftId: canDraft,
+        model: videoModel,
+        pollIntervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
+        provider,
+        request: { options: falOptions, prompt },
+        timeoutMs: pollTimeoutMs,
+      })
+      const videoUrl = await persistGeneratedMedia({
+        bytes: video.bytes,
+        category,
+        extension: "mp4",
+        mediaType: video.mediaType || "video/mp4",
+        prefix,
+        requestPayload: video.requestPayload,
+        threadId,
+      })
+      return {
+        draftId: video.draftId ? encodeDraftId(provider, video.draftId) : undefined,
+        // Draft completion keys off the fal endpoint, so keep that as the model id.
+        modelId: candidateModelIds[0] ?? video.endpointId,
+        videoUrl,
+      }
+    } catch (error) {
+      if (abortSignal?.aborted) throw abortSignal.reason
+      return { error }
+    }
+  }
 
   async function tryModel(index: number): Promise<RenderFalVideoResult> {
     const modelId = candidateModelIds[index]
@@ -326,7 +371,7 @@ async function renderFalVideo(
         bytes: video.uint8Array,
         category,
         extension: "mp4",
-        falPayload: fal.getRequestPayload(),
+        requestPayload: fal.getRequestPayload(),
         mediaType: video.mediaType || "video/mp4",
         prefix,
         threadId,
@@ -491,6 +536,7 @@ export async function generateBurstClip(
     prefix: `burst-${burst.burstId.toLowerCase()}`,
     prompt: dispatchedPrompt,
     threadId: options.threadId,
+    videoModel,
   })
 
   if (result.videoUrl) {
@@ -656,6 +702,7 @@ export async function generateDirectorClip(
     prefix: `director-v${video.variationNumber}`,
     prompt: request.prompt,
     threadId: options.threadId,
+    videoModel: request.videoModel,
   })
 
   if (result.videoUrl) {
@@ -705,7 +752,7 @@ async function saveDirectorPromptRecord(options: {
   })
 
   try {
-    const { jsonUrl, txtUrl } = await persistFalRequestRecord({
+    const { jsonUrl, txtUrl } = await persistRequestRecord({
       category: MediaCategory.Director,
       payload: {
         ...request.falOptions,
@@ -815,6 +862,35 @@ export function buildReferenceImageRequest(
 export async function generateReferenceImage(
   options: GenerateReferenceImageOptions
 ) {
+  const provider = getActiveMediaProvider()
+  if (provider !== "fal") {
+    const modelOption = resolveImageModelOption(options.imageModel)
+    const generated = await generateProviderImage({
+      abortSignal: options.abortSignal,
+      model: modelOption.id,
+      provider,
+      request: {
+        aspectRatio: options.aspectRatio,
+        height: options.imageHeight,
+        images: options.images,
+        outputFormat: modelOption.supportsOutputFormat
+          ? options.outputFormat
+          : undefined,
+        prompt: options.prompt,
+        quality: modelOption.quality,
+        resolution: options.resolution,
+        width: options.imageWidth,
+      },
+    })
+    return {
+      image: {
+        mediaType: generated.mediaType,
+        uint8Array: generated.bytes,
+      },
+      requestPayload: generated.requestPayload,
+    }
+  }
+
   const fal = createRecordingFalClient()
   const request = buildReferenceImageRequest({
     aspectRatio: options.aspectRatio,
@@ -836,7 +912,7 @@ export async function generateReferenceImage(
   })
 
   return {
-    falPayload: fal.getRequestPayload(),
+    requestPayload: fal.getRequestPayload(),
     image,
   }
 }
@@ -927,7 +1003,7 @@ export async function generateFaceVariantImage(
         wardrobeImageCount: wardrobeDataUris.length,
       })
     )
-    const { falPayload, image } = await generateReferenceImage({
+    const { requestPayload, image } = await generateReferenceImage({
       abortSignal,
       aspectRatio: FACE_VARIANT_ASPECT_RATIO,
       imageHeight: FACE_VARIANT_IMAGE_HEIGHT,
@@ -947,7 +1023,7 @@ export async function generateFaceVariantImage(
       bytes: image.uint8Array,
       category: MediaCategory.Variants,
       extension: "jpg",
-      falPayload,
+      requestPayload,
       mediaType: image.mediaType || "image/jpeg",
       prefix: `variant-${padTwoDigits(variant.variantNumber)}`,
       threadId: options.threadId,
@@ -1480,7 +1556,7 @@ export async function generateCharacterSheet(
     wardrobeImageCount: wardrobeDataUris.length,
   })
 
-  const { falPayload, image } = await generateReferenceImage({
+  const { requestPayload, image } = await generateReferenceImage({
     abortSignal,
     aspectRatio: CHARACTER_SHEET_ASPECT_RATIO,
     imageHeight: CHARACTER_SHEET_HEIGHT,
@@ -1502,7 +1578,7 @@ export async function generateCharacterSheet(
     bytes: image.uint8Array,
     category: MediaCategory.Sheets,
     extension: "png",
-    falPayload,
+    requestPayload,
     mediaType: image.mediaType || "image/png",
     prefix: `sheet-variant-${padTwoDigits(variantNumber)}`,
     threadId: options.threadId,
@@ -1768,6 +1844,7 @@ export async function generateVideoSheetClip(
     prefix: `video-sheet-${padTwoDigits(slot)}`,
     prompt: request.prompt,
     threadId,
+    videoModel: request.videoModel,
   })
 
   if (result.videoUrl) {

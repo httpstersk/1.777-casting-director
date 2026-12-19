@@ -23,6 +23,8 @@
     "react-flow",
     "ai-sdk",
     "fal-ai",
+    "replicate",
+    "pika",
     "nano-banana",
     "seedance",
     "seedream",

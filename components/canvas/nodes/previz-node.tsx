@@ -12,13 +12,16 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
   previzAtom,
-  previzHighFidelityAtom,
+  effectivePrevizHighFidelityAtom,
+  mediaProviderAtom,
+  providerCapabilitiesAtom,
   previzSubjectsAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import { PREVIZ_VIEWPORT_HEIGHT } from "@/lib/canvas/layout"
 import { CheckIcon, ProceedIcon, RegenerateIcon, ResetIcon } from "@/lib/icons"
 import type { PrevizAsset } from "@/lib/pipeline/types"
+import { unavailableReason } from "@/lib/pipeline/providers/availability"
 import { planPrevizAssets } from "@/lib/previz/layout"
 import { hasWorldChanges } from "@/lib/previz/objects"
 import { cn } from "@/lib/utils"
@@ -69,7 +72,9 @@ export const PrevizNode = memo(function PrevizNode() {
   } = useCanvasActions()
 
   const previz = useAtomValue(previzAtom)
-  const highFidelity = useAtomValue(previzHighFidelityAtom)
+  const highFidelity = useAtomValue(effectivePrevizHighFidelityAtom)
+  const provider = useAtomValue(mediaProviderAtom)
+  const canBuildMeshes = useAtomValue(providerCapabilitiesAtom).previzMesh
   const sceneStill = useAtomValue(sceneStillImageAtom)
   const { missingSheets, subjects } = useAtomValue(previzSubjectsAtom)
 
@@ -201,7 +206,7 @@ export const PrevizNode = memo(function PrevizNode() {
                 </p>
                 <p className="max-w-xs text-xs text-muted-foreground">
                   {emptyHint ??
-                    "An agent blocks the room and everyone in it from the scene still and brief. Cast and props are drawn as basic shapes. Turn on high-fidelity meshes to build them with fal (a few minutes and credits each). Other people appear as mannequins."}
+                    "An agent blocks the room and everyone in it from the scene still and brief. Cast and props are drawn as basic shapes. Turn on high-fidelity meshes to build them with fal (only on fal; a few minutes and credits each). Other people appear as mannequins."}
                 </p>
               </>
             )}
@@ -255,11 +260,14 @@ export const PrevizNode = memo(function PrevizNode() {
         >
           Set blocking frame
         </StepAction>
-        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <label
+          className="ml-auto flex items-center gap-2 text-xs text-muted-foreground"
+          title={canBuildMeshes ? undefined : `3D meshes: ${unavailableReason(provider)}. Previz uses basic shapes.`}
+        >
           <span>High-fidelity meshes</span>
           <Switch
             checked={highFidelity}
-            disabled={isBuilding}
+            disabled={isBuilding || !canBuildMeshes}
             onCheckedChange={setPrevizHighFidelity}
           />
         </label>

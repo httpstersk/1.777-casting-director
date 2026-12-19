@@ -5,6 +5,8 @@ import {
   VIDEO_SHEET_DURATION_SECONDS,
 } from "./constants"
 import { uploadMediaToFalStorage } from "./fal-storage"
+import { getActiveMediaProvider } from "./providers/context"
+import { uploadProviderMedia } from "./providers/media"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { resolveMediaToDataUri } from "./media-storage"
 import type { DirectorCastRef, DirectorFrameRef } from "./types"
@@ -183,12 +185,17 @@ async function resolveDirectorVideoSheets(options: {
         allocatedSeconds[index],
         abortSignal
       )
-      const videoUrl = await uploadMediaToFalStorage({
+      const uploadOptions = {
         abortSignal,
         bytes,
         contentType: "video/mp4",
         fileName: `video-sheet-${padTwoDigits(index + 1)}.mp4`,
-      })
+      }
+      const provider = getActiveMediaProvider()
+      const videoUrl =
+        provider === "fal"
+          ? await uploadMediaToFalStorage(uploadOptions)
+          : await uploadProviderMedia({ ...uploadOptions, provider })
 
       return {
         imageNumber: entry.imageNumber,

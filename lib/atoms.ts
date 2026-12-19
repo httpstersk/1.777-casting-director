@@ -29,6 +29,16 @@ import {
   type VideoModelId,
 } from "@/lib/pipeline/constants"
 import {
+  isCapabilityAvailable,
+  resolveImageModelForProvider,
+  resolveVideoModelForProvider,
+} from "@/lib/pipeline/providers/availability"
+import {
+  DEFAULT_MEDIA_PROVIDER,
+  isMediaProviderId,
+  type MediaProviderId,
+} from "@/lib/pipeline/providers/provider-ids"
+import {
   characterAssetId,
   type PrevizSubject,
   propAssetId,
@@ -496,8 +506,78 @@ export const canvasHintsVisibleAtom = atomWithStorage<boolean>(
   }
 )
 
-/** Whether the top-bar fal.ai API key settings popover is currently open. */
-export const falKeyPopoverOpenAtom = atom<boolean>(false)
+/** Whether the top-bar provider API key settings popover is currently open. */
+export const providerKeyPopoverOpenAtom = atom<boolean>(false)
+
+/**
+ * Global media provider (fal, Replicate, or Pika API) that renders every image,
+ * video, and voice request, persisted in `localStorage`. Stale values fall back to fal.
+ */
+export const mediaProviderAtom = atomWithStorage<MediaProviderId>(
+  "casting-director:media-provider",
+  DEFAULT_MEDIA_PROVIDER,
+  {
+    getItem: (key, initialValue) => {
+      try {
+        const stored = globalThis.localStorage?.getItem(key)
+        if (typeof stored === "string") {
+          const parsed: unknown = JSON.parse(stored)
+          if (isMediaProviderId(parsed)) return parsed
+        }
+      } catch {
+        // Unavailable storage or malformed JSON: use fal.
+      }
+      return initialValue
+    },
+    setItem: (key, value) => {
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+    removeItem: (key) => {
+      try {
+        globalThis.localStorage?.removeItem(key)
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+  }
+)
+
+/**
+ * The image model requests actually use: the stored choice, or the first
+ * model the active provider offers. The stored choice is kept, so switching
+ * back to a provider that has it restores it.
+ */
+export const effectiveImageModelAtom = atom((get) =>
+  resolveImageModelForProvider(get(mediaProviderAtom), get(imageModelAtom))
+)
+
+/** The video model requests actually use. See {@link effectiveImageModelAtom}. */
+export const effectiveVideoModelAtom = atom((get) =>
+  resolveVideoModelForProvider(get(mediaProviderAtom), get(videoModelAtom))
+)
+
+/** Provider-level features the active provider offers (previz meshes, voices, draft upscale). */
+export const providerCapabilitiesAtom = atom((get) => {
+  const provider = get(mediaProviderAtom)
+  return {
+    draftUpscale: isCapabilityAvailable(provider, "draftUpscale"),
+    previzMesh: isCapabilityAvailable(provider, "previzMesh"),
+    voiceCleanup: isCapabilityAvailable(provider, "voiceCleanup"),
+    voiceDesign: isCapabilityAvailable(provider, "voiceDesign"),
+  }
+})
+
+/**
+ * High-fidelity previz as requests use it: the stored choice, forced off while
+ * the active provider cannot build meshes (the previz falls back to basic shapes).
+ */
+export const effectivePrevizHighFidelityAtom = atom(
+  (get) => get(previzHighFidelityAtom) && get(providerCapabilitiesAtom).previzMesh
+)
 
 /** Whether the Studio Guide modal is currently open. */
 export const studioGuideOpenAtom = atom<boolean>(false)

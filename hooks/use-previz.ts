@@ -13,6 +13,7 @@ import {
   activeThreadIdAtom,
   burstRunAtom,
   previzAtom,
+  effectivePrevizHighFidelityAtom,
   previzHighFidelityAtom,
   previzSubjectsAtom,
   sceneBriefAtom,
@@ -222,7 +223,7 @@ export function usePreviz() {
       existing?.assets ?? [],
       subjects,
       Date.now(),
-      store.get(previzHighFidelityAtom)
+      store.get(effectivePrevizHighFidelityAtom)
     )
     const needsLayout = !layoutCoversSubjects(
       existing?.layout ?? null,
@@ -284,7 +285,7 @@ export function usePreviz() {
     const asset = previz?.assets.find((item) => item.id === assetId)
     if (!previz || !asset || asset.status === "generating") return
     if (isPrevizBuilding(previz)) return
-    if (!store.get(previzHighFidelityAtom)) return
+    if (!store.get(effectivePrevizHighFidelityAtom)) return
 
     const controller = buildRun.start(threadId)
     const endJob = beginThreadJob(threadId)

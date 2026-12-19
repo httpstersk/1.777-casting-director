@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
 import {
   characterSheetRequestSchema,
@@ -28,6 +29,10 @@ export async function POST(request: Request): Promise<Response> {
     "Invalid character sheet request payload."
   )
   if (parsed.response) return parsed.response
+
+  const media = guardMediaRequest(parsed.data)
+  if (media.response) return media.response
+  media.enter()
 
   try {
     const result = await generateCharacterSheet({

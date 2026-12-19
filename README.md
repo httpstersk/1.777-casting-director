@@ -7,7 +7,7 @@
 [![React 19](https://img.shields.io/badge/React-19-149eca)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6)](https://www.typescriptlang.org)
 
-A local-first AI filmmaking studio on an infinite canvas, with all image, 3D mesh, and video generation powered by [fal.ai](https://fal.ai). Start with one portrait photo and a 16:9 location still, and move through casting, character turnaround sheets, optional 3D scene blocking, multi-camera burst clips, cut extraction, storyboarding, and directed 1080p video drafts.
+A local-first AI filmmaking studio on an infinite canvas, with image, 3D mesh, and video generation powered by [fal.ai](https://fal.ai) (default), [Replicate](https://replicate.com), or [Pika API](https://dev.pika.art). Start with one portrait photo and a 16:9 location still, and move through casting, character turnaround sheets, optional 3D scene blocking, multi-camera burst clips, cut extraction, storyboarding, and directed 1080p video drafts.
 
 ![1.777 Casting Director canvas showing Reference, 10-portrait Casting, and Character Sheet turnaround](./docs/assets/casting-director-demo-image.jpg)
 
@@ -66,7 +66,7 @@ Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.
 | Directed videos (`15–30s`) & draft `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.6/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.6/reference-to-video) (direct `1080p`), plus `kling/v4.5-preview/draft-to-video` for Kling 4.5 drafts |
 | Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
 
-See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency settings, compute profile per run, partner queue routing, `draft_id` completion pairing, and media security details.
+Fal is the default. Replicate and Pika API can be chosen in the top bar, and models or steps a provider lacks are disabled; see [docs/media-providers.md](./docs/media-providers.md). See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency settings, compute profile per run, partner queue routing, `draft_id` completion pairing, and media security details.
 
 ## Highlights
 
@@ -87,7 +87,7 @@ See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency setting
 
 - [Bun](https://bun.sh) 1.2+ (recommended; lockfile is `bun.lock`) or Node.js 20.9+
 - Either an [OpenAI API key](https://platform.openai.com/api-keys) **or** a locally installed Rust [`@openai/codex`](https://github.com/openai/codex) CLI signed into a ChatGPT/Codex subscription (`codex login`) for the studio agents
-- A [fal.ai API key](https://fal.ai/dashboard/keys) for image, 3D mesh, and video generation
+- An API key for at least one media provider: [fal.ai](https://fal.ai/dashboard/keys) (everything), [Replicate](https://replicate.com/account/api-tokens), or [Pika API](https://dev.pika.art)
 
 ### Install and run
 
@@ -106,7 +106,7 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000):
 
-1. Click **fal API** in the top-right bar to paste your [fal.ai API key](https://fal.ai/dashboard/keys) directly in the UI (saved server-side with `0600` permissions), or set `FAL_API_KEY` in `.env.local`.
+1. Choose a provider in the top-right bar, then click its key button to paste your key in the UI (saved server-side with `0600` permissions), or set `FAL_API_KEY`, `REPLICATE_API_TOKEN`, or `PIKA_API_KEY` in `.env.local`.
 2. Add `OPENAI_API_KEY` to `.env.local`, or flip the top-right **OpenAI API | Codex** switch to **Codex** to use your local `codex login` session.
 3. On your first visit, the Studio Guide opens automatically to walk through the 11-step flow.
 
@@ -114,6 +114,8 @@ Open [http://localhost:3000](http://localhost:3000):
 
 | Variable | Required | Description |
 | :--- | :--- | :--- |
+| `REPLICATE_API_TOKEN` | Only for Replicate | Replicate token for images and video. Can also be entered in the top-right key popover. |
+| `PIKA_API_KEY` | Only for Pika API | Pika API key for images, video, and voice design. Can also be entered in the top-right key popover. |
 | `FAL_API_KEY` | Unless set in UI | fal.ai key for image, 3D mesh, and video generation (`FAL_KEY` is also accepted). Can also be entered or overridden from the top-right **fal API** popover. |
 | `OPENAI_API_KEY` | Unless using `codex` | OpenAI key used by casting, wardrobe analysis, camera report, previz layout, frame selects, shot list, and director agents when the OpenAI provider is active. |
 | `AGENT_PROVIDER` | No | Default studio agent backend: `openai` (default) or `codex` (local `codex app-server`). Can also be toggled live in the top-right bar (`OpenAI \| Codex`). |
@@ -129,7 +131,7 @@ Instead of supplying `OPENAI_API_KEY`, you can run all studio LLM agents against
 
 1. Install a Rust `@openai/codex` release that supports `codex app-server` and sign in with `codex login`.
 2. Either set `AGENT_PROVIDER=codex` in `.env.local` or flip the top-right **OpenAI | Codex** switch to **Codex**.
-3. When **Codex** is selected, requests fail fast if the CLI is missing, outdated, signed out, or hits subscription usage limits—it never silently falls back to `OPENAI_API_KEY`. Note that a fal.ai API key (in the top-right **fal API** popover or `FAL_API_KEY`) is still required for images, 3D meshes, and videos.
+3. When **Codex** is selected, requests fail fast if the CLI is missing, outdated, signed out, or hits subscription usage limits—it never silently falls back to `OPENAI_API_KEY`. Note that a media provider key (in the top-right key popover or the matching env var) is still required for images, 3D meshes, and videos.
 
 ## Keyboard shortcuts
 
@@ -171,7 +173,7 @@ bun run build   # Production Next.js build
 
 ## Security
 
-This app is built to run locally on your machine (or on a private LAN via `ALLOWED_HOSTS`) with no built-in user authentication. API keys stay strictly server-side, JSON API routes enforce `Host`, `Origin`, `Sec-Fetch-Site`, and `Content-Type` checks, remote media is restricted to trusted fal.ai domains, and all responses include CSP and framing headers. See [SECURITY.md](./SECURITY.md) for details and vulnerability reporting.
+This app is built to run locally on your machine (or on a private LAN via `ALLOWED_HOSTS`) with no built-in user authentication. API keys stay strictly server-side, JSON API routes enforce `Host`, `Origin`, `Sec-Fetch-Site`, and `Content-Type` checks, remote media is restricted to trusted provider domains, and all responses include CSP and framing headers. See [SECURITY.md](./SECURITY.md) for details and vulnerability reporting.
 
 ## Contributing
 

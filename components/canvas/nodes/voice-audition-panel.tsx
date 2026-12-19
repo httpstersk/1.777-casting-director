@@ -17,6 +17,8 @@ import {
   getCharacterVoiceAccentAtom,
   getCharacterVoiceAtom,
   getCharacterVoiceUploadAtom,
+  mediaProviderAtom,
+  providerCapabilitiesAtom,
   getVoiceAuditionAtom,
 } from "@/lib/atoms"
 import {
@@ -30,6 +32,7 @@ import {
   UploadIcon,
   VoiceIcon,
 } from "@/lib/icons"
+import { unavailableReason } from "@/lib/pipeline/providers/availability"
 import type { VoiceDesignOption } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
 import { isVoiceAuditionBusy } from "@/lib/video-sheets/machine"
@@ -73,6 +76,8 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
     uploadCharacterVoice,
   } = useCanvasActions()
 
+  const provider = useAtomValue(mediaProviderAtom)
+  const canEnhance = useAtomValue(providerCapabilitiesAtom).voiceCleanup
   const voice = useAtomValue(getCharacterVoiceAtom(variantNumber))
   const voiceAccent = useAtomValue(getCharacterVoiceAccentAtom(variantNumber))
   const upload = useAtomValue(getCharacterVoiceUploadAtom(variantNumber))
@@ -348,13 +353,14 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
                 ) : (
                   <Button
                     aria-label={`Enhance uploaded voice for ${label}`}
+                disabled={!canEnhance}
                     className="shrink-0"
                     onClick={() => {
                       pauseAllAudio()
                       void enhanceCharacterVoice(variantNumber)
                     }}
                     size="xs"
-                    title="Enhance voice (VEED Clean Audio + EQ)"
+                    title={canEnhance ? "Enhance voice (VEED Clean Audio + EQ)" : `Voice cleanup: ${unavailableReason(provider)}`}
                     variant="raised"
                   >
                     <EnhanceVoiceIcon aria-hidden="true" />

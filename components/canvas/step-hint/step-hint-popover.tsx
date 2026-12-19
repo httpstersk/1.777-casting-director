@@ -4,7 +4,7 @@ import { useAtomValue, useSetAtom } from "jotai"
 import { memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
-import { FalLogo } from "@/components/canvas/top-bar/provider-logos"
+import { MediaProviderLogo } from "@/components/canvas/top-bar/provider-logos"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,9 +17,10 @@ import {
 } from "@/components/ui/popover"
 import {
   type CanvasStepId,
-  imageModelAtom,
+  effectiveImageModelAtom,
+  effectiveVideoModelAtom,
+  mediaProviderAtom,
   openStudioGuideAtom,
-  videoModelAtom,
 } from "@/lib/atoms"
 import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 import {
@@ -27,7 +28,6 @@ import {
   resolveStepLiveHint,
   STEP_HINTS,
 } from "@/lib/canvas/step-hints"
-import { resolveStepFalModel } from "@/lib/fal-links"
 import {
   CloseIcon,
   GuideIcon,
@@ -36,6 +36,8 @@ import {
   PreviousStepIcon,
   ProceedIcon,
 } from "@/lib/icons"
+import { MEDIA_PROVIDERS } from "@/lib/pipeline/providers/provider-ids"
+import { resolveStepProviderModel } from "@/lib/provider-links"
 
 /** Props for {@link StepHintPopover}. */
 export interface StepHintPopoverProps {
@@ -61,13 +63,15 @@ export const StepHintPopover = memo(function StepHintPopover({
   stepId,
 }: StepHintPopoverProps) {
   const { focusStep } = useCanvasActions()
-  const imageModel = useAtomValue(imageModelAtom)
-  const videoModel = useAtomValue(videoModelAtom)
+  const imageModel = useAtomValue(effectiveImageModelAtom)
+  const videoModel = useAtomValue(effectiveVideoModelAtom)
+  const provider = useAtomValue(mediaProviderAtom)
+  const providerLabel = MEDIA_PROVIDERS[provider].label
   const openStudioGuide = useSetAtom(openStudioGuideAtom)
 
   const hint = STEP_HINTS[stepId]
   const liveHint = resolveStepLiveHint(stepId, counts)
-  const falModel = resolveStepFalModel(stepId, imageModel, videoModel)
+  const falModel = resolveStepProviderModel(provider, stepId, imageModel, videoModel)
   const { next, previous } = getAdjacentStepIds(stepId)
 
   function jumpToStep(target: CanvasStepId) {
@@ -160,10 +164,10 @@ export const StepHintPopover = memo(function StepHintPopover({
             href={falModel.url}
             rel="noopener noreferrer"
             target="_blank"
-            title={`Open ${falModel.endpointId} on fal.ai`}
+            title={`Open ${falModel.endpointId} on ${providerLabel}`}
           >
             <span className="flex min-w-0 items-center gap-1.5">
-              <FalLogo />
+              <MediaProviderLogo provider={provider} />
               <span className="truncate font-medium text-foreground">
                 {falModel.label}
               </span>

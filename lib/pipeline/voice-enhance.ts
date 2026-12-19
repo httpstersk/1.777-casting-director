@@ -7,6 +7,7 @@ import {
   VEED_CLEAN_AUDIO_STRENGTH,
 } from "./constants"
 import { getFalApiKey, readFalQueueErrorMessage } from "./fal-client"
+import { assertCapability } from "./providers/guard"
 import { uploadMediaToFalStorage } from "./fal-storage"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import {
@@ -164,6 +165,7 @@ async function downloadCleanedAudioBytes(
 export async function enhanceCharacterVoice(
   options: EnhanceCharacterVoiceOptions
 ): Promise<PersistedCharacterVoice> {
+  assertCapability("voiceCleanup", "Voice cleanup")
   const { abortSignal, audioUrl, slot, threadId } = options
   const authorization = { Authorization: `Key ${getFalApiKey()}` }
 
@@ -234,7 +236,7 @@ export async function enhanceCharacterVoice(
     audioFilter: VOICE_ENHANCE_FILTER_CHAIN,
     bytes: cleanedWavBytes,
     category: MediaCategory.Uploads,
-    falPayload: {
+    requestPayload: {
       ...payload,
       audioFilter: VOICE_ENHANCE_FILTER_CHAIN,
       model: VEED_CLEAN_AUDIO_ENDPOINT,

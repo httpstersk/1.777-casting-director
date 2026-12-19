@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import {
   handleRouteError,
   jsonError,
@@ -31,6 +32,10 @@ export async function POST(request: Request): Promise<Response> {
     "Invalid character voice enhancement payload."
   )
   if (parsed.response) return parsed.response
+
+  const media = guardMediaRequest(parsed.data, ["voiceCleanup"])
+  if (media.response) return media.response
+  media.enter()
 
   try {
     const enhanced = await enhanceCharacterVoice({

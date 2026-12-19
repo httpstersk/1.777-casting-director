@@ -1,3 +1,4 @@
+import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import {
   handleRouteError,
   parseJsonBody,
@@ -36,6 +37,10 @@ export async function POST(request: Request): Promise<Response> {
   )
   if (parsed.response) return parsed.response
 
+  const media = guardMediaRequest(parsed.data)
+  if (media.response) return media.response
+  media.enter()
+
   return createNdjsonResponse<CastingStreamEvent>(
     request.signal,
     async (emit, signal) => {
@@ -71,6 +76,10 @@ export async function PUT(request: Request): Promise<Response> {
     "Invalid variant regeneration payload."
   )
   if (parsed.response) return parsed.response
+
+  const media = guardMediaRequest(parsed.data)
+  if (media.response) return media.response
+  media.enter()
 
   try {
     const inputSelfies = normalizeSelfieInputs(

@@ -28,7 +28,7 @@ import {
 
 const PUBLIC_GENERATED_ROOT = path.join(process.cwd(), "public", "generated")
 
-/** Extensions of the files {@link writeFalRequestRecord} writes next to the media. */
+/** Extensions of the files {@link writeRequestRecord} writes next to the media. */
 const FAL_REQUEST_SIDECAR_EXTENSIONS = ["json", "txt"] as const
 
 /** Options for persisting a base64 `data:` URI to `public/generated/`. */
@@ -55,7 +55,7 @@ export interface PersistGeneratedMediaOptions {
    * JSON payload sent to fal to generate this media. When set, it is written
    * next to the media as `<name>.json`, and its `prompt` (if any) as `<name>.txt`.
    */
-  falPayload?: unknown
+  requestPayload?: unknown
   /** Descriptive filename prefix. */
   mediaType?: string
   /** Descriptive filename prefix. */
@@ -332,7 +332,7 @@ export async function persistDataUriMedia(
 export async function persistGeneratedMedia(
   options: PersistGeneratedMediaOptions
 ): Promise<string> {
-  const { bytes, category, extension, falPayload, prefix, threadId } = options
+  const { bytes, category, extension, requestPayload, prefix, threadId } = options
 
   if (bytes.length > MAX_PERSISTED_MEDIA_BYTES) {
     throw new Error(
@@ -362,8 +362,8 @@ export async function persistGeneratedMedia(
   const absoluteFilePath = path.join(directoryPath, filename)
   await writeFile(absoluteFilePath, bytes)
 
-  if (falPayload !== undefined) {
-    await writeFalRequestRecord(absoluteFilePath, falPayload)
+  if (requestPayload !== undefined) {
+    await writeRequestRecord(absoluteFilePath, requestPayload)
   }
 
   return publicUrl
@@ -377,7 +377,7 @@ export async function persistGeneratedMedia(
  * stating their media type and size, so each record stays a few kilobytes
  * instead of duplicating every reference image.
  */
-async function writeFalRequestRecord(
+async function writeRequestRecord(
   mediaFilePath: string,
   payload: unknown
 ): Promise<void> {
@@ -406,7 +406,7 @@ async function writeFalRequestRecord(
  *
  * @returns Public URLs of the JSON and TXT files.
  */
-export async function persistFalRequestRecord(options: {
+export async function persistRequestRecord(options: {
   category: GeneratedMediaCategory
   payload: { prompt: string } & Record<string, unknown>
   prefix: string
@@ -428,7 +428,7 @@ export async function persistFalRequestRecord(options: {
     : `/generated/${subfolder}/${name}`
 
   await mkdir(directoryPath, { recursive: true })
-  await writeFalRequestRecord(path.join(directoryPath, `${name}.json`), payload)
+  await writeRequestRecord(path.join(directoryPath, `${name}.json`), payload)
 
   return { jsonUrl: `${publicBase}.json`, txtUrl: `${publicBase}.txt` }
 }

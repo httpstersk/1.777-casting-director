@@ -12,6 +12,7 @@ import {
   PREVIZ_MODEL_POLL_TIMEOUT_MS,
 } from "./constants"
 import { getFalApiKey, readFalQueueErrorMessage } from "./fal-client"
+import { assertCapability } from "./providers/guard"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import { buildPrevizFrontImagePrompt } from "./prompts"
@@ -87,7 +88,7 @@ async function renderCharacterFrontImage(options: {
   threadId?: string
 }): Promise<string> {
   const { abortSignal, imageModel, label, sheetDataUri, threadId } = options
-  const { falPayload, image } = await generateReferenceImage({
+  const { requestPayload, image } = await generateReferenceImage({
     abortSignal,
     aspectRatio: PREVIZ_FRONT_IMAGE_ASPECT_RATIO,
     imageHeight: PREVIZ_FRONT_IMAGE_HEIGHT,
@@ -104,7 +105,7 @@ async function renderCharacterFrontImage(options: {
     bytes: image.uint8Array,
     category: MediaCategory.Previz,
     extension: mediaType.includes("jpeg") ? "jpg" : "png",
-    falPayload,
+    requestPayload,
     mediaType,
     prefix: `previz-front-${label}`,
     threadId,
@@ -183,6 +184,7 @@ async function downloadGlb(
 export async function buildPrevizModel(
   options: BuildPrevizModelOptions
 ): Promise<{ modelUrl: string }> {
+  assertCapability("previzMesh", "3D mesh generation")
   const { abortSignal, imageModel, kind, label, sourceImageUrl, threadId } =
     options
 
@@ -242,7 +244,7 @@ export async function buildPrevizModel(
     bytes,
     category: MediaCategory.Previz,
     extension: "glb",
-    falPayload: { ...payload, input_image_url: "[input image]" },
+    requestPayload: { ...payload, input_image_url: "[input image]" },
     mediaType: "model/gltf-binary",
     prefix: `previz-${kind}-${label}`,
     threadId,
