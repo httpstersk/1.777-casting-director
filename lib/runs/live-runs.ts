@@ -9,6 +9,15 @@
  */
 
 const jobCounts = new Map<string, number>()
+const settledListeners = new Set<() => void>()
+
+/** Calls `listener` each time a media-generation job is released. Returns an unsubscribe function. */
+export function onThreadJobSettled(listener: () => void): () => void {
+  settledListeners.add(listener)
+  return () => {
+    settledListeners.delete(listener)
+  }
+}
 
 /**
  * Marks the start of a media-generation job for `threadId` and returns its
@@ -21,6 +30,7 @@ export function beginThreadJob(threadId: string): () => void {
   return () => {
     if (released) return
     released = true
+    for (const listener of settledListeners) listener()
     const remaining = (jobCounts.get(threadId) ?? 1) - 1
     if (remaining <= 0) jobCounts.delete(threadId)
     else jobCounts.set(threadId, remaining)

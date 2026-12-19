@@ -51,6 +51,8 @@ export interface HudPickerPopoverProps<Value extends string> {
   footer?: ReactNode
   /** Shows a red status dot on the trigger when the active selection needs attention. */
   hasAlert?: boolean
+  /** Quiet detail rendered after the active label, such as a balance. */
+  activeDetail?: string
   /** Accessible/tooltip explanation when `hasAlert` is true. */
   alertMessage?: string
   /** Leading hairline icon rendered in the trigger and popover header. */
@@ -82,6 +84,7 @@ export interface HudPickerPopoverProps<Value extends string> {
  * capabilities, status, and endpoints inside a concentric tonal popover.
  */
 export function HudPickerPopover<Value extends string>({
+  activeDetail,
   activeLabel,
   alertMessage,
   ariaLabel,
@@ -112,7 +115,7 @@ export function HudPickerPopover<Value extends string>({
         <PopoverTrigger
           render={
             <Button
-              aria-label={ariaLabel}
+              aria-label={activeDetail ? triggerTitle : ariaLabel}
               className="group gap-1.5 px-2.5"
               size="sm"
               title={triggerTitle}
@@ -134,6 +137,11 @@ export function HudPickerPopover<Value extends string>({
             {categoryLabel}
           </span>
           <span className="font-medium text-hud-foreground">{activeLabel}</span>
+          {activeDetail && (
+            <span className="text-hud-foreground/60 tabular-nums">
+              {activeDetail}
+            </span>
+          )}
           <ExpandIcon
             aria-hidden="true"
             className={cn(

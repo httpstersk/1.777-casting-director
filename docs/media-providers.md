@@ -41,6 +41,8 @@ The provider picker shows each provider's remaining credits (`GET /api/provider-
 | Pika API | `GET https://api.dev.pika.art/billing/balance` | Prepaid orgs show the balance. Invoiced orgs show the remaining limit of the current cycle. |
 | Replicate | none | Replicate has no balance endpoint, so the row shows "Not reported". |
 
+The active provider's balance also sits in the top bar next to its name. It shows only an amount; when none is available the name stands alone and the tooltip gives the reason. The number refreshes 2 seconds after a generation job finishes (one refetch per burst of jobs), when you switch provider, open the picker or change a key, and when the window regains focus after a minute. It is never polled in the background.
+
 Each key is sent only to its own provider and only the amount is returned to the browser.
 
 ## Inputs

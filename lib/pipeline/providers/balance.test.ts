@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { describeProviderBalance } from "../../provider-balance"
+import { describeActiveProviderBalance, describeProviderBalance } from "../../provider-balance"
 import {
   fetchAllProviderBalances,
   fetchProviderBalance,
@@ -126,6 +126,23 @@ describe("fetching balances", () => {
       }
     )
   )
+})
+
+describe("describeActiveProviderBalance", () => {
+  test("shows only an amount in the bar and explains the rest in the tooltip", () => {
+    expect(describeActiveProviderBalance(undefined)).toEqual({ text: "…", title: "Checking remaining credits" })
+    expect(
+      describeActiveProviderBalance({ amount: 4.934121, currency: "USD", kind: "amount", scope: "balance" })
+    ).toEqual({ text: "$4.93", title: "$4.93 remaining" })
+    expect(
+      describeActiveProviderBalance({ amount: 40, currency: "USD", kind: "amount", scope: "cycle" })
+    ).toEqual({ text: "$40.00", title: "$40.00 left this cycle" })
+    for (const kind of ["forbidden", "unsupported", "missing-key", "error"] as const) {
+      const result = describeActiveProviderBalance({ kind })
+      expect(result.text).toBe("")
+      expect(result.title.length).toBeGreaterThan(0)
+    }
+  })
 })
 
 describe("describeProviderBalance", () => {

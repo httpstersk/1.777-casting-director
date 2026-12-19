@@ -368,7 +368,8 @@ export function providerBalancesQueryOptions() {
   return queryOptions({
     queryFn: ({ signal }) => fetchProviderBalances(signal),
     queryKey: castingQueryKeys.providerBalances,
-    refetchOnWindowFocus: false,
+    // The app turns focus refetching off globally; this read is cheap and catches top-ups made elsewhere.
+    refetchOnWindowFocus: true,
     retry: false,
     staleTime: 60_000,
   })

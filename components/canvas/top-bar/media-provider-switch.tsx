@@ -2,7 +2,9 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useAtom } from "jotai"
-import { memo } from "react"
+import { memo, useRef } from "react"
+
+import { useMountEffect } from "@/hooks/use-mount-effect"
 
 import {
   providerBalancesQueryOptions,
@@ -17,7 +19,12 @@ import {
   type MediaProviderId,
 } from "@/lib/pipeline/providers/provider-ids"
 
-import { describeProviderBalance, isBillingForbidden } from "@/lib/provider-balance"
+import {
+  describeActiveProviderBalance,
+  describeProviderBalance,
+  isBillingForbidden,
+} from "@/lib/provider-balance"
+import { onThreadJobSettled } from "@/lib/runs/live-runs"
 
 import { HudPickerPopover, type HudPickerOption } from "./hud-picker-popover"
 import { MediaProviderLogo } from "./provider-logos"
@@ -29,6 +36,9 @@ const PROVIDER_DESCRIPTIONS: Readonly<Record<MediaProviderId, string>> = {
     "Nano Banana 3, Sunburst, Happy Wan, Kling 4.5 and Seedance 2.6. No voices or previz meshes.",
 }
 
+/** Providers take a moment to record a charge, so refetch a little after a job ends. */
+const BALANCE_REFRESH_DELAY_MS = 2_000
+
 /**
  * Top-bar HUD picker for the provider that runs every generation step.
  * Models and steps the provider does not offer are disabled elsewhere.
@@ -39,6 +49,29 @@ export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
   const queryClient = useQueryClient()
   const { data: balances } = useQuery(providerBalancesQueryOptions())
   const info = MEDIA_PROVIDERS[provider]
+  const activeBalance = describeActiveProviderBalance(balances?.[provider])
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  function refreshBalances() {
+    void queryClient.invalidateQueries({
+      queryKey: castingQueryKeys.providerBalances,
+    })
+  }
+
+  useMountEffect(() => {
+    const stop = onThreadJobSettled(() => {
+      clearTimeout(refreshTimer.current)
+      refreshTimer.current = setTimeout(() => {
+        void queryClient.invalidateQueries({
+          queryKey: castingQueryKeys.providerBalances,
+        })
+      }, BALANCE_REFRESH_DELAY_MS)
+    })
+    return () => {
+      stop()
+      clearTimeout(refreshTimer.current)
+    }
+  })
 
   const options: readonly HudPickerOption<MediaProviderId>[] =
     MEDIA_PROVIDER_IDS.map((id) => {
@@ -56,6 +89,7 @@ export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
 
   return (
     <HudPickerPopover
+      activeDetail={activeBalance.text || undefined}
       activeLabel={info.label}
       ariaLabel="Media provider"
       categoryLabel="Provider"
@@ -81,16 +115,15 @@ export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
         </>
       }
       onOpenChange={(open) => {
-        if (open) {
-          void queryClient.invalidateQueries({
-            queryKey: castingQueryKeys.providerBalances,
-          })
-        }
+        if (open) refreshBalances()
       }}
-      onValueChange={setProvider}
+      onValueChange={(next) => {
+        setProvider(next)
+        refreshBalances()
+      }}
       options={options}
       title="Media provider"
-      triggerTitle={`Media provider: ${info.label}`}
+      triggerTitle={`Media provider: ${info.label}. ${activeBalance.title}`}
       value={provider}
     />
   )
