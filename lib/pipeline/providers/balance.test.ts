@@ -1,0 +1,145 @@
+import { describe, expect, test } from "bun:test"
+
+import { describeProviderBalance } from "../../provider-balance"
+import {
+  fetchAllProviderBalances,
+  fetchProviderBalance,
+  parseFalBalance,
+  parsePikaBalance,
+} from "./balance"
+
+const realFetch = globalThis.fetch
+const savedEnv = { ...process.env }
+
+interface Call {
+  headers: Record<string, string>
+  url: string
+}
+
+function withFakeFetch(
+  handler: (url: string) => Response,
+  run: (calls: Call[]) => Promise<void>
+) {
+  return async () => {
+    const calls: Call[] = []
+    for (const name of ["FAL_API_KEY", "FAL_KEY", "REPLICATE_API_TOKEN", "PIKA_API_KEY"]) {
+      delete process.env[name]
+    }
+    process.env.CASTING_DIRECTOR_CREDENTIALS_PATH = "/nonexistent/credentials.json"
+    globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
+      calls.push({ headers: Object.fromEntries(new Headers(init.headers).entries()), url })
+      return handler(url)
+    }) as typeof fetch
+    try {
+      await run(calls)
+    } finally {
+      globalThis.fetch = realFetch
+      process.env = { ...savedEnv }
+    }
+  }
+}
+
+describe("balance parsing", () => {
+  test("fal reads credits.current_balance", () => {
+    expect(parseFalBalance({ credits: { currency: "usd", current_balance: 24.5 } })).toEqual({
+      amount: 24.5,
+      currency: "USD",
+      kind: "amount",
+      scope: "balance",
+    })
+    expect(parseFalBalance({ username: "x" })).toEqual({ kind: "error" })
+  })
+
+  test("Pika converts micro-USD and prefers an active invoice cycle", () => {
+    expect(parsePikaBalance({ balance_micro_usd: 12_500_000 })).toMatchObject({
+      amount: 12.5,
+      scope: "balance",
+    })
+    expect(
+      parsePikaBalance({
+        balance_micro_usd: 0,
+        postpaid: { active: true, cycle: { remaining_micro_usd: 40_000_000 } },
+      })
+    ).toMatchObject({ amount: 40, scope: "cycle" })
+    expect(
+      parsePikaBalance({ balance_micro_usd: 3_000_000, postpaid: { active: false, cycle: null } })
+    ).toMatchObject({ amount: 3, scope: "balance" })
+    expect(parsePikaBalance("nope")).toEqual({ kind: "error" })
+  })
+})
+
+describe("fetching balances", () => {
+  test(
+    "sends each key only to its own origin and returns numbers only",
+    withFakeFetch(
+      (url) =>
+        url.startsWith("https://api.fal.ai/")
+          ? Response.json({ credits: { currency: "USD", current_balance: 9 }, username: "secret-team" })
+          : Response.json({ balance_micro_usd: 2_000_000, org_id: "org_secret" }),
+      async (calls) => {
+        process.env.FAL_API_KEY = "fal-key"
+        process.env.PIKA_API_KEY = "pika-key"
+        process.env.REPLICATE_API_TOKEN = "r8-key"
+        const all = await fetchAllProviderBalances()
+
+        expect(all.fal).toMatchObject({ amount: 9, kind: "amount" })
+        expect(all.pika).toMatchObject({ amount: 2, kind: "amount" })
+        expect(all.replicate).toEqual({ kind: "unsupported" })
+        expect(JSON.stringify(all)).not.toContain("secret")
+
+        expect(calls).toHaveLength(2)
+        const fal = calls.find((call) => call.url.startsWith("https://api.fal.ai/"))
+        const pika = calls.find((call) => call.url.startsWith("https://api.dev.pika.art/"))
+        expect(fal?.headers.authorization).toBe("Key fal-key")
+        expect(fal?.headers["x-api-key"]).toBeUndefined()
+        expect(pika?.headers["x-api-key"]).toBe("pika-key")
+        expect(pika?.headers.authorization).toBeUndefined()
+      }
+    )
+  )
+
+  test(
+    "a provider without a key makes no request",
+    withFakeFetch(
+      () => Response.json({}),
+      async (calls) => {
+        expect(await fetchProviderBalance("fal")).toEqual({ kind: "missing-key" })
+        expect(await fetchProviderBalance("pika")).toEqual({ kind: "missing-key" })
+        expect(calls).toHaveLength(0)
+      }
+    )
+  )
+
+  test(
+    "401 and 403 mean forbidden, other failures mean error",
+    withFakeFetch(
+      (url) =>
+        url.startsWith("https://api.fal.ai/")
+          ? new Response("{}", { status: 403 })
+          : new Response("oops", { status: 500 }),
+      async () => {
+        process.env.FAL_API_KEY = "fal-key"
+        process.env.PIKA_API_KEY = "pika-key"
+        expect(await fetchProviderBalance("fal")).toEqual({ kind: "forbidden" })
+        expect(await fetchProviderBalance("pika")).toEqual({ kind: "error" })
+      }
+    )
+  )
+})
+
+describe("describeProviderBalance", () => {
+  test("formats every state", () => {
+    expect(describeProviderBalance(undefined)).toBe("…")
+    expect(
+      describeProviderBalance({ amount: 24.5, currency: "USD", kind: "amount", scope: "balance" })
+    ).toBe("$24.50")
+    expect(
+      describeProviderBalance({ amount: 40, currency: "USD", kind: "amount", scope: "cycle" })
+    ).toBe("$40.00 left this cycle")
+    expect(describeProviderBalance({ kind: "forbidden" })).toBe("No billing access")
+    expect(describeProviderBalance({ kind: "unsupported" })).toBe("Not reported")
+    expect(describeProviderBalance({ kind: "missing-key" })).toBe("")
+    expect(describeProviderBalance({ kind: "error" })).toBe("Unavailable")
+  })
+})

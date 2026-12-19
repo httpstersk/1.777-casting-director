@@ -21,6 +21,8 @@ import { cn } from "@/lib/utils"
 export interface HudPickerOption<Value extends string> {
   /** Optional quiet pill tag displayed beside the option label (e.g. "Default", "Ready"). */
   badge?: string
+  /** Optional quiet text aligned to the right of the label (e.g. a balance). */
+  aside?: string
   /** Whether the badge reflects an error/unavailable state. */
   badgeTone?: "destructive" | "quiet"
   /** Concise capability or status line shown beneath the label. */
@@ -55,6 +57,8 @@ export interface HudPickerPopoverProps<Value extends string> {
   icon: ReactNode
   /** Active option display label rendered inside the HUD trigger. */
   activeLabel: string
+  /** Called whenever the popover opens or closes. */
+  onOpenChange?: (open: boolean) => void
   /** Called when the user chooses a different option. */
   onValueChange: (value: Value) => void
   /** Ordered list of selectable options. */
@@ -86,6 +90,7 @@ export function HudPickerPopover<Value extends string>({
   footer,
   hasAlert = false,
   icon,
+  onOpenChange,
   onValueChange,
   options,
   scopeBadge,
@@ -97,7 +102,13 @@ export function HudPickerPopover<Value extends string>({
 
   return (
     <div className="relative flex items-center">
-      <Popover onOpenChange={setOpen} open={open}>
+      <Popover
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen)
+          onOpenChange?.(nextOpen)
+        }}
+        open={open}
+      >
         <PopoverTrigger
           render={
             <Button
@@ -212,6 +223,11 @@ export function HudPickerPopover<Value extends string>({
                       )}
                     </div>
 
+                    {option.aside && (
+                      <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {option.aside}
+                      </span>
+                    )}
                     <span
                       aria-hidden="true"
                       className={cn(

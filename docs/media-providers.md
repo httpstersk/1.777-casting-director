@@ -31,6 +31,18 @@ The table lives in `lib/pipeline/providers/availability.ts`. Picker entries show
 - Draft ids carry their provider: fal drafts keep the bare id, other providers use a `pika:` or `replicate:` prefix (`draft-id.ts`). Draft completion and upscale read the provider from the id, so changing the provider after drafting does not break them.
 - Keys are stored per provider and sent only to that provider's API origin (`api.replicate.com`, `api.dev.pika.art`). `GET/PUT/DELETE /api/provider-keys` manage them.
 
+## Balances
+
+The provider picker shows each provider's remaining credits (`GET /api/provider-balances`, refreshed when the picker opens).
+
+| Provider | Source | Notes |
+| :--- | :--- | :--- |
+| fal | `GET https://api.fal.ai/v1/account/billing?expand=credits` | The key needs billing read permission (fal's `BILLING`, `READONLY` or `FULL` presets). Otherwise the row shows "No billing access". |
+| Pika API | `GET https://api.dev.pika.art/billing/balance` | Prepaid orgs show the balance. Invoiced orgs show the remaining limit of the current cycle. |
+| Replicate | none | Replicate has no balance endpoint, so the row shows "Not reported". |
+
+Each key is sent only to its own provider and only the amount is returned to the browser.
+
 ## Inputs
 
 Replicate and Pika need hosted URLs. Data URIs over 1 MB go to Replicate `/v1/files`, and every data URI goes to Pika `/v1/media/uploads`. The hosted URL is cached per content hash for the process. Hosted inputs live on the provider's storage under its retention rules.

@@ -13,6 +13,7 @@ import {
   sheetInheritSceneLightingAtom,
   threadsListAtom,
 } from "@/lib/atoms"
+import type { ProviderBalance } from "@/lib/pipeline/providers/balance"
 import type { MediaProviderId } from "@/lib/pipeline/providers/provider-ids"
 import { beginThreadJob } from "@/lib/runs/live-runs"
 import type {
@@ -345,6 +346,31 @@ export function providerKeysQueryOptions() {
     refetchOnWindowFocus: false,
     retry: false,
     staleTime: 30_000,
+  })
+}
+
+/** Remaining credits per provider, as returned by `/api/provider-balances`. */
+export type ProviderBalances = Record<MediaProviderId, ProviderBalance>
+
+/** Fetches the remaining credits of every media provider (`GET /api/provider-balances`). */
+export function fetchProviderBalances(
+  signal?: AbortSignal
+): Promise<ProviderBalances> {
+  return getJson<ProviderBalances>(
+    "/api/provider-balances",
+    "Failed to check provider balances",
+    signal
+  )
+}
+
+/** Balances change as you generate, so they go stale after a minute instead of never. */
+export function providerBalancesQueryOptions() {
+  return queryOptions({
+    queryFn: ({ signal }) => fetchProviderBalances(signal),
+    queryKey: castingQueryKeys.providerBalances,
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 60_000,
   })
 }
 

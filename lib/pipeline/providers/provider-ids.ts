@@ -9,6 +9,8 @@ export const DEFAULT_MEDIA_PROVIDER: MediaProviderId = "fal"
 
 /** Static, client-safe facts about one provider. */
 export interface MediaProviderInfo {
+  /** Provider dashboard page where credits are viewed or topped up. */
+  billingUrl: string
   /** Environment variable names read for the key, in precedence order. */
   envVars: readonly string[]
   /** Where users create an API key. */
@@ -23,6 +25,7 @@ export interface MediaProviderInfo {
 export const MEDIA_PROVIDERS: Readonly<Record<MediaProviderId, MediaProviderInfo>> =
   {
     fal: {
+      billingUrl: "https://fal.ai/dashboard/usage-billing/credits",
       envVars: ["FAL_API_KEY", "FAL_KEY"],
       homeUrl: "https://fal.ai",
       keyLabel: "API key",
@@ -30,6 +33,7 @@ export const MEDIA_PROVIDERS: Readonly<Record<MediaProviderId, MediaProviderInfo
       label: "fal",
     },
     pika: {
+      billingUrl: "https://dev.pika.art",
       envVars: ["PIKA_API_KEY"],
       homeUrl: "https://dev.pika.art",
       keyLabel: "API key",
@@ -37,6 +41,7 @@ export const MEDIA_PROVIDERS: Readonly<Record<MediaProviderId, MediaProviderInfo
       label: "Pika API",
     },
     replicate: {
+      billingUrl: "https://replicate.com/account/billing",
       envVars: ["REPLICATE_API_TOKEN"],
       homeUrl: "https://replicate.com",
       keyLabel: "API token",

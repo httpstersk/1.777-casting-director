@@ -17,6 +17,8 @@ export const castingQueryKeys = {
   /** Root namespace key for all casting queries. */
   all: ["casting"] as const,
   /** Query key for the local fal.ai API key status (`GET /api/provider-keys`). */
+  /** Query key for the remaining credits of each provider (`GET /api/provider-balances`). */
+  providerBalances: ["casting", "provider-balances"] as const,
   providerKeys: ["casting", "provider-keys"] as const,
   /** Query key for a single variant's character sheet scoped to a thread. */
   characterSheet: (threadId: string, variantNumber: number) =>

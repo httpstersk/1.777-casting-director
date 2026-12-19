@@ -123,6 +123,9 @@ export const ProviderApiKeyControl = memo(function ProviderApiKeyControl() {
       setIsRevealed(false)
       setErrorMessage(null)
       setFeedbackMessage(`${info.label} ${info.keyLabel} saved locally.`)
+      void queryClient.invalidateQueries({
+        queryKey: castingQueryKeys.providerBalances,
+      })
     },
   })
 
@@ -139,6 +142,9 @@ export const ProviderApiKeyControl = memo(function ProviderApiKeyControl() {
       setDraftKey("")
       setIsRevealed(false)
       setErrorMessage(null)
+      void queryClient.invalidateQueries({
+        queryKey: castingQueryKeys.providerBalances,
+      })
       setFeedbackMessage(
         nextStatus.hasEnvKey
           ? `Local override removed. Using ${info.envVars[0]} from env.`
