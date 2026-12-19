@@ -6,43 +6,15 @@ import {
   VIDEO_MODEL_IDS,
   type VideoModelId,
 } from "../constants"
-import { MEDIA_PROVIDERS, type MediaProviderId } from "./provider-ids"
+import {
+  DEFAULT_MEDIA_PROVIDER,
+  MEDIA_PROVIDERS,
+  type MediaProviderId,
+  type RemoteProviderId,
+} from "./provider-ids"
 
-/**
- * Endpoint ids per provider. A missing entry means the model is not offered
- * there and its picker entry is disabled. fal endpoints live in the model
- * catalogs (`endpointId`), so `fal` is listed here only as "available".
- */
-const IMAGE_ENDPOINTS: Readonly<
-  Record<ImageModelId, Partial<Record<Exclude<MediaProviderId, "fal">, string>>>
-> = {
-  "nano-banana-3": {
-    pika: "google/gemini-nano-banana-3/image-to-image",
-    replicate: "google/nano-banana-3",
-  },
-  seedream: { pika: "bytedance/seedream-5.5/image-to-image" },
-  sunburst: {
-    pika: "openai/gpt-image-2.6-sunburst/image-to-image",
-    replicate: "openai/gpt-image-2.6-sunburst",
-  },
-}
-
-const VIDEO_ENDPOINTS: Readonly<
-  Record<VideoModelId, Partial<Record<Exclude<MediaProviderId, "fal">, string>>>
-> = {
-  "happy-wan": {
-    pika: "alibaba/happywan/reference-to-video",
-    replicate: "alibaba/happywan",
-  },
-  "kling-4.5": {
-    pika: "kling/kling-4.5-preview/image-to-video",
-    replicate: "kwaivgi/kling-v4.5-preview",
-  },
-  "muse-video-2": { pika: "meta/muse-video-2.0/reference-to-video" },
-  "seedance-2.6": {
-    pika: "bytedance/seedance-2.6/reference-to-video",
-    replicate: "bytedance/seedance-2.6",
-  },
+function isRemote(provider: MediaProviderId): provider is RemoteProviderId {
+  return provider !== DEFAULT_MEDIA_PROVIDER
 }
 
 /** Provider-level features that are not tied to a selectable model. */
@@ -52,54 +24,121 @@ export type ProviderCapability =
   | "voiceCleanup"
   | "voiceDesign"
 
-const CAPABILITIES: Readonly<Record<MediaProviderId, readonly ProviderCapability[]>> =
-  {
-    fal: ["draftUpscale", "previzMesh", "voiceCleanup", "voiceDesign"],
-    pika: ["draftUpscale", "voiceDesign"],
-    replicate: [],
-  }
-
-/** Pika's draft-to-video completion endpoint for Kling 4.5. */
-export const PIKA_KLING_DRAFT_ENDPOINT = "kling/kling-4.5-preview/draft-to-video"
-
-/** Pika's text-to-audio endpoint for Seed Audio 1.5 voice design. */
-export const PIKA_SEED_AUDIO_ENDPOINT = "bytedance/seed-audio-1.5/text-to-audio"
-
-/** Returns the non-fal endpoint id for an image model, or `undefined` when unavailable. */
-export function getImageModelEndpoint(
-  provider: Exclude<MediaProviderId, "fal">,
-  model: ImageModelId
-): string | undefined {
-  return IMAGE_ENDPOINTS[model][provider]
+/** What one remote provider offers. A missing entry means "not offered there"; its picker entry is disabled. */
+interface ProviderCatalog {
+  capabilities: Partial<Record<ProviderCapability, string>>
+  image: Partial<Record<ImageModelId, string>>
+  video: Partial<Record<VideoModelId, string>>
 }
 
-/** Returns the non-fal endpoint id for a video model, or `undefined` when unavailable. */
+/** Seed Audio 1.5 text-to-audio, the voice design model on every provider that has voices. */
+const SEED_AUDIO = "bytedance/seed-audio-1.5/text-to-audio"
+
+/**
+ * Endpoint ids per remote provider. fal endpoints live in the model catalogs
+ * (`endpointId`) and its capabilities in {@link FAL_CAPABILITIES}.
+ */
+const CATALOGS: Readonly<Record<RemoteProviderId, ProviderCatalog>> = {
+  pika: {
+    capabilities: {
+      draftUpscale: "kling/kling-4.5-preview/draft-to-video",
+      voiceDesign: SEED_AUDIO,
+    },
+    image: {
+      "nano-banana-3": "google/gemini-nano-banana-3/image-to-image",
+      seedream: "bytedance/seedream-5.5/image-to-image",
+      sunburst: "openai/gpt-image-2.6-sunburst/image-to-image",
+    },
+    video: {
+      "happy-wan": "alibaba/happywan/reference-to-video",
+      "kling-4.5": "kling/kling-4.5-preview/image-to-video",
+      "muse-video-2": "meta/muse-video-2.0/reference-to-video",
+      "seedance-2.6": "bytedance/seedance-2.6/reference-to-video",
+    },
+  },
+  replicate: {
+    capabilities: {},
+    image: {
+      "nano-banana-3": "google/nano-banana-3",
+      sunburst: "openai/gpt-image-2.6-sunburst",
+    },
+    video: {
+      "happy-wan": "alibaba/happywan",
+      "kling-4.5": "kwaivgi/kling-v4.5-preview",
+      "seedance-2.6": "bytedance/seedance-2.6",
+    },
+  },
+  sunra: {
+    capabilities: {
+      draftUpscale: "kling/kling-v4.5/draft-to-video",
+      voiceDesign: SEED_AUDIO,
+    },
+    image: {
+      "nano-banana-3": "google/gemini-nano-banana-3/image-editing",
+      seedream: "bytedance/seedream-5.5/image-editing",
+      sunburst: "openai/gpt-image-2.6-sunburst/image-editing",
+    },
+    video: {
+      "happy-wan": "alibaba/happywan/generate",
+      "kling-4.5": "kling/kling-v4.5/image-to-video",
+      "muse-video-2": "meta/muse-video-2/reference-to-video",
+      "seedance-2.6": "bytedance/seedance-2.6/reference-to-video",
+    },
+  },
+}
+
+const FAL_CAPABILITIES: readonly ProviderCapability[] = [
+  "draftUpscale",
+  "previzMesh",
+  "voiceCleanup",
+  "voiceDesign",
+]
+
+/** Returns a remote provider's endpoint id for an image model, or `undefined` when unavailable. */
+export function getImageModelEndpoint(
+  provider: RemoteProviderId,
+  model: ImageModelId
+): string | undefined {
+  return CATALOGS[provider].image[model]
+}
+
+/** Returns a remote provider's endpoint id for a video model, or `undefined` when unavailable. */
 export function getVideoModelEndpoint(
-  provider: Exclude<MediaProviderId, "fal">,
+  provider: RemoteProviderId,
   model: VideoModelId
 ): string | undefined {
-  return VIDEO_ENDPOINTS[model][provider]
+  return CATALOGS[provider].video[model]
+}
+
+/** Returns a remote provider's endpoint id for a capability, or `undefined` when unavailable. */
+export function getCapabilityEndpoint(
+  provider: RemoteProviderId,
+  capability: ProviderCapability
+): string | undefined {
+  return CATALOGS[provider].capabilities[capability]
 }
 
 export function isImageModelAvailable(
   provider: MediaProviderId,
   model: ImageModelId
 ): boolean {
-  return provider === "fal" || IMAGE_ENDPOINTS[model][provider] !== undefined
+  return !isRemote(provider) || getImageModelEndpoint(provider, model) !== undefined
 }
 
 export function isVideoModelAvailable(
   provider: MediaProviderId,
   model: VideoModelId
 ): boolean {
-  return provider === "fal" || VIDEO_ENDPOINTS[model][provider] !== undefined
+  return !isRemote(provider) || getVideoModelEndpoint(provider, model) !== undefined
 }
 
 export function isCapabilityAvailable(
   provider: MediaProviderId,
   capability: ProviderCapability
 ): boolean {
-  return CAPABILITIES[provider].includes(capability)
+  return isRemote(provider)
+    ? getCapabilityEndpoint(provider, capability) !== undefined
+    : FAL_CAPABILITIES.includes(capability)
 }
 
 /** The model to show when the stored choice is unavailable: the choice itself, else the first available. */

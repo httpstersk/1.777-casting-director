@@ -1,25 +1,25 @@
 import { createHash } from "node:crypto"
 
 import { type ImageModelId, type VideoModelId } from "../constants"
+import type { ProviderRun } from "./adapter"
 import {
+  getCapabilityEndpoint,
   getImageModelEndpoint,
   getVideoModelEndpoint,
-  PIKA_KLING_DRAFT_ENDPOINT,
-  PIKA_SEED_AUDIO_ENDPOINT,
+  type ProviderCapability,
 } from "./availability"
-import { runPikaModel, uploadToPika, preparePikaInput } from "./pika"
-import type { MediaProviderId } from "./provider-ids"
-import { MEDIA_PROVIDERS } from "./provider-ids"
-import { prepareReplicateInput, runReplicateModel, uploadToReplicate } from "./replicate"
 import {
-  buildProviderImageInput,
-  buildProviderVideoInput,
+  type MediaProviderId,
+  MEDIA_PROVIDERS,
+  DEFAULT_MEDIA_PROVIDER,
+  type RemoteProviderId,
+} from "./provider-ids"
+import { getProviderAdapter } from "./registry"
+import {
   mapMediaInputs,
   type ProviderImageRequest,
   type ProviderVideoRequest,
 } from "./requests"
-
-type NonFal = Exclude<MediaProviderId, "fal">
 
 const IMAGE_TIMEOUT_MS = 5 * 60_000
 const UPLOAD_CACHE_TTL_MS = 10 * 60_000
@@ -28,7 +28,7 @@ const UPLOAD_CACHE_TTL_MS = 10 * 60_000
 const uploadCache = new Map<string, { expires: number; url: Promise<string> }>()
 
 function hostInput(
-  provider: NonFal,
+  provider: RemoteProviderId,
   value: string,
   abortSignal?: AbortSignal
 ): Promise<string> {
@@ -37,10 +37,7 @@ function hostInput(
   const cached = uploadCache.get(key)
   if (cached && cached.expires > now) return cached.url
 
-  const url =
-    provider === "pika"
-      ? preparePikaInput(value, abortSignal)
-      : prepareReplicateInput(value, abortSignal)
+  const url = getProviderAdapter(provider).prepareInput(value, abortSignal)
   uploadCache.set(key, { expires: now + UPLOAD_CACHE_TTL_MS, url })
   url.catch(() => uploadCache.delete(key))
   return url
@@ -58,31 +55,49 @@ function unavailable(provider: MediaProviderId, what: string): Error {
   return new Error(`${what} is not available on ${MEDIA_PROVIDERS[provider].label}.`)
 }
 
-/** Generates one reference-guided image on Replicate or Pika API. */
+function toResult(run: ProviderRun): ProviderMediaResult {
+  return {
+    bytes: run.bytes,
+    endpointId: run.endpointId,
+    mediaType: run.mediaType,
+    requestPayload: run.requestPayload,
+  }
+}
+
+/** Resolves a provider-level capability to its adapter and endpoint, or throws when the provider lacks it. */
+function resolveCapability(
+  provider: MediaProviderId,
+  capability: ProviderCapability,
+  what: string
+) {
+  const endpointId =
+    provider === DEFAULT_MEDIA_PROVIDER
+      ? undefined
+      : getCapabilityEndpoint(provider, capability)
+  if (provider === DEFAULT_MEDIA_PROVIDER || !endpointId) {
+    throw unavailable(provider, what)
+  }
+  return { adapter: getProviderAdapter(provider), endpointId }
+}
+
+/** Generates one reference-guided image on a remote provider. */
 export async function generateProviderImage(options: {
   abortSignal?: AbortSignal
   model: ImageModelId
-  provider: NonFal
+  provider: RemoteProviderId
   request: ProviderImageRequest
 }): Promise<ProviderMediaResult> {
   const { abortSignal, model, provider, request } = options
   const endpointId = getImageModelEndpoint(provider, model)
   if (!endpointId) throw unavailable(provider, "This image model")
 
-  const input = await mapMediaInputs(
-    buildProviderImageInput(provider, model, request),
-    (value) => hostInput(provider, value, abortSignal)
+  const adapter = getProviderAdapter(provider)
+  const input = await mapMediaInputs(adapter.buildImageInput(model, request), (value) =>
+    hostInput(provider, value, abortSignal)
   )
-  const run =
-    provider === "pika"
-      ? await runPikaModel({ abortSignal, endpointId, input, kind: "image", timeoutMs: IMAGE_TIMEOUT_MS })
-      : await runReplicateModel({ abortSignal, endpointId, input, timeoutMs: IMAGE_TIMEOUT_MS })
-  return {
-    bytes: run.bytes,
-    endpointId,
-    mediaType: run.mediaType,
-    requestPayload: run.requestPayload,
-  }
+  return toResult(
+    await adapter.run({ abortSignal, endpointId, input, kind: "image", timeoutMs: IMAGE_TIMEOUT_MS })
+  )
 }
 
 /** A finished video, plus the draft id when the render was a Kling draft. */
@@ -90,13 +105,13 @@ export interface ProviderVideoResult extends ProviderMediaResult {
   draftId?: string
 }
 
-/** Renders one video clip on Replicate or Pika API from fal-shaped options. */
+/** Renders one video clip on a remote provider from fal-shaped options. */
 export async function generateProviderVideo(options: {
   abortSignal?: AbortSignal
   captureDraftId: boolean
   model: VideoModelId
   pollIntervalMs?: number
-  provider: NonFal
+  provider: RemoteProviderId
   request: ProviderVideoRequest
   timeoutMs: number
 }): Promise<ProviderVideoResult> {
@@ -104,92 +119,71 @@ export async function generateProviderVideo(options: {
   const endpointId = getVideoModelEndpoint(provider, model)
   if (!endpointId) throw unavailable(provider, "This video model")
 
-  const input = await mapMediaInputs(
-    buildProviderVideoInput(provider, model, request),
-    (value) => hostInput(provider, value, abortSignal)
+  const adapter = getProviderAdapter(provider)
+  const input = await mapMediaInputs(adapter.buildVideoInput(model, request), (value) =>
+    hostInput(provider, value, abortSignal)
   )
-  if (provider === "pika") {
-    const run = await runPikaModel({
-      abortSignal,
-      endpointId,
-      input,
-      kind: "video",
-      pollIntervalMs: options.pollIntervalMs,
-      timeoutMs,
-    })
-    return {
-      bytes: run.bytes,
-      draftId: options.captureDraftId ? run.jobId : undefined,
-      endpointId,
-      mediaType: run.mediaType,
-      requestPayload: run.requestPayload,
-    }
-  }
-
-  const run = await runReplicateModel({
+  const run = await adapter.run({
     abortSignal,
     endpointId,
     input,
+    kind: "video",
     pollIntervalMs: options.pollIntervalMs,
     timeoutMs,
   })
   return {
-    bytes: run.bytes,
-    endpointId,
-    mediaType: run.mediaType,
-    requestPayload: run.requestPayload,
+    ...toResult(run),
+    draftId: options.captureDraftId ? run.draftId : undefined,
   }
 }
 
-/** Completes a Kling 480p draft at 1080p on Pika API (`draft_job_id` is the draft's job id). */
+/** Completes a Kling 480p draft at 1080p on the provider that rendered it. */
 export async function completeProviderDraft(options: {
   abortSignal?: AbortSignal
   draftId: string
   provider: MediaProviderId
   timeoutMs: number
 }): Promise<ProviderMediaResult> {
-  if (options.provider !== "pika") {
+  const { adapter, endpointId } = resolveCapability(
+    options.provider,
+    "draftUpscale",
+    "Draft upscaling"
+  )
+  if (!adapter.buildDraftCompletionInput) {
     throw unavailable(options.provider, "Draft upscaling")
   }
-  const input = { draft_job_id: options.draftId }
-  const run = await runPikaModel({
-    abortSignal: options.abortSignal,
-    endpointId: PIKA_KLING_DRAFT_ENDPOINT,
-    input,
-    kind: "video",
-    timeoutMs: options.timeoutMs,
-  })
-  return {
-    bytes: run.bytes,
-    endpointId: PIKA_KLING_DRAFT_ENDPOINT,
-    mediaType: run.mediaType,
-    requestPayload: run.requestPayload,
-  }
+  return toResult(
+    await adapter.run({
+      abortSignal: options.abortSignal,
+      endpointId,
+      input: adapter.buildDraftCompletionInput(options.draftId),
+      kind: "video",
+      timeoutMs: options.timeoutMs,
+    })
+  )
 }
 
-/** Generates a voice audition clip on Pika API (Seed Audio 1.5). */
+/** Generates a voice audition clip (Seed Audio 1.5) on a provider that offers voice design. */
 export async function generateProviderAudio(options: {
   abortSignal?: AbortSignal
   input: Record<string, unknown>
   provider: MediaProviderId
   timeoutMs: number
 }): Promise<ProviderMediaResult> {
-  if (options.provider !== "pika") {
-    throw unavailable(options.provider, "Voice design")
-  }
-  const run = await runPikaModel({
-    abortSignal: options.abortSignal,
-    endpointId: PIKA_SEED_AUDIO_ENDPOINT,
-    input: options.input,
-    kind: "audio",
-    timeoutMs: options.timeoutMs,
-  })
-  return {
-    bytes: run.bytes,
-    endpointId: PIKA_SEED_AUDIO_ENDPOINT,
-    mediaType: run.mediaType,
-    requestPayload: run.requestPayload,
-  }
+  const { adapter, endpointId } = resolveCapability(
+    options.provider,
+    "voiceDesign",
+    "Voice design"
+  )
+  return toResult(
+    await adapter.run({
+      abortSignal: options.abortSignal,
+      endpointId,
+      input: options.input,
+      kind: "audio",
+      timeoutMs: options.timeoutMs,
+    })
+  )
 }
 
 /** Uploads media to the active provider's storage and returns a URL its models can read. */
@@ -198,9 +192,8 @@ export async function uploadProviderMedia(options: {
   bytes: Uint8Array
   contentType: string
   fileName: string
-  provider: NonFal
+  provider: RemoteProviderId
 }): Promise<string> {
   const { provider, ...rest } = options
-  return provider === "pika" ? uploadToPika(rest) : uploadToReplicate(rest)
+  return getProviderAdapter(provider).upload(rest)
 }
-

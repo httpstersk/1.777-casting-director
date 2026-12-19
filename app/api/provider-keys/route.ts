@@ -28,7 +28,7 @@ function noStore(body: unknown): Response {
 /**
  * `GET /api/provider-keys`
  *
- * Reports, per media provider (fal, Replicate, Pika API), whether a key is
+ * Reports, per media provider (fal, Replicate, Pika API, Sunra), whether a key is
  * configured, without ever exposing the raw secret.
  */
 export function GET(request: Request): Response {

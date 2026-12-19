@@ -17,14 +17,13 @@ import {
 
 import { buildFalModelUrl, resolveStepFalModel, type StepFalModelInfo } from "./fal-links"
 
-/** Link to one model on the provider's site (Pika API lists models in one catalog page). */
+/** Link to one model on the provider's site (some providers list models on one catalog page). */
 export function buildProviderModelUrl(
   provider: MediaProviderId,
   endpointId: string
 ): string {
-  if (provider === "fal") return buildFalModelUrl(endpointId)
-  if (provider === "replicate") return `${MEDIA_PROVIDERS.replicate.homeUrl}/${endpointId}`
-  return `${MEDIA_PROVIDERS.pika.homeUrl}/models`
+  const { modelUrl } = MEDIA_PROVIDERS[provider]
+  return modelUrl ? modelUrl(endpointId) : buildFalModelUrl(endpointId)
 }
 
 /** The endpoint id a model runs on for `provider`, or `undefined` when it is unavailable there. */

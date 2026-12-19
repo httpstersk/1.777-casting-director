@@ -1,12 +1,20 @@
-import { BURST_VIDEO_POLL_INTERVAL_MS } from "../constants"
+import type { ImageModelId, VideoModelId } from "../constants"
+import type { MediaProviderAdapter } from "./adapter"
 import {
   type DownloadedMedia,
   downloadOutput,
   parseDataUri,
   readErrorMessage,
-  sleep,
 } from "./http"
+import { pollJob } from "./job"
 import { requireProviderApiKey } from "./provider-credentials"
+import {
+  maybe,
+  type ProviderImageRequest,
+  type ProviderVideoRequest,
+  readVideoOptions,
+  seedreamSize,
+} from "./requests"
 
 /** The only origin the Pika API key is ever sent to. */
 export const PIKA_ORIGIN = "https://api.dev.pika.art"
@@ -127,31 +135,33 @@ export async function runPikaModel(options: RunPikaModelOptions): Promise<PikaRu
     throw new Error("Pika API did not return a job id.")
   }
 
-  const deadline = Date.now() + timeoutMs
-  let job = submitted
-  try {
-    while (job.status !== "completed") {
-      if (job.status === "failed" || job.status === "cancelled") {
-        throw new Error(job.error?.message || `Pika job ${job.status}.`)
-      }
-      if (Date.now() >= deadline) throw new Error("Timed out waiting for Pika API.")
-      await sleep(options.pollIntervalMs ?? BURST_VIDEO_POLL_INTERVAL_MS, abortSignal)
+  const job = await pollJob<PikaJob>({
+    abortSignal,
+    cancel: async () => {
+      await fetch(`${PIKA_ORIGIN}/v1/media/jobs/${id}/cancel`, {
+        headers: authHeaders(),
+        method: "POST",
+      }).catch(() => undefined)
+    },
+    fetchNext: async () => {
       const poll = await fetch(`${PIKA_ORIGIN}/v1/media/jobs/${id}`, {
         headers: authHeaders(),
         signal: abortSignal,
       })
       if (!poll.ok) throw new Error(await readErrorMessage(poll, "Pika API"))
-      job = (await poll.json()) as PikaJob
-    }
-  } catch (error) {
-    if (abortSignal?.aborted) {
-      await fetch(`${PIKA_ORIGIN}/v1/media/jobs/${id}/cancel`, {
-        headers: authHeaders(),
-        method: "POST",
-      }).catch(() => undefined)
-    }
-    throw error
-  }
+      return (await poll.json()) as PikaJob
+    },
+    initial: submitted,
+    label: "Pika API",
+    pollIntervalMs: options.pollIntervalMs,
+    settle: (state) => {
+      if (state.status === "failed" || state.status === "cancelled") {
+        throw new Error(state.error?.message || `Pika job ${state.status}.`)
+      }
+      return state.status === "completed"
+    },
+    timeoutMs,
+  })
 
   const outputUrl = readOutputUrl(job, kind)
   if (!outputUrl) throw new Error("Pika API returned no output.")
@@ -163,4 +173,109 @@ export async function runPikaModel(options: RunPikaModelOptions): Promise<PikaRu
     jobId: id,
     requestPayload: { input, model: endpointId, provider: "pika" },
   }
+}
+
+type Input = Record<string, unknown>
+
+function buildPikaImageInput(
+  model: ImageModelId,
+  request: ProviderImageRequest
+): Input {
+  const { aspectRatio, images, outputFormat, prompt, resolution } = request
+  const format = outputFormat ? { output_format: outputFormat } : {}
+  switch (model) {
+    case "seedream":
+      return {
+        aspect_ratio: aspectRatio,
+        image_urls: images,
+        prompt,
+        size: seedreamSize(request.width, request.height),
+        ...format,
+      }
+    case "sunburst":
+      return {
+        aspect_ratio: aspectRatio,
+        image_urls: images,
+        prompt,
+        resolution,
+        ...(request.quality ? { quality: request.quality } : {}),
+      }
+    default:
+      return {
+        aspect_ratio: aspectRatio,
+        image_urls: images,
+        prompt,
+        resolution,
+        ...format,
+      }
+  }
+}
+
+function buildPikaVideoInput(
+  model: VideoModelId,
+  request: ProviderVideoRequest
+): Input {
+  const o = readVideoOptions(request)
+  switch (model) {
+    case "seedance-2.6":
+      return {
+        prompt: request.prompt,
+        ...maybe("duration", o.duration),
+        resolution: o.resolution,
+        ...maybe("generate_audio", o.audioToggle),
+        ...maybe("ratio", o.aspectRatio),
+        ...(o.images.length ? { image_urls: o.images } : {}),
+        ...(o.videos.length ? { video_urls: o.videos } : {}),
+        ...(o.audios.length ? { audio_urls: o.audios } : {}),
+      }
+    case "happy-wan":
+      return {
+        prompt: request.prompt,
+        resolution:
+          typeof o.resolution === "string"
+            ? o.resolution.replace(/p$/, "")
+            : o.resolution,
+        ...maybe("audio", o.audioToggle),
+        ...maybe("ratio", o.aspectRatio),
+        ...maybe("duration", o.duration),
+        ...(o.images.length ? { reference_image_urls: o.images } : {}),
+        ...(o.videos.length ? { reference_video_urls: o.videos } : {}),
+        ...(o.audios.length ? { reference_audio_urls: o.audios } : {}),
+      }
+    case "muse-video-2":
+      return {
+        prompt: request.prompt,
+        ...maybe("duration", o.duration),
+        ...maybe("aspect_ratio", o.aspectRatio),
+        resolution: o.resolution,
+        ...(o.images.length ? { image_urls: o.images } : {}),
+        ...(o.audios.length ? { audio_urls: o.audios } : {}),
+      }
+    default:
+      return {
+        prompt: request.prompt,
+        ...maybe("image_url", o.startImage ?? o.images[0]),
+        ...maybe("duration", o.duration),
+        resolution: o.resolution,
+      }
+  }
+}
+
+export const pikaAdapter: MediaProviderAdapter = {
+  buildDraftCompletionInput: (draftId) => ({ draft_job_id: draftId }),
+  buildImageInput: buildPikaImageInput,
+  buildVideoInput: buildPikaVideoInput,
+  prepareInput: preparePikaInput,
+  async run(options) {
+    const run = await runPikaModel(options)
+    return {
+      bytes: run.bytes,
+      draftId: run.jobId,
+      endpointId: run.endpointId,
+      jobId: run.jobId,
+      mediaType: run.mediaType,
+      requestPayload: run.requestPayload,
+    }
+  },
+  upload: uploadToPika,
 }

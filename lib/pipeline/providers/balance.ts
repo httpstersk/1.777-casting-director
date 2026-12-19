@@ -1,5 +1,5 @@
 import { resolveProviderApiKey } from "./provider-credentials"
-import type { MediaProviderId } from "./provider-ids"
+import { MEDIA_PROVIDER_IDS, type MediaProviderId } from "./provider-ids"
 
 /** Remaining spend a provider reports for the configured key. */
 export type ProviderBalance =
@@ -17,8 +17,6 @@ export type ProviderBalance =
   /** The provider offers no balance endpoint. */
   | { kind: "unsupported" }
 
-const FAL_BILLING_URL = "https://api.fal.ai/v1/account/billing?expand=credits"
-const PIKA_BILLING_URL = "https://api.dev.pika.art/billing/balance"
 const BALANCE_TIMEOUT_MS = 8_000
 const MICRO_USD = 1_000_000
 
@@ -54,6 +52,40 @@ export function parsePikaBalance(body: unknown): ProviderBalance {
   return { amount: balance / MICRO_USD, currency: "USD", kind: "amount", scope: "balance" }
 }
 
+/** Reads Sunra's `available_balance` (a decimal USD string) from `GET /v1/billing`. */
+export function parseSunraBalance(body: unknown): ProviderBalance {
+  const raw = isRecord(body) ? body.available_balance : undefined
+  const amount = typeof raw === "string" && raw.trim() ? Number(raw) : finiteNumber(raw)
+  if (amount === undefined || !Number.isFinite(amount)) return { kind: "error" }
+  const currency = isRecord(body) && typeof body.currency === "string" ? body.currency : "USD"
+  return { amount, currency: currency.toUpperCase(), kind: "amount", scope: "balance" }
+}
+
+/** How to read one provider's balance. Providers without an entry report "unsupported". */
+interface BalanceSource {
+  headers: (apiKey: string) => Record<string, string>
+  parse: (body: unknown) => ProviderBalance
+  url: string
+}
+
+const BALANCE_SOURCES: Partial<Record<MediaProviderId, BalanceSource>> = {
+  fal: {
+    headers: (key) => ({ Authorization: `Key ${key}` }),
+    parse: parseFalBalance,
+    url: "https://api.fal.ai/v1/account/billing?expand=credits",
+  },
+  pika: {
+    headers: (key) => ({ "X-API-Key": key }),
+    parse: parsePikaBalance,
+    url: "https://api.dev.pika.art/billing/balance",
+  },
+  sunra: {
+    headers: (key) => ({ Authorization: `Key ${key}` }),
+    parse: parseSunraBalance,
+    url: "https://api.sunra.ai/v1/billing",
+  },
+}
+
 async function requestBalance(
   url: string,
   headers: Record<string, string>,
@@ -83,24 +115,23 @@ export async function fetchProviderBalance(
   provider: MediaProviderId,
   signal?: AbortSignal
 ): Promise<ProviderBalance> {
-  if (provider === "replicate") return { kind: "unsupported" }
+  const source = BALANCE_SOURCES[provider]
+  if (!source) return { kind: "unsupported" }
 
   const apiKey = resolveProviderApiKey(provider)
   if (!apiKey) return { kind: "missing-key" }
 
-  return provider === "fal"
-    ? requestBalance(FAL_BILLING_URL, { Authorization: `Key ${apiKey}` }, parseFalBalance, signal)
-    : requestBalance(PIKA_BILLING_URL, { "X-API-Key": apiKey }, parsePikaBalance, signal)
+  return requestBalance(source.url, source.headers(apiKey), source.parse, signal)
 }
 
 /** Balances for every provider, fetched in parallel. One failure never affects the others. */
 export async function fetchAllProviderBalances(
   signal?: AbortSignal
 ): Promise<Record<MediaProviderId, ProviderBalance>> {
-  const [fal, pika, replicate] = await Promise.all([
-    fetchProviderBalance("fal", signal),
-    fetchProviderBalance("pika", signal),
-    fetchProviderBalance("replicate", signal),
-  ])
-  return { fal, pika, replicate }
+  const entries = await Promise.all(
+    MEDIA_PROVIDER_IDS.map(
+      async (id) => [id, await fetchProviderBalance(id, signal)] as const
+    )
+  )
+  return Object.fromEntries(entries) as Record<MediaProviderId, ProviderBalance>
 }

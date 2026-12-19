@@ -35,6 +35,7 @@ export const metadata: Metadata = {
     "fal.ai",
     "Replicate",
     "Pika API",
+    "Sunra",
     "Next.js",
   ],
   metadataBase: new URL("https://1777.studio"),

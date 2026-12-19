@@ -1,13 +1,20 @@
-import { BURST_VIDEO_POLL_INTERVAL_MS } from "../constants"
+import type { ImageModelId, VideoModelId } from "../constants"
+import type { MediaProviderAdapter } from "./adapter"
 import {
   type DownloadedMedia,
   downloadOutput,
   extensionForMediaType,
   parseDataUri,
   readErrorMessage,
-  sleep,
 } from "./http"
+import { pollJob } from "./job"
 import { requireProviderApiKey } from "./provider-credentials"
+import {
+  maybe,
+  type ProviderImageRequest,
+  type ProviderVideoRequest,
+  readVideoOptions,
+} from "./requests"
 
 /** The only origin the Replicate token is ever sent to. */
 export const REPLICATE_ORIGIN = "https://api.replicate.com"
@@ -143,33 +150,28 @@ export async function runReplicateModel(
     throw new Error("Replicate did not return a prediction id.")
   }
 
-  const deadline = Date.now() + timeoutMs
-  let prediction = submitted
-  try {
-    while (prediction.status !== "succeeded") {
-      if (prediction.status === "failed" || prediction.status === "canceled") {
-        throw new Error(
-          prediction.error || `Replicate prediction ${prediction.status}.`
-        )
-      }
-      if (Date.now() >= deadline) {
-        throw new Error("Timed out waiting for Replicate.")
-      }
-      await sleep(
-        options.pollIntervalMs ?? BURST_VIDEO_POLL_INTERVAL_MS,
-        abortSignal
-      )
+  const prediction = await pollJob<ReplicatePrediction>({
+    abortSignal,
+    cancel: () => cancelPrediction(id),
+    fetchNext: async () => {
       const poll = await fetch(`${REPLICATE_ORIGIN}/v1/predictions/${id}`, {
         headers: authHeaders(),
         signal: abortSignal,
       })
       if (!poll.ok) throw new Error(await readErrorMessage(poll, "Replicate"))
-      prediction = (await poll.json()) as ReplicatePrediction
-    }
-  } catch (error) {
-    if (abortSignal?.aborted) await cancelPrediction(id)
-    throw error
-  }
+      return (await poll.json()) as ReplicatePrediction
+    },
+    initial: submitted,
+    label: "Replicate",
+    pollIntervalMs: options.pollIntervalMs,
+    settle: (job) => {
+      if (job.status === "failed" || job.status === "canceled") {
+        throw new Error(job.error || `Replicate prediction ${job.status}.`)
+      }
+      return job.status === "succeeded"
+    },
+    timeoutMs,
+  })
 
   const outputUrl = readOutputUrl(prediction.output)
   if (!outputUrl) throw new Error("Replicate returned no output.")
@@ -181,4 +183,75 @@ export async function runReplicateModel(
     predictionId: id,
     requestPayload: { input, model: endpointId, provider: "replicate" },
   }
+}
+
+type Input = Record<string, unknown>
+
+/** Replicate's Seedance tags references as `[Image1]` rather than `@Image1`. */
+export function toBracketTags(prompt: string): string {
+  return prompt.replace(/@(Image|Video|Audio)(\d+)/g, "[$1$2]")
+}
+
+function buildReplicateImageInput(
+  model: ImageModelId,
+  request: ProviderImageRequest
+): Input {
+  const { aspectRatio, images, outputFormat, prompt, resolution } = request
+  if (model === "sunburst") {
+    return {
+      aspect_ratio: aspectRatio,
+      input_images: images,
+      prompt,
+      ...(request.quality ? { quality: request.quality } : {}),
+    }
+  }
+  return {
+    aspect_ratio: aspectRatio,
+    image_input: images,
+    prompt,
+    resolution,
+    ...(outputFormat ? { output_format: outputFormat } : {}),
+  }
+}
+
+function buildReplicateVideoInput(
+  model: VideoModelId,
+  request: ProviderVideoRequest
+): Input {
+  const o = readVideoOptions(request)
+  if (model === "seedance-2.6" || model === "happy-wan") {
+    return {
+      prompt: model === "seedance-2.6" ? toBracketTags(request.prompt) : request.prompt,
+      ...maybe("duration", o.duration),
+      resolution: o.resolution,
+      ...maybe("aspect_ratio", o.aspectRatio),
+      ...maybe("generate_audio", o.audioToggle),
+      ...(o.images.length ? { reference_images: o.images } : {}),
+      ...(o.videos.length ? { reference_videos: o.videos } : {}),
+      ...(o.audios.length ? { reference_audios: o.audios } : {}),
+    }
+  }
+  return {
+    prompt: request.prompt,
+    ...maybe("duration", o.duration),
+    resolution: o.resolution,
+    ...maybe("start_image", o.startImage ?? o.images[0]),
+  }
+}
+
+export const replicateAdapter: MediaProviderAdapter = {
+  buildImageInput: buildReplicateImageInput,
+  buildVideoInput: buildReplicateVideoInput,
+  prepareInput: prepareReplicateInput,
+  async run(options) {
+    const run = await runReplicateModel(options)
+    return {
+      bytes: run.bytes,
+      endpointId: run.endpointId,
+      jobId: run.predictionId,
+      mediaType: run.mediaType,
+      requestPayload: run.requestPayload,
+    }
+  },
+  upload: uploadToReplicate,
 }

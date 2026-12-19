@@ -1,3 +1,4 @@
+import { MEDIA_PROVIDER_IDS, MEDIA_PROVIDERS } from "./providers/provider-ids"
 import type { BurstId, FaceVariantInputItem } from "./types"
 
 /**
@@ -112,13 +113,8 @@ export function resolveCodexReasoningEffort(): string | undefined {
 }
 
 /** Remote hostname suffixes trusted as sources for `https:` media references. */
-export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES = [
-  "fal.ai",
-  "fal.media",
-  "replicate.com",
-  "replicate.delivery",
-  "pika.art",
-] as const
+export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES: readonly string[] =
+  MEDIA_PROVIDER_IDS.flatMap((id) => MEDIA_PROVIDERS[id].mediaHosts)
 
 /** Canonical metadata for the six 5-second camera grammar bursts, ordered alphabetically by title. */
 export const BURST_DEFINITIONS = [

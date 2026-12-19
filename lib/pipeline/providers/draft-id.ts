@@ -1,11 +1,15 @@
-import { DEFAULT_MEDIA_PROVIDER, type MediaProviderId } from "./provider-ids"
+import {
+  DEFAULT_MEDIA_PROVIDER,
+  type MediaProviderId,
+  REMOTE_PROVIDER_IDS,
+} from "./provider-ids"
 
 /**
  * Drafts made on fal keep their bare id. Drafts made on another provider carry
  * a `<provider>:` prefix, so saved threads, the state machines, and the upscale
  * routes need no extra field and every older draft still means fal.
  */
-const PREFIX = /^(replicate|pika):/
+const PREFIX = new RegExp(`^(${REMOTE_PROVIDER_IDS.join("|")}):`)
 
 export function encodeDraftId(provider: MediaProviderId, id: string): string {
   return provider === DEFAULT_MEDIA_PROVIDER ? id : `${provider}:${id}`

@@ -6,7 +6,9 @@ import {
   fetchProviderBalance,
   parseFalBalance,
   parsePikaBalance,
+  parseSunraBalance,
 } from "./balance"
+import { MEDIA_PROVIDER_IDS, MEDIA_PROVIDERS } from "./provider-ids"
 
 const realFetch = globalThis.fetch
 const savedEnv = { ...process.env }
@@ -22,8 +24,8 @@ function withFakeFetch(
 ) {
   return async () => {
     const calls: Call[] = []
-    for (const name of ["FAL_API_KEY", "FAL_KEY", "REPLICATE_API_TOKEN", "PIKA_API_KEY"]) {
-      delete process.env[name]
+    for (const id of MEDIA_PROVIDER_IDS) {
+      for (const name of MEDIA_PROVIDERS[id].envVars) delete process.env[name]
     }
     process.env.CASTING_DIRECTOR_CREDENTIALS_PATH = "/nonexistent/credentials.json"
     globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -67,6 +69,21 @@ describe("balance parsing", () => {
     ).toMatchObject({ amount: 3, scope: "balance" })
     expect(parsePikaBalance("nope")).toEqual({ kind: "error" })
   })
+
+  test("Sunra reads the decimal available_balance string", () => {
+    expect(parseSunraBalance({ available_balance: "12.50000000" })).toEqual({
+      amount: 12.5,
+      currency: "USD",
+      kind: "amount",
+      scope: "balance",
+    })
+    expect(parseSunraBalance({ available_balance: "3.25", currency: "usd" })).toMatchObject({
+      amount: 3.25,
+      currency: "USD",
+    })
+    expect(parseSunraBalance({ available_balance: "" })).toEqual({ kind: "error" })
+    expect(parseSunraBalance("nope")).toEqual({ kind: "error" })
+  })
 })
 
 describe("fetching balances", () => {
@@ -76,25 +93,32 @@ describe("fetching balances", () => {
       (url) =>
         url.startsWith("https://api.fal.ai/")
           ? Response.json({ credits: { currency: "USD", current_balance: 9 }, username: "secret-team" })
-          : Response.json({ balance_micro_usd: 2_000_000, org_id: "org_secret" }),
+          : url.startsWith("https://api.sunra.ai/")
+            ? Response.json({ available_balance: "5.25000000" })
+            : Response.json({ balance_micro_usd: 2_000_000, org_id: "org_secret" }),
       async (calls) => {
         process.env.FAL_API_KEY = "fal-key"
         process.env.PIKA_API_KEY = "pika-key"
         process.env.REPLICATE_API_TOKEN = "r8-key"
+        process.env.SUNRA_API_KEY = "sunra-key"
         const all = await fetchAllProviderBalances()
 
         expect(all.fal).toMatchObject({ amount: 9, kind: "amount" })
         expect(all.pika).toMatchObject({ amount: 2, kind: "amount" })
+        expect(all.sunra).toMatchObject({ amount: 5.25, kind: "amount" })
         expect(all.replicate).toEqual({ kind: "unsupported" })
         expect(JSON.stringify(all)).not.toContain("secret")
 
-        expect(calls).toHaveLength(2)
+        expect(calls).toHaveLength(3)
         const fal = calls.find((call) => call.url.startsWith("https://api.fal.ai/"))
         const pika = calls.find((call) => call.url.startsWith("https://api.dev.pika.art/"))
+        const sunra = calls.find((call) => call.url.startsWith("https://api.sunra.ai/"))
         expect(fal?.headers.authorization).toBe("Key fal-key")
         expect(fal?.headers["x-api-key"]).toBeUndefined()
         expect(pika?.headers["x-api-key"]).toBe("pika-key")
         expect(pika?.headers.authorization).toBeUndefined()
+        expect(sunra?.headers.authorization).toBe("Key sunra-key")
+        expect(sunra?.headers["x-api-key"]).toBeUndefined()
       }
     )
   )
@@ -106,6 +130,7 @@ describe("fetching balances", () => {
       async (calls) => {
         expect(await fetchProviderBalance("fal")).toEqual({ kind: "missing-key" })
         expect(await fetchProviderBalance("pika")).toEqual({ kind: "missing-key" })
+        expect(await fetchProviderBalance("sunra")).toEqual({ kind: "missing-key" })
         expect(calls).toHaveLength(0)
       }
     )
@@ -115,13 +140,15 @@ describe("fetching balances", () => {
     "401 and 403 mean forbidden, other failures mean error",
     withFakeFetch(
       (url) =>
-        url.startsWith("https://api.fal.ai/")
+        url.startsWith("https://api.fal.ai/") || url.startsWith("https://api.sunra.ai/")
           ? new Response("{}", { status: 403 })
           : new Response("oops", { status: 500 }),
       async () => {
         process.env.FAL_API_KEY = "fal-key"
         process.env.PIKA_API_KEY = "pika-key"
+        process.env.SUNRA_API_KEY = "sunra-key"
         expect(await fetchProviderBalance("fal")).toEqual({ kind: "forbidden" })
+        expect(await fetchProviderBalance("sunra")).toEqual({ kind: "forbidden" })
         expect(await fetchProviderBalance("pika")).toEqual({ kind: "error" })
       }
     )

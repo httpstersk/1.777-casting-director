@@ -17,18 +17,22 @@ import {
   resolveVideoModelForProvider,
 } from "./availability"
 import { encodeDraftId, parseDraftId } from "./draft-id"
-import { runPikaModel } from "./pika"
+import { pikaAdapter, runPikaModel } from "./pika"
 import {
   getAllProviderKeyStatuses,
   ProviderApiKeyMissingError,
   saveProviderApiKey,
 } from "./provider-credentials"
-import { runReplicateModel } from "./replicate"
-import {
-  buildProviderImageInput,
-  buildProviderVideoInput,
-  toBracketTags,
-} from "./requests"
+import { MEDIA_PROVIDER_IDS, MEDIA_PROVIDERS } from "./provider-ids"
+import { replicateAdapter, runReplicateModel, toBracketTags } from "./replicate"
+import { runSunraModel, sunraAdapter } from "./sunra"
+
+/** Deletes every provider key variable, so each test sets only what it needs. */
+function clearProviderEnv() {
+  for (const id of MEDIA_PROVIDER_IDS) {
+    for (const name of MEDIA_PROVIDERS[id].envVars) delete process.env[name]
+  }
+}
 
 describe("availability matrix", () => {
   test("fal offers every model and capability", () => {
@@ -58,6 +62,17 @@ describe("availability matrix", () => {
     expect(isCapabilityAvailable("pika", "previzMesh")).toBe(false)
   })
 
+  test("Sunra offers every model, voice design, and draft upscale, but no cleanup or meshes", () => {
+    for (const id of IMAGE_MODEL_IDS) expect(isImageModelAvailable("sunra", id)).toBe(true)
+    for (const id of VIDEO_MODEL_IDS) expect(isVideoModelAvailable("sunra", id)).toBe(true)
+    expect(getImageModelEndpoint("sunra", "seedream")).toBe("bytedance/seedream-5.5/image-editing")
+    expect(getVideoModelEndpoint("sunra", "kling-4.5")).toBe("kling/kling-v4.5/image-to-video")
+    expect(isCapabilityAvailable("sunra", "voiceDesign")).toBe(true)
+    expect(isCapabilityAvailable("sunra", "draftUpscale")).toBe(true)
+    expect(isCapabilityAvailable("sunra", "voiceCleanup")).toBe(false)
+    expect(isCapabilityAvailable("sunra", "previzMesh")).toBe(false)
+  })
+
   test("a stored unavailable choice resolves to the first available model, never a sibling swap on fal", () => {
     expect(resolveImageModelForProvider("replicate", "seedream")).toBe("nano-banana-3")
     expect(resolveVideoModelForProvider("replicate", "muse-video-2")).toBe("seedance-2.6")
@@ -68,6 +83,7 @@ describe("availability matrix", () => {
     expect(encodeDraftId("fal", "abc")).toBe("abc")
     expect(parseDraftId("abc")).toEqual({ id: "abc", provider: "fal" })
     expect(parseDraftId(encodeDraftId("pika", "job_1"))).toEqual({ id: "job_1", provider: "pika" })
+    expect(parseDraftId(encodeDraftId("sunra", "req_1"))).toEqual({ id: "req_1", provider: "sunra" })
   })
 })
 
@@ -84,26 +100,50 @@ describe("request builders", () => {
   }
 
   test("image payloads use each provider's field names", () => {
-    expect(buildProviderImageInput("replicate", "nano-banana-3", image)).toEqual({
+    expect(replicateAdapter.buildImageInput("nano-banana-3", image)).toEqual({
       aspect_ratio: "16:9",
       image_input: image.images,
       output_format: "png",
       prompt: "p",
       resolution: "2K",
     })
-    expect(buildProviderImageInput("replicate", "sunburst", image)).toEqual({
+    expect(replicateAdapter.buildImageInput("sunburst", image)).toEqual({
       aspect_ratio: "16:9",
       input_images: image.images,
       prompt: "p",
       quality: "high",
     })
-    expect(buildProviderImageInput("pika", "seedream", image)).toMatchObject({
+    expect(pikaAdapter.buildImageInput("seedream", image)).toMatchObject({
       image_urls: image.images,
       size: "2K",
     })
-    expect(buildProviderImageInput("pika", "nano-banana-3", image)).toMatchObject({
+    expect(pikaAdapter.buildImageInput("nano-banana-3", image)).toMatchObject({
       image_urls: image.images,
       resolution: "2K",
+    })
+  })
+
+  test("Sunra image payloads use images, with width/height for Sunburst", () => {
+    expect(sunraAdapter.buildImageInput("nano-banana-3", image)).toEqual({
+      aspect_ratio: "16:9",
+      images: image.images,
+      output_format: "png",
+      prompt: "p",
+      resolution: "2K",
+    })
+    expect(sunraAdapter.buildImageInput("seedream", image)).toEqual({
+      aspect_ratio: "16:9",
+      images: image.images,
+      output_format: "png",
+      prompt: "p",
+      resolution: "2K",
+    })
+    expect(sunraAdapter.buildImageInput("sunburst", image)).toEqual({
+      height: 1152,
+      images: image.images,
+      prompt: "p",
+      quality: "high",
+      width: 2048,
     })
   })
 
@@ -117,7 +157,7 @@ describe("request builders", () => {
   }
 
   test("Replicate Seedance uses bracket tags and reference_* fields without fal-only params", async () => {
-    const input = buildProviderVideoInput("replicate", "seedance-2.6", {
+    const input = replicateAdapter.buildVideoInput("seedance-2.6", {
       options: { ...options, audio_urls: ["https://x/a.mp3"] },
       prompt: "@Image1 talks, voice @Audio1",
     })
@@ -134,30 +174,73 @@ describe("request builders", () => {
   })
 
   test("Pika payloads map ratio, tiers, and reference fields per model", async () => {
-    expect(buildProviderVideoInput("pika", "seedance-2.6", { options, prompt: "@Image1" })).toMatchObject({
+    expect(pikaAdapter.buildVideoInput("seedance-2.6", { options, prompt: "@Image1" })).toMatchObject({
       duration: 5,
       image_urls: ["https://x/1.png"],
       prompt: "@Image1",
       ratio: "16:9",
     })
     expect(
-      buildProviderVideoInput("pika", "happy-wan", {
+      pikaAdapter.buildVideoInput("happy-wan", {
         options: { aspect_ratio: "16:9", audio: true, duration: 5, reference_image_urls: ["https://x/1.png"], resolution: "1080p" },
         prompt: "p",
       })
     ).toMatchObject({ audio: true, reference_image_urls: ["https://x/1.png"], resolution: "1080" })
     expect(
-      buildProviderVideoInput("pika", "kling-4.5", {
+      pikaAdapter.buildVideoInput("kling-4.5", {
         options: { duration: 5, resolution: "480p", start_image_url: "https://x/s.png" },
         prompt: "p",
       })
     ).toEqual({ duration: 5, image_url: "https://x/s.png", prompt: "p", resolution: "480p" })
     expect(
-      buildProviderVideoInput("replicate", "kling-4.5", {
+      replicateAdapter.buildVideoInput("kling-4.5", {
         options: { duration: 5, resolution: "1080p", start_image_url: "https://x/s.png" },
         prompt: "p",
       })
     ).toEqual({ duration: 5, prompt: "p", resolution: "1080p", start_image: "https://x/s.png" })
+  })
+
+  test("Sunra payloads map reference fields per model and flag 480p Kling drafts", () => {
+    expect(
+      sunraAdapter.buildVideoInput("seedance-2.6", {
+        options: { ...options, audio_urls: ["https://x/a.mp3"] },
+        prompt: "@Image1",
+      })
+    ).toEqual({
+      duration: 5,
+      generate_audio: false,
+      prompt: "@Image1",
+      ratio: "16:9",
+      reference_audios: ["https://x/a.mp3"],
+      reference_images: ["https://x/1.png"],
+      resolution: "1080p",
+    })
+    expect(
+      sunraAdapter.buildVideoInput("happy-wan", {
+        options: { aspect_ratio: "16:9", audio: true, duration: 5, reference_image_urls: ["https://x/1.png"], resolution: "1080p" },
+        prompt: "p",
+      })
+    ).toMatchObject({ audio: true, reference_image_urls: ["https://x/1.png"], resolution: "1080p" })
+    expect(
+      sunraAdapter.buildVideoInput("muse-video-2", {
+        options: { aspect_ratio: "16:9", audio_urls: ["https://x/a.mp3"], duration: 5, image_urls: ["https://x/1.png"], resolution: "1080p" },
+        prompt: "p",
+      })
+    ).toEqual({
+      aspect_ratio: "16:9",
+      duration: 5,
+      prompt: "p",
+      reference_audio_urls: ["https://x/a.mp3"],
+      reference_image_urls: ["https://x/1.png"],
+      resolution: "1080p",
+    })
+    expect(
+      sunraAdapter.buildVideoInput("kling-4.5", {
+        options: { duration: 5, resolution: "480p", start_image_url: "https://x/s.png" },
+        prompt: "p",
+      })
+    ).toEqual({ draft: true, duration: 5, image_url: "https://x/s.png", prompt: "p", resolution: "480p" })
+    expect(sunraAdapter.buildDraftCompletionInput?.("d_1")).toEqual({ draft_task_id: "d_1" })
   })
 })
 
@@ -184,7 +267,7 @@ describe("provider clients (fake HTTP)", () => {
   function sandbox() {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "cd-providers-"))
     process.env.CASTING_DIRECTOR_CREDENTIALS_PATH = path.join(tempDir, "credentials.json")
-    for (const name of ["FAL_API_KEY", "FAL_KEY", "REPLICATE_API_TOKEN", "PIKA_API_KEY"]) delete process.env[name]
+    clearProviderEnv()
     return () => {
       globalThis.fetch = realFetch
       process.env = { ...savedEnv }
@@ -324,6 +407,112 @@ describe("provider clients (fake HTTP)", () => {
     ).rejects.toThrow("Moderation blocked")
   })
 
+  clientTest("Sunra: submits, polls, fetches the result, downloads, and only sends the key to api.sunra.ai", async () => {
+    process.env.SUNRA_API_KEY = "sr_secret"
+    let polls = 0
+    install((url) => {
+      if (url === "https://api.sunra.ai/v1/queue/kling/kling-v4.5/image-to-video") {
+        return Response.json({ request_id: "req_7" })
+      }
+      if (url === "https://api.sunra.ai/v1/queue/requests/req_7/status") {
+        polls += 1
+        return Response.json(
+          polls < 2 ? { status: "IN_PROGRESS" } : { status: "COMPLETED", success: true }
+        )
+      }
+      if (url === "https://api.sunra.ai/v1/queue/requests/req_7") {
+        return Response.json({
+          draft_task_id: "req_7",
+          video: { url: "https://assets.sunra.ai/v.mp4" },
+        })
+      }
+      if (url === "https://assets.sunra.ai/v.mp4") {
+        return new Response(new Uint8Array([5, 6]), { headers: { "content-type": "video/mp4" } })
+      }
+      return new Response("unexpected", { status: 500 })
+    })
+
+    const run = await runSunraModel({
+      endpointId: "kling/kling-v4.5/image-to-video",
+      input: { image_url: "https://x/s.png" },
+      kind: "video",
+      pollIntervalMs: 1,
+      timeoutMs: 5_000,
+    })
+    expect(run.requestId).toBe("req_7")
+    expect(run.draftId).toBe("req_7")
+    expect([...run.bytes]).toEqual([5, 6])
+    for (const call of calls) {
+      const isApi = call.url.startsWith("https://api.sunra.ai/")
+      expect(call.headers.authorization === "Key sr_secret").toBe(isApi)
+    }
+  })
+
+  clientTest("Sunra: maps request failures, cancels on abort, and rejects a missing key", async () => {
+    process.env.SUNRA_API_KEY = "sr_secret"
+    install((url) =>
+      url.endsWith("/status")
+        ? Response.json({ error: { code: "x", message: "Draft expired" }, status: "COMPLETED", success: false })
+        : Response.json({ request_id: "req_9" })
+    )
+    await expect(
+      runSunraModel({ endpointId: "a/b/c", input: {}, kind: "video", pollIntervalMs: 1, timeoutMs: 5_000 })
+    ).rejects.toThrow("Draft expired")
+
+    const controller = new AbortController()
+    install((url) => {
+      if (url.endsWith("/cancel")) return Response.json({})
+      if (url.endsWith("/status")) {
+        controller.abort(new Error("stop"))
+        return Response.json({ status: "IN_PROGRESS" })
+      }
+      return Response.json({ request_id: "req_8" })
+    })
+    await expect(
+      runSunraModel({
+        abortSignal: controller.signal,
+        endpointId: "a/b/c",
+        input: {},
+        kind: "video",
+        pollIntervalMs: 1,
+        timeoutMs: 5_000,
+      })
+    ).rejects.toThrow("stop")
+    expect(calls.some((call) => call.url.endsWith("/v1/queue/requests/req_8/cancel"))).toBe(true)
+
+    delete process.env.SUNRA_API_KEY
+    await expect(
+      runSunraModel({ endpointId: "a/b/c", input: {}, kind: "image", timeoutMs: 1 })
+    ).rejects.toBeInstanceOf(ProviderApiKeyMissingError)
+    await expect(
+      runSunraModel({ endpointId: "../etc/passwd", input: {}, kind: "image", timeoutMs: 1 })
+    ).rejects.toThrow()
+  })
+
+  clientTest("Sunra: uploads every data URI through presigned storage", async () => {
+    process.env.SUNRA_API_KEY = "sr_secret"
+    install((url) => {
+      if (url === "https://api.sunra.ai/v1/storage/upload/initiate") {
+        return Response.json({
+          file_url: "https://assets.sunra.ai/f.png",
+          upload_url: "https://assets.sunra.ai/upload?sig=1",
+        })
+      }
+      if (url.startsWith("https://assets.sunra.ai/upload")) {
+        return new Response(null, { status: 200 })
+      }
+      return new Response("unexpected", { status: 500 })
+    })
+    const url = await sunraAdapter.prepareInput("data:image/png;base64,AA==")
+    expect(url).toBe("https://assets.sunra.ai/f.png")
+    const initiate = calls.find((call) => call.url.endsWith("/v1/storage/upload/initiate"))!
+    expect(JSON.parse(initiate.body!)).toEqual({ content_type: "image/png", file_name: "input.png" })
+    const put = calls.find((call) => call.method === "PUT")!
+    expect(put.url.startsWith("https://assets.sunra.ai/upload")).toBe(true)
+    expect(put.headers["content-type"]).toBe("image/png")
+    expect(put.headers.authorization).toBeUndefined()
+  })
+
   clientTest("credentials: each provider has its own key and falApiKey keeps working", async () => {
     fs.writeFileSync(process.env.CASTING_DIRECTOR_CREDENTIALS_PATH!, JSON.stringify({ falApiKey: "saved-fal-1111" }))
     await saveProviderApiKey("replicate", "r8_token_2222")
@@ -332,6 +521,7 @@ describe("provider clients (fake HTTP)", () => {
     expect(statuses.fal).toMatchObject({ available: true, maskedKey: "••••1111", source: "ui" })
     expect(statuses.replicate).toMatchObject({ available: true, maskedKey: "••••2222", source: "ui" })
     expect(statuses.pika).toMatchObject({ available: true, hasUiKey: false, source: "env" })
+    expect(statuses.sunra).toMatchObject({ available: false, source: "none" })
     const stored = JSON.parse(fs.readFileSync(process.env.CASTING_DIRECTOR_CREDENTIALS_PATH!, "utf8"))
     expect(stored).toEqual({ falApiKey: "saved-fal-1111", replicateApiToken: "r8_token_2222" })
   })
@@ -339,6 +529,11 @@ describe("provider clients (fake HTTP)", () => {
   clientTest("endpoint tables cover every non-fal model they claim", async () => {
     for (const id of IMAGE_MODEL_IDS) {
       expect(Boolean(getImageModelEndpoint("pika", id))).toBe(isImageModelAvailable("pika", id))
+      expect(Boolean(getImageModelEndpoint("sunra", id))).toBe(isImageModelAvailable("sunra", id))
+    }
+    for (const id of VIDEO_MODEL_IDS) {
+      expect(Boolean(getVideoModelEndpoint("replicate", id))).toBe(isVideoModelAvailable("replicate", id))
+      expect(Boolean(getVideoModelEndpoint("sunra", id))).toBe(isVideoModelAvailable("sunra", id))
     }
   })
 })

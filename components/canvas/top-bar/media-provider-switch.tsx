@@ -29,13 +29,6 @@ import { onThreadJobSettled } from "@/lib/runs/live-runs"
 import { HudPickerPopover, type HudPickerOption } from "./hud-picker-popover"
 import { MediaProviderLogo } from "./provider-logos"
 
-const PROVIDER_DESCRIPTIONS: Readonly<Record<MediaProviderId, string>> = {
-  fal: "Every model and step, including 3D previz and voice cleanup.",
-  pika: "All image and video models plus voice design. No previz meshes or voice cleanup.",
-  replicate:
-    "Nano Banana 3, Sunburst, Happy Wan, Kling 4.5 and Seedance 2.6. No voices or previz meshes.",
-}
-
 /** Providers take a moment to record a charge, so refetch a little after a job ends. */
 const BALANCE_REFRESH_DELAY_MS = 2_000
 
@@ -80,7 +73,7 @@ export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
         aside: describeProviderBalance(balances?.[id]) || undefined,
         badge: status ? (status.available ? "Key set" : "No key") : undefined,
         badgeTone: status && !status.available ? "destructive" : "quiet",
-        description: PROVIDER_DESCRIPTIONS[id],
+        description: MEDIA_PROVIDERS[id].description,
         icon: <MediaProviderLogo provider={id} />,
         label: MEDIA_PROVIDERS[id].label,
         value: id,

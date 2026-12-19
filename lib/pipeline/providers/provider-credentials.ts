@@ -5,17 +5,14 @@ import os from "node:os"
 import path from "node:path"
 
 import { FAL_API_KEY_MAX_LENGTH } from "../constants"
-import { MEDIA_PROVIDERS, type MediaProviderId } from "./provider-ids"
+import {
+  MEDIA_PROVIDER_IDS,
+  MEDIA_PROVIDERS,
+  type MediaProviderId,
+} from "./provider-ids"
 
 const CREDENTIALS_DIR_NAME = "1.777-casting-director"
 const CREDENTIALS_FILE_NAME = "credentials.json"
-
-/** Field in `credentials.json` that stores each provider's UI-saved key. `falApiKey` keeps its original name so saved keys keep working. */
-const STORED_FIELD: Readonly<Record<MediaProviderId, string>> = {
-  fal: "falApiKey",
-  pika: "pikaApiKey",
-  replicate: "replicateApiToken",
-}
 
 /** Rejects whitespace and ASCII control characters that cannot appear in an HTTP header value. */
 const INVALID_KEY_CHARS = /[\u0000-\u0020\u007F]/
@@ -152,7 +149,7 @@ export function readSavedProviderApiKey(
   filePath?: string
 ): string | undefined {
   const stored = readCredentialsObjectSync(resolveCredentialsFilePath(filePath))
-  return normalizeProviderApiKey(stored[STORED_FIELD[provider]])
+  return normalizeProviderApiKey(stored[MEDIA_PROVIDERS[provider].storedKeyField])
 }
 
 /** Resolves the active key: the UI-saved key first, then the environment. */
@@ -198,11 +195,9 @@ export function getProviderKeyStatus(
 export function getAllProviderKeyStatuses(
   filePath?: string
 ): Record<MediaProviderId, ProviderKeyStatus> {
-  return {
-    fal: getProviderKeyStatus("fal", filePath),
-    pika: getProviderKeyStatus("pika", filePath),
-    replicate: getProviderKeyStatus("replicate", filePath),
-  }
+  return Object.fromEntries(
+    MEDIA_PROVIDER_IDS.map((id) => [id, getProviderKeyStatus(id, filePath)])
+  ) as Record<MediaProviderId, ProviderKeyStatus>
 }
 
 /** Persists a UI-entered key to the local `0600` credentials file. */
@@ -222,7 +217,7 @@ export async function saveProviderApiKey(
   const existing = readCredentialsObjectSync(resolvedPath)
   await writeCredentialsObjectAtomic(resolvedPath, {
     ...existing,
-    [STORED_FIELD[provider]]: normalized,
+    [MEDIA_PROVIDERS[provider].storedKeyField]: normalized,
   })
 
   return getProviderKeyStatus(provider, resolvedPath)
@@ -235,7 +230,7 @@ export async function clearSavedProviderApiKey(
 ): Promise<ProviderKeyStatus> {
   const resolvedPath = resolveCredentialsFilePath(filePath)
   const existing = readCredentialsObjectSync(resolvedPath)
-  const field = STORED_FIELD[provider]
+  const field = MEDIA_PROVIDERS[provider].storedKeyField
 
   if (field in existing) {
     const remaining: StoredCredentialsFile = { ...existing }

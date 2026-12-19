@@ -1,11 +1,8 @@
 import type {
   ImageAspectRatio,
-  ImageModelId,
   ImageOutputFormat,
   ImageResolutionTier,
-  VideoModelId,
 } from "../constants"
-import type { MediaProviderId } from "./provider-ids"
 
 /** Neutral description of one reference-guided image generation. */
 export interface ProviderImageRequest {
@@ -20,72 +17,13 @@ export interface ProviderImageRequest {
 }
 
 type Input = Record<string, unknown>
-type NonFal = Exclude<MediaProviderId, "fal">
 
-/** Pika's Seedream `size` tiers, picked from the longest requested side. */
-function seedreamSize(width: number, height: number): "1.5K" | "1K" | "2K" {
+/** Seedream `size` tiers, picked from the longest requested side. */
+export function seedreamSize(width: number, height: number): "1.5K" | "1K" | "2K" {
   const longest = Math.max(width, height)
   if (longest >= 1800) return "2K"
   if (longest >= 1400) return "1.5K"
   return "1K"
-}
-
-/**
- * Builds the request body for an image model on Replicate or Pika API.
- * Pure, so the per-model field names can be checked without any network.
- */
-export function buildProviderImageInput(
-  provider: NonFal,
-  model: ImageModelId,
-  request: ProviderImageRequest
-): Input {
-  const { aspectRatio, images, outputFormat, prompt, resolution } = request
-  const format = outputFormat ? { output_format: outputFormat } : {}
-
-  if (provider === "replicate") {
-    if (model === "sunburst") {
-      return {
-        aspect_ratio: aspectRatio,
-        input_images: images,
-        prompt,
-        ...(request.quality ? { quality: request.quality } : {}),
-      }
-    }
-    return {
-      aspect_ratio: aspectRatio,
-      image_input: images,
-      prompt,
-      resolution,
-      ...format,
-    }
-  }
-
-  switch (model) {
-    case "seedream":
-      return {
-        aspect_ratio: aspectRatio,
-        image_urls: images,
-        prompt,
-        size: seedreamSize(request.width, request.height),
-        ...format,
-      }
-    case "sunburst":
-      return {
-        aspect_ratio: aspectRatio,
-        image_urls: images,
-        prompt,
-        resolution,
-        ...(request.quality ? { quality: request.quality } : {}),
-      }
-    default:
-      return {
-        aspect_ratio: aspectRatio,
-        image_urls: images,
-        prompt,
-        resolution,
-        ...format,
-      }
-  }
 }
 
 /** Neutral description of one video render, expressed with fal's field names. */
@@ -96,15 +34,15 @@ export interface ProviderVideoRequest {
   prompt: string
 }
 
-function asList(value: unknown): string[] {
+export function asList(value: unknown): string[] {
   return Array.isArray(value) ? (value as string[]) : []
 }
 
-function maybe<T>(key: string, value: T | undefined): Input {
+export function maybe<T>(key: string, value: T | undefined): Input {
   return value === undefined ? {} : { [key]: value }
 }
 
-function numberOf(value: unknown): number | undefined {
+export function numberOf(value: unknown): number | undefined {
   if (typeof value === "number") return value
   if (typeof value === "string" && value.trim() && !Number.isNaN(Number(value))) {
     return Number(value)
@@ -112,107 +50,32 @@ function numberOf(value: unknown): number | undefined {
   return undefined
 }
 
-/** Replicate's Seedance tags references as `[Image1]` rather than `@Image1`. */
-export function toBracketTags(prompt: string): string {
-  return prompt.replace(/@(Image|Video|Audio)(\d+)/g, "[$1$2]")
+/** The fal-shaped video options every provider builder reads, with the fal aliases folded together. */
+export interface VideoOptions {
+  aspectRatio: unknown
+  audioToggle: unknown
+  audios: string[]
+  duration: number | undefined
+  images: string[]
+  resolution: unknown
+  startImage: string | undefined
+  videos: string[]
 }
 
-/**
- * Builds the request body for a video model on Replicate or Pika API from the
- * same neutral options the fal path uses.
- */
-export function buildProviderVideoInput(
-  provider: NonFal,
-  model: VideoModelId,
-  request: ProviderVideoRequest
-): Input {
+export function readVideoOptions(request: ProviderVideoRequest): VideoOptions {
   const { options } = request
-  const aspectRatio = options.aspect_ratio
-  const duration = numberOf(options.duration)
-  const resolution = options.resolution
-  const audioToggle = options.generate_audio ?? options.audio
-  const images = asList(options.image_urls ?? options.reference_image_urls)
-  const audios = asList(options.audio_urls ?? options.reference_audio_urls)
-  const videos = asList(options.video_urls ?? options.reference_video_urls)
-  const startImage =
-    typeof options.start_image_url === "string"
-      ? options.start_image_url
-      : undefined
-
-  if (provider === "replicate") {
-    switch (model) {
-      case "seedance-2.6":
-        return {
-          prompt: toBracketTags(request.prompt),
-          ...maybe("duration", duration),
-          resolution,
-          ...maybe("aspect_ratio", aspectRatio),
-          ...maybe("generate_audio", audioToggle),
-          ...(images.length ? { reference_images: images } : {}),
-          ...(videos.length ? { reference_videos: videos } : {}),
-          ...(audios.length ? { reference_audios: audios } : {}),
-        }
-      case "happy-wan":
-        return {
-          prompt: request.prompt,
-          ...maybe("duration", duration),
-          resolution,
-          ...maybe("aspect_ratio", aspectRatio),
-          ...maybe("generate_audio", audioToggle),
-          ...(images.length ? { reference_images: images } : {}),
-          ...(videos.length ? { reference_videos: videos } : {}),
-          ...(audios.length ? { reference_audios: audios } : {}),
-        }
-      default:
-        return {
-          prompt: request.prompt,
-          ...maybe("duration", duration),
-          resolution,
-          ...maybe("start_image", startImage ?? images[0]),
-        }
-    }
-  }
-
-  switch (model) {
-    case "seedance-2.6":
-      return {
-        prompt: request.prompt,
-        ...maybe("duration", duration),
-        resolution,
-        ...maybe("generate_audio", audioToggle),
-        ...maybe("ratio", aspectRatio),
-        ...(images.length ? { image_urls: images } : {}),
-        ...(videos.length ? { video_urls: videos } : {}),
-        ...(audios.length ? { audio_urls: audios } : {}),
-      }
-    case "happy-wan":
-      return {
-        prompt: request.prompt,
-        resolution:
-          typeof resolution === "string" ? resolution.replace(/p$/, "") : resolution,
-        ...maybe("audio", audioToggle),
-        ...maybe("ratio", aspectRatio),
-        ...maybe("duration", duration),
-        ...(images.length ? { reference_image_urls: images } : {}),
-        ...(videos.length ? { reference_video_urls: videos } : {}),
-        ...(audios.length ? { reference_audio_urls: audios } : {}),
-      }
-    case "muse-video-2":
-      return {
-        prompt: request.prompt,
-        ...maybe("duration", duration),
-        ...maybe("aspect_ratio", aspectRatio),
-        resolution,
-        ...(images.length ? { image_urls: images } : {}),
-        ...(audios.length ? { audio_urls: audios } : {}),
-      }
-    default:
-      return {
-        prompt: request.prompt,
-        ...maybe("image_url", startImage ?? images[0]),
-        ...maybe("duration", duration),
-        resolution,
-      }
+  return {
+    aspectRatio: options.aspect_ratio,
+    audioToggle: options.generate_audio ?? options.audio,
+    audios: asList(options.audio_urls ?? options.reference_audio_urls),
+    duration: numberOf(options.duration),
+    images: asList(options.image_urls ?? options.reference_image_urls),
+    resolution: options.resolution,
+    startImage:
+      typeof options.start_image_url === "string"
+        ? options.start_image_url
+        : undefined,
+    videos: asList(options.video_urls ?? options.reference_video_urls),
   }
 }
 
