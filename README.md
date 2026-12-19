@@ -1,7 +1,7 @@
 # 1.777 Casting Director
 
 [![CI](https://github.com/httpstersk/1.777-casting-director/actions/workflows/ci.yml/badge.svg)](https://github.com/httpstersk/1.777-casting-director/actions/workflows/ci.yml)
-[![Powered by fal.ai](https://img.shields.io/badge/Powered%20by-fal.ai-6e40ff)](https://fal.ai)
+[![Providers: fal · Replicate · Pika API](https://img.shields.io/badge/Providers-fal%20%C2%B7%20Replicate%20%C2%B7%20Pika%20API-6e40ff)](./docs/media-providers.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-neutral.svg)](./LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![React 19](https://img.shields.io/badge/React-19-149eca)](https://react.dev)
@@ -53,11 +53,11 @@ flowchart LR
 | `10` | **Shot List** | Core | Auto-drafts a timed storyboard (`15s`, `20s`, or `30s`) from your pinned stills with editable action, dialogue, camera, and duration. Hand-edited shots are never overwritten on redraft. |
 | `11` | **Director** | Output | Directs two videos (`V1` continuous shot and `V2` multi-shot cut — direct `1080p` on Seedance 2.6 & HappyWan, `720p` on Muse Video 2, or `480p` drafts upscalable to `1080p` on Kling 4.5), exports prompt files in `Prompts only` mode, and lets you iterate on new takes in Director chat (`⌘J`). |
 
-## Powered by fal.ai
+## Media providers
 
-Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.fal.run`, chaining five model families in a single studio workflow—from 10-way concurrent portrait casting, persona-driven Seed Audio 1.5 voice design, and 3D GLB meshing to voice- and video-sheet-bound reference-to-video and `draft_id` → `draft/complete` 1080p upscaling.
+Every media stage runs on the provider you choose in the top bar: [fal.ai](https://fal.ai) (default, via `@ai-sdk/fal` and `queue.fal.run`), [Replicate](https://replicate.com), or [Pika API](https://dev.pika.art). The table below lists the default fal endpoints, chaining five model families in a single studio workflow—from 10-way concurrent portrait casting, persona-driven Seed Audio 1.5 voice design, and 3D GLB meshing to voice- and video-sheet-bound reference-to-video and `draft_id` → `draft/complete` 1080p upscaling.
 
-| Stage | Provider | Model / endpoint |
+| Stage | Default provider | Model / endpoint (fal) |
 | :--- | :--- | :--- |
 | Casting portraits & character sheets | [fal.ai](https://fal.ai) (`@ai-sdk/fal`) | [`google/nano-banana-3/edit`](https://fal.ai/models/google/nano-banana-3/edit) (default), [`bytedance/seedream/v5.5/edit`](https://fal.ai/models/bytedance/seedream/v5.5/edit), or [`openai/gpt-image-2.6/sunburst/edit`](https://fal.ai/models/openai/gpt-image-2.6/sunburst/edit) (toggleable in top bar) |
 | Character voice design auditions (3× per character) | [fal.ai](https://fal.ai) (`queue.fal.run`) | [`bytedance/seed-audio-1.5/text-to-audio`](https://fal.ai/models/bytedance/seed-audio-1.5/text-to-audio) |
@@ -66,7 +66,7 @@ Every media stage runs on [fal.ai](https://fal.ai) via `@ai-sdk/fal` and `queue.
 | Directed videos (`15–30s`) & draft `1080p` upscale | [fal.ai](https://fal.ai) (`@ai-sdk/fal` + `queue.fal.run`) | [`bytedance/seedance-2.6/reference-to-video`](https://fal.ai/models/bytedance/seedance-2.6/reference-to-video) (direct `1080p`), plus `kling/v4.5-preview/draft-to-video` for Kling 4.5 drafts |
 | Studio agents & vision analysis | OpenAI (`@ai-sdk/openai`) or local `codex app-server` | `gpt-5.6-terra` (`OPENAI_AGENT_MODEL`) or Codex subscription default (`CODEX_AGENT_MODEL`); toggleable in top bar |
 
-Fal is the default. Replicate and Pika API can be chosen in the top bar, and models or steps a provider lacks are disabled; see [docs/media-providers.md](./docs/media-providers.md). See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency settings, compute profile per run, partner queue routing, `draft_id` completion pairing, and media security details.
+Replicate and Pika API run the same steps on their own endpoints. Models or steps a provider lacks are disabled; see [docs/media-providers.md](./docs/media-providers.md). See [docs/fal-integration.md](./docs/fal-integration.md) for concurrency settings, compute profile per run, partner queue routing, `draft_id` completion pairing, and media security details.
 
 ## Highlights
 
@@ -116,7 +116,7 @@ Open [http://localhost:3000](http://localhost:3000):
 | :--- | :--- | :--- |
 | `REPLICATE_API_TOKEN` | Only for Replicate | Replicate token for images and video. Can also be entered in the top-right key popover. |
 | `PIKA_API_KEY` | Only for Pika API | Pika API key for images, video, and voice design. Can also be entered in the top-right key popover. |
-| `FAL_API_KEY` | Unless set in UI | fal.ai key for image, 3D mesh, and video generation (`FAL_KEY` is also accepted). Can also be entered or overridden from the top-right **fal API** popover. |
+| `FAL_API_KEY` | Unless set in UI | fal.ai key for image, 3D mesh, voice, and video generation (`FAL_KEY` is also accepted). Can also be entered or overridden from the top-right key popover while fal is selected. |
 | `OPENAI_API_KEY` | Unless using `codex` | OpenAI key used by casting, wardrobe analysis, camera report, previz layout, frame selects, shot list, and director agents when the OpenAI provider is active. |
 | `AGENT_PROVIDER` | No | Default studio agent backend: `openai` (default) or `codex` (local `codex app-server`). Can also be toggled live in the top-right bar (`OpenAI \| Codex`). |
 | `OPENAI_AGENT_MODEL` | No | Overrides the default OpenAI model ID (`gpt-5.6-terra`) used when the OpenAI provider is active. |
@@ -158,7 +158,7 @@ Instead of supplying `OPENAI_API_KEY`, you can run all studio LLM agents against
   - `components/canvas/` — React Flow canvas, step groups, per-step hints, 3D previz editor, and custom node tiles
   - `components/casting/` — Studio shell, IndexedDB threads sidebar, Director chat, and Studio Guide
   - `hooks/` — Pipeline mutations, queries, thread persistence, and background run orchestration
-  - `lib/` — Pure state machines, canvas graph layout, agent runners, fal/media clients, and storage helpers
+  - `lib/` — Pure state machines, canvas graph layout, agent runners, media provider clients, and storage helpers
   - `.skills/` — Markdown skill playbooks read by the studio agents at runtime
 
 ### Scripts

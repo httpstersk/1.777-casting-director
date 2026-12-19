@@ -33,6 +33,8 @@ export const metadata: Metadata = {
     "Seedance",
     "Seed Audio 1.5",
     "fal.ai",
+    "Replicate",
+    "Pika API",
     "Next.js",
   ],
   metadataBase: new URL("https://1777.studio"),

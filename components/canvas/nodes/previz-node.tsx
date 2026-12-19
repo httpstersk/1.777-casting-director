@@ -206,7 +206,7 @@ export const PrevizNode = memo(function PrevizNode() {
                 </p>
                 <p className="max-w-xs text-xs text-muted-foreground">
                   {emptyHint ??
-                    "An agent blocks the room and everyone in it from the scene still and brief. Cast and props are drawn as basic shapes. Turn on high-fidelity meshes to build them with fal (only on fal; a few minutes and credits each). Other people appear as mannequins."}
+                    "An agent blocks the room and everyone in it from the scene still and brief. Cast and props are drawn as basic shapes. Turn on high-fidelity meshes to build them (only on fal; a few minutes and credits each). Other people appear as mannequins."}
                 </p>
               </>
             )}

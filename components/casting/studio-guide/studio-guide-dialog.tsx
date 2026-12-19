@@ -19,6 +19,7 @@ import {
   effectiveImageModelAtom,
   effectiveVideoModelAtom,
   mediaProviderAtom,
+  providerCapabilitiesAtom,
   providerKeyPopoverOpenAtom,
   studioGuideModeAtom,
   studioGuideOpenAtom,
@@ -121,6 +122,7 @@ function StudioGuideModalBody({
   const { data: keyStatuses } = useQuery(providerKeysQueryOptions())
   const provider = useAtomValue(mediaProviderAtom)
   const providerInfo = MEDIA_PROVIDERS[provider]
+  const capabilities = useAtomValue(providerCapabilitiesAtom)
   const [hintsVisible, setHintsVisible] = useAtom(canvasHintsVisibleAtom)
   const imageModel = useAtomValue(effectiveImageModelAtom)
   const videoModel = useAtomValue(effectiveVideoModelAtom)
@@ -361,8 +363,14 @@ function StudioGuideModalBody({
                 />
               </a>
               <span>
-                {activeImageModelLabel} · Seed Audio 1.5 · Hunyuan3D v3 ·{" "}
-                {activeVideoModelLabel}
+                {[
+                  activeImageModelLabel,
+                  capabilities.voiceDesign ? "Seed Audio 1.5" : null,
+                  capabilities.previzMesh ? "Hunyuan3D v3" : null,
+                  activeVideoModelLabel,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </div>
           </div>
