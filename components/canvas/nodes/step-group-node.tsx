@@ -1,7 +1,7 @@
 "use client"
 
 import { Handle, type NodeProps, Position } from "@xyflow/react"
-import { useAtom, useAtomValue } from "jotai"
+import { type PrimitiveAtom, useAtom, useAtomValue } from "jotai"
 import { memo, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
@@ -41,6 +41,7 @@ import {
   VideoSheetIcon,
 } from "@/lib/icons"
 import {
+  type BurstVideoResolution,
   getBurstVideoResolutionOptionsForModel,
   resolveBurstVideoResolutionForModel,
   resolveVideoModelOption,
@@ -86,21 +87,31 @@ function SheetSceneLightingSwitch({
   )
 }
 
-/** Step 04 header segmented control (or fixed-tier badge) for video-sheet output resolution on the active video model. */
-function VideoSheetResolutionSwitch({ disabled }: { disabled: boolean }) {
-  const [videoSheetResolution, setVideoSheetResolution] = useAtom(
-    videoSheetResolutionAtom
-  )
+/** Header segmented control (or fixed-tier badge) for output resolution on the active video model. */
+function ResolutionSwitch({
+  ariaLabel,
+  atom,
+  disabled,
+  fixedNoun,
+  optionSuffix,
+}: {
+  ariaLabel: string
+  atom: PrimitiveAtom<BurstVideoResolution>
+  disabled: boolean
+  fixedNoun: string
+  optionSuffix: string
+}) {
+  const [resolution, setResolution] = useAtom(atom)
   const videoModel = useAtomValue(effectiveVideoModelAtom)
   const modelOption = resolveVideoModelOption(videoModel)
   const effectiveResolution = resolveBurstVideoResolutionForModel(
-    videoSheetResolution,
+    resolution,
     videoModel
   )
   const options = getBurstVideoResolutionOptionsForModel(videoModel).map(
     (option) => ({
       label: option.label,
-      title: `${option.title}. Applies to the next character video sheet render.`,
+      title: `${option.title}. ${optionSuffix}`,
       value: option.id,
     })
   )
@@ -111,7 +122,7 @@ function VideoSheetResolutionSwitch({ disabled }: { disabled: boolean }) {
     return (
       <Badge
         className="nodrag nopan tabular-nums"
-        title={`${modelOption.longLabel} renders video sheets at ${fixedOption.label} only.`}
+        title={`${modelOption.longLabel} renders ${fixedNoun} at ${fixedOption.label} only.`}
         variant="quiet"
       >
         {fixedOption.label}
@@ -121,57 +132,11 @@ function VideoSheetResolutionSwitch({ disabled }: { disabled: boolean }) {
 
   return (
     <SegmentedControl
-      aria-label="Video sheet resolution"
+      aria-label={ariaLabel}
       className="nodrag nopan"
       disabled={disabled}
       itemClassName="tabular-nums"
-      onValueChange={setVideoSheetResolution}
-      options={options}
-      size="xs"
-      value={effectiveResolution}
-      variant="surface"
-    />
-  )
-}
-
-/** Step 08 header segmented control (or fixed-tier badge) for burst output resolution on the active video model. */
-function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
-  const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
-  const videoModel = useAtomValue(effectiveVideoModelAtom)
-  const modelOption = resolveVideoModelOption(videoModel)
-  const effectiveResolution = resolveBurstVideoResolutionForModel(
-    burstResolution,
-    videoModel
-  )
-  const options = getBurstVideoResolutionOptionsForModel(videoModel).map(
-    (option) => ({
-      label: option.label,
-      title: `${option.title}. Applies to the next shoot or clip regeneration.`,
-      value: option.id,
-    })
-  )
-
-  if (options.length <= 1) {
-    const fixedOption = options[0]
-    if (!fixedOption) return null
-    return (
-      <Badge
-        className="nodrag nopan tabular-nums"
-        title={`${modelOption.longLabel} renders bursts at ${fixedOption.label} only.`}
-        variant="quiet"
-      >
-        {fixedOption.label}
-      </Badge>
-    )
-  }
-
-  return (
-    <SegmentedControl
-      aria-label="Burst video resolution"
-      className="nodrag nopan"
-      disabled={disabled}
-      itemClassName="tabular-nums"
-      onValueChange={setBurstResolution}
+      onValueChange={setResolution}
       options={options}
       size="xs"
       value={effectiveResolution}
@@ -212,9 +177,25 @@ function StepHeaderControl({
     case "sheets":
       return <SheetSceneLightingSwitch hasSceneStill={hasSceneStill} />
     case "videoSheets":
-      return <VideoSheetResolutionSwitch disabled={isBusy} />
+      return (
+        <ResolutionSwitch
+          ariaLabel="Video sheet resolution"
+          atom={videoSheetResolutionAtom}
+          disabled={isBusy}
+          fixedNoun="video sheets"
+          optionSuffix="Applies to the next character video sheet render."
+        />
+      )
     case "bursts":
-      return <BurstResolutionSwitch disabled={isBusy} />
+      return (
+        <ResolutionSwitch
+          ariaLabel="Burst video resolution"
+          atom={burstResolutionAtom}
+          disabled={isBusy}
+          fixedNoun="bursts"
+          optionSuffix="Applies to the next shoot or clip regeneration."
+        />
+      )
     default:
       return null
   }

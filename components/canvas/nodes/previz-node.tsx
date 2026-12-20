@@ -1,10 +1,10 @@
 "use client"
 
 import { useAtomValue } from "jotai"
+import dynamic from "next/dynamic"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
-import { PrevizEditor } from "@/components/canvas/previz/previz-editor"
 import type { PrevizViewportHandle } from "@/components/canvas/previz/previz-types"
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import { Badge } from "@/components/ui/badge"
@@ -27,6 +27,21 @@ import { hasWorldChanges } from "@/lib/previz/objects"
 import { getPrevizSnapshotKey } from "@/lib/previz/snapshot"
 import { isPrevizSnapshotCurrent } from "@/lib/previz/machine"
 import { cn } from "@/lib/utils"
+
+const PrevizEditor = dynamic(
+  () =>
+    import("@/components/canvas/previz/previz-editor").then(
+      (mod) => mod.PrevizEditor
+    ),
+  {
+    loading: () => (
+      <div className="flex h-full w-full items-center justify-center">
+        <Spinner label="Loading 3D viewport" size="sm" />
+      </div>
+    ),
+    ssr: false,
+  }
+)
 
 /** Wait after the last change before a new blocking frame is rendered. */
 const SNAPSHOT_DEBOUNCE_MS = 1500

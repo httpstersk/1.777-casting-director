@@ -2,7 +2,6 @@
 
 import { Dialog } from "@base-ui/react/dialog"
 import { useAtomValue, useSetAtom } from "jotai"
-import dynamic from "next/dynamic"
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -14,7 +13,6 @@ import {
 import { createPortal } from "react-dom"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
-import { Spinner } from "@/components/ui/spinner"
 import { activeThreadIdAtom } from "@/lib/atoms"
 import type {
   PrevizLayout,
@@ -50,14 +48,7 @@ import type {
   PrevizViewportHandle,
 } from "./previz-types"
 
-const PrevizViewport = dynamic(() => import("./previz-viewport"), {
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center">
-      <Spinner label="Loading 3D viewport" size="sm" />
-    </div>
-  ),
-  ssr: false,
-})
+import PrevizViewport from "./previz-viewport"
 
 const NUDGE_METRES = 0.1
 const NUDGE_METRES_LARGE = 1

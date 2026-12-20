@@ -1,15 +1,17 @@
 import {
-  MAX_UPLOAD_BYTES,
   MediaCategory,
   VEED_CLEAN_AUDIO_ENDPOINT,
   VEED_CLEAN_AUDIO_POLL_INTERVAL_MS,
   VEED_CLEAN_AUDIO_POLL_TIMEOUT_MS,
   VEED_CLEAN_AUDIO_STRENGTH,
 } from "./constants"
-import { getFalApiKey, readFalQueueErrorMessage } from "./fal-client"
+import {
+  downloadAllowedFalBytes,
+  downloadFalUpload,
+  runFalQueueJob,
+} from "./fal-client"
 import { assertCapability } from "./providers/guard"
 import { uploadMediaToFalStorage } from "./fal-storage"
-import { assertAllowedRemoteMediaUrl } from "./media-security"
 import {
   normalizeAndPersistVoiceBytes,
   type PersistedCharacterVoice,
@@ -18,7 +20,7 @@ import {
   VoiceUploadError,
 } from "./voice-audio"
 
-const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
+export { assertFalQueueUrl as assertVeedQueueUrl } from "./fal-client"
 
 /** Options for {@link enhanceCharacterVoice}. */
 export interface EnhanceCharacterVoiceOptions {
@@ -38,16 +40,6 @@ export interface VeedCleanAudioPayload {
   output_format: "wav"
   strength: number
   target_lufs: null
-}
-
-interface FalQueueSubmitPayload {
-  response_url?: string
-  status_url?: string
-}
-
-interface FalQueueStatusPayload {
-  error?: string
-  status?: string
 }
 
 interface FalVeedCleanAudioResultPayload {
@@ -72,87 +64,6 @@ export function buildVeedCleanAudioPayload(
   }
 }
 
-/** Rejects any queue URL outside `https://queue.fal.run` so the API key never leaves fal's queue host. */
-export function assertVeedQueueUrl(
-  url: string | undefined,
-  label: string
-): string {
-  if (!url || new URL(url).origin !== FAL_QUEUE_ORIGIN) {
-    throw new Error(`fal.ai returned an unexpected ${label}.`)
-  }
-  return url
-}
-
-/** Resolves after `ms`, or rejects immediately if `signal` aborts. */
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason)
-      return
-    }
-    function onAbort() {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort)
-      resolve()
-    }, ms)
-    signal?.addEventListener("abort", onAbort, { once: true })
-  })
-}
-
-async function waitForQueueCompletion(options: {
-  abortSignal?: AbortSignal
-  headers: Record<string, string>
-  statusUrl: string
-}): Promise<void> {
-  const { abortSignal, headers, statusUrl } = options
-  const deadline = Date.now() + VEED_CLEAN_AUDIO_POLL_TIMEOUT_MS
-
-  for (;;) {
-    const response = await fetch(statusUrl, { headers, signal: abortSignal })
-    if (!response.ok) {
-      throw new Error(await readFalQueueErrorMessage(response))
-    }
-
-    const status = (await response.json()) as FalQueueStatusPayload
-    if (status.status === "COMPLETED") {
-      if (status.error) throw new Error(status.error)
-      return
-    }
-    if (status.status === "FAILED") {
-      throw new Error(status.error || "VEED Clean Audio enhancement failed.")
-    }
-    if (Date.now() >= deadline) {
-      throw new Error("Timed out waiting for VEED Clean Audio enhancement.")
-    }
-    await sleep(VEED_CLEAN_AUDIO_POLL_INTERVAL_MS, abortSignal)
-  }
-}
-
-async function downloadCleanedAudioBytes(
-  url: string,
-  abortSignal?: AbortSignal
-): Promise<Uint8Array> {
-  assertAllowedRemoteMediaUrl(url)
-  const response = await fetch(url, { signal: abortSignal })
-  if (!response.ok) {
-    throw new Error(
-      `Could not download enhanced voice audio (${response.status}).`
-    )
-  }
-  const declared = Number(response.headers.get("content-length"))
-  if (declared > MAX_UPLOAD_BYTES) {
-    throw new Error("Enhanced voice audio exceeds the size limit.")
-  }
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.length > MAX_UPLOAD_BYTES) {
-    throw new Error("Enhanced voice audio exceeds the size limit.")
-  }
-  return bytes
-}
-
 /**
  * Enhances an uploaded character voice via a two-stage hybrid pipeline:
  *
@@ -167,7 +78,6 @@ export async function enhanceCharacterVoice(
 ): Promise<PersistedCharacterVoice> {
   assertCapability("voiceCleanup", "Voice cleanup")
   const { abortSignal, audioUrl, slot, threadId } = options
-  const authorization = { Authorization: `Key ${getFalApiKey()}` }
 
   let sourceBytes: Uint8Array
   try {
@@ -188,48 +98,25 @@ export async function enhanceCharacterVoice(
   })
 
   const payload = buildVeedCleanAudioPayload(remoteSourceUrl)
-
-  const submitResponse = await fetch(
-    `${FAL_QUEUE_ORIGIN}/${VEED_CLEAN_AUDIO_ENDPOINT}`,
-    {
-      body: JSON.stringify(payload),
-      headers: { ...authorization, "Content-Type": "application/json" },
-      method: "POST",
-      signal: abortSignal,
-    }
-  )
-  if (!submitResponse.ok) {
-    throw new Error(await readFalQueueErrorMessage(submitResponse))
-  }
-
-  const submitted = (await submitResponse.json()) as FalQueueSubmitPayload
-  const statusUrl = assertVeedQueueUrl(submitted.status_url, "status URL")
-  const responseUrl = assertVeedQueueUrl(submitted.response_url, "result URL")
-
-  await waitForQueueCompletion({
+  const result = await runFalQueueJob<FalVeedCleanAudioResultPayload>({
     abortSignal,
-    headers: authorization,
-    statusUrl,
+    endpoint: VEED_CLEAN_AUDIO_ENDPOINT,
+    failureMessage: "VEED Clean Audio enhancement failed.",
+    label: "VEED Clean Audio enhancement",
+    payload,
+    pollIntervalMs: VEED_CLEAN_AUDIO_POLL_INTERVAL_MS,
+    timeoutMs: VEED_CLEAN_AUDIO_POLL_TIMEOUT_MS,
   })
-
-  const resultResponse = await fetch(responseUrl, {
-    headers: authorization,
-    signal: abortSignal,
-  })
-  if (!resultResponse.ok) {
-    throw new Error(await readFalQueueErrorMessage(resultResponse))
-  }
-
-  const result = (await resultResponse.json()) as FalVeedCleanAudioResultPayload
   const cleanedAudioUrl = result.audio?.url
   if (!cleanedAudioUrl) {
     throw new Error("VEED Clean Audio returned no audio file.")
   }
 
-  const cleanedWavBytes = await downloadCleanedAudioBytes(
-    cleanedAudioUrl,
-    abortSignal
-  )
+  const cleanedWavBytes = await downloadAllowedFalBytes({
+    abortSignal,
+    downloader: downloadFalUpload,
+    url: cleanedAudioUrl,
+  })
 
   return normalizeAndPersistVoiceBytes({
     abortSignal,

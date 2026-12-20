@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useEffect, useState } from "react"
+import { memo, useSyncExternalStore } from "react"
 
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import { Spinner } from "@/components/ui/spinner"
@@ -27,23 +27,43 @@ export interface GeneratingPlaceholderProps {
   title?: string
 }
 
+const clockListeners = new Set<() => void>()
+let clockNow = 0
+let clockIntervalId: number | null = null
+
+function subscribeClock(listener: () => void): () => void {
+  if (clockListeners.size === 0) {
+    clockNow = Date.now()
+    clockIntervalId = window.setInterval(() => {
+      clockNow = Date.now()
+      for (const cb of clockListeners) cb()
+    }, 1000)
+  } else {
+    clockNow = Date.now()
+  }
+  clockListeners.add(listener)
+  return () => {
+    clockListeners.delete(listener)
+    if (clockListeners.size === 0 && clockIntervalId !== null) {
+      window.clearInterval(clockIntervalId)
+      clockIntervalId = null
+    }
+  }
+}
+
+const noopSubscribe = () => () => {}
+const getClockSnapshot = () => clockNow
+const getClockServerSnapshot = () => 0
+
 /** Live `12s` counter since `startedAt`; also used in tile footers for background renders. */
 export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
-  const [elapsedSeconds, setElapsedSeconds] = useState(() =>
-    startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0
+  const now = useSyncExternalStore(
+    startedAt ? subscribeClock : noopSubscribe,
+    getClockSnapshot,
+    getClockServerSnapshot
   )
-
-  useEffect(() => {
-    if (!startedAt) return
-    const update = () => {
-      setElapsedSeconds(
-        Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
-      )
-    }
-    update()
-    const id = window.setInterval(update, 1000)
-    return () => window.clearInterval(id)
-  }, [startedAt])
+  const elapsedSeconds =
+    startedAt && now > 0 ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0
 
   return (
     <span className="text-xs text-muted-foreground tabular-nums">

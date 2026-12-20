@@ -34,6 +34,9 @@ const SELECTED_COLOR = "#7dd3fc"
 const HOVER_COLOR = "#e4e4e7"
 
 const NOOP_RAYCAST = () => null
+const FLOOR_UP = new Vector3(0, 1, 0)
+const FLOOR_PLANE = new Plane()
+const FLOOR_HIT = new Vector3()
 const UNIT_BOX_EDGES = (() => {
   const box = new BoxGeometry(1, 1, 1)
   const edges = new EdgesGeometry(box)
@@ -199,10 +202,7 @@ export function PrevizObjectView({
   }
 
   function floorPoint(event: ThreeEvent<PointerEvent>, y: number) {
-    return event.ray.intersectPlane(
-      new Plane(new Vector3(0, 1, 0), -y),
-      new Vector3()
-    )
+    return event.ray.intersectPlane(FLOOR_PLANE.set(FLOOR_UP, -y), FLOOR_HIT)
   }
 
   function handlePointerDown(event: ThreeEvent<PointerEvent>) {

@@ -26,6 +26,30 @@ export interface CanvasVideoProps {
   src: string
 }
 
+let sharedVideoObserver: IntersectionObserver | null = null
+
+function observeCanvasVideo(video: HTMLVideoElement): () => void {
+  if (typeof IntersectionObserver === "undefined") return () => {}
+  if (!sharedVideoObserver) {
+    sharedVideoObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const element = entry.target as HTMLVideoElement
+          if (entry.isIntersecting) {
+            void element.play().catch(() => undefined)
+          } else {
+            element.pause()
+          }
+        }
+      },
+      { threshold: 0.35 }
+    )
+  }
+  const observer = sharedVideoObserver
+  observer.observe(video)
+  return () => observer.unobserve(video)
+}
+
 /**
  * Visibility-aware 16:9 video monitor for the React Flow canvas.
  *
@@ -54,24 +78,7 @@ export const CanvasVideo = memo(function CanvasVideo({
       return
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0]
-        if (!entry) return
-        if (entry.isIntersecting) {
-          void video.play().catch(() => undefined)
-        } else {
-          video.pause()
-        }
-      },
-      { threshold: 0.35 }
-    )
-
-    observer.observe(video)
-
-    return () => {
-      observer.disconnect()
-    }
+    return observeCanvasVideo(video)
   }, [prefersReducedMotion, src])
 
   function togglePlay() {

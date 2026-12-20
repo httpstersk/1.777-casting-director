@@ -1,12 +1,19 @@
 import { createFal, type FalProvider } from "@ai-sdk/fal"
 import { createDownload } from "ai"
 
-import { MAX_VIDEO_DOWNLOAD_BYTES } from "./constants"
+import {
+  MAX_PERSISTED_MEDIA_BYTES,
+  MAX_UPLOAD_BYTES,
+  MAX_VIDEO_DOWNLOAD_BYTES,
+} from "./constants"
 import { FalApiKeyMissingError, resolveFalApiKey } from "./fal-credentials"
+import { assertAllowedRemoteMediaUrl } from "./media-security"
+import { pollJob } from "./providers/job"
 import { VIDEO_MODEL_PARTNER_QUEUE_PREFIXES } from "./video-models"
 
-const FAL_QUEUE_ORIGIN_PREFIX = "https://queue.fal.run/"
-const FAL_QUEUE_FAL_AI_PREFIX = "https://queue.fal.run/fal-ai/"
+const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
+const FAL_QUEUE_ORIGIN_PREFIX = `${FAL_QUEUE_ORIGIN}/`
+const FAL_QUEUE_FAL_AI_PREFIX = `${FAL_QUEUE_ORIGIN}/fal-ai/`
 
 /**
  * Shared size-capped downloader (`MAX_VIDEO_DOWNLOAD_BYTES`) for retrieving
@@ -15,6 +22,137 @@ const FAL_QUEUE_FAL_AI_PREFIX = "https://queue.fal.run/fal-ai/"
 export const downloadFalVideo = createDownload({
   maxBytes: MAX_VIDEO_DOWNLOAD_BYTES,
 })
+
+/** Shared size-capped downloader (`MAX_UPLOAD_BYTES`) for retrieving audio from fal.ai result URLs. */
+export const downloadFalUpload = createDownload({
+  maxBytes: MAX_UPLOAD_BYTES,
+})
+
+/** Shared size-capped downloader (`MAX_PERSISTED_MEDIA_BYTES`) for retrieving generated assets (e.g. GLBs). */
+export const downloadFalMedia = createDownload({
+  maxBytes: MAX_PERSISTED_MEDIA_BYTES,
+})
+
+/** Rejects any queue URL outside `https://queue.fal.run` so the API key never leaves fal's queue host. */
+export function assertFalQueueUrl(
+  url: string | undefined,
+  label: string
+): string {
+  if (!url || new URL(url).origin !== FAL_QUEUE_ORIGIN) {
+    throw new Error(`fal.ai returned an unexpected ${label}.`)
+  }
+  return url
+}
+
+interface FalQueueSubmitPayload {
+  response_url?: string
+  status_url?: string
+}
+
+interface FalQueueStatusPayload {
+  error?: string
+  status?: string
+}
+
+/** Options for {@link runFalQueueJob}. */
+export interface RunFalQueueJobOptions {
+  abortSignal?: AbortSignal
+  endpoint: string
+  failureMessage: string
+  label: string
+  payload: unknown
+  pollIntervalMs: number
+  timeoutMs: number
+}
+
+/**
+ * Submits a job directly to `https://queue.fal.run/<endpoint>`, polls its
+ * `status_url` via {@link pollJob}, and returns the parsed JSON result from
+ * `response_url`. Rejects any queue URL outside `queue.fal.run` so the API key
+ * is never sent to another host.
+ */
+export async function runFalQueueJob<TResult>(
+  options: RunFalQueueJobOptions
+): Promise<TResult> {
+  const {
+    abortSignal,
+    endpoint,
+    failureMessage,
+    label,
+    payload,
+    pollIntervalMs,
+    timeoutMs,
+  } = options
+  const authorization = { Authorization: `Key ${getFalApiKey()}` }
+
+  const submitResponse = await fetch(`${FAL_QUEUE_ORIGIN}/${endpoint}`, {
+    body: JSON.stringify(payload),
+    headers: { ...authorization, "Content-Type": "application/json" },
+    method: "POST",
+    signal: abortSignal,
+  })
+  if (!submitResponse.ok) {
+    throw new Error(await readFalQueueErrorMessage(submitResponse))
+  }
+
+  const submitted = (await submitResponse.json()) as FalQueueSubmitPayload
+  const statusUrl = assertFalQueueUrl(submitted.status_url, "status URL")
+  const responseUrl = assertFalQueueUrl(submitted.response_url, "result URL")
+
+  async function fetchStatus(): Promise<FalQueueStatusPayload> {
+    const response = await fetch(statusUrl, {
+      headers: authorization,
+      signal: abortSignal,
+    })
+    if (!response.ok) {
+      throw new Error(await readFalQueueErrorMessage(response))
+    }
+    return (await response.json()) as FalQueueStatusPayload
+  }
+
+  await pollJob<FalQueueStatusPayload>({
+    abortSignal,
+    cancel: async () => {},
+    fetchNext: fetchStatus,
+    initial: await fetchStatus(),
+    label,
+    pollIntervalMs,
+    settle: (status) => {
+      if (status.status === "COMPLETED") {
+        if (status.error) throw new Error(status.error)
+        return true
+      }
+      if (status.status === "FAILED" || status.status === "CANCELLED") {
+        throw new Error(status.error?.trim() || failureMessage)
+      }
+      return false
+    },
+    timeoutMs,
+  })
+
+  const resultResponse = await fetch(responseUrl, {
+    headers: authorization,
+    signal: abortSignal,
+  })
+  if (!resultResponse.ok) {
+    throw new Error(await readFalQueueErrorMessage(resultResponse))
+  }
+  return (await resultResponse.json()) as TResult
+}
+
+/** Checks `url` against the remote media allowlist and downloads its bytes with `downloader`. */
+export async function downloadAllowedFalBytes(options: {
+  abortSignal?: AbortSignal
+  downloader: typeof downloadFalUpload
+  url: string
+}): Promise<Uint8Array> {
+  assertAllowedRemoteMediaUrl(options.url)
+  const { data } = await options.downloader({
+    abortSignal: options.abortSignal,
+    url: new URL(options.url),
+  })
+  return data
+}
 
 interface FalValidationDetailItem {
   loc?: readonly (number | string)[]

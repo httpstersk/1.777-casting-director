@@ -1,21 +1,21 @@
 import {
-  MAX_UPLOAD_BYTES,
   MediaCategory,
   SEED_AUDIO_ENDPOINT,
   SEED_AUDIO_POLL_INTERVAL_MS,
   SEED_AUDIO_POLL_TIMEOUT_MS,
 } from "./constants"
-import { getFalApiKey, readFalQueueErrorMessage } from "./fal-client"
+import {
+  downloadAllowedFalBytes,
+  downloadFalUpload,
+  runFalQueueJob,
+} from "./fal-client"
 import { getActiveMediaProvider } from "./providers/context"
 import { generateProviderAudio } from "./providers/media"
-import { assertAllowedRemoteMediaUrl } from "./media-security"
 import type { VoiceOptionId } from "./types"
 import {
   normalizeAndPersistVoiceBytes,
   type PersistedCharacterVoice,
 } from "./voice-audio"
-
-const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
 
 /** Options for {@link synthesizeSeedAudioVoice}. */
 export interface SynthesizeSeedAudioVoiceOptions {
@@ -31,101 +31,11 @@ export interface SynthesizeSeedAudioVoiceOptions {
   threadId?: string
 }
 
-interface FalQueueSubmitPayload {
-  response_url?: string
-  status_url?: string
-}
-
-interface FalQueueStatusPayload {
-  error?: string
-  status?: string
-}
-
 interface FalSeedAudioResultPayload {
   audio?: {
     duration?: number | null
     url?: string
   }
-}
-
-/** Rejects any queue URL outside `https://queue.fal.run` so the API key never leaves fal's queue host. */
-function assertFalQueueUrl(url: string | undefined, label: string): string {
-  if (!url || new URL(url).origin !== FAL_QUEUE_ORIGIN) {
-    throw new Error(`fal.ai returned an unexpected ${label}.`)
-  }
-  return url
-}
-
-/** Resolves after `ms`, or rejects immediately if `signal` aborts. */
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason)
-      return
-    }
-    function onAbort() {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort)
-      resolve()
-    }, ms)
-    signal?.addEventListener("abort", onAbort, { once: true })
-  })
-}
-
-async function waitForQueueCompletion(options: {
-  abortSignal?: AbortSignal
-  headers: Record<string, string>
-  statusUrl: string
-}): Promise<void> {
-  const { abortSignal, headers, statusUrl } = options
-  const deadline = Date.now() + SEED_AUDIO_POLL_TIMEOUT_MS
-
-  for (;;) {
-    const response = await fetch(statusUrl, { headers, signal: abortSignal })
-    if (!response.ok) {
-      throw new Error(await readFalQueueErrorMessage(response))
-    }
-
-    const status = (await response.json()) as FalQueueStatusPayload
-    if (status.status === "COMPLETED") {
-      if (status.error) throw new Error(status.error)
-      return
-    }
-    if (status.status === "FAILED" || status.status === "CANCELLED") {
-      throw new Error(
-        status.error?.trim() || "Seed Audio 1.5 synthesis failed."
-      )
-    }
-    if (Date.now() >= deadline) {
-      throw new Error("Timed out waiting for Seed Audio 1.5 synthesis.")
-    }
-    await sleep(SEED_AUDIO_POLL_INTERVAL_MS, abortSignal)
-  }
-}
-
-async function downloadAudioBytes(
-  url: string,
-  abortSignal?: AbortSignal
-): Promise<Uint8Array> {
-  assertAllowedRemoteMediaUrl(url)
-  const response = await fetch(url, { signal: abortSignal })
-  if (!response.ok) {
-    throw new Error(
-      `Could not download generated voice audio (${response.status}).`
-    )
-  }
-  const declared = Number(response.headers.get("content-length"))
-  if (declared > MAX_UPLOAD_BYTES) {
-    throw new Error("Generated voice audio exceeds the size limit.")
-  }
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes.length > MAX_UPLOAD_BYTES) {
-    throw new Error("Generated voice audio exceeds the size limit.")
-  }
-  return bytes
 }
 
 /**
@@ -165,46 +75,25 @@ export async function synthesizeSeedAudioVoice(
     })
   }
 
-  const authorization = { Authorization: `Key ${getFalApiKey()}` }
-
-  const submitResponse = await fetch(
-    `${FAL_QUEUE_ORIGIN}/${SEED_AUDIO_ENDPOINT}`,
-    {
-      body: JSON.stringify(payload),
-      headers: { ...authorization, "Content-Type": "application/json" },
-      method: "POST",
-      signal: abortSignal,
-    }
-  )
-  if (!submitResponse.ok) {
-    throw new Error(await readFalQueueErrorMessage(submitResponse))
-  }
-
-  const submitted = (await submitResponse.json()) as FalQueueSubmitPayload
-  const statusUrl = assertFalQueueUrl(submitted.status_url, "status URL")
-  const responseUrl = assertFalQueueUrl(submitted.response_url, "result URL")
-
-  await waitForQueueCompletion({
+  const result = await runFalQueueJob<FalSeedAudioResultPayload>({
     abortSignal,
-    headers: authorization,
-    statusUrl,
+    endpoint: SEED_AUDIO_ENDPOINT,
+    failureMessage: "Seed Audio 1.5 synthesis failed.",
+    label: "Seed Audio 1.5 synthesis",
+    payload,
+    pollIntervalMs: SEED_AUDIO_POLL_INTERVAL_MS,
+    timeoutMs: SEED_AUDIO_POLL_TIMEOUT_MS,
   })
-
-  const resultResponse = await fetch(responseUrl, {
-    headers: authorization,
-    signal: abortSignal,
-  })
-  if (!resultResponse.ok) {
-    throw new Error(await readFalQueueErrorMessage(resultResponse))
-  }
-
-  const result = (await resultResponse.json()) as FalSeedAudioResultPayload
   const remoteAudioUrl = result.audio?.url
   if (!remoteAudioUrl) {
     throw new Error("Seed Audio 1.5 returned no audio file.")
   }
 
-  const bytes = await downloadAudioBytes(remoteAudioUrl, abortSignal)
+  const bytes = await downloadAllowedFalBytes({
+    abortSignal,
+    downloader: downloadFalUpload,
+    url: remoteAudioUrl,
+  })
   return normalizeAndPersistVoiceBytes({
     abortSignal,
     bytes,

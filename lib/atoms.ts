@@ -306,6 +306,40 @@ export const directorChatStatusAtom = atom<DirectorChatStatus>((get) =>
   get(directorChatReplyAtom) ? "streaming" : "idle"
 )
 
+function createValidatedStorage<T>(isValid: (value: unknown) => value is T) {
+  return {
+    getItem: (key: string, initialValue: T): T => {
+      try {
+        const stored = globalThis.localStorage?.getItem(key)
+        if (typeof stored === "string") {
+          const parsed: unknown = JSON.parse(stored)
+          if (isValid(parsed)) return parsed
+        }
+      } catch {
+        // Unavailable storage or malformed JSON: use the default.
+      }
+      return initialValue
+    },
+    setItem: (key: string, value: T): void => {
+      try {
+        globalThis.localStorage?.setItem(key, JSON.stringify(value))
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+    removeItem: (key: string): void => {
+      try {
+        globalThis.localStorage?.removeItem(key)
+      } catch {
+        // Ignore unavailable storage.
+      }
+    },
+  }
+}
+
+const isBoolean = (value: unknown): value is boolean =>
+  typeof value === "boolean"
+
 /**
  * Optional client-side override for the studio agent backend (`openai` API vs.
  * local `codex` app-server), persisted in `localStorage`. `null` defers to the
@@ -314,36 +348,10 @@ export const directorChatStatusAtom = atom<DirectorChatStatus>((get) =>
 export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
   "casting-director:agent-provider",
   null,
-  {
-    getItem: (key, initialValue) => {
-      try {
-        const stored = globalThis.localStorage?.getItem(key)
-        if (typeof stored === "string") {
-          const parsed: unknown = JSON.parse(stored)
-          if (parsed === null || isAgentProviderId(parsed)) {
-            return parsed
-          }
-        }
-      } catch {
-        // Unavailable storage or malformed JSON: defer to server default.
-      }
-      return initialValue
-    },
-    setItem: (key, value) => {
-      try {
-        globalThis.localStorage?.setItem(key, JSON.stringify(value))
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-    removeItem: (key) => {
-      try {
-        globalThis.localStorage?.removeItem(key)
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-  }
+  createValidatedStorage(
+    (value): value is AgentProviderId | null =>
+      value === null || isAgentProviderId(value)
+  )
 )
 
 /**
@@ -355,36 +363,7 @@ export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
 export const imageModelAtom = atomWithStorage<ImageModelId>(
   "casting-director:image-model",
   DEFAULT_IMAGE_MODEL,
-  {
-    getItem: (key, initialValue) => {
-      try {
-        const stored = globalThis.localStorage?.getItem(key)
-        if (typeof stored === "string") {
-          const parsed: unknown = JSON.parse(stored)
-          if (isImageModelId(parsed)) {
-            return parsed
-          }
-        }
-      } catch {
-        // Unavailable storage or malformed JSON: use the default.
-      }
-      return initialValue
-    },
-    setItem: (key, value) => {
-      try {
-        globalThis.localStorage?.setItem(key, JSON.stringify(value))
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-    removeItem: (key) => {
-      try {
-        globalThis.localStorage?.removeItem(key)
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-  }
+  createValidatedStorage(isImageModelId)
 )
 
 /**
@@ -396,36 +375,7 @@ export const imageModelAtom = atomWithStorage<ImageModelId>(
 export const videoModelAtom = atomWithStorage<VideoModelId>(
   "casting-director:video-model",
   DEFAULT_VIDEO_MODEL,
-  {
-    getItem: (key, initialValue) => {
-      try {
-        const stored = globalThis.localStorage?.getItem(key)
-        if (typeof stored === "string") {
-          const parsed: unknown = JSON.parse(stored)
-          if (isVideoModelId(parsed)) {
-            return parsed
-          }
-        }
-      } catch {
-        // Unavailable storage or malformed JSON: use the default.
-      }
-      return initialValue
-    },
-    setItem: (key, value) => {
-      try {
-        globalThis.localStorage?.setItem(key, JSON.stringify(value))
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-    removeItem: (key) => {
-      try {
-        globalThis.localStorage?.removeItem(key)
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-  }
+  createValidatedStorage(isVideoModelId)
 )
 
 /**
@@ -436,26 +386,7 @@ export const videoModelAtom = atomWithStorage<VideoModelId>(
 export const facialWireframeAtom = atomWithStorage<boolean>(
   "casting-director:facial-wireframe",
   true,
-  {
-    getItem: (key, initialValue) => {
-      try {
-        const stored = globalThis.localStorage?.getItem(key)
-        if (typeof stored === "string") {
-          const parsed: unknown = JSON.parse(stored)
-          if (typeof parsed === "boolean") return parsed
-        }
-      } catch {
-        // Unavailable storage or malformed JSON: use the default.
-      }
-      return initialValue
-    },
-    setItem: (key, value) => {
-      globalThis.localStorage?.setItem(key, JSON.stringify(value))
-    },
-    removeItem: (key) => {
-      globalThis.localStorage?.removeItem(key)
-    },
-  }
+  createValidatedStorage(isBoolean)
 )
 
 /**
@@ -473,34 +404,7 @@ export const sheetInheritSceneLightingAtom = atom<boolean>(false)
 export const canvasHintsVisibleAtom = atomWithStorage<boolean>(
   "casting-director:canvas-hints",
   true,
-  {
-    getItem: (key, initialValue) => {
-      try {
-        const stored = globalThis.localStorage?.getItem(key)
-        if (typeof stored === "string") {
-          const parsed: unknown = JSON.parse(stored)
-          if (typeof parsed === "boolean") return parsed
-        }
-      } catch {
-        // Unavailable storage or malformed JSON: use the default.
-      }
-      return initialValue
-    },
-    setItem: (key, value) => {
-      try {
-        globalThis.localStorage?.setItem(key, JSON.stringify(value))
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-    removeItem: (key) => {
-      try {
-        globalThis.localStorage?.removeItem(key)
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-  }
+  createValidatedStorage(isBoolean)
 )
 
 /** Whether the top-bar provider API key settings popover is currently open. */
@@ -513,34 +417,7 @@ export const providerKeyPopoverOpenAtom = atom<boolean>(false)
 export const mediaProviderAtom = atomWithStorage<MediaProviderId>(
   "casting-director:media-provider",
   DEFAULT_MEDIA_PROVIDER,
-  {
-    getItem: (key, initialValue) => {
-      try {
-        const stored = globalThis.localStorage?.getItem(key)
-        if (typeof stored === "string") {
-          const parsed: unknown = JSON.parse(stored)
-          if (isMediaProviderId(parsed)) return parsed
-        }
-      } catch {
-        // Unavailable storage or malformed JSON: use fal.
-      }
-      return initialValue
-    },
-    setItem: (key, value) => {
-      try {
-        globalThis.localStorage?.setItem(key, JSON.stringify(value))
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-    removeItem: (key) => {
-      try {
-        globalThis.localStorage?.removeItem(key)
-      } catch {
-        // Ignore unavailable storage.
-      }
-    },
-  }
+  createValidatedStorage(isMediaProviderId)
 )
 
 /**

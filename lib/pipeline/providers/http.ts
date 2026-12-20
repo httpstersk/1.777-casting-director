@@ -1,26 +1,18 @@
+import { setTimeout as delay } from "node:timers/promises"
+
 import { createDownload } from "ai"
 
 import { MAX_VIDEO_DOWNLOAD_BYTES } from "../constants"
 
 /** Resolves after `ms`, or rejects with the abort reason as soon as `signal` aborts. */
-export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason)
-      return
-    }
-
-    function onAbort() {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort)
-      resolve()
-    }, ms)
-    signal?.addEventListener("abort", onAbort, { once: true })
-  })
+export async function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) throw signal.reason
+  try {
+    await delay(ms, undefined, { signal })
+  } catch (error) {
+    if (signal?.aborted) throw signal.reason
+    throw error
+  }
 }
 
 /** Size-capped downloader shared by every provider for finished media. */

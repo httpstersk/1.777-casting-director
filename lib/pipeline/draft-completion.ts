@@ -10,18 +10,12 @@ import {
   MediaCategory,
   VIDEO_SHEET_UPSCALE_RESOLUTION,
 } from "./constants"
-import {
-  downloadFalVideo,
-  getFalApiKey,
-  readFalQueueErrorMessage,
-} from "./fal-client"
+import { downloadFalVideo, runFalQueueJob } from "./fal-client"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { persistGeneratedMedia } from "./media-storage"
 import { parseDraftId } from "./providers/draft-id"
 import { completeProviderDraft } from "./providers/media"
 import type { BurstId, DirectorVariationNumber } from "./types"
-
-const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
 
 /** Options for {@link completeBurstDraft}. */
 export interface CompleteBurstDraftOptions {
@@ -79,84 +73,8 @@ export function buildDraftCompletionPayload(options: {
     : { draft_id: draftId }
 }
 
-interface FalQueueSubmitPayload {
-  response_url?: string
-  status_url?: string
-}
-
-interface FalQueueStatusPayload {
-  error?: string
-  status?: string
-}
-
 interface FalDraftCompleteResultPayload {
   video?: { url?: string }
-}
-
-/**
- * Rejects any queue URL that is not on `queue.fal.run`, so the API key is
- * never sent to a host named inside a response body.
- */
-function assertFalQueueUrl(url: string | undefined, label: string): string {
-  if (!url || new URL(url).origin !== FAL_QUEUE_ORIGIN) {
-    throw new Error(`fal.ai returned an unexpected ${label}.`)
-  }
-  return url
-}
-
-/** Resolves after `ms`, or rejects with the abort reason as soon as `signal` aborts. */
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason)
-      return
-    }
-
-    function onAbort() {
-      clearTimeout(timer)
-      reject(signal?.reason)
-    }
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort)
-      resolve()
-    }, ms)
-    signal?.addEventListener("abort", onAbort, { once: true })
-  })
-}
-
-/** Polls a queue `status_url` until the request completes, throwing if fal reports a failure. */
-async function waitForQueueCompletion(options: {
-  abortSignal?: AbortSignal
-  headers: Record<string, string>
-  statusUrl: string
-}): Promise<void> {
-  const { abortSignal, headers, statusUrl } = options
-  const deadline = Date.now() + DIRECTOR_UPSCALE_POLL_TIMEOUT_MS
-
-  for (;;) {
-    const response = await fetch(statusUrl, {
-      headers,
-      signal: abortSignal,
-    })
-    if (!response.ok) {
-      throw new Error(await readFalQueueErrorMessage(response))
-    }
-
-    const status = (await response.json()) as FalQueueStatusPayload
-    if (status.status === "COMPLETED") {
-      if (status.error) throw new Error(status.error)
-      return
-    }
-    if (status.status === "FAILED" || status.status === "CANCELLED") {
-      throw new Error(status.error?.trim() || "The 1080p render failed.")
-    }
-
-    if (Date.now() >= deadline) {
-      throw new Error("Timed out waiting for the 1080p render.")
-    }
-    await sleep(BURST_VIDEO_POLL_INTERVAL_MS, abortSignal)
-  }
 }
 
 /**
@@ -203,43 +121,21 @@ async function completeVideoDraft(
     return { videoUrl }
   }
 
-  const authorization = { Authorization: `Key ${getFalApiKey()}` }
   const completeModelId = DIRECTOR_DRAFT_COMPLETE_MODEL_IDS[draftModelId]
-
   const payload = buildDraftCompletionPayload({
     draftId,
     draftModelId,
     resolution,
   })
-  const submitResponse = await fetch(`${FAL_QUEUE_ORIGIN}/${completeModelId}`, {
-    body: JSON.stringify(payload),
-    headers: { ...authorization, "Content-Type": "application/json" },
-    method: "POST",
-    signal: abortSignal,
-  })
-  if (!submitResponse.ok) {
-    throw new Error(await readFalQueueErrorMessage(submitResponse))
-  }
-
-  const submitted = (await submitResponse.json()) as FalQueueSubmitPayload
-  const statusUrl = assertFalQueueUrl(submitted.status_url, "status URL")
-  const responseUrl = assertFalQueueUrl(submitted.response_url, "result URL")
-
-  await waitForQueueCompletion({
+  const result = await runFalQueueJob<FalDraftCompleteResultPayload>({
     abortSignal,
-    headers: authorization,
-    statusUrl,
+    endpoint: completeModelId,
+    failureMessage: "The 1080p render failed.",
+    label: "the 1080p render",
+    payload,
+    pollIntervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
+    timeoutMs: DIRECTOR_UPSCALE_POLL_TIMEOUT_MS,
   })
-
-  const resultResponse = await fetch(responseUrl, {
-    headers: authorization,
-    signal: abortSignal,
-  })
-  if (!resultResponse.ok) {
-    throw new Error(await readFalQueueErrorMessage(resultResponse))
-  }
-
-  const result = (await resultResponse.json()) as FalDraftCompleteResultPayload
   const remoteVideoUrl = result.video?.url
   if (!remoteVideoUrl) {
     throw new Error("fal.ai returned no video for the completed draft.")
