@@ -27,7 +27,9 @@ export function runFfmpeg(
   const binary = ffmpegStaticPath ?? "ffmpeg"
 
   return new Promise((resolve, reject) => {
-    const child = spawn(binary, args, { signal: abortSignal })
+    const child = spawn(/* turbopackIgnore: true */ binary, args, {
+      signal: abortSignal,
+    })
     const stderr = { text: "" }
     child.stderr.on("data", (chunk: Buffer) => {
       if (stderr.text.length < FFMPEG_STDERR_MAX_LENGTH) {

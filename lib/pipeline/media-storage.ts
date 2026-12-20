@@ -88,7 +88,10 @@ function assertInsideGeneratedRoot(
 
 function replaceExtension(filePath: string, extension: string): string {
   const parsed = path.parse(filePath)
-  return path.join(parsed.dir, `${parsed.name}.${extension}`)
+  return path.join(
+    /* turbopackIgnore: true */ parsed.dir,
+    `${parsed.name}.${extension}`
+  )
 }
 
 async function pathExists(targetPath: string): Promise<boolean> {
@@ -123,7 +126,10 @@ function resolveSafeThreadDirectory(threadId: string): string {
     throw new Error(`Invalid thread identifier: ${threadId}`)
   }
 
-  const resolvedPath = path.resolve(PUBLIC_GENERATED_ROOT, safeThreadId)
+  const resolvedPath = path.resolve(
+    /* turbopackIgnore: true */ PUBLIC_GENERATED_ROOT,
+    safeThreadId
+  )
   assertInsideGeneratedRoot(resolvedPath, false)
   return resolvedPath
 }
@@ -138,7 +144,10 @@ export function resolveSafeGeneratedFilePath(publicUrl: string): string {
   }
 
   const relativePath = publicUrl.replace(/^\/generated\//, "")
-  const resolvedPath = path.resolve(PUBLIC_GENERATED_ROOT, relativePath)
+  const resolvedPath = path.resolve(
+    /* turbopackIgnore: true */ PUBLIC_GENERATED_ROOT,
+    relativePath
+  )
   assertInsideGeneratedRoot(resolvedPath, false)
   assertRealPathInsideGeneratedRoot(resolvedPath)
   return resolvedPath
@@ -332,7 +341,8 @@ export async function persistDataUriMedia(
 export async function persistGeneratedMedia(
   options: PersistGeneratedMediaOptions
 ): Promise<string> {
-  const { bytes, category, extension, requestPayload, prefix, threadId } = options
+  const { bytes, category, extension, requestPayload, prefix, threadId } =
+    options
 
   if (bytes.length > MAX_PERSISTED_MEDIA_BYTES) {
     throw new Error(
@@ -351,15 +361,22 @@ export async function persistGeneratedMedia(
   }
 
   const directoryPath = safeThreadId
-    ? path.join(PUBLIC_GENERATED_ROOT, safeThreadId, subfolder)
-    : path.join(PUBLIC_GENERATED_ROOT, subfolder)
+    ? path.join(
+        /* turbopackIgnore: true */ PUBLIC_GENERATED_ROOT,
+        safeThreadId,
+        subfolder
+      )
+    : path.join(/* turbopackIgnore: true */ PUBLIC_GENERATED_ROOT, subfolder)
 
   const publicUrl = safeThreadId
     ? `/generated/${safeThreadId}/${subfolder}/${filename}`
     : `/generated/${subfolder}/${filename}`
 
   await mkdir(directoryPath, { recursive: true })
-  const absoluteFilePath = path.join(directoryPath, filename)
+  const absoluteFilePath = path.join(
+    /* turbopackIgnore: true */ directoryPath,
+    filename
+  )
   await writeFile(absoluteFilePath, bytes)
 
   if (requestPayload !== undefined) {
@@ -421,14 +438,21 @@ export async function persistRequestRecord(options: {
   const name = `${slugify(prefix, "media")}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`
   const subfolder = resolveCategorySubdirectory(category)
   const directoryPath = safeThreadId
-    ? path.join(PUBLIC_GENERATED_ROOT, safeThreadId, subfolder)
-    : path.join(PUBLIC_GENERATED_ROOT, subfolder)
+    ? path.join(
+        /* turbopackIgnore: true */ PUBLIC_GENERATED_ROOT,
+        safeThreadId,
+        subfolder
+      )
+    : path.join(/* turbopackIgnore: true */ PUBLIC_GENERATED_ROOT, subfolder)
   const publicBase = safeThreadId
     ? `/generated/${safeThreadId}/${subfolder}/${name}`
     : `/generated/${subfolder}/${name}`
 
   await mkdir(directoryPath, { recursive: true })
-  await writeRequestRecord(path.join(directoryPath, `${name}.json`), payload)
+  await writeRequestRecord(
+    path.join(/* turbopackIgnore: true */ directoryPath, `${name}.json`),
+    payload
+  )
 
   return { jsonUrl: `${publicBase}.json`, txtUrl: `${publicBase}.txt` }
 }

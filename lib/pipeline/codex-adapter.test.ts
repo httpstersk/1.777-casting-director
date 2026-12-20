@@ -147,6 +147,21 @@ rl.on("line", async (line) => {
       return;
     }
 
+    if (scenario === "tool_validation_failure_without_retry") {
+      const devInstructions = threadStartParams?.developerInstructions ?? "";
+      const invalidRes = await askClient("c1", "item/tool/call", {
+        threadId,
+        turnId,
+        callId: "c1",
+        tool: "submitReport",
+        arguments: { summary: "" },
+      });
+      const reply = "Failed: " + (invalidRes.result.contentItems?.[0]?.text ?? "") + " | dev=" + devInstructions;
+      send({ method: "item/completed", params: { threadId, turnId, item: { type: "agentMessage", id: "a1", text: reply } } });
+      send({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed", error: null, items: [] } } });
+      return;
+    }
+
     if (scenario === "vision_text") {
       const localImages = params.input.filter((item) => item.type === "localImage");
       const allExist = localImages.every((item) => fs.existsSync(item.path));
@@ -346,6 +361,46 @@ describe("codex-adapter", () => {
       })
       expect(text).toBe("charcoal wool coat (2 img, exists=true)")
     } finally {
+      client.shutdown()
+      mock.cleanup()
+    }
+  })
+
+  test("runCodexToolAgent reports last tool validation error when turn ends without succeeding", async () => {
+    const mock = writeAdapterMockServer("tool_validation_failure_without_retry")
+    const client = new CodexAppServerClient({
+      binaryPath: process.execPath,
+      spawnArgs: [mock.scriptPath],
+    })
+
+    const originalConsoleError = console.error
+    const logged: unknown[][] = []
+    console.error = (...args: unknown[]) => {
+      logged.push(args)
+    }
+
+    try {
+      await expect(
+        runCodexToolAgent<{ summary: string }>({
+          agentLabel: "Burst Shooting Director",
+          client,
+          instructions: "System prompt",
+          messages: [{ content: "Generate burst E", role: "user" }],
+          toolName: "submitReport",
+          tools: {
+            submitReport: tool({
+              description: "Submit report",
+              execute: async ({ summary }) => ({ summary }),
+              inputSchema: z.object({ summary: z.string().min(3) }),
+            }),
+          },
+        })
+      ).rejects.toThrow(
+        /Burst Shooting Director agent completed without invoking submitReport \(Invalid tool arguments: summary:/
+      )
+      expect(logged.length).toBe(1)
+    } finally {
+      console.error = originalConsoleError
       client.shutdown()
       mock.cleanup()
     }

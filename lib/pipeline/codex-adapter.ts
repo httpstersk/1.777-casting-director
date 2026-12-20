@@ -21,8 +21,36 @@ import {
   getCodexAppServerClient,
 } from "./codex-app-server"
 
-const CODEX_ISOLATION_GUARDRAIL =
-  "Runtime rules: Use ONLY the declared dynamic tools registered for this session (such as `skill` and your target studio tool). Never invoke shell commands, workspace search, or local file editing tools."
+const MAX_CODEX_FAILURE_DETAIL_LENGTH = 240
+
+function buildCodexToolGuardrail(
+  dynamicTools: readonly CodexDynamicToolSpec[],
+  requiredToolName?: string
+): string {
+  const toolNames = dynamicTools.map((toolSpec) => toolSpec.name)
+  const toolList =
+    toolNames.length > 0
+      ? toolNames.map((name) => `\`${name}\``).join(", ")
+      : "none"
+  const hasSkillTool = toolNames.includes("skill")
+
+  if (requiredToolName) {
+    const skillNote = hasSkillTool
+      ? ""
+      : " All required skill instructions are already included in the system instructions; do not attempt to load external skill files or call an unavailable `skill` tool."
+    return `Runtime rules: Use ONLY the declared dynamic tools registered for this session (${toolList}).${skillNote} Never invoke shell commands, workspace search, or local file editing tools. You MUST call \`${requiredToolName}\` directly to complete this request.`
+  }
+
+  return `Runtime rules: Use ONLY the declared dynamic tools registered for this session (${toolList}). Never invoke shell commands, workspace search, or local file editing tools.`
+}
+
+function compactFailureText(raw: string): string {
+  const collapsed = raw.replace(/\s+/g, " ").trim()
+  if (!collapsed) return ""
+  return collapsed.length > MAX_CODEX_FAILURE_DETAIL_LENGTH
+    ? `${collapsed.slice(0, MAX_CODEX_FAILURE_DETAIL_LENGTH - 1)}…`
+    : collapsed
+}
 
 const CODEX_VISION_ONLY_GUARDRAIL =
   "Runtime rules: No tools are needed for this task. Inspect the attached images and reply directly with plain text only."
@@ -419,6 +447,7 @@ export async function runCodexToolAgent<TOutput>(
   ])
 
   let capturedOutput: TOutput | null = null
+  let lastToolFailure: string | null = null
   let toolCallCount = 0
 
   const handleToolCall = async (
@@ -427,11 +456,12 @@ export async function runCodexToolAgent<TOutput>(
   ): Promise<CodexDynamicToolCallResponse> => {
     toolCallCount += 1
     if (toolCallCount > maxSteps) {
+      lastToolFailure = `Maximum tool step limit (${maxSteps}) reached.`
       controls.interruptTurn()
       return {
         contentItems: [
           {
-            text: `Maximum tool step limit (${maxSteps}) reached.`,
+            text: lastToolFailure,
             type: "inputText",
           },
         ],
@@ -441,6 +471,7 @@ export async function runCodexToolAgent<TOutput>(
 
     const entry = executors.get(params.tool)
     if (!entry) {
+      lastToolFailure = `Unknown tool "${params.tool}".`
       return {
         contentItems: [
           {
@@ -457,6 +488,7 @@ export async function runCodexToolAgent<TOutput>(
       params.arguments
     )
     if (!validated.ok) {
+      lastToolFailure = validated.error ?? "Schema validation failed."
       return {
         contentItems: [
           {
@@ -496,6 +528,7 @@ export async function runCodexToolAgent<TOutput>(
       }
       const message =
         error instanceof Error ? error.message : `${params.tool} failed.`
+      lastToolFailure = message
       return {
         contentItems: [{ text: message, type: "inputText" }],
         success: false,
@@ -503,17 +536,19 @@ export async function runCodexToolAgent<TOutput>(
     }
   }
 
+  let turnFinalText = ""
   try {
-    await client.runTurn({
+    const turnResult = await client.runTurn({
       abortSignal,
       baseInstructions: instructions,
-      developerInstructions: CODEX_ISOLATION_GUARDRAIL,
+      developerInstructions: buildCodexToolGuardrail(dynamicTools, toolName),
       dynamicTools,
       effort: resolveCodexReasoningEffort(),
       input: staged.input,
       model,
       onDynamicToolCall: handleToolCall,
     })
+    turnFinalText = turnResult.finalText
   } catch (error) {
     // If the target tool already succeeded and completed its work before an
     // interrupt race settled, return the captured result unless the user aborted.
@@ -526,9 +561,20 @@ export async function runCodexToolAgent<TOutput>(
   }
 
   if (capturedOutput === null) {
+    const detail = lastToolFailure ? compactFailureText(lastToolFailure) : ""
+    console.error(
+      `[codex-adapter] ${agentLabel} completed without invoking ${toolName}`,
+      {
+        finalTextPreview: compactFailureText(turnFinalText) || undefined,
+        lastToolFailure: detail || undefined,
+        toolCallCount,
+      }
+    )
     throw new CodexProviderError(
       "turn_failed",
-      `${agentLabel} agent completed without invoking ${toolName}.`
+      detail
+        ? `${agentLabel} agent completed without invoking ${toolName} (${detail}).`
+        : `${agentLabel} agent completed without invoking ${toolName}.`
     )
   }
 
@@ -665,7 +711,7 @@ export async function runCodexDirectorChat(
     const result = await client.runTurn({
       abortSignal,
       baseInstructions: instructions,
-      developerInstructions: CODEX_ISOLATION_GUARDRAIL,
+      developerInstructions: buildCodexToolGuardrail(dynamicTools),
       dynamicTools,
       effort: resolveCodexReasoningEffort(),
       input: staged.input,

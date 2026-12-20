@@ -318,7 +318,7 @@ export async function runBurstShootingDirectorAgent(
     ]),
     {
       text: [
-        `Load the "${SkillName.BurstShootingDirector}" skill first, inspect @Image 1 (Scene Visual Still), ${[
+        `Following the "${SkillName.BurstShootingDirector}" instructions in your system prompt, inspect @Image 1 (Scene Visual Still), ${[
           ...resolvedSheetDataUris.map(
             (_, i) => `@Image ${i + 2} (${characterLabels[i]})`
           ),
@@ -443,7 +443,7 @@ export async function runEpicDirectorAgent(
     ...toImageParts([...sheetDataUris, ...frameDataUris]),
     {
       text: [
-        `Load the "${resolveDirectorSkillName(options.videoModel)}" skill first, inspect ${[
+        `Following the "${resolveDirectorSkillName(options.videoModel)}" instructions in your system prompt, inspect ${[
           ...sheetDataUris.map(
             (_, i) => `@Image ${i + 1} (${characterLabels[i]})`
           ),
@@ -524,7 +524,7 @@ export async function runShotListPlannerAgent(
     ...toImageParts([...sheetDataUris, ...frameDataUris]),
     {
       text: [
-        `Load the "${SkillName.ShotListPlanner}" skill first, inspect ${[
+        `Following the "${SkillName.ShotListPlanner}" instructions in your system prompt, inspect ${[
           ...sheetDataUris.map(
             (_, i) => `@Image ${i + 1} (${characterLabels[i]})`
           ),
@@ -581,7 +581,7 @@ export async function runSceneCameraAnalystAgent(
   const userContent = [
     ...toImageParts([resolvedSceneStillDataUri]),
     {
-      text: `Load the "${SkillName.SceneCameraAnalyst}" skill first, analyze Image 1 (the uploaded scene still), and call submitCameraReport once with the full technical Camera Report.`,
+      text: `Following the "${SkillName.SceneCameraAnalyst}" instructions in your system prompt, analyze Image 1 (the uploaded scene still), and call submitCameraReport once with the full technical Camera Report.`,
       type: "text" as const,
     },
   ]
@@ -636,7 +636,7 @@ export async function runPrevizLayoutAgent(
     ...toImageParts([resolvedSceneStillDataUri, ...subjectDataUris]),
     {
       text: [
-        `Load the "${SkillName.PrevizLayoutArtist}" skill first, study Image 1 (the scene still), and count every person the brief and still call for, then call submitPrevizLayout once with a placement for every asset below (copying each assetId exactly), an extra for every other person, and set pieces for everything the brief implies (seats, doors, tables), not only what the still shows.`,
+        `Following the "${SkillName.PrevizLayoutArtist}" instructions in your system prompt, study Image 1 (the scene still), and count every person the brief and still call for, then call submitPrevizLayout once with a placement for every asset below (copying each assetId exactly), an extra for every other person, and set pieces for everything the brief implies (seats, doors, tables), not only what the still shows.`,
         subjectLines.join("\n"),
         sceneBrief?.trim()
           ? `Scene Brief: ${sceneBrief.trim()}`
@@ -732,7 +732,7 @@ export async function runFrameSelectsAgent(
     ]),
     {
       text: [
-        `Load the "${SkillName.FrameSelectsEditor}" skill first, review all ${candidates.length} candidate frames from Burst ${burst.burstId} — ${burst.title} (${burst.grammar}), and call selectBurstFrames with every distinct, sharp, on-model frame (no upper limit; skip only duplicates and flawed frames).`,
+        `Following the "${SkillName.FrameSelectsEditor}" instructions in your system prompt, review all ${candidates.length} candidate frames from Burst ${burst.burstId} — ${burst.title} (${burst.grammar}), and call selectBurstFrames with every distinct, sharp, on-model frame (no upper limit; skip only duplicates and flawed frames).`,
         `Burst prompt for context:\n${burst.prompt}`,
       ].join("\n"),
       type: "text" as const,
@@ -883,7 +883,7 @@ export async function runFaceVariationCastingAgent(
     ]),
     {
       text: [
-        `Load the "${SkillName.FaceVariationCastingDirector}" skill first, analyze ${subjectReferencePhrase}${attachedRefSummary ? ` and ${attachedRefSummary}` : ""}, construct the verbatim Identity Anchor and shared Cinematic Studio soft cinematic lighting lock, and call generateFaceVariants with 10 distinct character variants.`,
+        `Following the "${SkillName.FaceVariationCastingDirector}" instructions in your system prompt, analyze ${subjectReferencePhrase}${attachedRefSummary ? ` and ${attachedRefSummary}` : ""}, construct the verbatim Identity Anchor and shared Cinematic Studio soft cinematic lighting lock, and call generateFaceVariants with 10 distinct character variants.`,
         `Vividness Level: ${vividness.toUpperCase()} — ${describeCastingVividness(vividness)}.`,
         wardrobeReferenceLine,
         wardrobeNotes?.trim() ? `Wardrobe Note: ${wardrobeNotes.trim()}` : "",
@@ -995,7 +995,7 @@ export async function runVoiceDesignAgent(
     ...toImageParts([sheetDataUri]),
     {
       text: [
-        `Load the "${SkillName.VoiceDesign}" skill first, inspect Image 1 (${label}'s 16:9 character sheet), and call generateVoiceOptions once with 3 genuinely contrasting voices (A, B, C) described through the person behind each voice (never pitch or speed numbers).`,
+        `Following the "${SkillName.VoiceDesign}" instructions in your system prompt, inspect Image 1 (${label}'s 16:9 character sheet), and call generateVoiceOptions once with 3 genuinely contrasting voices (A, B, C) described through the person behind each voice (never pitch or speed numbers).`,
         voiceAccent?.trim()
           ? `Requested voice accent (REQUIRED for all 3 options A, B, and C): ${voiceAccent.trim()}`
           : null,
@@ -1142,7 +1142,7 @@ export async function runVideoSheetDirectorAgent(
     ...toImageParts([sheetDataUri]),
     {
       text: [
-        `Load the "${SkillName.VideoSheetDirector}" skill first, inspect @Image1 (${label}'s 16:9 character sheet), and call generateVideoSheet once with a complete ${durationSeconds}-second side-by-side split-screen Character Video Sheet prompt: continuous 0–${durationSeconds}s split layout with ${label}'s locked talking head close-up on the left (expressive face and attached voice) and ${label}'s locked silent full-body 360-degree turnaround (no speaking, mouth closed/relaxed) showcasing their signature move on the right at the same time.`,
+        `Following the "${SkillName.VideoSheetDirector}" instructions in your system prompt, inspect @Image1 (${label}'s 16:9 character sheet), and call generateVideoSheet once with a complete ${durationSeconds}-second side-by-side split-screen Character Video Sheet prompt: continuous 0–${durationSeconds}s split layout with ${label}'s locked talking head close-up on the left (expressive face and attached voice) and ${label}'s locked silent full-body 360-degree turnaround (no speaking, mouth closed/relaxed) showcasing their signature move on the right at the same time.`,
         voiceAccent?.trim()
           ? `Voice accent override (REQUIRED): ${label} speaks with a natural ${voiceAccent.trim()} accent.`
           : null,

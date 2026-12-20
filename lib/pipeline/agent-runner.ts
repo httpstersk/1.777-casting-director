@@ -3,6 +3,7 @@ import {
   type FilePart,
   type ModelMessage,
   stepCountIs,
+  type ToolChoice,
   ToolLoopAgent,
   type ToolSet,
 } from "ai"
@@ -17,6 +18,100 @@ import {
   type SkillNameValue,
 } from "./constants"
 import { runCodexToolAgent } from "./codex-adapter"
+
+const MAX_DIAGNOSTIC_DETAIL_LENGTH = 240
+
+function formatCompactError(error: unknown): string {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : ""
+  const collapsed = raw.replace(/\s+/g, " ").trim()
+  if (!collapsed) return ""
+  return collapsed.length > MAX_DIAGNOSTIC_DETAIL_LENGTH
+    ? `${collapsed.slice(0, MAX_DIAGNOSTIC_DETAIL_LENGTH - 1)}…`
+    : collapsed
+}
+
+/**
+ * Resolves a required tool choice when `tools` exposes only the single target
+ * output tool, preventing models from replying with plain text instead of
+ * invoking `toolName`.
+ */
+export function resolveRequiredToolChoice(
+  tools: ToolSet,
+  toolName: string
+): ToolChoice<ToolSet> | undefined {
+  const toolNames = Object.keys(tools)
+  if (toolNames.length === 1 && Object.hasOwn(tools, toolName)) {
+    return { toolName, type: "tool" }
+  }
+  return undefined
+}
+
+/** Minimal step shape inspected when formatting a missing-tool failure message. */
+export interface DiagnosticAgentStep {
+  content?: ReadonlyArray<{
+    error?: unknown
+    toolName?: string
+    type: string
+  }>
+  finishReason?: string
+  text?: string
+}
+
+/**
+ * Formats an actionable error message when a single-pass tool agent finishes
+ * without producing a result for `toolName`, surfacing the last tool error or
+ * non-standard finish reason when available.
+ */
+export function formatMissingToolResultError(options: {
+  agentLabel: string
+  steps: readonly DiagnosticAgentStep[]
+  toolName: string
+}): { detail?: string; finishReason?: string; message: string } {
+  const { agentLabel, steps, toolName } = options
+  const lastStep = steps.at(-1)
+  const finishReason = lastStep?.finishReason
+
+  let lastToolError = ""
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const content = steps[i]?.content
+    if (!content) continue
+    for (let j = content.length - 1; j >= 0; j -= 1) {
+      const part = content[j]
+      if (part?.type === "tool-error") {
+        const formatted = formatCompactError(part.error)
+        if (formatted) {
+          lastToolError = formatted
+          break
+        }
+      }
+    }
+    if (lastToolError) break
+  }
+
+  let detail = lastToolError
+  if (!detail) {
+    if (finishReason === "length") {
+      detail =
+        "model output was truncated at the token limit; try requesting fewer items at once"
+    } else if (finishReason === "content-filter") {
+      detail = "blocked by the model's content filter"
+    } else if (finishReason === "error") {
+      detail = "model generation ended with an error"
+    }
+  }
+
+  const base = `${agentLabel} agent completed without invoking ${toolName}`
+  return {
+    ...(detail ? { detail } : {}),
+    ...(finishReason ? { finishReason } : {}),
+    message: detail ? `${base} (${detail}).` : `${base}.`,
+  }
+}
 
 /**
  * Extracts a typed tool output from completed `ToolLoopAgent` steps, scanning
@@ -128,15 +223,28 @@ export async function runToolAgent<TOutput>(
     maxRetries: 0,
     model: openai(resolveAgentModelId()),
     stopWhen: [stepCountIs(AGENT_MAX_STEPS), hasToolResult(toolName)],
+    toolChoice: resolveRequiredToolChoice(tools, toolName),
     tools,
   })
 
   const result = await agent.generate({ abortSignal, messages })
   const extracted = extractToolResultFromSteps<TOutput>(result.steps, toolName)
   if (extracted === null) {
-    throw new Error(
-      `${agentLabel} agent completed without invoking ${toolName}.`
+    const diagnostic = formatMissingToolResultError({
+      agentLabel,
+      steps: result.steps,
+      toolName,
+    })
+    console.error(
+      `[agent-runner] ${agentLabel} completed without invoking ${toolName}`,
+      {
+        detail: diagnostic.detail,
+        finishReason: diagnostic.finishReason,
+        stepCount: result.steps.length,
+        textPreview: formatCompactError(result.text) || undefined,
+      }
     )
+    throw new Error(diagnostic.message)
   }
   return extracted
 }

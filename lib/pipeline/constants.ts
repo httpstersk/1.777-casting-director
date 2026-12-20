@@ -186,7 +186,7 @@ export function normalizeBurstIds(ids?: readonly BurstId[]): BurstId[] {
 export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 8_000
 
 /** Maximum character length permitted for a single burst video prompt. */
-export const BURST_PROMPT_MAX_LENGTH = 4_000
+export const BURST_PROMPT_MAX_LENGTH = 8_000
 
 /** Minimum character length required for a single burst video prompt. */
 export const BURST_PROMPT_MIN_LENGTH = 20

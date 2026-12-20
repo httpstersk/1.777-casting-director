@@ -217,7 +217,8 @@ function ThreadThumbnail({ thread }: { thread: CastingThread }) {
           className="size-full object-cover"
           height={80}
           src={thumbnail}
-          unoptimized
+          sizes="28px"
+          unoptimized={thumbnail.startsWith("data:")}
           width={64}
         />
       ) : (
