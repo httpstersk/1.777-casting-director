@@ -36,13 +36,15 @@ export const ProgressiveImage = memo(function ProgressiveImage({
   unoptimized = false,
   width,
 }: ProgressiveImageProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
   const isLoaded = loadedSrc === src
+  const isFailed = failedSrc === src
   const shouldSkipOptimization = unoptimized || src.startsWith("data:")
 
   // Defense in depth: never hand an unexpected URL to the DOM, even one that
   // somehow bypassed the server-side SSRF allowlist upstream.
-  if (!isSafeMediaSrc(src)) {
+  if (!isSafeMediaSrc(src) || isFailed) {
     return (
       <div
         aria-label={alt}
@@ -66,6 +68,7 @@ export const ProgressiveImage = memo(function ProgressiveImage({
         )}
         decoding="async"
         height={height}
+        onError={() => setFailedSrc(src)}
         onLoad={() => setLoadedSrc(src)}
         sizes={shouldSkipOptimization ? undefined : sizes}
         src={src}

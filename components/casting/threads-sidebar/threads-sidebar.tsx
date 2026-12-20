@@ -51,15 +51,18 @@ function ThreadsSidebarRoot({
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const isHydrated = useAtomValue(isThreadsHydratedAtom)
   const threads = useAtomValue(threadsListAtom)
-  const { isMobile, setOpenMobile } = useSidebar()
+  const { isMobile, open, openMobile, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null)
   const [editingTitle, setEditingTitle] = useState("")
 
   const trimmedQuery = searchQuery.trim()
-  const groups = groupThreadsByRecency(
-    threads.filter((thread) => matchesSearchQuery(thread, trimmedQuery))
-  )
+  const isOpen = isMobile ? openMobile : open
+  const groups = isOpen
+    ? groupThreadsByRecency(
+        threads.filter((thread) => matchesSearchQuery(thread, trimmedQuery))
+      )
+    : []
 
   function closeMobileSidebar() {
     if (isMobile) setOpenMobile(false)
@@ -131,7 +134,7 @@ function ThreadsSidebarRoot({
       </SidebarHeader>
 
       <SidebarContent className="gap-0 px-2.5 pb-2.5">
-        {!isHydrated ? (
+        {!isOpen ? null : !isHydrated ? (
           <ul className="mt-2.5 flex flex-col gap-0.5">
             {SKELETON_TITLE_WIDTHS.map((width) => (
               <ThreadRowSkeleton key={width} titleWidth={width} />

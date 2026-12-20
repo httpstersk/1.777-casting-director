@@ -116,21 +116,14 @@ export function HudPickerPopover<Value extends string>({
           render={
             <Button
               aria-label={activeDetail ? triggerTitle : ariaLabel}
-              className="group gap-1.5 px-2.5"
+              className="group gap-1.5 px-2.5 data-[popup-open]:bg-hud-active data-[popup-open]:text-hud-foreground"
               size="sm"
               title={triggerTitle}
-              variant={open ? "hud-active" : "hud"}
+              variant="hud"
             />
           }
         >
-          <span
-            className={cn(
-              "inline-flex shrink-0 items-center transition-colors duration-150",
-              open
-                ? "text-hud-foreground"
-                : "text-hud-foreground/60 group-hover:text-hud-foreground/90"
-            )}
-          >
+          <span className="inline-flex shrink-0 items-center text-hud-foreground/60 transition-colors duration-150 group-hover:text-hud-foreground/90 group-data-[popup-open]:text-hud-foreground">
             {icon}
           </span>
           <span className="hidden font-normal text-hud-foreground/45 @min-[900px]:inline">
@@ -144,10 +137,7 @@ export function HudPickerPopover<Value extends string>({
           )}
           <ExpandIcon
             aria-hidden="true"
-            className={cn(
-              "size-3 shrink-0 text-hud-foreground/40 transition-transform duration-150 motion-reduce:transition-none",
-              open && "rotate-180 text-hud-foreground/75"
-            )}
+            className="size-3 shrink-0 text-hud-foreground/40 transition-transform duration-150 group-data-[popup-open]:rotate-180 group-data-[popup-open]:text-hud-foreground/75 motion-reduce:transition-none"
           />
         </PopoverTrigger>
 
@@ -190,16 +180,12 @@ export function HudPickerPopover<Value extends string>({
             value={value}
           >
             {options.map((option) => {
-              const isSelected = option.value === value
               return (
                 <Radio.Root
                   disabled={option.disabledReason !== undefined}
                   className={cn(
                     "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-55 data-[disabled]:hover:bg-secondary/75 data-[disabled]:active:scale-100",
-                    "focus-ring flex w-full cursor-pointer flex-col gap-1 rounded-field px-2.5 py-2 text-left transition-[background-color,color,scale] duration-150 active:scale-98 motion-reduce:transition-none",
-                    isSelected
-                      ? "bg-raised text-foreground"
-                      : "bg-secondary/75 text-foreground hover:bg-accent"
+                    "group/radio flex w-full cursor-pointer flex-col gap-1 rounded-field bg-secondary/75 px-2.5 py-2 text-left text-foreground focus-ring transition-[background-color,color,scale] duration-150 hover:bg-accent active:scale-98 data-[checked]:bg-raised motion-reduce:transition-none"
                   )}
                   key={option.value}
                   onClick={() => setOpen(false)}
@@ -221,9 +207,7 @@ export function HudPickerPopover<Value extends string>({
                             "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium",
                             option.badgeTone === "destructive"
                               ? "bg-destructive/10 text-destructive"
-                              : isSelected
-                                ? "bg-secondary text-muted-foreground"
-                                : "bg-card text-muted-foreground"
+                              : "bg-card text-muted-foreground group-data-[checked]/radio:bg-secondary"
                           )}
                         >
                           {option.badge}
@@ -239,13 +223,10 @@ export function HudPickerPopover<Value extends string>({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "inline-flex size-4 shrink-0 items-center justify-center rounded-full transition-colors duration-150",
-                        isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-accent"
+                        "inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-accent transition-colors duration-150 group-data-[checked]/radio:bg-primary group-data-[checked]/radio:text-primary-foreground"
                       )}
                     >
-                      {isSelected && <CheckIcon className="size-2.5" />}
+                      <CheckIcon className="invisible size-2.5 group-data-[checked]/radio:visible" />
                     </span>
                   </div>
 
