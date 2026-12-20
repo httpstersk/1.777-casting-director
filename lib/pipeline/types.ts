@@ -456,6 +456,8 @@ export interface PrevizState {
   removedIds: string[]
   /** `generating` covers the layout pass and the mesh builds. */
   status: "done" | "error" | "generating" | "idle"
+  /** Revision identity of the world rendered into `snapshotUrl`, if it is current. */
+  snapshotKey?: string
   /** Local `/generated/...` JPEG of the blocking frame. */
   snapshotUrl?: string
   /** True when the blocking frame is sent to Bursts as an extra reference. */

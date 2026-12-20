@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { buildCanvasGraph } from "./build-graph"
 import {
+  computeStepGroupHeight,
   computeVideoSheetsGroupHeight,
   getCanvasFitPadding,
   STEP_GROUP_SPECS,
@@ -124,6 +125,15 @@ describe("buildCanvasGraph", () => {
     )
     expect(computeVideoSheetsGroupHeight(2)).toBeGreaterThan(
       computeVideoSheetsGroupHeight(1) + VIDEO_SHEET_TILE_HEIGHT
+    )
+    expect(
+      computeStepGroupHeight("sheets", {
+        selectedCount: 2,
+        uploadedSheetCount: 1,
+      })
+    ).toBeGreaterThan(computeStepGroupHeight("sheets"))
+    expect(computeStepGroupHeight("props", { propCount: 2 })).toBeGreaterThan(
+      computeStepGroupHeight("props")
     )
 
     const populated = buildCanvasGraph({

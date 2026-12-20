@@ -20,8 +20,20 @@ export const PREVIZ_TRANSITIONS = {
 >
 
 /** True while previz is laying out the scene or building a mesh. */
-export function isPrevizBuilding(previz: PrevizState | null | undefined): boolean {
+export function isPrevizBuilding(
+  previz: PrevizState | null | undefined
+): boolean {
   return previz?.status === "generating"
+}
+
+/** True when the saved blocking frame was rendered from the current world revision. */
+export function isPrevizSnapshotCurrent(
+  previz: PrevizState | null | undefined,
+  snapshotKey: string | null
+): boolean {
+  return Boolean(
+    snapshotKey && previz?.snapshotKey === snapshotKey && previz.snapshotUrl
+  )
 }
 
 /**

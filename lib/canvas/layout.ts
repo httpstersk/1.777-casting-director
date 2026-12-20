@@ -42,6 +42,15 @@ export const TILE_GAP = 10
  * bottom, and below the header (whose height is {@link GROUP_HEADER_OFFSET_Y}),
  * and equal to {@link TILE_GAP}, so every gutter in a group is the same width.
  */
+export interface StepGroupLayoutCounts {
+  extraCount?: number
+  propCount?: number
+  selectRowCount?: number
+  selectedCount?: number
+  takeCount?: number
+  uploadedSheetCount?: number
+}
+
 export const GROUP_PADDING_X = TILE_GAP
 export const GROUP_PADDING_BOTTOM = TILE_GAP
 /** Header height, which is also where content starts. Keep in step with the header's `h-9` class. */
@@ -265,18 +274,20 @@ export function computeDirectorGroupHeight(takeCount: number): number {
 /**
  * Computes the height of one step group: its own content plus header and
  * padding. Groups are not equalised, so each ends where its content does.
- * Reference (`extraCount`), Sheets (`selectedCount`, the whole cast),
- * Props (`propCount`), Selects (`selectRowCount`), and Director (`takeCount`,
- * the chat takes) change size at runtime.
+ * Reference (`extraCount`), Sheets (`selectedCount`, the whole cast), Props
+ * (`propCount`), Selects (`selectRowCount`), and Director (`takeCount`, the
+ * chat takes) change size at runtime.
  */
 function computeStepContentGroupHeight(
   stepId: CanvasStepId,
-  selectedCount = 0,
-  propCount = 0,
-  extraCount = 0,
-  takeCount = 0,
-  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
-  uploadedSheetCount = 0
+  {
+    extraCount = 0,
+    propCount = 0,
+    selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
+    selectedCount = 0,
+    takeCount = 0,
+    uploadedSheetCount = 0,
+  }: StepGroupLayoutCounts = {}
 ): number {
   switch (stepId) {
     case "reference":
@@ -307,23 +318,11 @@ function computeStepContentGroupHeight(
 /** Height of one step group, including its bottom action bar when it has one. */
 export function computeStepGroupHeight(
   stepId: CanvasStepId,
-  selectedCount = 0,
-  propCount = 0,
-  extraCount = 0,
-  takeCount = 0,
-  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
-  uploadedSheetCount = 0
+  counts: StepGroupLayoutCounts = {}
 ): number {
   return (
-    computeStepContentGroupHeight(
-      stepId,
-      selectedCount,
-      propCount,
-      extraCount,
-      takeCount,
-      selectRowCount,
-      uploadedSheetCount
-    ) + (hasStepFooter(stepId) ? STEP_FOOTER_HEIGHT : 0)
+    computeStepContentGroupHeight(stepId, counts) +
+    (hasStepFooter(stepId) ? STEP_FOOTER_HEIGHT : 0)
   )
 }
 
@@ -467,25 +466,12 @@ export function getPropTilePosition(propIndex: number): {
  */
 export function getStepGroupRect(
   stepId: CanvasStepId,
-  selectedCount = 0,
-  propCount = 0,
-  extraCount = 0,
-  takeCount = 0,
-  selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
-  uploadedSheetCount = 0
+  counts: StepGroupLayoutCounts = {}
 ): Rect {
   const spec = SPEC_BY_STEP_ID.get(stepId) ?? STEP_GROUP_SPECS[0]!
 
   return {
-    height: computeStepGroupHeight(
-      stepId,
-      selectedCount,
-      propCount,
-      extraCount,
-      takeCount,
-      selectRowCount,
-      uploadedSheetCount
-    ),
+    height: computeStepGroupHeight(stepId, counts),
     width: spec.width,
     x: spec.x,
     y: spec.y,
@@ -545,9 +531,7 @@ export function getVideoSheetTilePosition(castIndex: number): {
 } {
   return {
     x: GROUP_PADDING_X,
-    y:
-      GROUP_HEADER_OFFSET_Y +
-      castIndex * (VIDEO_SHEET_TILE_HEIGHT + TILE_GAP),
+    y: GROUP_HEADER_OFFSET_Y + castIndex * (VIDEO_SHEET_TILE_HEIGHT + TILE_GAP),
   }
 }
 

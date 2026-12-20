@@ -211,15 +211,14 @@ export function buildCanvasGraph({
 
   // 1. Group container nodes, each as tall as its own content
   const groups = STEP_GROUP_SPECS.map((spec): Node => {
-    const height = computeStepGroupHeight(
-      spec.stepId,
-      castCount,
-      propSheetIds.length,
-      extraCharacters.length,
-      directorTakes.length,
-      selectBurstIds.length,
-      uploadedCharacterSheets.length
-    )
+    const height = computeStepGroupHeight(spec.stepId, {
+      extraCount: extraCharacters.length,
+      propCount: propSheetIds.length,
+      selectRowCount: selectBurstIds.length,
+      selectedCount: castCount,
+      takeCount: directorTakes.length,
+      uploadedSheetCount: uploadedCharacterSheets.length,
+    })
 
     return {
       className: "canvas-node-glide",

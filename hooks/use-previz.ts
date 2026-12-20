@@ -48,6 +48,7 @@ import {
   isPrevizBuilding,
 } from "@/lib/previz/machine"
 import { listPrevizObjects, nextSetCopyId } from "@/lib/previz/objects"
+import { getPrevizSnapshotKey } from "@/lib/previz/snapshot"
 import { transformsEqual } from "@/lib/previz/transform"
 import {
   beginThreadJob,
@@ -110,9 +111,7 @@ export function usePreviz() {
     threadId: string,
     update: (previz: PrevizState) => PrevizState
   ) {
-    writeThreadField(threadId, "previz", (prev) =>
-      prev ? update(prev) : prev
-    )
+    writeThreadField(threadId, "previz", (prev) => (prev ? update(prev) : prev))
   }
 
   function patchAsset(
@@ -463,8 +462,11 @@ export function usePreviz() {
     setPreviz((prev) => (prev ? { ...prev, useInBursts } : prev))
   }
 
-  /** Uploads a rendered blocking frame and swaps it in for the previous one, which is deleted. */
-  async function savePrevizSnapshot(dataUri: string): Promise<void> {
+  /** Uploads a rendered blocking frame and accepts it only if its world revision remains current. */
+  async function savePrevizSnapshot(
+    dataUri: string,
+    snapshotKey: string
+  ): Promise<void> {
     const store = getDefaultStore()
     const threadId = store.get(activeThreadIdAtom)
     const snapshot = snapshotRun.start()
@@ -479,7 +481,11 @@ export function usePreviz() {
       if (
         snapshot.signal.aborted ||
         store.get(activeThreadIdAtom) !== threadId ||
-        !previz
+        !previz ||
+        getPrevizSnapshotKey(
+          previz,
+          store.get(effectivePrevizHighFidelityAtom)
+        ) !== snapshotKey
       ) {
         void deleteUploadedAndGeneratedMedia([url]).catch(() => undefined)
         return
@@ -487,7 +493,7 @@ export function usePreviz() {
 
       const previous = previz.snapshotUrl
       const burst = store.get(burstRunAtom)
-      setPreviz({ ...previz, snapshotUrl: url })
+      setPreviz({ ...previz, snapshotKey, snapshotUrl: url })
       if (
         previous &&
         previous !== burst?.inputs?.previzImage &&

@@ -14,6 +14,26 @@ import type { PrevizCamera } from "@/lib/pipeline/types"
 
 const JPEG_QUALITY = 0.88
 
+function canvasToDataUri(canvas: HTMLCanvasElement): Promise<string | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          resolve(null)
+          return
+        }
+        const reader = new FileReader()
+        reader.onload = () =>
+          resolve(typeof reader.result === "string" ? reader.result : null)
+        reader.onerror = () => resolve(null)
+        reader.readAsDataURL(blob)
+      },
+      "image/jpeg",
+      JPEG_QUALITY
+    )
+  })
+}
+
 /**
  * Renders `scene` from `camera` into an offscreen target and returns a JPEG
  * data URI. Objects flagged `userData.hideInSnapshot` (grid, selection outline,
@@ -23,7 +43,7 @@ export function renderPrevizSnapshot(
   gl: WebGLRenderer,
   scene: Scene,
   camera: PrevizCamera
-): string | null {
+): Promise<string | null> {
   const width = PREVIZ_SNAPSHOT_WIDTH
   const height = PREVIZ_SNAPSHOT_HEIGHT
 
@@ -67,12 +87,12 @@ export function renderPrevizSnapshot(
     canvas.width = width
     canvas.height = height
     const context = canvas.getContext("2d")
-    if (!context) return null
+    if (!context) return Promise.resolve(null)
 
     // Pixels come back bottom row first.
     const image = context.createImageData(width, height)
     const rowBytes = width * 4
-    for (const row of Array.from({ length: height }, (_, row) => row)) {
+    for (let row = 0; row < height; row += 1) {
       image.data.set(
         pixels.subarray(
           (height - 1 - row) * rowBytes,
@@ -82,7 +102,7 @@ export function renderPrevizSnapshot(
       )
     }
     context.putImageData(image, 0, 0)
-    return canvas.toDataURL("image/jpeg", JPEG_QUALITY)
+    return canvasToDataUri(canvas)
   } finally {
     gl.setRenderTarget(previousTarget)
     for (const { object, visible } of hidden) object.visible = visible

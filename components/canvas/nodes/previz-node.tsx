@@ -24,6 +24,8 @@ import type { PrevizAsset } from "@/lib/pipeline/types"
 import { unavailableReason } from "@/lib/pipeline/providers/availability"
 import { planPrevizAssets } from "@/lib/previz/layout"
 import { hasWorldChanges } from "@/lib/previz/objects"
+import { getPrevizSnapshotKey } from "@/lib/previz/snapshot"
+import { isPrevizSnapshotCurrent } from "@/lib/previz/machine"
 import { cn } from "@/lib/utils"
 
 /** Wait after the last change before a new blocking frame is rendered. */
@@ -79,7 +81,7 @@ export const PrevizNode = memo(function PrevizNode() {
   const { missingSheets, subjects } = useAtomValue(previzSubjectsAtom)
 
   const viewportRef = useRef<PrevizViewportHandle>(null)
-  const lastSnapshotKeyRef = useRef<string | null>(null)
+  const pendingSnapshotKeyRef = useRef<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
 
   const isBuilding = previz?.status === "generating"
@@ -103,51 +105,60 @@ export const PrevizNode = memo(function PrevizNode() {
 
   const blockingCamera = previz?.blockingCamera ?? layout?.camera ?? null
   const snapshotKey = useMemo(
-    () =>
-      JSON.stringify([
-        layout,
-        previz?.edits,
-        previz?.addedSetPieces,
-        previz?.hiddenIds,
-        previz?.removedIds,
-        blockingCamera,
-        highFidelity,
-        assets.map((asset) => asset.modelUrl ?? ""),
-      ]),
-    [assets, blockingCamera, highFidelity, layout, previz]
+    () => getPrevizSnapshotKey(previz, highFidelity),
+    [highFidelity, previz]
   )
-  const hasSnapshot = Boolean(previz?.snapshotUrl)
+  const isSnapshotCurrent = isPrevizSnapshotCurrent(previz, snapshotKey)
   const isDone = previz?.status === "done"
 
   // Renders the blocking frame once the world has settled, then uploads it.
   useEffect(() => {
-    if (!isDone || isDragging || !blockingCamera) return
-    if (lastSnapshotKeyRef.current === snapshotKey && hasSnapshot) return
+    if (
+      !isDone ||
+      isDragging ||
+      !blockingCamera ||
+      !snapshotKey ||
+      isSnapshotCurrent ||
+      pendingSnapshotKeyRef.current === snapshotKey
+    ) {
+      return
+    }
 
+    const currentSnapshotKey = snapshotKey
     const schedule = new AbortController()
-    function attempt(retries: number) {
+    async function attempt(retries: number) {
       const viewport = viewportRef.current
       if (!viewport || !blockingCamera) return
       if (viewport.isLoading() && retries < SNAPSHOT_MAX_RETRIES) {
-        scheduleSnapshotAttempt(schedule.signal, SNAPSHOT_RETRY_MS, () =>
-          attempt(retries + 1)
+        scheduleSnapshotAttempt(
+          schedule.signal,
+          SNAPSHOT_RETRY_MS,
+          () => void attempt(retries + 1)
         )
         return
       }
-      const image = viewport.snapshot(blockingCamera)
-      if (!image) return
-      lastSnapshotKeyRef.current = snapshotKey
-      void savePrevizSnapshot(image)
+      pendingSnapshotKeyRef.current = currentSnapshotKey
+      try {
+        const image = await viewport.snapshot(blockingCamera)
+        if (!image || schedule.signal.aborted) return
+        await savePrevizSnapshot(image, currentSnapshotKey)
+      } finally {
+        if (pendingSnapshotKeyRef.current === currentSnapshotKey) {
+          pendingSnapshotKeyRef.current = null
+        }
+      }
     }
-    scheduleSnapshotAttempt(schedule.signal, SNAPSHOT_DEBOUNCE_MS, () =>
-      attempt(0)
+    scheduleSnapshotAttempt(
+      schedule.signal,
+      SNAPSHOT_DEBOUNCE_MS,
+      () => void attempt(0)
     )
     return () => schedule.abort()
   }, [
     blockingCamera,
-    hasSnapshot,
     isDone,
     isDragging,
+    isSnapshotCurrent,
     savePrevizSnapshot,
     snapshotKey,
   ])

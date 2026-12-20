@@ -7,11 +7,7 @@ import {
   useOptionsStore,
   useReactFlow,
 } from "@xyflow/react"
-import {
-  useAtomValue,
-  useSetAtom,
-  useStore as useJotaiStore,
-} from "jotai"
+import { useAtomValue, useSetAtom, useStore as useJotaiStore } from "jotai"
 import {
   memo,
   type RefObject,
@@ -99,17 +95,17 @@ const CanvasViewportController = memo(function CanvasViewportController({
       const rect =
         stepId === "director" && directorTakeRow !== undefined
           ? getDirectorTakeRowRect(directorTakeRow)
-          : getStepGroupRect(
-              stepId,
-              selectedVariantsCount +
+          : getStepGroupRect(stepId, {
+              extraCount: extraCharactersCount,
+              propCount: propSheetsCount,
+              selectRowCount: selectBurstsCount,
+              selectedCount:
+                selectedVariantsCount +
                 extraCharactersCount +
                 uploadedSheetsCount,
-              propSheetsCount,
-              extraCharactersCount,
-              directorTakesCount,
-              selectBurstsCount,
-              uploadedSheetsCount
-            )
+              takeCount: directorTakesCount,
+              uploadedSheetCount: uploadedSheetsCount,
+            })
 
       void fitBounds(rect, {
         duration: getCanvasMotionDuration(550),

@@ -15,6 +15,7 @@ import {
   burstRunAtom,
   castVariantNumbersAtom,
   effectiveImageModelAtom,
+  effectivePrevizHighFidelityAtom,
   effectiveVideoModelAtom,
   enabledBurstIdsAtom,
   previzAtom,
@@ -42,6 +43,8 @@ import type {
   BurstVideoResultItem,
   CharacterSheetResult,
 } from "@/lib/pipeline/types"
+import { isPrevizSnapshotCurrent } from "@/lib/previz/machine"
+import { getPrevizSnapshotKey } from "@/lib/previz/snapshot"
 import {
   beginThreadJob,
   canUpscaleDraftAsset,
@@ -134,15 +137,13 @@ export function useBurstVideosMutation({
             videoUrl,
           })
         )
-        .catch(
-          (error): BurstFrameSet => ({
-            burstId,
-            error: getErrorMessage(error, "Frame selection failed."),
-            frames: [],
-            sourceVideoUrl: videoUrl,
-            status: "error",
-          })
-        )
+        .catch((error): BurstFrameSet => ({
+          burstId,
+          error: getErrorMessage(error, "Frame selection failed."),
+          frames: [],
+          sourceVideoUrl: videoUrl,
+          status: "error",
+        }))
 
       writeThreadField(threadId, "burstRun", (prev) => {
         if (!prev) return prev
@@ -219,8 +220,14 @@ export function useBurstVideosMutation({
       videoModel
     )
     const previz = store.get(previzAtom)
+    const previzSnapshotKey = getPrevizSnapshotKey(
+      previz,
+      store.get(effectivePrevizHighFidelityAtom)
+    )
     const previzImage =
-      previz?.useInBursts && previz.snapshotUrl ? previz.snapshotUrl : undefined
+      previz?.useInBursts && isPrevizSnapshotCurrent(previz, previzSnapshotKey)
+        ? previz.snapshotUrl
+        : undefined
     const baseInputs = {
       burstIds: requestedBurstIds,
       previzImage,

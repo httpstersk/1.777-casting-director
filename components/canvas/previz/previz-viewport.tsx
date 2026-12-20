@@ -67,7 +67,9 @@ function ViewBridge({
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
   const invalidate = useThree((state) => state.invalidate)
-  const controls = useThree((state) => state.controls) as OrbitControlsLike | null
+  const controls = useThree(
+    (state) => state.controls
+  ) as OrbitControlsLike | null
 
   function setView(view: PrevizCamera) {
     setOrbitView(camera, controls, view)
@@ -76,7 +78,8 @@ function ViewBridge({
 
   /** Keeps the view direction and moves the orbit target onto `center`, backing off until the sphere fits. */
   function frame(center: PrevizVec3, radius: number) {
-    const fov = "fov" in camera ? (camera as { fov: number }).fov : layoutCamera.fov
+    const fov =
+      "fov" in camera ? (camera as { fov: number }).fov : layoutCamera.fov
     const distance = Math.max(
       1.2,
       (radius / Math.tan((fov * Math.PI) / 360)) * 1.25
@@ -106,10 +109,12 @@ function ViewBridge({
     }),
     isLoading: () => useProgress.getState().active,
     setView,
-    snapshot: (view) => {
-      const image = renderPrevizSnapshot(gl, scene, view)
-      invalidate()
-      return image
+    snapshot: async (view) => {
+      try {
+        return await renderPrevizSnapshot(gl, scene, view)
+      } finally {
+        invalidate()
+      }
     },
   }))
 

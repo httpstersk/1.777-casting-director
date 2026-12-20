@@ -1,4 +1,8 @@
-import type { PrevizCamera, PrevizTransform, PrevizVec3 } from "@/lib/pipeline/types"
+import type {
+  PrevizCamera,
+  PrevizTransform,
+  PrevizVec3,
+} from "@/lib/pipeline/types"
 import type { PrevizObject } from "@/lib/previz/objects"
 
 /** Which gizmo the selected object shows. */
@@ -33,7 +37,7 @@ export interface PrevizViewportHandle {
   isLoading: () => boolean
   setView: (camera: PrevizCamera) => void
   /** Renders `camera` to a JPEG data URI at the blocking-frame size, with editing aids hidden. */
-  snapshot: (camera: PrevizCamera) => string | null
+  snapshot: (camera: PrevizCamera) => Promise<string | null>
 }
 
 /** Props for the 3D viewport. */

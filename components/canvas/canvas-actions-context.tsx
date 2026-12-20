@@ -37,10 +37,7 @@ export interface CanvasActionsContextValue {
   /** Confirms selected cast and glides viewport to Step 05 Scene. */
   confirmCastAndProceedToScene: () => void
   /** Invents 3 persona-first Seed Audio 1.5 voice options (`A`, `B`, `C`) for `slot`. */
-  designCharacterVoices: (
-    slot: number,
-    directionNote?: string
-  ) => Promise<void>
+  designCharacterVoices: (slot: number, directionNote?: string) => Promise<void>
   /** Designs 3 Seed Audio 1.5 voices for every ready-sheet cast slot missing a voice. */
   designMissingVoices: () => Promise<void>
   /** Enhances an uploaded character voice via `veed/clean-audio` + local `ffmpeg` polish. */
@@ -122,8 +119,8 @@ export interface CanvasActionsContextValue {
   resetPrevizWorld: () => void
   /** Builds the mesh of one failed previz character or prop again. */
   retryPrevizAsset: (assetId: string) => Promise<void>
-  /** Uploads a rendered previz blocking frame, replacing the previous one. */
-  savePrevizSnapshot: (dataUri: string) => Promise<void>
+  /** Uploads a rendered previz blocking frame for the world revision that produced it. */
+  savePrevizSnapshot: (dataUri: string, snapshotKey: string) => Promise<void>
   /** Hides or shows a previz set piece. */
   setPrevizObjectHidden: (id: string, hidden: boolean) => void
   /** Shows every hidden previz set piece again. */
