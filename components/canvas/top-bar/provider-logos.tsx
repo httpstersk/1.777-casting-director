@@ -43,7 +43,6 @@ export function FalLogo() {
       fill="currentColor"
       fillRule="evenodd"
       viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
     >
       <path
         clipRule="evenodd"
@@ -53,16 +52,17 @@ export function FalLogo() {
   )
 }
 
+/** Official Replicate mark from LobeHub Icons (`lobehub.com/icons/replicate`). */
 export function ReplicateLogo() {
   return (
     <svg
       aria-hidden="true"
       className="size-3.5 shrink-0"
       fill="currentColor"
+      fillRule="evenodd"
       viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
     >
-      <path d="M2 2h20v3.4H5.4V22H2V2zm6.4 6.4H22v3.4H11.8V22H8.4V8.4zm6.4 6.4H22v3.4h-7.2v-3.4z" />
+      <path d="M22 10.552v2.26h-7.932V22H11.54V10.552H22zM22 2v2.264H4.528V22H2V2h20zm0 4.276V8.54H9.296V22H6.768V6.276H22z" />
     </svg>
   )
 }
@@ -76,7 +76,6 @@ export function PikaLogo() {
       fill="currentColor"
       fillRule="evenodd"
       viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
     >
       <path d="M.661 19.889h8.666c-.14-1.41-1.145-2.955-3.601-4.007v-.104c2.863.88 3.893 2.386 4.312 4.11H20.73l-1.72-1.476C20.017 15.244 24 13.747 24 13.747c-.141-2.541-1.441-4.909-5.787-6.827L8.326 3c.331 4.179 1.811 6.575 5.523 7.163v.102c-2.579-.064-4.368-1.216-5.275-3.588C.698 8.123-1.201 14.156.66 19.889z" />
     </svg>
@@ -91,7 +90,6 @@ export function SunraLogo() {
       className="size-3.5 shrink-0"
       fill="currentColor"
       viewBox="0 0 32 32"
-      xmlns="http://www.w3.org/2000/svg"
     >
       <path d="M20.5522 10.2857C20.5522 15.9664 15.9514 20.5714 10.2761 20.5714C4.60077 20.5714 0 15.9664 0 10.2857C0 4.60507 4.60077 0 10.2761 0C15.9514 0 20.5522 4.60507 20.5522 10.2857Z" />
       <path d="M0.0633672 22.8548C-0.00655515 22.2275 0.511197 21.7143 1.14179 21.7143H19.4104C20.041 21.7143 20.5588 22.2275 20.4889 22.8548C20.3819 23.814 20.1404 24.7553 19.77 25.6505C19.2536 26.8984 18.4966 28.0323 17.5424 28.9874C16.5882 29.9425 15.4554 30.7001 14.2086 31.217C12.9619 31.734 11.6256 32 10.2761 32C8.92663 32 7.59037 31.734 6.34361 31.217C5.09686 30.7001 3.96403 29.9425 3.0098 28.9874C2.05558 28.0323 1.29865 26.8984 0.782221 25.6505C0.411772 24.7553 0.170288 23.814 0.0633672 22.8548Z" />
