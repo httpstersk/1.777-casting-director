@@ -513,14 +513,37 @@ export function deriveThreadTitle(
   return DEFAULT_THREAD_TITLE
 }
 
+const threadWriteQueues = new Map<string, Promise<void>>()
+
+/**
+ * Serializes IndexedDB mutations per thread ID so debounced active-thread saves,
+ * background `writeThreadField` saves, and deletions never interleave out of order.
+ */
+function enqueueThreadDbOp(
+  threadId: string,
+  operation: () => Promise<void>
+): Promise<void> {
+  const previous = threadWriteQueues.get(threadId) ?? Promise.resolve()
+  const next = previous.catch(() => undefined).then(operation)
+  threadWriteQueues.set(threadId, next)
+  void next.finally(() => {
+    if (threadWriteQueues.get(threadId) === next) {
+      threadWriteQueues.delete(threadId)
+    }
+  })
+  return next
+}
+
 /**
  * Deletes a thread record from IndexedDB by ID.
  */
-export async function deleteThreadFromDb(id: string): Promise<void> {
-  const db = await openCastingDatabase()
-  const tx = db.transaction(THREADS_STORE, "readwrite")
-  tx.objectStore(THREADS_STORE).delete(id)
-  return transactionDone(tx, `Failed to delete thread ${id}.`)
+export function deleteThreadFromDb(id: string): Promise<void> {
+  return enqueueThreadDbOp(id, async () => {
+    const db = await openCastingDatabase()
+    const tx = db.transaction(THREADS_STORE, "readwrite")
+    tx.objectStore(THREADS_STORE).delete(id)
+    return transactionDone(tx, `Failed to delete thread ${id}.`)
+  })
 }
 
 /**
@@ -583,11 +606,13 @@ export async function listThreadsFromDb(): Promise<CastingThread[]> {
 /**
  * Upserts a `CastingThread` record in IndexedDB.
  */
-export async function saveThreadToDb(thread: CastingThread): Promise<void> {
-  const db = await openCastingDatabase()
-  const tx = db.transaction(THREADS_STORE, "readwrite")
-  tx.objectStore(THREADS_STORE).put(thread)
-  return transactionDone(tx, `Failed to save thread ${thread.id}.`)
+export function saveThreadToDb(thread: CastingThread): Promise<void> {
+  return enqueueThreadDbOp(thread.id, async () => {
+    const db = await openCastingDatabase()
+    const tx = db.transaction(THREADS_STORE, "readwrite")
+    tx.objectStore(THREADS_STORE).put(thread)
+    return transactionDone(tx, `Failed to save thread ${thread.id}.`)
+  })
 }
 
 /**

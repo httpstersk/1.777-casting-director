@@ -31,7 +31,7 @@ describe("director skill resolution", () => {
 
   test("Muse Video 2 director prompt names the eight sections, not the 16 slots", () => {
     const prompt = buildEpicDirectorSystemPrompt({ ...base, videoModel: "muse-video-2" })
-    expect(prompt).toContain('skillName: "muse-video-2-director"')
+    expect(prompt).toContain("muse-video-2-director")
     expect(prompt).toContain("TIMED SHOTS")
     expect(prompt).not.toContain("Slot 1")
     expect(prompt).not.toContain("DO NOT DEVIATE")
@@ -41,7 +41,7 @@ describe("director skill resolution", () => {
   test("other models keep the Shotcaller prompt", () => {
     const prompt = buildEpicDirectorSystemPrompt({ ...base, videoModel: "seedance-2.6" })
     expect(prompt).toBe(buildEpicDirectorSystemPrompt(base))
-    expect(prompt).toContain('skillName: "shotcaller-v2"')
+    expect(prompt).toContain("shotcaller-v2")
     expect(prompt).toContain("DO NOT DEVIATE")
   })
 
@@ -231,7 +231,7 @@ describe("video sheet director system prompt", () => {
       voiceSampleLine: "You brought two guards for a polite conversation?",
     })
 
-    expect(prompt).toContain('skillName: "video-sheet-director"')
+    expect(prompt).toContain("video-sheet-director")
     expect(prompt).toContain("SIMULTANEOUS SPLIT-SCREEN 10-SECOND LAYOUT")
     expect(prompt).toContain("LEFT PANEL (TALKING CLOSE-UP)")
     expect(prompt).toContain("RIGHT PANEL (SILENT TURNAROUND)")

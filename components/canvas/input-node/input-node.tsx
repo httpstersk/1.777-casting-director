@@ -215,7 +215,7 @@ function InputNodeRoot({ className, ...props }: InputNodeRootProps) {
  *     ariaLabel="Upload reference selfie photo"
  *     className="aspect-[3/4]"
  *     fileInputRef={fileInputRef}
- *     onFileSelected={handleSelfieUpload}
+ *     onFileSelected={handleSceneStillUpload}
  *   >
  *     {selfieImage ? (
  *       <>

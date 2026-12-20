@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
+  activeThreadTitleAtom,
   type CanvasStepId,
   canvasFocusRequestAtom,
   directorChatOpenAtom,
@@ -43,8 +44,6 @@ import { cn } from "@/lib/utils"
 
 /** Props for {@link CanvasTopBar}. */
 export interface CanvasTopBarProps {
-  /** Active thread title shown in the top-left label. */
-  activeThreadTitle: string
   /** Callback to create a new empty casting thread. */
   onCreateThread: () => void
   /** Callback to smoothly pan & zoom the canvas to a step group. */
@@ -65,11 +64,11 @@ export interface CanvasTopBarProps {
  * titles hide below the `xl` breakpoint so the dock stays one row.
  */
 export const CanvasTopBar = memo(function CanvasTopBar({
-  activeThreadTitle,
   onCreateThread,
   onFocusStep,
   onReset,
 }: CanvasTopBarProps) {
+  const activeThreadTitle = useAtomValue(activeThreadTitleAtom)
   const counts = usePipelineCounts()
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
   const activeStepId = resolveActiveStepId(counts, focusRequest?.stepId)

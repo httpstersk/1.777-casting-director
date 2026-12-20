@@ -19,8 +19,8 @@ import {
   directorChatUnreadAtom,
   directorRunAtom,
   directorTakesAtom,
+  effectiveVideoModelAtom,
   requestCanvasFocusAtom,
-  videoModelAtom,
 } from "@/lib/atoms"
 import {
   DIRECTOR_CHAT_HISTORY_LIMIT,
@@ -179,7 +179,7 @@ export function useDirectorChat() {
           messages: toHistory(store.get(directorChatAtom)),
           takes: readTakeContexts(),
           threadId,
-          videoModel: store.get(videoModelAtom),
+          videoModel: store.get(effectiveVideoModelAtom),
         },
         (event) => {
           if (controller.signal.aborted) return
@@ -352,7 +352,7 @@ export function useDirectorChat() {
     }
 
     const threadId = store.get(activeThreadIdAtom)
-    const videoModel = store.get(videoModelAtom)
+    const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()

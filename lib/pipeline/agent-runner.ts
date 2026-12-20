@@ -7,14 +7,14 @@ import {
   type ToolSet,
 } from "ai"
 
-import { createSkillBashToolkit, type SkillBashTools } from "@/lib/skill-bash"
-import { getSkillTool, type SkillTool } from "@/lib/skill-cache"
+import { loadSkillInstructions } from "@/lib/skill-cache"
 
 import {
   AGENT_MAX_STEPS,
   type AgentProviderId,
   resolveAgentModelId,
   resolveAgentProvider,
+  type SkillNameValue,
 } from "./constants"
 import { runCodexToolAgent } from "./codex-adapter"
 
@@ -65,28 +65,14 @@ export function hasToolResult(targetToolName: string) {
   }): boolean => extractToolResultFromSteps(steps, targetToolName) !== null
 }
 
-/** Skill instructions and sandboxed tools returned by {@link loadAgentSkillToolkit}. */
-export interface AgentSkillToolkit {
-  /** Skill-index instructions appended to the agent's system prompt. */
-  instructions: string
-  /** Combined `bash`, `readFile`, `writeFile`, and `skill` tools for the sandbox. */
-  tools: SkillBashTools & { skill: SkillTool }
-}
-
 /**
- * Loads the cached `.skills/` index and mounts a fresh in-memory `just-bash`
- * sandbox toolkit (`bash`, `readFile`, `writeFile`, and `skill`).
+ * Loads one or more static `.skills/<name>/SKILL.md` guides in parallel for
+ * inline inclusion in an agent's system prompt.
  */
-export async function loadAgentSkillToolkit(): Promise<AgentSkillToolkit> {
-  const { files, instructions, skill } = await getSkillTool()
-  const { tools: bashTools } = await createSkillBashToolkit({
-    extraInstructions: instructions,
-    files,
-  })
-  return {
-    instructions,
-    tools: { ...bashTools, skill },
-  }
+export function loadAgentSkills(
+  ...skillNames: readonly SkillNameValue[]
+): Promise<string> {
+  return loadSkillInstructions(skillNames)
 }
 
 /** Options for {@link runToolAgent}. */

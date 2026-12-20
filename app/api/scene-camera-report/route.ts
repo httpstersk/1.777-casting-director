@@ -9,7 +9,7 @@ import {
 /** One vision pass plus a single tool call, so two minutes is plenty. */
 export const maxDuration = 120
 
-/** Run in the full Node.js runtime for `just-bash` skill loading. */
+/** Run in the full Node.js runtime for filesystem skill loading. */
 export const runtime = "nodejs"
 
 /**

@@ -1,7 +1,7 @@
 "use client"
 
 import { type ThreeEvent, useThree } from "@react-three/fiber"
-import { type ReactNode, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BoxGeometry, EdgesGeometry, type Group, Plane, Vector3 } from "three"
 
 import type { PrevizTransform, PrevizVec3 } from "@/lib/pipeline/types"
@@ -32,6 +32,14 @@ const DRAG_THRESHOLD_PX = 3
 
 const SELECTED_COLOR = "#7dd3fc"
 const HOVER_COLOR = "#e4e4e7"
+
+const NOOP_RAYCAST = () => null
+const UNIT_BOX_EDGES = (() => {
+  const box = new BoxGeometry(1, 1, 1)
+  const edges = new EdgesGeometry(box)
+  box.dispose()
+  return edges
+})()
 
 interface DragState {
   active: boolean
@@ -71,19 +79,14 @@ function BoundsOutline({
   pivot: PrevizObject["pivot"]
   size: PrevizVec3
 }) {
-  const geometry = useMemo(() => {
-    const box = new BoxGeometry(size.x, size.y, size.z)
-    const edges = new EdgesGeometry(box)
-    box.dispose()
-    return edges
-  }, [size.x, size.y, size.z])
-
   return (
     <lineSegments
-      geometry={geometry}
+      dispose={null}
+      geometry={UNIT_BOX_EDGES}
       position={[0, pivot === "base" ? size.y / 2 : 0, 0]}
-      raycast={() => null}
+      raycast={NOOP_RAYCAST}
       renderOrder={9}
+      scale={[size.x, size.y, size.z]}
       userData={{ hideInSnapshot: true }}
     >
       <lineBasicMaterial color={color} depthTest={false} toneMapped={false} />
@@ -123,6 +126,29 @@ export function PrevizObjectView({
   const invalidate = useThree((state) => state.invalidate)
 
   const { id, kind, label, pivot, size, transform } = object
+  const cleanupRef = useRef({ controls, id, onDragChange, onLiveTransform })
+  cleanupRef.current = { controls, id, onDragChange, onLiveTransform }
+
+  useEffect(() => {
+    return () => {
+      const drag = dragRef.current
+      if (!drag) return
+      dragRef.current = null
+      window.removeEventListener("keydown", drag.onKey)
+      drag.release()
+      const {
+        controls: currentControls,
+        id: currentId,
+        onDragChange: currentOnDragChange,
+        onLiveTransform: currentOnLiveTransform,
+      } = cleanupRef.current
+      if (currentControls) currentControls.enabled = true
+      if (drag.active) {
+        currentOnDragChange(false)
+        currentOnLiveTransform(currentId, null)
+      }
+    }
+  }, [])
   const { position, rotation, scale } = transform
   const slidesWhenUnselected =
     kind === "character" || kind === "extra" || kind === "prop"

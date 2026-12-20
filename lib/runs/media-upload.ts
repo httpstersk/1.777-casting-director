@@ -4,7 +4,7 @@ import { getDefaultStore } from "jotai"
 import { useRef } from "react"
 
 import { persistUploadedMedia } from "@/lib/api"
-import { activeThreadIdAtom } from "@/lib/atoms"
+import { activeThreadIdAtom, isThreadsHydratedAtom } from "@/lib/atoms"
 import {
   MAX_WARDROBE_IMAGES,
   MediaCategory,
@@ -96,10 +96,7 @@ export interface UploadAndPersistOptions {
  * @param isThreadsHydrated - True once IndexedDB thread history has hydrated.
  * @returns `{ uploadAndPersist }` bound to the given thread.
  */
-export function useMediaUploadPersistence(
-  activeThreadId: string,
-  isThreadsHydrated: boolean
-): {
+export function useMediaUploadPersistence(): {
   uploadAndPersist: (
     file: File,
     options: UploadAndPersistOptions
@@ -111,12 +108,15 @@ export function useMediaUploadPersistence(
     file: File,
     options: UploadAndPersistOptions
   ): Promise<string | undefined> {
+    const store = getDefaultStore()
+    const activeThreadId = store.get(activeThreadIdAtom)
+    const isThreadsHydrated = store.get(isThreadsHydratedAtom)
     const { category, onFileName, onImage, prefix } = options
     const attempt = Symbol()
     latestUpload.current = attempt
     const isCurrent = () =>
       latestUpload.current === attempt &&
-      getDefaultStore().get(activeThreadIdAtom) === activeThreadId
+      store.get(activeThreadIdAtom) === activeThreadId
     const dataUri = await readFileAsDataUri(file)
     if (!isCurrent()) return
     onFileName?.(file.name)

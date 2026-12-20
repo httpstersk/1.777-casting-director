@@ -1,6 +1,6 @@
 "use client"
 
-import { getDefaultStore, useAtomValue } from "jotai"
+import { getDefaultStore } from "jotai"
 import { useCallback, useRef } from "react"
 
 import {
@@ -20,11 +20,11 @@ import {
   characterVideoSheetsAtom,
   characterVoiceAccentsAtom,
   characterVoicesAtom,
+  effectiveVideoModelAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
   steeringNotesAtom,
   uploadedCharacterSheetsAtom,
-  videoModelAtom,
   videoSheetResolutionAtom,
   voiceAuditionsAtom,
 } from "@/lib/atoms"
@@ -233,9 +233,6 @@ function abortThreadControllers(
  *   1080p (`POST /api/video-sheets/upscale`).
  */
 export function useVideoSheets() {
-  const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
-
   const voiceControllersRef = useRef(new Map<string, AbortController>())
   const videoControllersRef = useRef(new Map<string, AbortController>())
 
@@ -299,15 +296,15 @@ export function useVideoSheets() {
     slot: number,
     directionNote?: string
   ): Promise<void> {
-    if (!isThreadsHydrated) return
     const store = getDefaultStore()
+    if (!store.get(isThreadsHydratedAtom)) return
     const currentAudition = store.get(voiceAuditionsAtom)[slot]
     if (isVoiceAuditionBusy(currentAudition)) return
 
     const context = readCharacterSlotContext(slot)
     if (!context) return
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const key = `${threadId}:${slot}`
     const controller = startSlotController(voiceControllersRef.current, key)
     const endJob = beginThreadJob(threadId)
@@ -493,13 +490,13 @@ export function useVideoSheets() {
     slot: number,
     optionId: VoiceOptionId
   ): Promise<void> {
-    if (!isThreadsHydrated) return
     const store = getDefaultStore()
+    if (!store.get(isThreadsHydratedAtom)) return
     const audition = store.get(voiceAuditionsAtom)[slot]
     const target = audition?.options.find((item) => item.optionId === optionId)
     if (!audition || !target || target.status === "generating") return
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
 
@@ -627,8 +624,8 @@ export function useVideoSheets() {
 
   /** Designs 3 Seed Audio 1.5 voices in parallel for every cast slot that has a ready image sheet and no voice yet. */
   async function designMissingVoices(): Promise<void> {
-    if (!isThreadsHydrated) return
     const store = getDefaultStore()
+    if (!store.get(isThreadsHydratedAtom)) return
     const cast = store.get(castVariantNumbersAtom)
     const voices = store.get(characterVoicesAtom)
     const auditions = store.get(voiceAuditionsAtom)
@@ -650,8 +647,8 @@ export function useVideoSheets() {
    * full-body turnaround & signature move) for `slot`.
    */
   async function generateCharacterVideoSheet(slot: number): Promise<void> {
-    if (!isThreadsHydrated) return
     const store = getDefaultStore()
+    if (!store.get(isThreadsHydratedAtom)) return
     const existing = store.get(characterVideoSheetsAtom)[slot]
     if (isVideoSheetBusy(existing)) return
 
@@ -659,12 +656,12 @@ export function useVideoSheets() {
     const voice = store.get(characterVoicesAtom)[slot]
     if (!context || !voice?.audioUrl) return
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const key = `${threadId}:${slot}`
     const controller = startSlotController(videoControllersRef.current, key)
     const endJob = beginThreadJob(threadId)
 
-    const videoModel = store.get(videoModelAtom)
+    const videoModel = store.get(effectiveVideoModelAtom)
     const modelOption = resolveVideoModelOption(videoModel)
     const resolution = resolveBurstVideoResolutionForModel(
       store.get(videoSheetResolutionAtom),
@@ -870,8 +867,8 @@ export function useVideoSheets() {
 
   /** Generates Video Sheets in parallel for every cast slot with a ready image sheet + voice that lacks a fresh sheet. */
   async function generateAllVideoSheets(): Promise<void> {
-    if (!isThreadsHydrated) return
     const store = getDefaultStore()
+    if (!store.get(isThreadsHydratedAtom)) return
     const cast = store.get(castVariantNumbersAtom)
     const voices = store.get(characterVoicesAtom)
     const videoSheets = store.get(characterVideoSheetsAtom)
@@ -900,12 +897,12 @@ export function useVideoSheets() {
 
   /** Completes a 480p Draft Character Video Sheet at 1080p from its captured fal `draftId`. */
   async function upscaleCharacterVideoSheet(slot: number): Promise<void> {
-    if (!isThreadsHydrated) return
     const store = getDefaultStore()
+    if (!store.get(isThreadsHydratedAtom)) return
     const target = store.get(characterVideoSheetsAtom)[slot]
     if (!canUpscaleVideoSheet(target)) return
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const endJob = beginThreadJob(threadId)
     const { draftId, draftModelId } = target
     const startedAt = Date.now()

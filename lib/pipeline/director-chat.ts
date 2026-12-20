@@ -7,7 +7,7 @@ import {
   type ToolSet,
 } from "ai"
 
-import { getSkillTool } from "@/lib/skill-cache"
+import { createSkillLoaderTool } from "@/lib/skill-cache"
 
 import { toImageParts } from "./agent-runner"
 import { runCodexDirectorChat } from "./codex-adapter"
@@ -22,7 +22,10 @@ import {
 } from "./constants"
 import { resolveDirectorReferences } from "./director-references"
 import type { DirectorChatStreamEvent, EmitEvent } from "./events"
-import { buildDirectorChatSystemPrompt } from "./prompts"
+import {
+  buildDirectorChatSystemPrompt,
+  resolveDirectorSkillName,
+} from "./prompts"
 import type { DirectorChatTakeContext } from "./prompts"
 import { createProposeRevisionTool } from "./tools"
 import type {
@@ -191,15 +194,14 @@ export async function runDirectorChat(
     videoModel,
   } = options
 
-  const [{ orderedReferenceImages, videoSheets = [], voices }, { instructions, skill }] =
-    await Promise.all([
-      resolveDirectorReferences({
-        characterSheets,
-        frames,
-        skipVideoUpload: true,
-      }),
-      getSkillTool(),
-    ])
+  const skillName = resolveDirectorSkillName(videoModel)
+  const skill = createSkillLoaderTool([skillName])
+  const { orderedReferenceImages, videoSheets = [], voices } =
+    await resolveDirectorReferences({
+      characterSheets,
+      frames,
+      skipVideoUpload: true,
+    })
 
   const supportsVideoReferences =
     resolveVideoModelOption(videoModel).supportsVideoReferences
@@ -212,7 +214,7 @@ export async function runDirectorChat(
     ),
     durationSeconds,
     frames,
-    skillInstructions: instructions,
+    skillInstructions: `Available skill for the \`skill\` tool: "${skillName}".`,
     takes,
     videoModel,
     videoSheetRefs: supportsVideoReferences

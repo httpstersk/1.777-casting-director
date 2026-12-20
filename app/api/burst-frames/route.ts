@@ -10,7 +10,7 @@ import {
 /** Allow up to 2 minutes for frame extraction + the Frame Selects Editor agent. */
 export const maxDuration = 120
 
-/** Run in the full Node.js runtime for ffmpeg, `just-bash` skill loading, and image persistence. */
+/** Run in the full Node.js runtime for ffmpeg, filesystem skill loading, and image persistence. */
 export const runtime = "nodejs"
 
 /**

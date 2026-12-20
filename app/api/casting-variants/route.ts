@@ -19,7 +19,7 @@ import {
 /** Allow up to 5 minutes for the Face Variation Casting Director agent + 10 casting portraits. */
 export const maxDuration = 300
 
-/** Run in the full Node.js runtime for `just-bash` skill loading and media persistence. */
+/** Run in the full Node.js runtime for filesystem skill loading and media persistence. */
 export const runtime = "nodejs"
 
 /**

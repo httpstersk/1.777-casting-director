@@ -6,7 +6,7 @@ import { previzLayoutRequestSchema, runPrevizLayoutAgent } from "@/lib/pipeline"
 /** One vision pass over the scene still and every subject, plus a single tool call. */
 export const maxDuration = 120
 
-/** Run in the full Node.js runtime for `just-bash` skill loading. */
+/** Run in the full Node.js runtime for filesystem skill loading. */
 export const runtime = "nodejs"
 
 /**

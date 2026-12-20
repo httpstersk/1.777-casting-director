@@ -148,6 +148,9 @@ async function waitForQueueCompletion(options: {
       if (status.error) throw new Error(status.error)
       return
     }
+    if (status.status === "FAILED" || status.status === "CANCELLED") {
+      throw new Error(status.error?.trim() || "The 1080p render failed.")
+    }
 
     if (Date.now() >= deadline) {
       throw new Error("Timed out waiting for the 1080p render.")

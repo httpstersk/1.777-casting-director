@@ -1,6 +1,6 @@
 "use client"
 
-import { getDefaultStore, useAtom, useAtomValue } from "jotai"
+import { getDefaultStore } from "jotai"
 
 import {
   activeThreadIdAtom,
@@ -18,23 +18,24 @@ import { readFileAsDataUri } from "@/lib/utils"
  * toggling which props are included in Casting, Character Sheets, Previz, and Bursts.
  */
 export function usePropSheets() {
-  const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
-  const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
-  const isCurrentThread = () =>
-    getDefaultStore().get(activeThreadIdAtom) === activeThreadId
+  const store = getDefaultStore()
 
   function updatePropSheet(id: string, patch: Partial<Omit<PropSheet, "id">>) {
-    setPropSheets((prev) =>
+    store.set(propSheetsAtom, (prev) =>
       prev.map((sheet) => (sheet.id === id ? { ...sheet, ...patch } : sheet))
     )
   }
 
-  async function persistPropImage(id: string, dataUri: string): Promise<void> {
+  async function persistPropImage(
+    threadId: string,
+    isHydrated: boolean,
+    id: string,
+    dataUri: string
+  ): Promise<void> {
     await persistDataUriAndApply({
-      activeThreadId,
+      activeThreadId: threadId,
       dataUri,
-      isThreadsHydrated,
+      isThreadsHydrated: isHydrated,
       onPersisted: (url) => updatePropSheet(id, { imageUrl: url }),
       prefix: "prop-sheet",
     })
@@ -42,7 +43,9 @@ export function usePropSheets() {
 
   /** Adds one prop node per image file, up to {@link MAX_PROP_SHEETS} in total. */
   async function addPropSheets(files: readonly File[]): Promise<void> {
-    const remainingSlots = MAX_PROP_SHEETS - propSheets.length
+    const threadId = store.get(activeThreadIdAtom)
+    const isHydrated = store.get(isThreadsHydratedAtom)
+    const remainingSlots = MAX_PROP_SHEETS - store.get(propSheetsAtom).length
     const imageFiles = files
       .filter((file) => file.type.startsWith("image/"))
       .slice(0, Math.max(0, remainingSlots))
@@ -59,9 +62,9 @@ export function usePropSheets() {
         },
       }))
     )
-    if (!isCurrentThread()) return
+    if (store.get(activeThreadIdAtom) !== threadId) return
 
-    setPropSheets((prev) =>
+    store.set(propSheetsAtom, (prev) =>
       [
         ...prev,
         ...added.map(({ dataUri, sheet }) => ({
@@ -72,21 +75,25 @@ export function usePropSheets() {
     )
 
     await Promise.all(
-      added.map(({ dataUri, sheet }) => persistPropImage(sheet.id, dataUri))
+      added.map(({ dataUri, sheet }) =>
+        persistPropImage(threadId, isHydrated, sheet.id, dataUri)
+      )
     )
   }
 
   /** Replaces the image of an existing prop node while keeping its label. */
   async function replacePropSheet(id: string, file: File): Promise<void> {
     if (!file.type.startsWith("image/")) return
+    const threadId = store.get(activeThreadIdAtom)
+    const isHydrated = store.get(isThreadsHydratedAtom)
     const dataUri = await readFileAsDataUri(file)
-    if (!isCurrentThread()) return
+    if (store.get(activeThreadIdAtom) !== threadId) return
     updatePropSheet(id, { fileName: file.name, imageUrl: dataUri })
-    await persistPropImage(id, dataUri)
+    await persistPropImage(threadId, isHydrated, id, dataUri)
   }
 
   function removePropSheet(id: string) {
-    setPropSheets((prev) => prev.filter((sheet) => sheet.id !== id))
+    store.set(propSheetsAtom, (prev) => prev.filter((sheet) => sheet.id !== id))
   }
 
   function renamePropSheet(id: string, label: string) {
@@ -94,7 +101,7 @@ export function usePropSheets() {
   }
 
   function togglePropSheetIncluded(id: string) {
-    setPropSheets((prev) =>
+    store.set(propSheetsAtom, (prev) =>
       prev.map((sheet) =>
         sheet.id === id ? { ...sheet, isIncluded: !sheet.isIncluded } : sheet
       )
@@ -103,7 +110,6 @@ export function usePropSheets() {
 
   return {
     addPropSheets,
-    propSheets,
     removePropSheet,
     renamePropSheet,
     replacePropSheet,

@@ -1,6 +1,6 @@
 "use client"
 
-import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore } from "jotai"
 import { useRef } from "react"
 
 import {
@@ -13,15 +13,16 @@ import {
   activeThreadIdAtom,
   burstResolutionAtom,
   burstRunAtom,
+  castVariantNumbersAtom,
+  effectiveImageModelAtom,
+  effectiveVideoModelAtom,
   enabledBurstIdsAtom,
-  imageModelAtom,
-  isThreadsHydratedAtom,
   previzAtom,
+  propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
-  videoModelAtom,
 } from "@/lib/atoms"
 import {
   BURST_VIDEO_DURATION_SECONDS,
@@ -40,7 +41,6 @@ import type {
   BurstRun,
   BurstVideoResultItem,
   CharacterSheetResult,
-  PropSheet,
 } from "@/lib/pipeline/types"
 import {
   beginThreadJob,
@@ -72,38 +72,22 @@ export interface UseBurstVideosMutationOptions {
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
   /** Called once a newly uploaded scene still is in place, with the value the studio now holds for it. */
   onSceneStillUploaded?: (sceneStill: string, threadId: string) => void
-  /** Prop sheets from Step 02; only those with `isIncluded` are sent. */
-  propSheets: readonly PropSheet[]
-  /** Total number of cast members (selected variants, additional characters, and uploaded sheets). */
-  selectedCastCount: number
 }
 
 /**
  * Custom hook managing Step 4 (Scene Visual Still upload + optional brief) and
  * Step 07 (Streaming Burst Shooting Director run + per-clip regeneration).
- * Persists uploaded 16:9 scene stills to `public/generated/uploads/` on disk.
+ *
+ * Reads all studio atoms lazily via `getDefaultStore()` so callers never re-render
+ * on keystrokes or streaming chunks.
  */
 export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
   onSceneStillUploaded,
-  propSheets,
-  selectedCastCount,
 }: UseBurstVideosMutationOptions) {
-  const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
-  const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
-  const [sceneStillFileName, setSceneStillFileName] = useAtom(
-    sceneStillFileNameAtom
-  )
-  const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
-  const [burstRun, setBurstRun] = useAtom(burstRunAtom)
-  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
-
+  const store = getDefaultStore()
   const burstShootingRun = useThreadedRuns()
-  const { uploadAndPersist } = useMediaUploadPersistence(
-    activeThreadId,
-    isThreadsHydrated
-  )
+  const { uploadAndPersist } = useMediaUploadPersistence()
   const runSelectsRef = useRef(
     createConcurrencyLimiter(FRAME_SELECTS_CONCURRENCY)
   )
@@ -111,8 +95,7 @@ export function useBurstVideosMutation({
   /**
    * Runs the Frame Selects Editor (`POST /api/burst-frames`) on a ready burst
    * clip and writes every distinct select into the owning thread's
-   * `burstRun.selects`. Results are dropped if the burst's `videoUrl` changed
-   * while the request was in flight; a thread switch does not stop them.
+   * `burstRun.selects`.
    */
   async function pickBurstFrames(
     threadId: string,
@@ -151,13 +134,15 @@ export function useBurstVideosMutation({
             videoUrl,
           })
         )
-        .catch((error): BurstFrameSet => ({
-          burstId,
-          error: getErrorMessage(error, "Frame selection failed."),
-          frames: [],
-          sourceVideoUrl: videoUrl,
-          status: "error",
-        }))
+        .catch(
+          (error): BurstFrameSet => ({
+            burstId,
+            error: getErrorMessage(error, "Frame selection failed."),
+            frames: [],
+            sourceVideoUrl: videoUrl,
+            status: "error",
+          })
+        )
 
       writeThreadField(threadId, "burstRun", (prev) => {
         if (!prev) return prev
@@ -172,11 +157,12 @@ export function useBurstVideosMutation({
 
   /** Re-runs the Frame Selects Editor for a single ready burst clip. */
   async function retryBurstFrames(burstId: BurstId): Promise<void> {
+    const burstRun = store.get(burstRunAtom)
     const target = burstRun?.bursts.find((item) => item.burstId === burstId)
     if (!target) return
     if (burstRun?.selects?.[burstId]?.status === "generating") return
     await pickBurstFrames(
-      activeThreadId,
+      store.get(activeThreadIdAtom),
       target,
       burstRun?.inputs?.characterSheets ?? []
     )
@@ -184,55 +170,49 @@ export function useBurstVideosMutation({
 
   /**
    * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
-   * to `public/generated/<threadId>/01-uploads/` on the local filesystem, then
-   * hands the final value (the persisted URL, or the data URI if persisting
-   * failed) to `onSceneStillUploaded`.
+   * to `public/generated/<threadId>/01-uploads/` on the local filesystem.
    */
   async function handleSceneStillUpload(file: File): Promise<void> {
+    const threadId = store.get(activeThreadIdAtom)
     const sceneStill = await uploadAndPersist(file, {
-      onFileName: setSceneStillFileName,
-      onImage: setSceneStillImage,
+      onFileName: (name) => store.set(sceneStillFileNameAtom, name),
+      onImage: (image) => store.set(sceneStillImageAtom, image),
       prefix: "scene-still",
     })
 
-    if (sceneStill) onSceneStillUploaded?.(sceneStill, activeThreadId)
+    if (sceneStill) onSceneStillUploaded?.(sceneStill, threadId)
   }
-
-  const isBurstLoading = isRunInFlight(burstRun)
 
   /**
    * Step 07: Synchronizes background character sheets and streams the Burst Shooting
-   * Director agent (`POST /api/burst-videos`) to generate the selected 5-second bursts,
-   * passing along any Step 05 props that are switched on and the Step 06 blocking frame when it is turned on.
+   * Director agent (`POST /api/burst-videos`) to generate the selected 5-second bursts.
    */
   async function runBurstShooting(): Promise<void> {
-    const requestedBurstIds = sortBurstIds(
-      getDefaultStore().get(enabledBurstIdsAtom)
-    )
+    const sceneStillImage = store.get(sceneStillImageAtom)
+    const selectedCastCount = store.get(castVariantNumbersAtom).length
+    const requestedBurstIds = sortBurstIds(store.get(enabledBurstIdsAtom))
     if (
       !sceneStillImage ||
       selectedCastCount === 0 ||
-      isBurstLoading ||
+      isRunInFlight(store.get(burstRunAtom)) ||
       requestedBurstIds.length === 0
     ) {
       return
     }
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const controller = burstShootingRun.start(threadId)
     const endJob = beginThreadJob(threadId)
 
-    // Computed before the `try` because the React Compiler cannot compile
-    // conditional expressions directly inside a try/catch block.
-    const includedPropSheets = propSheets
+    const includedPropSheets = store
+      .get(propSheetsAtom)
       .filter((prop) => prop.isIncluded)
       .map((prop) => ({
         imageUrl: prop.imageUrl,
         label: prop.label.trim() || "Prop",
       }))
-    const trimmedBrief = sceneBrief.trim() || undefined
-    const store = getDefaultStore()
-    const videoModel = store.get(videoModelAtom)
+    const trimmedBrief = store.get(sceneBriefAtom).trim() || undefined
+    const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
     const resolution = resolveBurstVideoResolutionForModel(
       store.get(burstResolutionAtom),
@@ -252,18 +232,18 @@ export function useBurstVideosMutation({
     }
 
     const startedAt = Date.now()
-    setBurstRun({
+    store.set(burstRunAtom, {
       bursts: [],
       inputs: {
         ...baseInputs,
         characterSheets: [],
       },
-      message: `Synchronizing background ${resolveImageModelOption(store.get(imageModelAtom)).longLabel} character sheets…`,
+      message: `Synchronizing background ${resolveImageModelOption(store.get(effectiveImageModelAtom)).longLabel} character sheets…`,
       startedAt,
       status: "waiting",
     })
 
-    requestCanvasFocus({ reason: "auto", stepId: "bursts" })
+    store.set(requestCanvasFocusAtom, { reason: "auto", stepId: "bursts" })
 
     try {
       const resolvedSheets = await ensureAllSelectedSheetsReady()
@@ -404,27 +384,27 @@ export function useBurstVideosMutation({
    * Regenerates a single 5-second burst clip in place from its stored specification.
    */
   async function retryBurstVideo(burstId: BurstId): Promise<void> {
+    const burstRun = store.get(burstRunAtom)
     if (!burstRun) return
     const target = burstRun.bursts.find((item) => item.burstId === burstId)
     if (!target || target.status === "generating") return
 
     const resolvedSceneStill =
-      burstRun.inputs?.sceneStillImage ?? sceneStillImage
+      burstRun.inputs?.sceneStillImage ?? store.get(sceneStillImageAtom)
     const resolvedSheets = burstRun.inputs?.characterSheets ?? []
     const resolvedPropSheets = burstRun.inputs?.propSheets ?? []
 
     if (!resolvedSceneStill || resolvedSheets.length === 0) return
 
-    const threadId = activeThreadId
-    const store = getDefaultStore()
-    const videoModel = store.get(videoModelAtom)
+    const threadId = store.get(activeThreadIdAtom)
+    const videoModel = store.get(effectiveVideoModelAtom)
     const resolution = resolveBurstVideoResolutionForModel(
       store.get(burstResolutionAtom),
       videoModel
     )
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
-    setBurstRun((prev) => {
+    store.set(burstRunAtom, (prev) => {
       if (!prev) return prev
       return {
         ...withoutBurstSelects(prev, burstId),
@@ -493,15 +473,14 @@ export function useBurstVideosMutation({
   }
 
   /**
-   * Completes a finished 480p burst draft at 1080p from its fal `draft_id` and
-   * stores the result beside the 480p draft, which keeps playing until the
-   * 1080p clip lands.
+   * Completes a finished 480p burst draft at 1080p from its fal `draft_id`.
    */
   async function upscaleBurstVideo(burstId: BurstId): Promise<void> {
+    const burstRun = store.get(burstRunAtom)
     const target = burstRun?.bursts.find((item) => item.burstId === burstId)
     if (!canUpscaleDraftAsset(target)) return
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const endJob = beginThreadJob(threadId)
     const { draftId, draftModelId } = target
     const startedAt = Date.now()
@@ -519,7 +498,6 @@ export function useBurstVideosMutation({
       }
     })
 
-    // A clip regeneration or upscale retry can supersede this attempt.
     const isStillSameDraft = (item: BurstVideoResultItem) =>
       item.draftId === draftId && item.upscaleStartedAt === startedAt
 
@@ -566,19 +544,11 @@ export function useBurstVideosMutation({
   }
 
   return {
-    burstError: burstRun?.status === "error" ? (burstRun.error ?? null) : null,
-    burstRun,
-    burstStatusMessage: burstRun?.message ?? null,
     handleSceneStillUpload,
-    isBurstLoading,
     resetBurstMutation: burstShootingRun.reset,
     retryBurstFrames,
     retryBurstVideo,
     runBurstShooting,
-    sceneBrief,
-    sceneStillFileName,
-    sceneStillImage,
-    setSceneBrief,
     upscaleBurstVideo,
   }
 }

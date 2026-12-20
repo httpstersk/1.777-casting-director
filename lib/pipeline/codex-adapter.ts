@@ -27,7 +27,7 @@ const CODEX_ISOLATION_GUARDRAIL =
 const CODEX_VISION_ONLY_GUARDRAIL =
   "Runtime rules: No tools are needed for this task. Inspect the attached images and reply directly with plain text only."
 
-/** Virtual `just-bash` tools omitted from Codex `dynamicTools` to avoid colliding with built-in workspace tools. */
+/** Virtual sandbox tools omitted from Codex `dynamicTools` to avoid colliding with built-in workspace tools. */
 const SKIPPED_SANDBOX_TOOL_NAMES = new Set(["bash", "readFile", "writeFile"])
 
 const MIME_TO_EXTENSION: Readonly<Record<string, string>> = {

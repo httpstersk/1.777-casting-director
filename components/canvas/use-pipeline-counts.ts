@@ -1,10 +1,11 @@
 "use client"
 
-import { useAtomValue } from "jotai"
+import { atom, useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
 
 import {
   burstRunAtom,
+  type CanvasStepId,
   castingRunAtom,
   castVariantNumbersAtom,
   characterSheetsStateMapAtom,
@@ -12,12 +13,12 @@ import {
   characterVoicesAtom,
   directCastModeAtom,
   directorFramesAtom,
-  isStoryboardDisabledAtom,
   directorRunAtom,
+  effectivePrevizHighFidelityAtom,
   enabledBurstIdsAtom,
   extraCharacterSlotsAtom,
+  isStoryboardDisabledAtom,
   previzAtom,
-  effectivePrevizHighFidelityAtom,
   propSheetsAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
@@ -28,6 +29,17 @@ import {
   voiceAuditionsAtom,
 } from "@/lib/atoms"
 import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
+import {
+  resolveRecommendedNextStepId,
+  resolveStepLiveHint,
+} from "@/lib/canvas/step-hints"
+import {
+  canSkipToSheets,
+  resolveEdgeUnlocked,
+  resolveStepBusy,
+  resolveStepGroupStatus,
+} from "@/lib/canvas/step-status"
+import { isPrevizBuilding } from "@/lib/previz/machine"
 import { isRunInFlight } from "@/lib/runs"
 import {
   isVideoSheetBusy,
@@ -45,34 +57,39 @@ const propCountsAtom = selectAtom(
   (a, b) => a.included === b.included && a.total === b.total
 )
 
+const shotListCountAtom = selectAtom(shotListAtom, (shots) => shots.length)
+
 export type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 
-/** Reads the pipeline atoms once and derives every cross-step count used by the canvas HUD. */
-export function usePipelineCounts(): PipelineCounts {
-  const selfieImage = useAtomValue(selfieImageAtom)
-  const castingRun = useAtomValue(castingRunAtom)
-  const isDirectCast = useAtomValue(directCastModeAtom)
-  const mainSelectedCount = useAtomValue(selectedVariantNumbersAtom).length
-  const extraCharactersCount = useAtomValue(extraCharacterSlotsAtom).length
-  const uploadedSheetsCount = useAtomValue(
-    uploadedCharacterSheetSlotsAtom
-  ).length
-  const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
-  const sheetsMap = useAtomValue(characterSheetsStateMapAtom)
-  const characterVoices = useAtomValue(characterVoicesAtom)
-  const voiceAuditions = useAtomValue(voiceAuditionsAtom)
-  const characterVideoSheets = useAtomValue(characterVideoSheetsAtom)
-  const sceneStillImage = useAtomValue(sceneStillImageAtom)
-  const propCounts = useAtomValue(propCountsAtom)
-  const previzState = useAtomValue(previzAtom)
-  const previzHighFidelity = useAtomValue(effectivePrevizHighFidelityAtom)
-  const burstRun = useAtomValue(burstRunAtom)
-  const enabledBurstsCount = useAtomValue(enabledBurstIdsAtom).length
-  const directorRun = useAtomValue(directorRunAtom)
-  const directorFrames = useAtomValue(directorFramesAtom)
-  const shotCount = useAtomValue(shotListAtom).length
-  const shotListStatus = useAtomValue(shotListStatusAtom)
-  const isStoryboardDisabled = useAtomValue(isStoryboardDisabledAtom)
+/**
+ * Single derived atom holding all cross-step pipeline counts and run flags.
+ * Every HUD surface reads either this atom or a narrow cached selector below
+ * so `.filter()`/`.reduce()` passes execute once per state change instead of
+ * once per mounted group/edge.
+ */
+export const pipelineCountsAtom = atom<PipelineCounts>((get) => {
+  const selfieImage = get(selfieImageAtom)
+  const castingRun = get(castingRunAtom)
+  const isDirectCast = get(directCastModeAtom)
+  const mainSelectedCount = get(selectedVariantNumbersAtom).length
+  const extraCharactersCount = get(extraCharacterSlotsAtom).length
+  const uploadedSheetsCount = get(uploadedCharacterSheetSlotsAtom).length
+  const castVariantNumbers = get(castVariantNumbersAtom)
+  const sheetsMap = get(characterSheetsStateMapAtom)
+  const characterVoices = get(characterVoicesAtom)
+  const voiceAuditions = get(voiceAuditionsAtom)
+  const characterVideoSheets = get(characterVideoSheetsAtom)
+  const sceneStillImage = get(sceneStillImageAtom)
+  const propCounts = get(propCountsAtom)
+  const previzState = get(previzAtom)
+  const previzHighFidelity = get(effectivePrevizHighFidelityAtom)
+  const burstRun = get(burstRunAtom)
+  const enabledBurstsCount = get(enabledBurstIdsAtom).length
+  const directorRun = get(directorRunAtom)
+  const directorFrames = get(directorFramesAtom)
+  const shotCount = get(shotListCountAtom)
+  const shotListStatus = get(shotListStatusAtom)
+  const isStoryboardDisabled = get(isStoryboardDisabledAtom)
 
   const selectedCount = castVariantNumbers.length
   const readyVariantsCount =
@@ -145,8 +162,18 @@ export function usePipelineCounts(): PipelineCounts {
     castingIsBusy: isRunInFlight(castingRun),
     castingRun,
     directorFramesCount: directorFrames.length,
+    directorIsBusy: isRunInFlight(directorRun),
+    directorRun,
+    enabledBurstsCount,
+    extraCharactersCount,
+    isDirectCast,
+    isStoryboardDisabled,
+    mainSelectedCount,
+    missingVoiceCount,
+    pendingSheetsCount,
+    plannedBurstsCount,
     previzHighFidelity,
-    previzIsBusy: previzState?.status === "generating",
+    previzIsBusy: isPrevizBuilding(previzState),
     previzMeshes: {
       ready:
         previzState?.assets.filter((asset) => asset.status === "ready")
@@ -154,18 +181,6 @@ export function usePipelineCounts(): PipelineCounts {
       total: previzState?.assets.length ?? 0,
     },
     previzState,
-    isStoryboardDisabled,
-    shotCount,
-    shotListIsBusy: shotListStatus === "drafting" && !isStoryboardDisabled,
-    directorIsBusy: isRunInFlight(directorRun),
-    directorRun,
-    enabledBurstsCount,
-    extraCharactersCount,
-    isDirectCast,
-    mainSelectedCount,
-    missingVoiceCount,
-    pendingSheetsCount,
-    plannedBurstsCount,
     propCounts,
     readyBurstsCount,
     readyDirectorVideosCount,
@@ -179,6 +194,8 @@ export function usePipelineCounts(): PipelineCounts {
     selectsIsBusy: analysingSelectsCount > 0,
     selfieImage,
     sheetsIsBusy: pendingSheetsCount > 0,
+    shotCount,
+    shotListIsBusy: shotListStatus === "drafting" && !isStoryboardDisabled,
     uploadedSheetsCount,
     videoSheetGeneratingCount,
     videoSheetMissingCount,
@@ -186,4 +203,153 @@ export function usePipelineCounts(): PipelineCounts {
       videoSheetGeneratingCount > 0 || voiceAuditionsBusyCount > 0,
     voicedCastCount,
   }
+})
+
+/** Subscribes to the shared derived pipeline counts atom. */
+export function usePipelineCounts(): PipelineCounts {
+  return useAtomValue(pipelineCountsAtom)
+}
+
+export interface EdgeVisualState {
+  isAnimated: boolean
+  isUnlocked: boolean
+}
+
+const edgeVisualStateAtoms = new Map<
+  string,
+  ReturnType<typeof selectAtom<PipelineCounts, EdgeVisualState>>
+>()
+
+/** Narrow cached selector for a single `PipelineEdge`. */
+export function getEdgeVisualStateAtom(
+  toStep: CanvasStepId,
+  fromStep?: CanvasStepId
+) {
+  const key = `${fromStep ?? ""}:${toStep}`
+  const cached = edgeVisualStateAtoms.get(key)
+  if (cached) return cached
+
+  const next = selectAtom(
+    pipelineCountsAtom,
+    (counts): EdgeVisualState => ({
+      isAnimated: resolveStepBusy(toStep, counts),
+      isUnlocked: resolveEdgeUnlocked(toStep, counts, fromStep),
+    }),
+    (a, b) => a.isAnimated === b.isAnimated && a.isUnlocked === b.isUnlocked
+  )
+  edgeVisualStateAtoms.set(key, next)
+  return next
+}
+
+export interface StepGroupViewState {
+  canSkipToSheets: boolean
+  canStageSceneFromCasting: boolean
+  canStageSceneFromSheets: boolean
+  hasMissingVideoSheet: boolean
+  hasMissingVoice: boolean
+  hasReadyBursts: boolean
+  hasSceneStill: boolean
+  isBusy: boolean
+  isDimmed: boolean
+  isUnlocked: boolean
+  statusPill: string | null
+  videoSheetsIsBusy: boolean
+}
+
+const stepGroupViewAtoms = new Map<
+  CanvasStepId,
+  ReturnType<typeof selectAtom<PipelineCounts, StepGroupViewState>>
+>()
+
+function areStepGroupViewsEqual(
+  a: StepGroupViewState,
+  b: StepGroupViewState
+): boolean {
+  return (
+    a.isBusy === b.isBusy &&
+    a.isDimmed === b.isDimmed &&
+    a.isUnlocked === b.isUnlocked &&
+    a.statusPill === b.statusPill &&
+    a.canSkipToSheets === b.canSkipToSheets &&
+    a.hasSceneStill === b.hasSceneStill &&
+    a.canStageSceneFromCasting === b.canStageSceneFromCasting &&
+    a.canStageSceneFromSheets === b.canStageSceneFromSheets &&
+    a.hasReadyBursts === b.hasReadyBursts &&
+    a.hasMissingVoice === b.hasMissingVoice &&
+    a.hasMissingVideoSheet === b.hasMissingVideoSheet &&
+    a.videoSheetsIsBusy === b.videoSheetsIsBusy
+  )
+}
+
+/** Narrow cached selector for a single `StepGroupNode`. */
+export function getStepGroupViewAtom(stepId: CanvasStepId) {
+  const cached = stepGroupViewAtoms.get(stepId)
+  if (cached) return cached
+
+  const next = selectAtom(
+    pipelineCountsAtom,
+    (counts): StepGroupViewState => {
+      const { isBusy, isDimmed, isUnlocked, statusPill } =
+        resolveStepGroupStatus(stepId, counts)
+      return {
+        canSkipToSheets: stepId === "reference" ? canSkipToSheets(counts) : false,
+        canStageSceneFromCasting:
+          stepId === "casting" &&
+          counts.mainSelectedCount > 0 &&
+          !counts.isDirectCast,
+        canStageSceneFromSheets:
+          (stepId === "sheets" || stepId === "videoSheets") &&
+          counts.selectedCount > 0 &&
+          counts.readySheetsCount === counts.selectedCount,
+        hasMissingVideoSheet:
+          stepId === "videoSheets" && counts.videoSheetMissingCount > 0,
+        hasMissingVoice:
+          stepId === "videoSheets" && counts.missingVoiceCount > 0,
+        hasReadyBursts: stepId === "bursts" && counts.readyBurstsCount > 0,
+        hasSceneStill: stepId === "sheets" && Boolean(counts.sceneStillImage),
+        isBusy,
+        isDimmed,
+        isUnlocked,
+        statusPill,
+        videoSheetsIsBusy:
+          stepId === "videoSheets" && counts.videoSheetsIsBusy,
+      }
+    },
+    areStepGroupViewsEqual
+  )
+  stepGroupViewAtoms.set(stepId, next)
+  return next
+}
+
+export interface StepCanvasHintState {
+  isRecommendedNext: boolean
+  liveHint: string | null
+}
+
+const stepCanvasHintAtoms = new Map<
+  CanvasStepId,
+  ReturnType<typeof selectAtom<PipelineCounts, StepCanvasHintState>>
+>()
+
+/** Narrow cached selector for a single `StepCanvasHint` pill. */
+export function getStepCanvasHintStateAtom(stepId: CanvasStepId) {
+  const cached = stepCanvasHintAtoms.get(stepId)
+  if (cached) return cached
+
+  const next = selectAtom(
+    pipelineCountsAtom,
+    (counts): StepCanvasHintState => {
+      const isRecommendedNext = resolveRecommendedNextStepId(counts) === stepId
+      return {
+        isRecommendedNext,
+        liveHint: isRecommendedNext
+          ? resolveStepLiveHint(stepId, counts)
+          : null,
+      }
+    },
+    (a, b) =>
+      a.isRecommendedNext === b.isRecommendedNext && a.liveHint === b.liveHint
+  )
+  stepCanvasHintAtoms.set(stepId, next)
+  return next
 }

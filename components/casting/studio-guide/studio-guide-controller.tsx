@@ -1,6 +1,6 @@
 "use client"
 
-import { useAtom, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { memo, useState } from "react"
 
 import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
@@ -9,6 +9,8 @@ import { useMountEffect } from "@/hooks/use-mount-effect"
 import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import {
   type CanvasStepId,
+  hasExistingWorkAtom,
+  isThreadsHydratedAtom,
   openStudioGuideAtom,
   studioGuideOpenAtom,
 } from "@/lib/atoms"
@@ -24,10 +26,6 @@ import { StudioGuideDialog } from "./studio-guide-dialog"
 
 /** Props for {@link StudioGuideController}. */
 export interface StudioGuideControllerProps {
-  /** True when IndexedDB already holds user work across saved threads. */
-  hasExistingWork: boolean
-  /** True once IndexedDB hydration has finished so first-time vs. returning detection is accurate. */
-  isHydrated: boolean
   /** Smoothly pans & zooms the canvas to a step group. */
   onFocusStep: (stepId: CanvasStepId) => void
 }
@@ -78,10 +76,10 @@ function StudioGuideVisitCheck({
  * a long break.
  */
 export const StudioGuideController = memo(function StudioGuideController({
-  hasExistingWork,
-  isHydrated,
   onFocusStep,
 }: StudioGuideControllerProps) {
+  const hasExistingWork = useAtomValue(hasExistingWorkAtom)
+  const isHydrated = useAtomValue(isThreadsHydratedAtom)
   const [isGuideOpen, setIsGuideOpen] = useAtom(studioGuideOpenAtom)
   const openStudioGuide = useSetAtom(openStudioGuideAtom)
   const [showWelcomeBackPill, setShowWelcomeBackPill] = useState(false)

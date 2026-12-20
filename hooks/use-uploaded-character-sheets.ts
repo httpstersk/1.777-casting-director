@@ -1,6 +1,6 @@
 "use client"
 
-import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore } from "jotai"
 
 import { persistUploadedMedia } from "@/lib/api"
 import {
@@ -40,22 +40,15 @@ const SUPPORTED_IMAGE_MIME_TYPES = new Set([
  * and automatically integrates with voices, Previz, Bursts, and Director.
  */
 export function useUploadedCharacterSheets() {
-  const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
-  const [uploadedCharacterSheets, setUploadedCharacterSheets] = useAtom(
-    uploadedCharacterSheetsAtom
-  )
-  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
-
-  const isCurrentThread = () =>
-    getDefaultStore().get(activeThreadIdAtom) === activeThreadId
+  const store = getDefaultStore()
 
   async function persistSheetImage(
     threadId: string,
+    isHydrated: boolean,
     sheetId: string,
     dataUri: string
   ): Promise<void> {
-    if (!isThreadsHydrated) return
+    if (!isHydrated) return
     try {
       const { url } = await persistUploadedMedia({
         category: MediaCategory.Uploads,
@@ -85,7 +78,10 @@ export function useUploadedCharacterSheets() {
   ): Promise<string | null> {
     if (files.length === 0) return null
 
-    const remainingSlots = MAX_UPLOADED_SHEETS - uploadedCharacterSheets.length
+    const threadId = store.get(activeThreadIdAtom)
+    const isHydrated = store.get(isThreadsHydratedAtom)
+    const remainingSlots =
+      MAX_UPLOADED_SHEETS - store.get(uploadedCharacterSheetsAtom).length
     if (remainingSlots <= 0) {
       return `At most ${MAX_UPLOADED_SHEETS} uploaded character sheets per thread.`
     }
@@ -105,7 +101,6 @@ export function useUploadedCharacterSheets() {
     }
 
     const accepted = sizedFiles.slice(0, remainingSlots)
-    const threadId = activeThreadId
 
     const added = await Promise.all(
       accepted.map(async (file) => ({
@@ -114,9 +109,9 @@ export function useUploadedCharacterSheets() {
         id: crypto.randomUUID(),
       }))
     )
-    if (!isCurrentThread()) return null
+    if (store.get(activeThreadIdAtom) !== threadId) return null
 
-    setUploadedCharacterSheets((prev) => {
+    store.set(uploadedCharacterSheetsAtom, (prev) => {
       const takenSlots = new Set(prev.map((sheet) => sheet.slot))
       const freeSlots = Array.from(
         { length: MAX_UPLOADED_SHEETS },
@@ -136,10 +131,12 @@ export function useUploadedCharacterSheets() {
       return [...prev, ...created].toSorted((a, b) => a.slot - b.slot)
     })
 
-    requestCanvasFocus({ reason: "auto", stepId: "sheets" })
+    store.set(requestCanvasFocusAtom, { reason: "auto", stepId: "sheets" })
 
     await Promise.all(
-      added.map(({ dataUri, id }) => persistSheetImage(threadId, id, dataUri))
+      added.map(({ dataUri, id }) =>
+        persistSheetImage(threadId, isHydrated, id, dataUri)
+      )
     )
     return null
   }
@@ -156,14 +153,17 @@ export function useUploadedCharacterSheets() {
       return "Character sheet images must be 25 MB or smaller."
     }
 
-    const target = uploadedCharacterSheets.find((sheet) => sheet.slot === slot)
+    const threadId = store.get(activeThreadIdAtom)
+    const isHydrated = store.get(isThreadsHydratedAtom)
+    const target = store
+      .get(uploadedCharacterSheetsAtom)
+      .find((sheet) => sheet.slot === slot)
     if (!target) return null
 
-    const threadId = activeThreadId
     const dataUri = await readFileAsDataUri(file)
-    if (!isCurrentThread()) return null
+    if (store.get(activeThreadIdAtom) !== threadId) return null
 
-    setUploadedCharacterSheets((prev) =>
+    store.set(uploadedCharacterSheetsAtom, (prev) =>
       prev.map((sheet) =>
         sheet.id === target.id
           ? { ...sheet, fileName: file.name, sheetImageUrl: dataUri }
@@ -171,18 +171,20 @@ export function useUploadedCharacterSheets() {
       )
     )
 
-    await persistSheetImage(threadId, target.id, dataUri)
+    await persistSheetImage(threadId, isHydrated, target.id, dataUri)
     return null
   }
 
   /** Removes an uploaded character sheet and any voice attached to its slot. */
   function removeUploadedCharacterSheet(slot: number): void {
-    const target = uploadedCharacterSheets.find((sheet) => sheet.slot === slot)
+    const target = store
+      .get(uploadedCharacterSheetsAtom)
+      .find((sheet) => sheet.slot === slot)
     if (!target) return
 
     discardCharacterVoices((candidate) => candidate === slot)
     discardCharacterVideoSheets((candidate) => candidate === slot)
-    setUploadedCharacterSheets((prev) =>
+    store.set(uploadedCharacterSheetsAtom, (prev) =>
       prev.filter((sheet) => sheet.slot !== slot)
     )
   }
@@ -190,7 +192,7 @@ export function useUploadedCharacterSheets() {
   /** Updates the character name of an uploaded sheet. */
   function renameUploadedCharacterSheet(slot: number, label: string): void {
     const nextLabel = label.slice(0, EXTRA_CHARACTER_LABEL_MAX_LENGTH)
-    setUploadedCharacterSheets((prev) =>
+    store.set(uploadedCharacterSheetsAtom, (prev) =>
       prev.map((sheet) =>
         sheet.slot === slot ? { ...sheet, label: nextLabel } : sheet
       )
@@ -202,7 +204,6 @@ export function useUploadedCharacterSheets() {
     removeUploadedCharacterSheet,
     renameUploadedCharacterSheet,
     replaceUploadedCharacterSheet,
-    uploadedCharacterSheets,
   }
 }
 

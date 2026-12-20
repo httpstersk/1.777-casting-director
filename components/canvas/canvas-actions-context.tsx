@@ -66,8 +66,6 @@ export interface CanvasActionsContextValue {
   generateCharacterVideoSheet: (slot: number) => Promise<void>
   /** Uploads and persists the 16:9 Scene Visual Still (`@Image 1`). */
   handleSceneStillUpload: (file: File) => Promise<void>
-  /** Uploads and persists the 3:4 reference portrait (`Image 1`). */
-  handleSelfieUpload: (file: File) => Promise<void>
   /** Pauses all 3 burst monitor `<video>` elements simultaneously. */
   pauseAllBursts: () => void
   /** Synchronizes and plays all 3 burst monitor `<video>` elements from `0:00`. */

@@ -17,7 +17,7 @@ import {
 /** Allow up to 5 minutes for the Voice Designer agent + 3 parallel Seed Audio 1.5 clips. */
 export const maxDuration = 300
 
-/** Run in the full Node.js runtime for `just-bash` skill loading, ffmpeg, and audio persistence. */
+/** Run in the full Node.js runtime for filesystem skill loading, ffmpeg, and audio persistence. */
 export const runtime = "nodejs"
 
 /**

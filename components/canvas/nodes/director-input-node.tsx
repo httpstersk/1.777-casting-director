@@ -14,9 +14,9 @@ import {
   directorFramesAtom,
   directorPromptsOnlyAtom,
   directorRunAtom,
+  effectiveVideoModelAtom,
   isStoryboardDisabledAtom,
   shotListAtom,
-  videoModelAtom,
 } from "@/lib/atoms"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
@@ -67,7 +67,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const directorRun = useAtomValue(directorRunAtom)
   const [duration, setDuration] = useAtom(directorDurationAtom)
   const [promptsOnly, setPromptsOnly] = useAtom(directorPromptsOnlyAtom)
-  const videoModel = useAtomValue(videoModelAtom)
+  const videoModel = useAtomValue(effectiveVideoModelAtom)
   const videoModelOption = resolveVideoModelOption(videoModel)
 
   const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0

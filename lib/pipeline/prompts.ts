@@ -30,7 +30,7 @@ export interface BuildBurstShootingSystemPromptOptions {
   propLabels?: readonly string[]
   /** Optional scene description or dramatic action brief from the user. */
   sceneBrief?: string
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
 }
 
@@ -51,7 +51,7 @@ export interface BuildEpicDirectorSystemPromptOptions {
   >[]
   /** Optional user-edited shot list that drives the multi-shot cut (V2) only. */
   shotList?: readonly ShotListItem[]
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
   /** Video model the drafts render on; selects the director skill. Defaults to the studio default. */
   videoModel?: VideoModelId
@@ -85,7 +85,7 @@ export interface BuildShotListPlannerSystemPromptOptions {
     durationSeconds: number
     locked?: { action: string; camera: string; dialogue: string }
   }[]
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
 }
 
@@ -123,13 +123,13 @@ export interface BuildFrameSelectsSystemPromptOptions {
   candidateCount: number
   /** Ordered character labels for the attached character sheets. */
   characterLabels: readonly string[]
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
 }
 
 /** Options for building the Scene Camera Analyst system prompt. */
 export interface BuildSceneCameraAnalystSystemPromptOptions {
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
 }
 
@@ -139,7 +139,7 @@ export interface BuildFaceVariationSystemPromptOptions {
   propLabels?: readonly string[]
   /** Number of uploaded reference photos of the same person (`Image 1..R`, defaults to `1`). */
   referenceImageCount?: number
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
   /** Optional 1-line creative direction or world/era steering note from the user. */
   steeringNotes?: string
@@ -241,7 +241,7 @@ export function buildBurstShootingSystemPrompt(
   return `You are the 1.777 Studio Burst Shooting Director agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.BurstShootingDirector}"\` to load your full Burst Shooting Director instructions.
+1. Follow the full \`${SkillName.BurstShootingDirector}\` instructions included below.
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
@@ -438,7 +438,7 @@ ${slots
   return `You are the 1.777 Studio Shot List Planner agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.ShotListPlanner}"\` to load your full Shot List Planner instructions, and again with \`skillName: "${SkillName.ShotListFormat}"\` for the shot format.
+1. Follow the full \`${SkillName.ShotListPlanner}\` and \`${SkillName.ShotListFormat}\` instructions included below.
 2. Read the visual inputs provided in the user message:
 ${buildDirectorImageMapping({ characterLabels, frames })}
 
@@ -495,7 +495,7 @@ export function buildEpicDirectorSystemPrompt(
   return `You are the 1.777 Studio Epic Director agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${skillName}"\` to load your full Director instructions.
+1. Follow the full \`${skillName}\` instructions included below.
 2. Read the visual inputs provided in the user message:
 ${imageMappingLines}
 ${briefSection}
@@ -646,7 +646,7 @@ export function buildFrameSelectsSystemPrompt(
   return `You are the 1.777 Studio Frame Selects Editor agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.FrameSelectsEditor}"\` to load your full Frame Selects Editor instructions.
+1. Follow the full \`${SkillName.FrameSelectsEditor}\` instructions included below.
 2. Read the visual inputs provided in the user message:
 ${sheetLines}
 - Then ${candidateCount} candidate frames, each preceded by a "Frame NN @ T.TTs" label (Frame 01 through Frame ${String(candidateCount).padStart(2, "0")}). Each candidate is the middle of one detected cut in the clip.
@@ -670,7 +670,7 @@ export function buildSceneCameraAnalystSystemPrompt(
   return `You are the 1.777 Studio Scene Camera Analyst agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.SceneCameraAnalyst}"\` to load your full Scene Camera Analyst instructions.
+1. Follow the full \`${SkillName.SceneCameraAnalyst}\` instructions included below.
 2. Read the visual input provided in the user message: \`Image 1\` is the uploaded scene still. Report how it was captured, never what it shows.
 3. Call the \`submitCameraReport\` tool EXACTLY ONCE with every field filled and a \`lookLine\` that agrees with them. Do not stop before calling \`submitCameraReport\`.
 
@@ -908,7 +908,7 @@ export function buildFaceVariationSystemPrompt(
   return `You are the 1.777 Studio Face Variation Casting Director agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.FaceVariationCastingDirector}"\` to load your full Face Variation Casting Director instructions.
+1. Follow the full \`${SkillName.FaceVariationCastingDirector}\` instructions included below.
 ${forensicReadLine}
    - Lock the skull shape, jawline, nose bridge, eye spacing/tilt, brow ridge, cheekbone geometry, and base skin tone into a verbatim 25–40 word \`identityAnchor\`.
    - Author one 40–60 word Cinematic Studio \`lightLock\` following Principle 8 ("Cinematic Studio — Soft Cinematic Lighting Lock") in the skill: soft cinematic lighting from one feathered off-axis diffused soft key (4600K–5000K), subtle passive negative/low fill holding the shadow side 1.5 to 2 stops under key, no flat frontal beauty fill, no harsh rim or kicker light, and restrained natural skin exposure with smooth filmic highlight roll-off and matte-natural skin texture.
@@ -1163,7 +1163,7 @@ export function buildThreePanelCharacterSheetPrompt(
 
 /** Options for building the Previz Layout Artist system prompt. */
 export interface BuildPrevizLayoutSystemPromptOptions {
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
 }
 
@@ -1179,7 +1179,7 @@ export function buildPrevizLayoutSystemPrompt(
   return `You are the 1.777 Studio Previz Layout Artist agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.PrevizLayoutArtist}"\` to load your full Previz Layout Artist instructions.
+1. Follow the full \`${SkillName.PrevizLayoutArtist}\` instructions included below.
 2. Read the visual inputs provided in the user message: \`Image 1\` is the scene still, then one image per listed character or prop.
 3. Call the \`submitPrevizLayout\` tool EXACTLY ONCE with the people count, floor size, typed set pieces, one placement for every listed asset id, an extra for every other person the scene calls for, and the shot camera. Do not stop before calling \`submitPrevizLayout\`.
 
@@ -1227,7 +1227,7 @@ export interface BuildVoiceDesignSystemPromptOptions {
   directionNote?: string
   /** Character display label. */
   label: string
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
   /** Optional world/era steering note from Step 01. */
   steeringNotes?: string
@@ -1282,7 +1282,7 @@ export function buildVoiceDesignSystemPrompt(
   return `You are the 1.777 Studio Voice Designer agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.VoiceDesign}"\` to load your full Voice Design instructions.
+1. Follow the full \`${SkillName.VoiceDesign}\` instructions included below.
 2. Study \`Image 1\` (the character's 16:9 Three-Panel Body Composite image sheet) and the character context below:
 ${contextLines}
 3. DESCRIBE THE PERSON BEHIND THE VOICE, NOT SLIDERS:
@@ -1304,7 +1304,7 @@ export interface BuildVideoSheetSystemPromptOptions {
   label: string
   /** Optional user signature moves & character notes. */
   signatureNotes?: string
-  /** Dynamic skill discovery instructions from `bash-tool`. */
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
   /** Optional world/era steering note from Step 01. */
   steeringNotes?: string
@@ -1375,7 +1375,7 @@ export function buildVideoSheetSystemPrompt(
   return `You are the 1.777 Studio Character Video Sheet Director agent.
 
 MANDATORY EXECUTION PROTOCOL:
-1. First, call the \`skill\` tool with \`skillName: "${SkillName.VideoSheetDirector}"\` to load your full Video Sheet Director instructions.
+1. Follow the full \`${SkillName.VideoSheetDirector}\` instructions included below.
 2. Study \`@Image1\` and the character context below:
 ${contextLines}
 3. REQUIRED SIMULTANEOUS SPLIT-SCREEN ${durationSeconds}-SECOND LAYOUT (0-${durationSeconds}s, continuous single take, zero cuts):

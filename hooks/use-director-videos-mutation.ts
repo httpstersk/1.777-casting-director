@@ -1,6 +1,6 @@
 "use client"
 
-import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore } from "jotai"
 
 import {
   fetchDirectorVideoUpscale,
@@ -23,12 +23,13 @@ import {
   directorPromptsOnlyAtom,
   directorRunAtom,
   directorTakesAtom,
+  effectiveVideoModelAtom,
   isStoryboardDisabledAtom,
   requestCanvasFocusAtom,
   shotListAtom,
   toggleDirectorFrameAtom,
-  videoModelAtom,
 } from "@/lib/atoms"
+import { dismissPendingProposal } from "@/lib/director/proposal-machine"
 import {
   type DirectorDraftModelId,
   resolveVideoModelOption,
@@ -41,15 +42,18 @@ import type {
   DirectorVideoResultItem,
   ShotListItem,
 } from "@/lib/pipeline/types"
-import { dismissPendingProposal } from "@/lib/director/proposal-machine"
 import {
   beginThreadJob,
+  canUpscaleDraftAsset,
   clearDraftUpscale,
   failPendingItems,
   isActiveThread,
   isRunInFlight,
   markError,
   markGenerating,
+  markUpscaleError,
+  markUpscaleGenerating,
+  markUpscaleReady,
   resolveAttempt,
   settleRun,
   UNFINISHED_ITEM_MESSAGE,
@@ -100,42 +104,16 @@ function toDirectorShotList(
 const NO_CHARACTER_SHEETS: readonly BurstCharacterSheetRef[] = []
 
 /**
- * Custom hook managing Step 10 (Epic Director): the selected Step 08 stills,
- * the brief and duration, the streaming Epic Director run
+ * Custom hook managing Step 10 (Epic Director): the streaming Epic Director run
  * (`POST /api/director-videos`), per-draft regeneration, and one-click 1080p
  * completion of a finished draft (`POST /api/director-videos/upscale`).
  *
- * Character sheets come from the burst run that produced the stills, so the
- * cast always matches the selected frames.
+ * Reads all studio atoms lazily via `getDefaultStore()` so callers never re-render
+ * on keystrokes or streaming chunks.
  */
 export function useDirectorVideosMutation() {
-  const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const burstRun = useAtomValue(burstRunAtom)
-  const directorFrames = useAtomValue(directorFramesAtom)
-  const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
-  const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
-  const promptsOnly = useAtomValue(directorPromptsOnlyAtom)
-  const cameraLookLine = useAtomValue(cameraLookLineAtom)
-  const shotList = useAtomValue(shotListAtom)
-  const isStoryboardDisabled = useAtomValue(isStoryboardDisabledAtom)
-  const [directorDuration, setDirectorDuration] = useAtom(directorDurationAtom)
-  const toggleDirectorFrame = useSetAtom(toggleDirectorFrameAtom)
-  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
-  const [directorTakes, setDirectorTakes] = useAtom(directorTakesAtom)
-  const [directorChat, setDirectorChat] = useAtom(directorChatAtom)
-  const setDirectorChatOpen = useSetAtom(directorChatOpenAtom)
-
+  const store = getDefaultStore()
   const directorRunControl = useThreadedRuns()
-
-  const characterSheets =
-    burstRun?.inputs?.characterSheets ?? NO_CHARACTER_SHEETS
-
-  const isDirectorLoading = isRunInFlight(directorRun)
-
-  const canRunDirector =
-    !isDirectorLoading &&
-    directorFrames.length > 0 &&
-    characterSheets.length > 0
 
   /**
    * A new run replaces Take 1, so takes from the old drafts go away. The chat
@@ -143,10 +121,10 @@ export function useDirectorVideosMutation() {
    * was written for the old drafts.
    */
   function startFreshChatTakes(startedAt: number): void {
-    setDirectorTakes([])
-    if (directorChat.length === 0) return
+    store.set(directorTakesAtom, [])
+    if (store.get(directorChatAtom).length === 0) return
 
-    setDirectorChat((prev) => [
+    store.set(directorChatAtom, (prev) => [
       ...prev.map(dismissPendingProposal),
       {
         createdAt: startedAt,
@@ -159,21 +137,33 @@ export function useDirectorVideosMutation() {
 
   /**
    * Step 10: Streams the Epic Director agent (`POST /api/director-videos`) to
-   * write a continuous shot and a multi-shot cut and render each on the selected video model from
-   * the character sheets, selected stills, and brief.
+   * write a continuous shot and a multi-shot cut and render each on the selected video model.
    */
   async function runDirector(): Promise<void> {
-    if (!canRunDirector) return
+    const directorFrames = store.get(directorFramesAtom)
+    const characterSheets =
+      store.get(burstRunAtom)?.inputs?.characterSheets ?? NO_CHARACTER_SHEETS
+    if (
+      isRunInFlight(store.get(directorRunAtom)) ||
+      directorFrames.length === 0 ||
+      characterSheets.length === 0
+    ) {
+      return
+    }
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const controller = directorRunControl.start(threadId)
     const endJob = beginThreadJob(threadId)
 
     const startedAt = Date.now()
-    const isFirstRun = directorChat.length === 0
-    const brief = directorBrief.trim() || undefined
-    const lookLine = cameraLookLine.trim()
-    const videoModel = getDefaultStore().get(videoModelAtom)
+    const isFirstRun = store.get(directorChatAtom).length === 0
+    const brief = store.get(directorBriefAtom).trim() || undefined
+    const lookLine = store.get(cameraLookLineAtom).trim()
+    const promptsOnly = store.get(directorPromptsOnlyAtom)
+    const shotList = store.get(shotListAtom)
+    const isStoryboardDisabled = store.get(isStoryboardDisabledAtom)
+    const directorDuration = store.get(directorDurationAtom)
+    const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
     const inputs: DirectorRunInputs = {
       brief,
@@ -184,7 +174,7 @@ export function useDirectorVideosMutation() {
       videoModel,
     }
 
-    setDirectorRun({
+    store.set(directorRunAtom, {
       inputs,
       message: "Epic Director is reading character sheets & selected stills…",
       promptsOnly,
@@ -194,7 +184,7 @@ export function useDirectorVideosMutation() {
     })
     startFreshChatTakes(startedAt)
 
-    requestCanvasFocus({ reason: "auto", stepId: "director" })
+    store.set(requestCanvasFocusAtom, { reason: "auto", stepId: "director" })
 
     try {
       await streamDirectorVideos(
@@ -202,10 +192,10 @@ export function useDirectorVideosMutation() {
           ...inputs,
           characterSheets: withCastVoices(
             inputs.characterSheets,
-            getDefaultStore().get(characterVoicesAtom),
-            getDefaultStore().get(characterVideoSheetsAtom),
-            getDefaultStore().get(characterPerformanceNotesAtom),
-            getDefaultStore().get(characterVoiceAccentsAtom)
+            store.get(characterVoicesAtom),
+            store.get(characterVideoSheetsAtom),
+            store.get(characterPerformanceNotesAtom),
+            store.get(characterVoiceAccentsAtom)
           ),
           promptsOnly,
           shotList: isStoryboardDisabled
@@ -283,7 +273,7 @@ export function useDirectorVideosMutation() {
                 : prev
             )
             if (isFirstRun && !promptsOnly && isActiveThread(threadId)) {
-              setDirectorChatOpen(true)
+              store.set(directorChatOpenAtom, true)
             }
           }
         },
@@ -323,15 +313,16 @@ export function useDirectorVideosMutation() {
   ): DirectorVideoResultItem | undefined {
     const drafts =
       takeId === null
-        ? directorRun?.videos
-        : directorTakes.find((take) => take.id === takeId)?.videos
+        ? store.get(directorRunAtom)?.videos
+        : store
+            .get(directorTakesAtom)
+            .find((take) => take.id === takeId)?.videos
     return drafts?.find((item) => item.variationNumber === variationNumber)
   }
 
   /**
    * Applies `updater` to one draft in the owning thread's Director run, or
-   * in a chat take. Routed through {@link writeThreadField} so retries and
-   * upscales keep landing when the thread is generating in the background.
+   * in a chat take.
    */
   function patchDraft(
     threadId: string,
@@ -379,13 +370,13 @@ export function useDirectorVideosMutation() {
     takeId: string | null,
     variationNumber: DirectorVariationNumber
   ): Promise<void> {
+    const directorRun = store.get(directorRunAtom)
     const inputs = directorRun?.inputs
     const target = findDraft(takeId, variationNumber)
     if (!inputs || !target || target.status === "generating") return
 
-    const threadId = activeThreadId
-    const store = getDefaultStore()
-    const videoModel = store.get(videoModelAtom)
+    const threadId = store.get(activeThreadIdAtom)
+    const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
     const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
@@ -432,8 +423,7 @@ export function useDirectorVideosMutation() {
   }
 
   /**
-   * Completes a finished draft at 1080p from its fal `draft_id` and stores the
-   * result beside the 480p draft, which keeps playing until the 1080p clip lands.
+   * Completes a finished draft at 1080p from its fal `draft_id`.
    * `takeId` is `null` for the original run and the take's id for a chat take.
    */
   async function upscaleDirectorVideo(
@@ -441,30 +431,17 @@ export function useDirectorVideosMutation() {
     variationNumber: DirectorVariationNumber
   ): Promise<void> {
     const target = findDraft(takeId, variationNumber)
-    if (
-      !target ||
-      target.status !== "ready" ||
-      !target.draftId ||
-      !target.draftModelId ||
-      target.upscaleStatus === "generating" ||
-      target.upscaleStatus === "ready"
-    ) {
-      return
-    }
+    if (!canUpscaleDraftAsset(target)) return
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const endJob = beginThreadJob(threadId)
     const { draftId, draftModelId } = target
     const startedAt = Date.now()
 
-    patchDraft(threadId, takeId, variationNumber, (item) => ({
-      ...item,
-      upscaleError: undefined,
-      upscaleStartedAt: startedAt,
-      upscaleStatus: "generating",
-    }))
+    patchDraft(threadId, takeId, variationNumber, (item) =>
+      markUpscaleGenerating(item, startedAt)
+    )
 
-    // A draft or upscale retry can supersede this attempt.
     const isStillSameDraft = (item: DirectorVideoResultItem) =>
       item.draftId === draftId && item.upscaleStartedAt === startedAt
 
@@ -477,44 +454,27 @@ export function useDirectorVideosMutation() {
       })
 
       patchDraft(threadId, takeId, variationNumber, (item) =>
-        isStillSameDraft(item)
-          ? {
-              ...item,
-              upscaledVideoUrl: videoUrl,
-              upscaleError: undefined,
-              upscaleStatus: "ready",
-            }
-          : item
+        isStillSameDraft(item) ? markUpscaleReady(item, videoUrl) : item
       )
     } catch (error) {
       const message = getErrorMessage(error, "Director 1080p upscale failed.")
 
       patchDraft(threadId, takeId, variationNumber, (item) =>
-        isStillSameDraft(item)
-          ? { ...item, upscaleError: message, upscaleStatus: "error" }
-          : item
+        isStillSameDraft(item) ? markUpscaleError(item, message) : item
       )
     } finally {
       endJob()
     }
   }
 
+  function toggleDirectorFrame(imageUrl: string): void {
+    store.set(toggleDirectorFrameAtom, imageUrl)
+  }
+
   return {
-    canRunDirector,
-    directorBrief,
-    directorCharacterSheetCount: characterSheets.length,
-    directorDuration,
-    directorError:
-      directorRun?.status === "error" ? (directorRun.error ?? null) : null,
-    directorFrames,
-    directorRun,
-    directorStatusMessage: directorRun?.message ?? null,
-    isDirectorLoading,
     resetDirectorMutation: directorRunControl.reset,
     retryDirectorVideo,
     runDirector,
-    setDirectorBrief,
-    setDirectorDuration,
     toggleDirectorFrame,
     upscaleDirectorVideo,
   }

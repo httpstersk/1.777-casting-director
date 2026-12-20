@@ -1,11 +1,11 @@
 "use client"
 
 import { BaseEdge, type EdgeProps, getSmoothStepPath } from "@xyflow/react"
+import { useAtomValue } from "jotai"
 import { memo } from "react"
 
-import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
+import { getEdgeVisualStateAtom } from "@/components/canvas/use-pipeline-counts"
 import type { PipelineEdgeData } from "@/lib/canvas/build-graph"
-import { resolveEdgeUnlocked, resolveStepBusy } from "@/lib/canvas/step-status"
 
 /**
  * Custom smoothstep edge connecting pipeline steps and selected variants to
@@ -28,9 +28,9 @@ export const PipelineEdge = memo(function PipelineEdge({
   const fromStep = edgeData?.fromStep
   const toStep = edgeData?.toStep ?? "casting"
 
-  const counts = usePipelineCounts()
-  const isAnimated = resolveStepBusy(toStep, counts)
-  const isUnlocked = resolveEdgeUnlocked(toStep, counts, fromStep)
+  const { isAnimated, isUnlocked } = useAtomValue(
+    getEdgeVisualStateAtom(toStep, fromStep)
+  )
 
   const [edgePath] = getSmoothStepPath({
     borderRadius: 24,

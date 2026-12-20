@@ -11,7 +11,7 @@ import {
 } from "@/components/canvas/step-action/step-action"
 import { StepCanvasHint } from "@/components/canvas/step-hint/step-canvas-hint"
 import { StepHintPopover } from "@/components/canvas/step-hint/step-hint-popover"
-import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
+import { getStepGroupViewAtom } from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
@@ -19,11 +19,11 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
   burstResolutionAtom,
+  effectiveVideoModelAtom,
   mediaProviderAtom,
   providerCapabilitiesAtom,
   type CanvasStepId,
   sheetInheritSceneLightingAtom,
-  videoModelAtom,
   videoSheetResolutionAtom,
 } from "@/lib/atoms"
 import type { StepGroupNodeData } from "@/lib/canvas/build-graph"
@@ -32,11 +32,6 @@ import {
   hasStepFooter,
   STEP_FOOTER_ACTION_HEIGHT,
 } from "@/lib/canvas/layout"
-import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
-import {
-  canSkipToSheets,
-  resolveStepGroupStatus,
-} from "@/lib/canvas/step-status"
 import {
   AuditionIcon,
   PauseIcon,
@@ -96,7 +91,7 @@ function VideoSheetResolutionSwitch({ disabled }: { disabled: boolean }) {
   const [videoSheetResolution, setVideoSheetResolution] = useAtom(
     videoSheetResolutionAtom
   )
-  const videoModel = useAtomValue(videoModelAtom)
+  const videoModel = useAtomValue(effectiveVideoModelAtom)
   const modelOption = resolveVideoModelOption(videoModel)
   const effectiveResolution = resolveBurstVideoResolutionForModel(
     videoSheetResolution,
@@ -142,7 +137,7 @@ function VideoSheetResolutionSwitch({ disabled }: { disabled: boolean }) {
 /** Step 08 header segmented control (or fixed-tier badge) for burst output resolution on the active video model. */
 function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
   const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
-  const videoModel = useAtomValue(videoModelAtom)
+  const videoModel = useAtomValue(effectiveVideoModelAtom)
   const modelOption = resolveVideoModelOption(videoModel)
   const effectiveResolution = resolveBurstVideoResolutionForModel(
     burstResolution,
@@ -187,19 +182,21 @@ function BurstResolutionSwitch({ disabled }: { disabled: boolean }) {
 
 /** Step-specific inline control rendered to the left of the header hint button. */
 function StepHeaderControl({
-  counts,
+  canSkipToSheets,
+  hasSceneStill,
   isBusy,
   onFocusStep,
   stepId,
 }: {
-  counts: PipelineCounts
+  canSkipToSheets: boolean
+  hasSceneStill: boolean
   isBusy: boolean
   onFocusStep: (stepId: CanvasStepId) => void
   stepId: CanvasStepId
 }) {
   switch (stepId) {
     case "reference":
-      if (!canSkipToSheets(counts)) return null
+      if (!canSkipToSheets) return null
       return (
         <Button
           className="nodrag nopan"
@@ -213,11 +210,7 @@ function StepHeaderControl({
         </Button>
       )
     case "sheets":
-      return (
-        <SheetSceneLightingSwitch
-          hasSceneStill={Boolean(counts.sceneStillImage)}
-        />
-      )
+      return <SheetSceneLightingSwitch hasSceneStill={hasSceneStill} />
     case "videoSheets":
       return <VideoSheetResolutionSwitch disabled={isBusy} />
     case "bursts":
@@ -225,6 +218,64 @@ function StepHeaderControl({
     default:
       return null
   }
+}
+
+/** Footer actions rendered only inside `videoSheets`, isolating provider subscriptions. */
+function VideoSheetsFooterActions({
+  canStageSceneFromSheets,
+  hasMissingVideoSheet,
+  hasMissingVoice,
+  onConfirmCast,
+  onDesignMissingVoices,
+  onGenerateAllVideoSheets,
+  videoSheetsIsBusy,
+}: {
+  canStageSceneFromSheets: boolean
+  hasMissingVideoSheet: boolean
+  hasMissingVoice: boolean
+  onConfirmCast: () => void
+  onDesignMissingVoices: () => void
+  onGenerateAllVideoSheets: () => void
+  videoSheetsIsBusy: boolean
+}) {
+  const provider = useAtomValue(mediaProviderAtom)
+  const capabilities = useAtomValue(providerCapabilitiesAtom)
+
+  return (
+    <>
+      {hasMissingVoice ? (
+        <StepAction
+          disabled={videoSheetsIsBusy || !capabilities.voiceDesign}
+          icon={<AuditionIcon aria-hidden="true" />}
+          onClick={onDesignMissingVoices}
+          title={
+            capabilities.voiceDesign
+              ? undefined
+              : `Voice design: ${unavailableReason(provider)}. Upload a voice per character instead.`
+          }
+          variant="secondary"
+        >
+          Design voices
+        </StepAction>
+      ) : (
+        <StepAction
+          disabled={!hasMissingVideoSheet || videoSheetsIsBusy}
+          icon={<VideoSheetIcon aria-hidden="true" />}
+          onClick={onGenerateAllVideoSheets}
+          variant="secondary"
+        >
+          Generate all
+        </StepAction>
+      )}
+      <StepAction
+        disabled={!canStageSceneFromSheets}
+        icon={<ProceedIcon aria-hidden="true" />}
+        onClick={onConfirmCast}
+      >
+        Stage scene
+      </StepAction>
+    </>
+  )
 }
 
 /**
@@ -236,8 +287,6 @@ function StepHeaderControl({
  */
 export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   const { code, stepId, title } = data as StepGroupNodeData
-  const provider = useAtomValue(mediaProviderAtom)
-  const capabilities = useAtomValue(providerCapabilitiesAtom)
   const {
     confirmCastAndProceedToScene,
     designMissingVoices,
@@ -247,21 +296,11 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
     playAllBursts,
   } = useCanvasActions()
 
-  const counts = usePipelineCounts()
+  const view = useAtomValue(getStepGroupViewAtom(stepId))
   const [isHintOpen, setIsHintOpen] = useState(false)
-  const { isBusy, isDimmed, isUnlocked, statusPill } = resolveStepGroupStatus(
-    stepId,
-    counts
-  )
+  const { isBusy, isDimmed, isUnlocked, statusPill } = view
 
   const isActiveSurface = isUnlocked && !isDimmed
-
-  const canStageSceneFromCasting =
-    stepId === "casting" && counts.mainSelectedCount > 0 && !counts.isDirectCast
-  const canStageSceneFromSheets =
-    (stepId === "sheets" || stepId === "videoSheets") &&
-    counts.selectedCount > 0 &&
-    counts.readySheetsCount === counts.selectedCount
 
   return (
     <div
@@ -271,7 +310,6 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
       )}
     >
       <StepCanvasHint
-        counts={counts}
         onOpenPopover={() => setIsHintOpen(true)}
         stepId={stepId}
       />
@@ -334,14 +372,14 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
 
         <div className="flex shrink-0 items-center gap-1.5">
           <StepHeaderControl
-            counts={counts}
+            canSkipToSheets={view.canSkipToSheets}
+            hasSceneStill={view.hasSceneStill}
             isBusy={isBusy}
             onFocusStep={focusStep}
             stepId={stepId}
           />
 
           <StepHintPopover
-            counts={counts}
             onOpenChange={setIsHintOpen}
             open={isHintOpen}
             stepId={stepId}
@@ -357,7 +395,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           {stepId === "bursts" ? (
             <>
               <StepAction
-                disabled={counts.readyBurstsCount === 0}
+                disabled={!view.hasReadyBursts}
                 icon={<PlayIcon aria-hidden="true" weight="fill" />}
                 onClick={playAllBursts}
                 variant="secondary"
@@ -365,7 +403,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
                 Play all
               </StepAction>
               <StepAction
-                disabled={counts.readyBurstsCount === 0}
+                disabled={!view.hasReadyBursts}
                 icon={<PauseIcon aria-hidden="true" weight="fill" />}
                 onClick={pauseAllBursts}
                 variant="secondary"
@@ -376,7 +414,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           ) : stepId === "sheets" ? (
             <>
               <StepAction
-                disabled={!canStageSceneFromSheets}
+                disabled={!view.canStageSceneFromSheets}
                 icon={<VideoSheetIcon aria-hidden="true" />}
                 onClick={() => focusStep("videoSheets")}
                 variant="secondary"
@@ -384,7 +422,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
                 Video sheets
               </StepAction>
               <StepAction
-                disabled={!canStageSceneFromSheets}
+                disabled={!view.canStageSceneFromSheets}
                 icon={<ProceedIcon aria-hidden="true" />}
                 onClick={confirmCastAndProceedToScene}
               >
@@ -392,45 +430,18 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
               </StepAction>
             </>
           ) : stepId === "videoSheets" ? (
-            <>
-              {counts.missingVoiceCount > 0 ? (
-                <StepAction
-                  disabled={counts.videoSheetsIsBusy || !capabilities.voiceDesign}
-                  icon={<AuditionIcon aria-hidden="true" />}
-                  onClick={() => void designMissingVoices()}
-                  title={
-                    capabilities.voiceDesign
-                      ? undefined
-                      : `Voice design: ${unavailableReason(provider)}. Upload a voice per character instead.`
-                  }
-                  variant="secondary"
-                >
-                  Design voices
-                </StepAction>
-              ) : (
-                <StepAction
-                  disabled={
-                    counts.videoSheetMissingCount === 0 ||
-                    counts.videoSheetsIsBusy
-                  }
-                  icon={<VideoSheetIcon aria-hidden="true" />}
-                  onClick={() => void generateAllVideoSheets()}
-                  variant="secondary"
-                >
-                  Generate all
-                </StepAction>
-              )}
-              <StepAction
-                disabled={!canStageSceneFromSheets}
-                icon={<ProceedIcon aria-hidden="true" />}
-                onClick={confirmCastAndProceedToScene}
-              >
-                Stage scene
-              </StepAction>
-            </>
+            <VideoSheetsFooterActions
+              canStageSceneFromSheets={view.canStageSceneFromSheets}
+              hasMissingVideoSheet={view.hasMissingVideoSheet}
+              hasMissingVoice={view.hasMissingVoice}
+              onConfirmCast={confirmCastAndProceedToScene}
+              onDesignMissingVoices={() => void designMissingVoices()}
+              onGenerateAllVideoSheets={() => void generateAllVideoSheets()}
+              videoSheetsIsBusy={view.videoSheetsIsBusy}
+            />
           ) : (
             <StepAction
-              disabled={!canStageSceneFromCasting}
+              disabled={!view.canStageSceneFromCasting}
               icon={<ProceedIcon aria-hidden="true" />}
               onClick={confirmCastAndProceedToScene}
             >

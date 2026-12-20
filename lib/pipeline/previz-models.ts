@@ -131,6 +131,9 @@ async function waitForQueueCompletion(options: {
       if (status.error) throw new Error(status.error)
       return
     }
+    if (status.status === "FAILED" || status.status === "CANCELLED") {
+      throw new Error(status.error?.trim() || "3D model generation failed.")
+    }
     if (Date.now() >= deadline) {
       throw new Error("Timed out waiting for the 3D model.")
     }

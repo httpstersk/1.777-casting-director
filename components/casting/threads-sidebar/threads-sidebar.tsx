@@ -1,5 +1,6 @@
 "use client"
 
+import { useAtomValue } from "jotai"
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -11,6 +12,11 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
+import {
+  activeThreadIdAtom,
+  isThreadsHydratedAtom,
+  threadsListAtom,
+} from "@/lib/atoms"
 import { AddIcon, SearchIcon } from "@/lib/icons"
 import type { CastingThread } from "@/lib/storage"
 
@@ -21,12 +27,6 @@ const SKELETON_TITLE_WIDTHS = ["72%", "56%", "64%"] as const
 
 /** Props for {@link ThreadsSidebarRoot}. */
 export interface ThreadsSidebarRootProps {
-  /** Currently active thread ID. */
-  activeThreadId: string
-  /** Whether IndexedDB has completed initial client hydration. */
-  isHydrated: boolean
-  /** Ordered list of all saved threads from IndexedDB. */
-  threads: readonly CastingThread[]
   /** Callback to create and switch to a new casting thread. */
   onCreateThread: () => void
   /** Callback to delete a thread and its orphaned local filesystem media. */
@@ -43,14 +43,14 @@ export interface ThreadsSidebarRootProps {
  * rename state, so callers render this one root.
  */
 function ThreadsSidebarRoot({
-  activeThreadId,
-  isHydrated,
   onCreateThread,
   onDeleteThread,
   onRenameThread,
   onSelectThread,
-  threads,
 }: ThreadsSidebarRootProps) {
+  const activeThreadId = useAtomValue(activeThreadIdAtom)
+  const isHydrated = useAtomValue(isThreadsHydratedAtom)
+  const threads = useAtomValue(threadsListAtom)
   const { isMobile, setOpenMobile } = useSidebar()
   const [searchQuery, setSearchQuery] = useState("")
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null)

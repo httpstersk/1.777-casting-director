@@ -94,6 +94,11 @@ async function waitForQueueCompletion(options: {
       if (status.error) throw new Error(status.error)
       return
     }
+    if (status.status === "FAILED" || status.status === "CANCELLED") {
+      throw new Error(
+        status.error?.trim() || "Seed Audio 1.5 synthesis failed."
+      )
+    }
     if (Date.now() >= deadline) {
       throw new Error("Timed out waiting for Seed Audio 1.5 synthesis.")
     }

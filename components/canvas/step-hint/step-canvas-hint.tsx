@@ -4,45 +4,26 @@ import { useAtomValue } from "jotai"
 import { memo } from "react"
 
 import { useCanvasDetailVisible } from "@/components/canvas/canvas-actions-context"
+import { getStepCanvasHintStateAtom } from "@/components/canvas/use-pipeline-counts"
 import { canvasHintsVisibleAtom, type CanvasStepId } from "@/lib/atoms"
-import type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
-import {
-  resolveRecommendedNextStepId,
-  resolveStepLiveHint,
-  STEP_HINTS,
-} from "@/lib/canvas/step-hints"
+import { STEP_HINTS } from "@/lib/canvas/step-hints"
 
 /** Props for {@link StepCanvasHint}. */
 export interface StepCanvasHintProps {
-  /** Shared live pipeline counts. */
-  counts: PipelineCounts
   /** Opens this step's detailed hint popover when the user clicks the active nudge pill. */
   onOpenPopover: () => void
   /** Pipeline step this floating caption belongs to. */
   stepId: CanvasStepId
 }
 
-/**
- * Quiet on-canvas hint rendered directly above a `StepGroupNode` (zero impact
- * on node geometry or child coordinates). Highlights the single recommended next
- * step with a clickable live nudge pill, while giving every other step a subtle
- * frame-drawn caption so the 10-step canvas reads like an annotated storyboard.
- */
-export const StepCanvasHint = memo(function StepCanvasHint({
-  counts,
-  onOpenPopover,
-  stepId,
-}: StepCanvasHintProps) {
-  const isHintsVisible = useAtomValue(canvasHintsVisibleAtom)
-  const isDetailVisible = useCanvasDetailVisible()
-
-  if (!isHintsVisible || !isDetailVisible) return null
-
+/** Subscribes to pipeline state only while the hint pill is actually visible on canvas. */
+function StepCanvasHintBody({ onOpenPopover, stepId }: StepCanvasHintProps) {
+  const { isRecommendedNext, liveHint } = useAtomValue(
+    getStepCanvasHintStateAtom(stepId)
+  )
   const hint = STEP_HINTS[stepId]
-  const isRecommendedNext = resolveRecommendedNextStepId(counts) === stepId
 
-  if (isRecommendedNext) {
-    const liveHint = resolveStepLiveHint(stepId, counts)
+  if (isRecommendedNext && liveHint) {
     return (
       <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex items-center">
         <button
@@ -70,4 +51,22 @@ export const StepCanvasHint = memo(function StepCanvasHint({
       <p className="truncate text-xs text-frame-muted">{hint.canvasCaption}</p>
     </div>
   )
+}
+
+/**
+ * Quiet on-canvas hint rendered directly above a `StepGroupNode` (zero impact
+ * on node geometry or child coordinates). Highlights the single recommended next
+ * step with a clickable live nudge pill, while giving every other step a subtle
+ * frame-drawn caption so the 10-step canvas reads like an annotated storyboard.
+ */
+export const StepCanvasHint = memo(function StepCanvasHint({
+  onOpenPopover,
+  stepId,
+}: StepCanvasHintProps) {
+  const isHintsVisible = useAtomValue(canvasHintsVisibleAtom)
+  const isDetailVisible = useCanvasDetailVisible()
+
+  if (!isHintsVisible || !isDetailVisible) return null
+
+  return <StepCanvasHintBody onOpenPopover={onOpenPopover} stepId={stepId} />
 })

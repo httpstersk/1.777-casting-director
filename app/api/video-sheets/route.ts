@@ -20,7 +20,7 @@ import {
 /** Allow up to 8 minutes for the Video Sheet Director agent + fal video render. */
 export const maxDuration = 480
 
-/** Run in the full Node.js runtime for `just-bash` skill loading, ffmpeg, and video persistence. */
+/** Run in the full Node.js runtime for filesystem skill loading, ffmpeg, and video persistence. */
 export const runtime = "nodejs"
 
 /**

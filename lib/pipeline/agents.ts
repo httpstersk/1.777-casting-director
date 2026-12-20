@@ -2,7 +2,7 @@ import { sanitizePrevizLayout } from "@/lib/previz/layout"
 import { padTwoDigits } from "@/lib/utils"
 
 import {
-  loadAgentSkillToolkit,
+  loadAgentSkills,
   runToolAgent,
   toImageParts,
 } from "./agent-runner"
@@ -217,7 +217,7 @@ export interface RunFaceVariationCastingAgentOptions {
 
 /**
  * Runs the Burst Shooting Director agent (`ToolLoopAgent`),
- * loading `.skills/burst-shooting-director/SKILL.md` via `bash-tool` + `just-bash`
+ * loading `.skills/burst-shooting-director/SKILL.md` inline into the system prompt
  * and generating the requested 5-second Seedance 2.6 burst videos (`A`–`F`).
  *
  * @param options - Scene visual still, character sheets, requested burst IDs, optional scene brief, and optional `emit`.
@@ -259,7 +259,7 @@ export async function runBurstShootingDirectorAgent(
       sceneStillDataUri: resolvedSceneStillDataUri,
       sheetDataUris: resolvedSheetDataUris,
     },
-    { instructions, tools: skillTools },
+    instructions,
   ] = await Promise.all([
     resolveBurstReferenceImages({
       characterSheets,
@@ -267,7 +267,7 @@ export async function runBurstShootingDirectorAgent(
       propSheets,
       sceneStillDataUri,
     }),
-    loadAgentSkillToolkit(),
+    loadAgentSkills(SkillName.BurstShootingDirector),
   ])
 
   const characterLabels = characterSheets.map((sheet) =>
@@ -347,13 +347,13 @@ export async function runBurstShootingDirectorAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateBurstVideos,
-    tools: { ...skillTools, generateBurstVideos },
+    tools: { generateBurstVideos },
   })
 }
 
 /**
  * Runs the Epic Director agent (`ToolLoopAgent`), loading
- * `.skills/shotcaller-v2/SKILL.md` via `bash-tool` + `just-bash` and
+ * `.skills/shotcaller-v2/SKILL.md` inline and
  * rendering two directed videos (a continuous shot and a multi-shot cut) from the
  * character sheets, selected stills, and the user's brief.
  *
@@ -381,7 +381,8 @@ export async function runEpicDirectorAgent(
   })
 
   const modelOption = resolveVideoModelOption(options.videoModel)
-  const [references, { instructions, tools: skillTools }] = await Promise.all([
+  const directorSkillName = resolveDirectorSkillName(options.videoModel)
+  const [references, instructions] = await Promise.all([
     resolveDirectorReferences({
       abortSignal,
       characterSheets,
@@ -390,7 +391,9 @@ export async function runEpicDirectorAgent(
       skipVideoUpload:
         Boolean(promptsOnly) || !modelOption.supportsVideoReferences,
     }),
-    loadAgentSkillToolkit(),
+    shotList && shotList.length > 0
+      ? loadAgentSkills(directorSkillName, SkillName.ShotListFormat)
+      : loadAgentSkills(directorSkillName),
   ])
   const { frameDataUris, sheetDataUris } = references
 
@@ -465,7 +468,7 @@ export async function runEpicDirectorAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateDirectorVideos,
-    tools: { ...skillTools, generateDirectorVideos },
+    tools: { generateDirectorVideos },
   })
 }
 
@@ -489,14 +492,14 @@ export async function runShotListPlannerAgent(
 
   const [
     { frameDataUris, sheetDataUris },
-    { instructions, tools: skillTools },
+    instructions,
   ] = await Promise.all([
     resolveDirectorReferences({
       characterSheets,
       frames,
       skipVideoUpload: true,
     }),
-    loadAgentSkillToolkit(),
+    loadAgentSkills(SkillName.ShotListPlanner, SkillName.ShotListFormat),
   ])
 
   const characterLabels = characterSheets.map((sheet) =>
@@ -546,7 +549,7 @@ export async function runShotListPlannerAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitShotList,
-    tools: { ...skillTools, submitShotList },
+    tools: { submitShotList },
   })
 }
 
@@ -563,10 +566,10 @@ export async function runSceneCameraAnalystAgent(
 ): Promise<SceneCameraReport> {
   const { abortSignal, sceneStillDataUri } = options
 
-  const [resolvedSceneStillDataUri, { instructions, tools: skillTools }] =
+  const [resolvedSceneStillDataUri, instructions] =
     await Promise.all([
       resolveMediaToDataUri(sceneStillDataUri),
-      loadAgentSkillToolkit(),
+      loadAgentSkills(SkillName.SceneCameraAnalyst),
     ])
 
   const systemPrompt = buildSceneCameraAnalystSystemPrompt({
@@ -589,7 +592,7 @@ export async function runSceneCameraAnalystAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitCameraReport,
-    tools: { ...skillTools, submitCameraReport },
+    tools: { submitCameraReport },
   })
 }
 
@@ -609,13 +612,13 @@ export async function runPrevizLayoutAgent(
   const [
     resolvedSceneStillDataUri,
     subjectDataUris,
-    { instructions, tools: skillTools },
+    instructions,
   ] = await Promise.all([
     resolveMediaToDataUri(sceneStillDataUri),
     Promise.all(
       subjects.map((subject) => resolveMediaToDataUri(subject.imageUrl))
     ),
-    loadAgentSkillToolkit(),
+    loadAgentSkills(SkillName.PrevizLayoutArtist),
   ])
 
   const systemPrompt = buildPrevizLayoutSystemPrompt({
@@ -649,7 +652,7 @@ export async function runPrevizLayoutAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SubmitPrevizLayout,
-    tools: { ...skillTools, submitPrevizLayout },
+    tools: { submitPrevizLayout },
   })
 
   return sanitizePrevizLayout(
@@ -687,7 +690,7 @@ export async function runFrameSelectsAgent(
 ): Promise<BurstFrameSelect[]> {
   const { abortSignal, burst, characterSheets, threadId, videoUrl } = options
 
-  const [candidates, sheetDataUris, { instructions, tools: skillTools }] =
+  const [candidates, sheetDataUris, instructions] =
     await Promise.all([
       extractCandidateFrames({ abortSignal, videoUrl }),
       Promise.all(
@@ -695,7 +698,7 @@ export async function runFrameSelectsAgent(
           resolveMediaToDataUri(sheet.sheetImageUrl)
         )
       ),
-      loadAgentSkillToolkit(),
+      loadAgentSkills(SkillName.FrameSelectsEditor),
     ])
 
   if (candidates.length === 0) {
@@ -743,13 +746,13 @@ export async function runFrameSelectsAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.SelectBurstFrames,
-    tools: { ...skillTools, selectBurstFrames },
+    tools: { selectBurstFrames },
   })
 }
 
 /**
  * Runs the Face Variation Casting Director agent (`ToolLoopAgent`),
- * loading `.skills/face-variation-casting-director/SKILL.md` via `bash-tool` + `just-bash`
+ * loading `.skills/face-variation-casting-director/SKILL.md` inline
  * and generating 10 character variants on the selected fal.ai image model
  * (Nano Banana 3 by default).
  *
@@ -793,7 +796,7 @@ export async function runFaceVariationCastingAgent(
     resolvedSelfieDataUris,
     resolvedWardrobeDataUris,
     resolvedPropSheets,
-    { instructions, tools: skillTools },
+    instructions,
   ] = await Promise.all([
     Promise.all(inputSelfies.map((image) => resolveMediaToDataUri(image))),
     Promise.all(wardrobeImages.map((image) => resolveMediaToDataUri(image))),
@@ -803,7 +806,7 @@ export async function runFaceVariationCastingAgent(
         label: prop.label.trim() || "Prop",
       }))
     ),
-    loadAgentSkillToolkit(),
+    loadAgentSkills(SkillName.FaceVariationCastingDirector),
   ])
 
   const referenceImageCount = resolvedSelfieDataUris.length
@@ -901,7 +904,7 @@ export async function runFaceVariationCastingAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateFaceVariants,
-    tools: { ...skillTools, generateFaceVariants },
+    tools: { generateFaceVariants },
   })
 }
 
@@ -962,9 +965,9 @@ export async function runVoiceDesignAgent(
     type: "status",
   })
 
-  const [sheetDataUri, { instructions, tools: skillTools }] = await Promise.all([
+  const [sheetDataUri, instructions] = await Promise.all([
     resolveMediaToDataUri(sheetImageUrl),
-    loadAgentSkillToolkit(),
+    loadAgentSkills(SkillName.VoiceDesign),
   ])
 
   const systemPrompt = buildVoiceDesignSystemPrompt({
@@ -1013,7 +1016,7 @@ export async function runVoiceDesignAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateVoiceOptions,
-    tools: { ...skillTools, generateVoiceOptions },
+    tools: { generateVoiceOptions },
   })
 }
 
@@ -1096,11 +1099,11 @@ export async function runVideoSheetDirectorAgent(
     type: "status",
   })
 
-  const [sheetDataUri, voiceDataUri, { instructions, tools: skillTools }] =
+  const [sheetDataUri, voiceDataUri, instructions] =
     await Promise.all([
       resolveMediaToDataUri(sheetImageUrl),
       readVoiceDataUri(voiceAudioUrl, CHARACTER_VOICE_MAX_SECONDS),
-      loadAgentSkillToolkit(),
+      loadAgentSkills(SkillName.VideoSheetDirector),
     ])
 
   const systemPrompt = buildVideoSheetSystemPrompt({
@@ -1160,6 +1163,6 @@ export async function runVideoSheetDirectorAgent(
     instructions: systemPrompt,
     messages: [{ content: userContent, role: "user" }],
     toolName: ToolName.GenerateVideoSheet,
-    tools: { ...skillTools, generateVideoSheet },
+    tools: { generateVideoSheet },
   })
 }

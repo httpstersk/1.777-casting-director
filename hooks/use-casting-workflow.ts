@@ -11,7 +11,7 @@ import {
 import { useBurstVideosMutation } from "./use-burst-videos-mutation"
 import { useCastingThreads } from "./use-casting-threads"
 import { useCastingVariantsMutation } from "./use-casting-variants-mutation"
-import { useCharacterSheetsQueries } from "./use-character-sheets-queries"
+import { useCharacterSheetsActions } from "./use-character-sheets-queries"
 import { useCharacterVoices } from "./use-character-voices"
 import { useDirectorChat } from "./use-director-chat"
 import { useDirectorVideosMutation } from "./use-director-videos-mutation"
@@ -25,21 +25,10 @@ import { useVideoSheets } from "./use-video-sheets"
 import { useWardrobeAnalysis } from "./use-wardrobe-analysis"
 
 /**
- * Facade hook composing the modular TanStack Query, streaming NDJSON, and IndexedDB
- * thread hooks for the 11-step canvas pipeline:
- * - {@link useCastingThreads} (IndexedDB multi-thread history & local media lifecycle)
- * - {@link useCastingVariantsMutation} (Step 01 Reference & Step 03 Casting)
- * - {@link useExtraCharacters} (Step 01 additional characters)
- * - {@link usePropSheets} (Step 02 Props)
- * - {@link useCharacterSheetsQueries} (Step 04 Character Sheets)
- * - {@link useCharacterVoices} (Step 04/05 character voices, sent with every Epic Director render)
- * - {@link useVideoSheets} (Step 05 Voice Design via Seed Audio 1.5 & 10s Character Video Sheets)
- * - {@link usePreviz} (Step 07 Previz)
- * - {@link useBurstVideosMutation} (Step 06 Scene & Step 08 Bursts)
- * - {@link useSceneCameraReport} (Step 06 scene still camera read, shown in Step 11)
- * - {@link useShotList} (Step 10 Shot List Planner)
- * - {@link useDirectorVideosMutation} (Step 11 Epic Director)
- * - {@link useDirectorChat} (Step 11 chat with the Epic Director and its revision takes)
+ * Zero-subscription facade hook composing the studio action hooks for the
+ * 11-step canvas pipeline. Every action reads live state lazily from the Jotai
+ * store so `CastingStudioRoot` and `CanvasActionsProvider` never re-render on
+ * keystrokes or streaming chunks.
  */
 export function useCastingWorkflow() {
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
@@ -48,7 +37,7 @@ export function useCastingWorkflow() {
   const castingVariants = useCastingVariantsMutation({ wardrobeAnalysis })
   const extraCharacters = useExtraCharacters({ wardrobeAnalysis })
   const uploadedSheets = useUploadedCharacterSheets()
-  const characterSheets = useCharacterSheetsQueries()
+  const characterSheets = useCharacterSheetsActions()
   const characterVoices = useCharacterVoices()
   const videoSheets = useVideoSheets()
   const propSheets = usePropSheets()
@@ -63,8 +52,6 @@ export function useCastingWorkflow() {
         sceneStill,
         threadId,
       }),
-    propSheets: propSheets.propSheets,
-    selectedCastCount: characterSheets.selectedCastCount,
   })
   const directorVideos = useDirectorVideosMutation()
   const directorChat = useDirectorChat()
@@ -95,7 +82,6 @@ export function useCastingWorkflow() {
   }
 
   return {
-    activeThreadId: threadHistory.activeThreadId,
     addExtraCharacterWardrobeImages:
       extraCharacters.addExtraCharacterWardrobeImages,
     addExtraCharacters: extraCharacters.addExtraCharacters,
@@ -104,42 +90,31 @@ export function useCastingWorkflow() {
     addUploadedCharacterSheets: uploadedSheets.addUploadedCharacterSheets,
     addWardrobeImages: castingVariants.addWardrobeImages,
     applyExtraCharacterWardrobe: extraCharacters.applyExtraCharacterWardrobe,
-    burstError: burstVideos.burstError,
-    burstRun: burstVideos.burstRun,
-    burstStatusMessage: burstVideos.burstStatusMessage,
     buildPreviz: previz.buildPreviz,
-    castingError: castingVariants.castingError,
-    castingRun: castingVariants.castingRun,
-    characterSheetsMap: characterSheets.characterSheetsMap,
-    characterSheetsProgress: characterSheets.characterSheetsProgress,
     confirmCastAndProceedToScene: characterSheets.confirmCastAndProceedToScene,
     createNewThread: threadHistory.createNewThread,
     deleteThread: threadHistory.deleteThread,
     designCharacterVoices: videoSheets.designCharacterVoices,
     designMissingVoices: videoSheets.designMissingVoices,
-    enhanceCharacterVoice: characterVoices.enhanceVoice,
     discussDirectorVideo: directorChat.discussDirectorVideo,
-    duplicatePrevizSetPiece: previz.duplicatePrevizSetPiece,
-    draftShotList: () => shotList.syncShotList({ immediate: true }),
     dismissProposal: directorChat.dismissProposal,
+    draftShotList: () => shotList.syncShotList({ immediate: true }),
+    duplicatePrevizSetPiece: previz.duplicatePrevizSetPiece,
+    enhanceCharacterVoice: characterVoices.enhanceVoice,
     focusStep: (stepId: Parameters<typeof requestCanvasFocus>[0]["stepId"]) =>
       requestCanvasFocus({ reason: "user", stepId }),
     generateAllVideoSheets: videoSheets.generateAllVideoSheets,
     generateCharacterVideoSheet: videoSheets.generateCharacterVideoSheet,
     handleSceneStillUpload: burstVideos.handleSceneStillUpload,
-    handleSelfieUpload: castingVariants.handleSelfieUpload,
-    isBurstLoading: burstVideos.isBurstLoading,
-    isCastingLoading: castingVariants.isCastingLoading,
-    isDirectorLoading: directorVideos.isDirectorLoading,
-    isThreadsHydrated: threadHistory.isThreadsHydrated,
-    propSheets: propSheets.propSheets,
     reanalyzeSceneStill: cameraReport.reanalyzeSceneStill,
     reblockPreviz: previz.reblockPreviz,
-    removeDirectorChatAttachment: directorChat.removeAttachment,
+    redoPreviz: previz.redoPreviz,
     removeCharacterVoice: characterVoices.removeVoice,
+    removeDirectorChatAttachment: directorChat.removeAttachment,
     removeExtraCharacter: extraCharacters.removeExtraCharacter,
     removeExtraCharacterWardrobeImage:
       extraCharacters.removeExtraCharacterWardrobeImage,
+    removePrevizSetPiece: previz.removePrevizSetPiece,
     removePropSheet: propSheets.removePropSheet,
     removeSelfieImage: castingVariants.removeSelfieImage,
     removeUploadedCharacterSheet: uploadedSheets.removeUploadedCharacterSheet,
@@ -148,68 +123,53 @@ export function useCastingWorkflow() {
     renamePropSheet: propSheets.renamePropSheet,
     renameThread: threadHistory.renameThread,
     renameUploadedCharacterSheet: uploadedSheets.renameUploadedCharacterSheet,
+    renderProposal: directorChat.renderProposal,
     replaceExtraCharacter: extraCharacters.replaceExtraCharacter,
     replacePropSheet: propSheets.replacePropSheet,
     replaceSelfieImage: castingVariants.replaceSelfieImage,
     replaceUploadedCharacterSheet: uploadedSheets.replaceUploadedCharacterSheet,
-    renderProposal: directorChat.renderProposal,
-    redoPreviz: previz.redoPreviz,
-    removePrevizSetPiece: previz.removePrevizSetPiece,
     resetPrevizWorld: previz.resetPrevizWorld,
     resetWorkflow: threadHistory.resetActiveThread,
-    retryDirectorChatReply: directorChat.retryReply,
-    retryPrevizAsset: previz.retryPrevizAsset,
     retryBurstFrames: burstVideos.retryBurstFrames,
     retryBurstVideo: burstVideos.retryBurstVideo,
     retryCastingVariant: castingVariants.retryCastingVariant,
     retryCharacterSheet: characterSheets.retryCharacterSheet,
+    retryDirectorChatReply: directorChat.retryReply,
     retryDirectorVideo: directorVideos.retryDirectorVideo,
+    retryPrevizAsset: previz.retryPrevizAsset,
     retryVoiceOption: videoSheets.retryVoiceOption,
     runBurstShooting: burstVideos.runBurstShooting,
     runCastingDirector: castingVariants.runCastingDirector,
     runDirectCast: castingVariants.runDirectCast,
     runDirector: directorVideos.runDirector,
-    sceneBrief: burstVideos.sceneBrief,
-    sceneStillFileName: burstVideos.sceneStillFileName,
-    sceneStillImage: burstVideos.sceneStillImage,
-    selectedCharacterSheets: characterSheets.selectedCharacterSheets,
-    selectedVariantNumbers: characterSheets.selectedVariantNumbers,
-    selectedVariants: characterSheets.selectedVariants,
+    savePrevizSnapshot: previz.savePrevizSnapshot,
     selectThread: threadHistory.selectThread,
     selectVoiceOption: videoSheets.selectVoiceOption,
-    selfieFileName: castingVariants.selfieFileName,
-    selfieImage: castingVariants.selfieImage,
-    selfieImages: castingVariants.selfieImages,
-    savePrevizSnapshot: previz.savePrevizSnapshot,
     sendDirectorChatMessage: directorChat.sendMessage,
     setCharacterPerformanceNotes: videoSheets.setCharacterPerformanceNotes,
     setCharacterVoiceAccent: videoSheets.setCharacterVoiceAccent,
-    setPrevizBlockingCamera: previz.setPrevizBlockingCamera,
-    setPrevizHighFidelity: previz.setPrevizHighFidelity,
-    setPrevizObjectHidden: previz.setPrevizObjectHidden,
-    showAllPrevizObjects: previz.showAllPrevizObjects,
-    transformPrevizObject: previz.transformPrevizObject,
-    undoPreviz: previz.undoPreviz,
-    setPrevizUseInBursts: previz.setPrevizUseInBursts,
     setDirectorBrief,
     setExtraCharacterWardrobeNotes:
       extraCharacters.setExtraCharacterWardrobeNotes,
+    setPrevizBlockingCamera: previz.setPrevizBlockingCamera,
+    setPrevizHighFidelity: previz.setPrevizHighFidelity,
+    setPrevizObjectHidden: previz.setPrevizObjectHidden,
+    setPrevizUseInBursts: previz.setPrevizUseInBursts,
     setPrimarySelfieImage: castingVariants.setPrimarySelfieImage,
-    setSceneBrief: burstVideos.setSceneBrief,
-    setSteeringNotes: castingVariants.setSteeringNotes,
     setWardrobeNotes: castingVariants.setWardrobeNotes,
-    steeringNotes: castingVariants.steeringNotes,
+    showAllPrevizObjects: previz.showAllPrevizObjects,
     stopDirectorChatReply: directorChat.stopReply,
-    threads: threadHistory.threads,
-    togglePropSheetIncluded: propSheets.togglePropSheetIncluded,
     syncShotList: () => shotList.syncShotList(),
     toggleDirectorFrame: (imageUrl: string) => {
       directorVideos.toggleDirectorFrame(imageUrl)
       shotList.syncShotList()
     },
     toggleEnhancedCharacterVoice: characterVoices.toggleEnhancedVoice,
+    togglePropSheetIncluded: propSheets.togglePropSheetIncluded,
     toggleVariantSelection: characterSheets.toggleVariantSelection,
     toggleVideoSheetUseInDirector: videoSheets.toggleVideoSheetUseInDirector,
+    transformPrevizObject: previz.transformPrevizObject,
+    undoPreviz: previz.undoPreviz,
     uploadCharacterVoice: characterVoices.uploadVoice,
     upscaleBurstVideo: burstVideos.upscaleBurstVideo,
     upscaleCharacterVideoSheet: videoSheets.upscaleCharacterVideoSheet,

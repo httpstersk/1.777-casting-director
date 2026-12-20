@@ -1,8 +1,8 @@
 "use client"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useEffect, useEffectEvent, useMemo, useRef } from "react"
+import { atom, getDefaultStore, useAtomValue } from "jotai"
+import { useEffect, useEffectEvent, useRef } from "react"
 
 import {
   castingQueryKeys,
@@ -54,10 +54,10 @@ import {
   wardrobeImagesAtom,
   wardrobeNotesAtom,
 } from "@/lib/atoms"
-import { isPrevizBuilding } from "@/lib/previz/machine"
-import { hasLiveThreadJobs } from "@/lib/runs"
-import { interruptPreviz } from "@/lib/previz/state"
 import { briefDisablesStoryboard } from "@/lib/pipeline/shot-slots"
+import { isPrevizBuilding } from "@/lib/previz/machine"
+import { interruptPreviz } from "@/lib/previz/state"
+import { hasLiveThreadJobs } from "@/lib/runs"
 import {
   type CastingThread,
   collectThreadMediaUrls,
@@ -76,6 +76,10 @@ import {
   setActiveThreadIdInDb,
 } from "@/lib/storage"
 
+import { useMountEffect } from "./use-mount-effect"
+
+const AUTO_SAVE_DEBOUNCE_MS = 400
+
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
   /** Aborts every in-flight media run and build belonging to a thread (thread reset or delete). */
@@ -92,9 +96,8 @@ export interface UseCastingThreadsOptions {
 
 /**
  * Pure, comparable snapshot of the studio atoms that should trigger an
- * auto-save, deliberately excluding the bookkeeping fields (`createdAt`,
- * `title`, `titleManuallyEdited`, `updatedAt`) that only get computed once a
- * save is already known to be needed.
+ * auto-save, deliberately excluding bookkeeping fields (`createdAt`, `title`,
+ * `titleManuallyEdited`, `updatedAt`).
  */
 type ThreadContentSignature = Pick<
   CastingThread,
@@ -137,14 +140,63 @@ type ThreadContentSignature = Pick<
   | "wardrobeNotes"
 >
 
+const activeThreadContentAtom = atom<ThreadContentSignature>((get) => {
+  const selfieImages = get(selfieImagesAtom)
+  return {
+    burstResolution: get(burstResolutionAtom),
+    burstRun: get(burstRunAtom),
+    cameraLookLine: get(cameraLookLineAtom),
+    castingRun: get(castingRunAtom),
+    castingVividness: get(castingVividnessAtom),
+    characterPerformanceNotes: get(characterPerformanceNotesAtom),
+    characterSheets: get(characterSheetsRecordAtom),
+    characterVideoSheets: get(characterVideoSheetsAtom),
+    characterVoiceAccents: get(characterVoiceAccentsAtom),
+    characterVoices: get(characterVoicesAtom),
+    directorBrief: get(directorBriefAtom),
+    directorChat: get(directorChatAtom),
+    directorDurationSeconds: get(directorDurationAtom),
+    directorFrameUrls: get(directorFrameUrlsAtom),
+    directorRun: get(directorRunAtom),
+    directorTakes: get(directorTakesAtom),
+    enabledBurstIds: get(enabledBurstIdsAtom),
+    extraCharacters: get(extraCharactersAtom),
+    id: get(activeThreadIdAtom),
+    previz: get(previzAtom),
+    previzHighFidelity: get(previzHighFidelityAtom),
+    propSheets: get(propSheetsAtom),
+    sceneBrief: get(sceneBriefAtom),
+    sceneStillFileName: get(sceneStillFileNameAtom),
+    sceneStillImage: get(sceneStillImageAtom),
+    selectedVariantNumbers: get(selectedVariantNumbersAtom),
+    selfieFileName: get(selfieFileNameAtom),
+    selfieImage: selfieImages[0] ?? null,
+    selfieImages,
+    sheetInheritSceneLighting: get(sheetInheritSceneLightingAtom),
+    shotList: get(shotListAtom),
+    steeringNotes: get(steeringNotesAtom),
+    uploadedCharacterSheets: get(uploadedCharacterSheetsAtom),
+    videoSheetResolution: get(videoSheetResolutionAtom),
+    voiceAuditions: get(voiceAuditionsAtom),
+    wardrobeImages: get(wardrobeImagesAtom),
+    wardrobeNotes: get(wardrobeNotesAtom),
+  }
+})
+
+let lastSyncedThread: ThreadContentSignature | null = null
+let pendingSaveTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelPendingThreadSave(): void {
+  if (pendingSaveTimer !== null) {
+    clearTimeout(pendingSaveTimer)
+    pendingSaveTimer = null
+  }
+}
+
 /**
  * True when every field that should trigger an auto-save is identical between
- * `synced` (the thread content last loaded from or written to IndexedDB) and
- * `current` (the thread content derived live from studio atoms).
- *
- * Every field compared here is always replaced immutably (never mutated in
- * place), so reference equality is sufficient and matches exactly what a
- * `useEffect` dependency array would have detected as "changed".
+ * `synced` and `current`. Every field is replaced immutably so reference
+ * equality matches exact changes.
  */
 function isSameThreadContent(
   synced: ThreadContentSignature | null,
@@ -190,6 +242,87 @@ function isSameThreadContent(
     synced.wardrobeImages === current.wardrobeImages &&
     synced.wardrobeNotes === current.wardrobeNotes
   )
+}
+
+/**
+ * Persists any pending edits to the active thread immediately and cancels the
+ * debounce timer. Safe to call on thread switches, `pagehide`, and tab hide.
+ */
+export function flushPendingThreadSave(): void {
+  cancelPendingThreadSave()
+  const store = getDefaultStore()
+  if (!store.get(isThreadsHydratedAtom)) return
+
+  const current = store.get(activeThreadContentAtom)
+  if (isSameThreadContent(lastSyncedThread, current)) return
+
+  const existing = store
+    .get(threadsListAtom)
+    .find((item) => item.id === current.id)
+  const now = Date.now()
+  const nextThread: CastingThread = {
+    ...current,
+    createdAt: existing?.createdAt ?? now,
+    schemaVersion: 2,
+    title: existing?.titleManuallyEdited
+      ? existing.title
+      : deriveThreadTitle(current),
+    titleManuallyEdited: existing?.titleManuallyEdited ?? false,
+    updatedAt: now,
+  }
+
+  lastSyncedThread = nextThread
+
+  store.set(threadsListAtom, (prev) => {
+    if (prev[0]?.id === nextThread.id) {
+      const next = [...prev]
+      next[0] = nextThread
+      return next
+    }
+    const others = prev.filter((item) => item.id !== nextThread.id)
+    return [nextThread, ...others].toSorted(
+      (a, b) => b.updatedAt - a.updatedAt
+    )
+  })
+
+  void saveThreadToDb(nextThread).catch(() => undefined)
+}
+
+/**
+ * Childless bridge that owns the 37+ active-thread auto-save subscriptions so
+ * typing or streaming never re-renders `CastingStudioRoot` or the canvas.
+ */
+export function ThreadPersistenceBridge() {
+  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
+  const activeThreadContent = useAtomValue(activeThreadContentAtom)
+
+  useEffect(() => {
+    if (!isThreadsHydrated) return
+    if (isSameThreadContent(lastSyncedThread, activeThreadContent)) {
+      cancelPendingThreadSave()
+      return
+    }
+
+    cancelPendingThreadSave()
+    pendingSaveTimer = setTimeout(flushPendingThreadSave, AUTO_SAVE_DEBOUNCE_MS)
+    return () => {
+      cancelPendingThreadSave()
+    }
+  }, [activeThreadContent, isThreadsHydrated])
+
+  useMountEffect(() => {
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") flushPendingThreadSave()
+    }
+    window.addEventListener("pagehide", flushPendingThreadSave)
+    document.addEventListener("visibilitychange", onVisibilityChange)
+    return () => {
+      window.removeEventListener("pagehide", flushPendingThreadSave)
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
+  })
+
+  return null
 }
 
 function getFurthestThreadStep(thread: CastingThread): CanvasStepId {
@@ -273,7 +406,7 @@ async function migrateLegacyThread(
   }
 }
 
-/** Loads every stored thread plus the saved active ID, migrating legacy thread IDs. */
+/** Loads all threads from IndexedDB and migrates any legacy UUID thread IDs. */
 async function loadStoredThreads(): Promise<{
   activeId: string | null
   threads: CastingThread[]
@@ -305,6 +438,10 @@ function collectOrphanedMediaUrls(
 /**
  * Manages multi-thread studio history backed by IndexedDB (`1777-casting-director-db`)
  * and cleans up local filesystem media (`public/generated/`) when threads are deleted or reset.
+ *
+ * Holds zero reactive atom subscriptions so callers (like `CastingStudioRoot`)
+ * never re-render when studio atoms or thread lists change. Mount
+ * {@link ThreadPersistenceBridge} once alongside it for debounced auto-save.
  */
 export function useCastingThreads({
   abortThreadRuns,
@@ -314,98 +451,14 @@ export function useCastingThreads({
   resetDirectorChat,
 }: UseCastingThreadsOptions) {
   const queryClient = useQueryClient()
-  const [activeThreadId, setActiveThreadId] = useAtom(activeThreadIdAtom)
-  const [threadsList, setThreadsList] = useAtom(threadsListAtom)
-  const [isThreadsHydrated, setIsThreadsHydrated] = useAtom(
-    isThreadsHydratedAtom
-  )
-
-  const [selfieImages, setSelfieImages] = useAtom(selfieImagesAtom)
-  const selfieImage = selfieImages[0] ?? null
-  const [selfieFileName, setSelfieFileName] = useAtom(selfieFileNameAtom)
-  const [steeringNotes, setSteeringNotes] = useAtom(steeringNotesAtom)
-  const [castingVividness, setCastingVividness] = useAtom(castingVividnessAtom)
-  const [wardrobeImages, setWardrobeImages] = useAtom(wardrobeImagesAtom)
-  const [wardrobeNotes, setWardrobeNotes] = useAtom(wardrobeNotesAtom)
-  const [castingRun, setCastingRun] = useAtom(castingRunAtom)
-  const [selectedVariantNumbers, setSelectedVariantNumbers] = useAtom(
-    selectedVariantNumbersAtom
-  )
-  const [characterSheetsRecord, setCharacterSheetsRecord] = useAtom(
-    characterSheetsRecordAtom
-  )
-  const [sheetInheritSceneLighting, setSheetInheritSceneLighting] = useAtom(
-    sheetInheritSceneLightingAtom
-  )
-  const [characterVoices, setCharacterVoices] = useAtom(characterVoicesAtom)
-  const [voiceAuditions, setVoiceAuditions] = useAtom(voiceAuditionsAtom)
-  const [characterVideoSheets, setCharacterVideoSheets] = useAtom(
-    characterVideoSheetsAtom
-  )
-  const [characterPerformanceNotes, setCharacterPerformanceNotes] = useAtom(
-    characterPerformanceNotesAtom
-  )
-  const [characterVoiceAccents, setCharacterVoiceAccents] = useAtom(
-    characterVoiceAccentsAtom
-  )
-  const [videoSheetResolution, setVideoSheetResolution] = useAtom(
-    videoSheetResolutionAtom
-  )
-  const clearVoiceUploads = useSetAtom(characterVoiceUploadsAtom)
-  const [sceneStillImage, setSceneStillImage] = useAtom(sceneStillImageAtom)
-  const [sceneStillFileName, setSceneStillFileName] = useAtom(
-    sceneStillFileNameAtom
-  )
-  const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
-  const [propSheets, setPropSheets] = useAtom(propSheetsAtom)
-  const [previz, setPrevizState] = useAtom(previzAtom)
-  const [previzHighFidelity, setPrevizHighFidelity] = useAtom(
-    previzHighFidelityAtom
-  )
-  const [burstResolution, setBurstResolution] = useAtom(burstResolutionAtom)
-  const [burstRun, setBurstRun] = useAtom(burstRunAtom)
-  const [enabledBurstIds, setEnabledBurstIds] = useAtom(enabledBurstIdsAtom)
-  const [directorRun, setDirectorRun] = useAtom(directorRunAtom)
-  const [directorBrief, setDirectorBrief] = useAtom(directorBriefAtom)
-  const [directorChat, setDirectorChat] = useAtom(directorChatAtom)
-  const [directorTakes, setDirectorTakes] = useAtom(directorTakesAtom)
-  const [cameraLookLine, setCameraLookLine] = useAtom(cameraLookLineAtom)
-  const [directorDurationSeconds, setDirectorDurationSeconds] =
-    useAtom(directorDurationAtom)
-  const [directorFrameUrls, setDirectorFrameUrls] = useAtom(
-    directorFrameUrlsAtom
-  )
-  const [extraCharacters, setExtraCharacters] = useAtom(extraCharactersAtom)
-  const [uploadedCharacterSheets, setUploadedCharacterSheets] = useAtom(
-    uploadedCharacterSheetsAtom
-  )
-  const [shotList, setShotList] = useAtom(shotListAtom)
-  const setDirectCastMode = useSetAtom(directCastModeAtom)
-  const focusRequest = useAtomValue(canvasFocusRequestAtom)
-  const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
-
   const hasInitializedRef = useRef(false)
-  const threadsListRef = useRef<CastingThread[]>(threadsList)
-  /**
-   * Thread content last loaded from or written to IndexedDB. Compared against
-   * the live derived snapshot below to decide whether a change needs saving,
-   * instead of a one-shot "skip the next save" flag that could silently stay
-   * set forever if `applyThreadToStudio` ever didn't itself change a studio atom.
-   */
-  const lastSyncedThreadRef = useRef<ThreadContentSignature | null>(null)
-
-  // Mirrored into a ref (rather than read directly) so the auto-save effect
-  // further down can look up the active thread's `createdAt`/title flags
-  // without re-running itself whenever any other thread in the list changes.
-  useEffect(() => {
-    threadsListRef.current = threadsList
-  }, [threadsList])
 
   function applyThreadToStudio(
     savedThread: CastingThread,
     stepId: CanvasStepId = getFurthestThreadStep(savedThread)
   ) {
-    lastSyncedThreadRef.current = savedThread
+    cancelPendingThreadSave()
+    lastSyncedThread = savedThread
     // A thread whose media jobs are still running in this session keeps its
     // live in-flight states; only detached work (after a page reload, or a
     // job that ended without settling) restores as retryable.
@@ -428,55 +481,64 @@ export function useCastingThreads({
     cancelCameraReport()
     cancelShotList()
     cancelWardrobeAnalysis()
-    clearVoiceUploads({})
-    setActiveThreadId(thread.id)
-    setSelfieImages(
+
+    const store = getDefaultStore()
+    store.set(characterVoiceUploadsAtom, {})
+    store.set(activeThreadIdAtom, thread.id)
+    store.set(
+      selfieImagesAtom,
       thread.selfieImages && thread.selfieImages.length > 0
         ? thread.selfieImages
         : thread.selfieImage
           ? [thread.selfieImage]
-          : []
+          : Array.isArray(thread.selfieImages)
+            ? thread.selfieImages
+            : []
     )
-    setSelfieFileName(thread.selfieFileName)
-    setSteeringNotes(thread.steeringNotes)
-    setCastingVividness(thread.castingVividness)
-    setWardrobeImages(thread.wardrobeImages)
-    setWardrobeNotes(thread.wardrobeNotes)
-    setCastingRun(thread.castingRun)
-    setSelectedVariantNumbers(thread.selectedVariantNumbers)
-    setCharacterSheetsRecord(thread.characterSheets)
-    setSheetInheritSceneLighting(thread.sheetInheritSceneLighting ?? false)
-    setCharacterVoices(thread.characterVoices)
-    setVoiceAuditions(thread.voiceAuditions)
-    setCharacterVideoSheets(thread.characterVideoSheets)
-    setCharacterVoiceAccents(thread.characterVoiceAccents)
-    setCharacterPerformanceNotes(thread.characterPerformanceNotes)
-    setVideoSheetResolution(thread.videoSheetResolution)
-    setSceneStillImage(thread.sceneStillImage)
-    setSceneStillFileName(thread.sceneStillFileName)
-    setSceneBrief(thread.sceneBrief)
-    setPropSheets(thread.propSheets)
-    setPrevizState(
+    store.set(selfieFileNameAtom, thread.selfieFileName)
+    store.set(steeringNotesAtom, thread.steeringNotes)
+    store.set(castingVividnessAtom, thread.castingVividness)
+    store.set(wardrobeImagesAtom, thread.wardrobeImages)
+    store.set(wardrobeNotesAtom, thread.wardrobeNotes)
+    store.set(castingRunAtom, thread.castingRun)
+    store.set(selectedVariantNumbersAtom, thread.selectedVariantNumbers)
+    store.set(characterSheetsRecordAtom, thread.characterSheets)
+    store.set(
+      sheetInheritSceneLightingAtom,
+      thread.sheetInheritSceneLighting ?? false
+    )
+    store.set(characterVoicesAtom, thread.characterVoices)
+    store.set(voiceAuditionsAtom, thread.voiceAuditions)
+    store.set(characterVideoSheetsAtom, thread.characterVideoSheets)
+    store.set(characterVoiceAccentsAtom, thread.characterVoiceAccents)
+    store.set(characterPerformanceNotesAtom, thread.characterPerformanceNotes)
+    store.set(videoSheetResolutionAtom, thread.videoSheetResolution)
+    store.set(sceneStillImageAtom, thread.sceneStillImage)
+    store.set(sceneStillFileNameAtom, thread.sceneStillFileName)
+    store.set(sceneBriefAtom, thread.sceneBrief)
+    store.set(propSheetsAtom, thread.propSheets)
+    store.set(
+      previzAtom,
       !live && isPrevizBuilding(thread.previz)
         ? interruptPreviz(thread.previz)
         : thread.previz
     )
-    setPrevizHighFidelity(thread.previzHighFidelity)
-    setBurstResolution(thread.burstResolution)
-    setBurstRun(thread.burstRun)
-    setEnabledBurstIds(thread.enabledBurstIds)
-    setDirectorRun(thread.directorRun)
-    setDirectorTakes(thread.directorTakes)
-    setDirectorChat(thread.directorChat)
-    setDirectorBrief(thread.directorBrief)
-    setCameraLookLine(thread.cameraLookLine)
-    setDirectorDurationSeconds(thread.directorDurationSeconds)
-    setDirectorFrameUrls(thread.directorFrameUrls)
-    setExtraCharacters(thread.extraCharacters)
-    setUploadedCharacterSheets(thread.uploadedCharacterSheets)
-    setShotList(thread.shotList)
-    setDirectCastMode(thread.castingRun?.isDirectCast === true)
-    requestCanvasFocus({
+    store.set(previzHighFidelityAtom, thread.previzHighFidelity)
+    store.set(burstResolutionAtom, thread.burstResolution)
+    store.set(burstRunAtom, thread.burstRun)
+    store.set(enabledBurstIdsAtom, thread.enabledBurstIds)
+    store.set(directorRunAtom, thread.directorRun)
+    store.set(directorTakesAtom, thread.directorTakes)
+    store.set(directorChatAtom, thread.directorChat)
+    store.set(directorBriefAtom, thread.directorBrief)
+    store.set(cameraLookLineAtom, thread.cameraLookLine)
+    store.set(directorDurationAtom, thread.directorDurationSeconds)
+    store.set(directorFrameUrlsAtom, thread.directorFrameUrls)
+    store.set(extraCharactersAtom, thread.extraCharacters)
+    store.set(uploadedCharacterSheetsAtom, thread.uploadedCharacterSheets)
+    store.set(shotListAtom, thread.shotList)
+    store.set(directCastModeAtom, thread.castingRun?.isDirectCast === true)
+    store.set(requestCanvasFocusAtom, {
       reason: "user",
       stepId,
     })
@@ -485,6 +547,7 @@ export function useCastingThreads({
   // An Effect Event so the one-time hydration below always runs the latest
   // `applyThreadToStudio` without it becoming an effect dependency.
   const hydrateFromDb = useEffectEvent(async () => {
+    const store = getDefaultStore()
     try {
       const { activeId: savedActiveId, threads: savedThreads } =
         await loadStoredThreads()
@@ -495,23 +558,23 @@ export function useCastingThreads({
           saveThreadToDb(initialThread),
           setActiveThreadIdInDb(initialThread.id),
         ])
-        setThreadsList([initialThread])
+        store.set(threadsListAtom, [initialThread])
         applyThreadToStudio(initialThread)
-        setIsThreadsHydrated(true)
+        store.set(isThreadsHydratedAtom, true)
         return
       }
 
       const targetThread = pickInitialThread(savedThreads, savedActiveId)
 
-      setThreadsList(savedThreads)
+      store.set(threadsListAtom, savedThreads)
       applyThreadToStudio(targetThread)
       await setActiveThreadIdInDb(targetThread.id)
-      setIsThreadsHydrated(true)
+      store.set(isThreadsHydratedAtom, true)
     } catch {
       const fallbackThread = createEmptyThread()
-      setThreadsList([fallbackThread])
+      store.set(threadsListAtom, [fallbackThread])
       applyThreadToStudio(fallbackThread)
-      setIsThreadsHydrated(true)
+      store.set(isThreadsHydratedAtom, true)
     }
   })
 
@@ -522,140 +585,26 @@ export function useCastingThreads({
     void hydrateFromDb()
   }, [])
 
-  // Pure projection of the studio atoms onto the fields that should trigger
-  // an auto-save. Deliberately does not read refs or compute timestamps (both
-  // are impure and unsafe during render); the effect below does that work
-  // only once it already knows, from this comparison, that a save is needed.
-  const activeThreadContent = useMemo(
-    (): ThreadContentSignature => ({
-      burstResolution,
-      burstRun,
-      cameraLookLine,
-      castingRun,
-      castingVividness,
-      characterPerformanceNotes,
-      characterSheets: characterSheetsRecord,
-      characterVideoSheets,
-      characterVoiceAccents,
-      characterVoices,
-      directorBrief,
-      directorChat,
-      directorDurationSeconds,
-      directorFrameUrls,
-      directorRun,
-      directorTakes,
-      enabledBurstIds,
-      extraCharacters,
-      id: activeThreadId,
-      previz,
-      previzHighFidelity,
-      propSheets,
-      sceneBrief,
-      sceneStillFileName,
-      sceneStillImage,
-      selectedVariantNumbers,
-      selfieFileName,
-      selfieImage,
-      selfieImages,
-      sheetInheritSceneLighting,
-      shotList,
-      steeringNotes,
-      uploadedCharacterSheets,
-      videoSheetResolution,
-      voiceAuditions,
-      wardrobeImages,
-      wardrobeNotes,
-    }),
-    [
-      activeThreadId,
-      burstResolution,
-      burstRun,
-      cameraLookLine,
-      castingRun,
-      castingVividness,
-      characterPerformanceNotes,
-      characterSheetsRecord,
-      characterVideoSheets,
-      characterVoiceAccents,
-      characterVoices,
-      directorBrief,
-      directorChat,
-      directorDurationSeconds,
-      directorFrameUrls,
-      directorRun,
-      directorTakes,
-      enabledBurstIds,
-      extraCharacters,
-      previz,
-      previzHighFidelity,
-      propSheets,
-      sceneBrief,
-      sceneStillFileName,
-      sceneStillImage,
-      selectedVariantNumbers,
-      selfieFileName,
-      selfieImage,
-      selfieImages,
-      sheetInheritSceneLighting,
-      shotList,
-      steeringNotes,
-      uploadedCharacterSheets,
-      videoSheetResolution,
-      voiceAuditions,
-      wardrobeImages,
-      wardrobeNotes,
-    ]
-  )
-
-  // Syncs the active thread to IndexedDB (an external system) whenever its
-  // derived content diverges from what was last loaded from or saved to it.
-  useEffect(() => {
-    if (!isThreadsHydrated) return
-    if (isSameThreadContent(lastSyncedThreadRef.current, activeThreadContent)) {
-      return
-    }
-
-    const existing = threadsListRef.current.find(
-      (item) => item.id === activeThreadContent.id
-    )
-    const now = Date.now()
-    const nextThread: CastingThread = {
-      ...activeThreadContent,
-      createdAt: existing?.createdAt ?? now,
-      schemaVersion: 2,
-      title: existing?.titleManuallyEdited
-        ? existing.title
-        : deriveThreadTitle(activeThreadContent),
-      titleManuallyEdited: existing?.titleManuallyEdited ?? false,
-      updatedAt: now,
-    }
-
-    lastSyncedThreadRef.current = nextThread
-
-    setThreadsList((prev) => {
-      const others = prev.filter((item) => item.id !== nextThread.id)
-      return [nextThread, ...others].toSorted(
-        (a, b) => b.updatedAt - a.updatedAt
-      )
-    })
-
-    void saveThreadToDb(nextThread).catch(() => undefined)
-  }, [activeThreadContent, isThreadsHydrated, setThreadsList])
-
   /**
    * Creates a new empty casting thread (or focuses the current thread if already empty).
    */
   function createNewThread() {
-    const currentThread = threadsListRef.current.find(
-      (item) => item.id === activeThreadId
-    )
+    flushPendingThreadSave()
+    const store = getDefaultStore()
+    const activeThreadId = store.get(activeThreadIdAtom)
+    const currentThread = store
+      .get(threadsListAtom)
+      .find((item) => item.id === activeThreadId)
     if (currentThread && isThreadEmpty(currentThread)) {
-      requestCanvasFocus({ reason: "user", stepId: "reference" })
+      store.set(requestCanvasFocusAtom, {
+        reason: "user",
+        stepId: "reference",
+      })
       return currentThread.id
     }
 
     const newThread = createEmptyThread()
-    setThreadsList((prev) => [newThread, ...prev])
+    store.set(threadsListAtom, (prev) => [newThread, ...prev])
     applyThreadToStudio(newThread)
     void Promise.all([
       saveThreadToDb(newThread),
@@ -668,11 +617,15 @@ export function useCastingThreads({
    * Switches the active studio workspace to an existing thread from the sidebar.
    */
   function selectThread(threadId: string) {
-    if (threadId === activeThreadId) return
-    const target = threadsListRef.current.find((item) => item.id === threadId)
+    const store = getDefaultStore()
+    if (threadId === store.get(activeThreadIdAtom)) return
+    flushPendingThreadSave()
+    const target = store
+      .get(threadsListAtom)
+      .find((item) => item.id === threadId)
     if (!target) return
 
-    applyThreadToStudio(target, focusRequest?.stepId)
+    applyThreadToStudio(target, store.get(canvasFocusRequestAtom)?.stepId)
     void setActiveThreadIdInDb(target.id).catch(() => undefined)
   }
 
@@ -680,7 +633,10 @@ export function useCastingThreads({
    * Renames a thread in the sidebar and persists the custom title in IndexedDB.
    */
   function renameThread(threadId: string, nextTitle: string) {
-    const target = threadsListRef.current.find((item) => item.id === threadId)
+    const store = getDefaultStore()
+    const target = store
+      .get(threadsListAtom)
+      .find((item) => item.id === threadId)
     if (!target) return
 
     const trimmed = nextTitle.trim()
@@ -691,7 +647,7 @@ export function useCastingThreads({
       updatedAt: Date.now(),
     }
 
-    setThreadsList((prev) =>
+    store.set(threadsListAtom, (prev) =>
       prev
         .map((item) => (item.id === threadId ? updated : item))
         .toSorted((a, b) => b.updatedAt - a.updatedAt)
@@ -703,11 +659,18 @@ export function useCastingThreads({
    * Deletes a thread from IndexedDB and removes its orphaned `/generated/...` media files from disk.
    */
   function deleteThread(threadId: string) {
+    const store = getDefaultStore()
+    const activeThreadId = store.get(activeThreadIdAtom)
+    if (threadId === activeThreadId) {
+      cancelPendingThreadSave()
+    } else {
+      flushPendingThreadSave()
+    }
+
     abortThreadRuns(threadId)
-    const target = threadsListRef.current.find((item) => item.id === threadId)
-    const remaining = threadsListRef.current.filter(
-      (item) => item.id !== threadId
-    )
+    const threadsList = store.get(threadsListAtom)
+    const target = threadsList.find((item) => item.id === threadId)
+    const remaining = threadsList.filter((item) => item.id !== threadId)
 
     if (target) {
       void deleteUploadedAndGeneratedMedia(
@@ -722,7 +685,7 @@ export function useCastingThreads({
 
     if (remaining.length === 0) {
       const freshThread = createEmptyThread()
-      setThreadsList([freshThread])
+      store.set(threadsListAtom, [freshThread])
       applyThreadToStudio(freshThread)
       void Promise.all([
         saveThreadToDb(freshThread),
@@ -731,10 +694,10 @@ export function useCastingThreads({
       return
     }
 
-    setThreadsList(remaining)
+    store.set(threadsListAtom, remaining)
     if (threadId === activeThreadId) {
       const nextActive = remaining[0]!
-      applyThreadToStudio(nextActive, focusRequest?.stepId)
+      applyThreadToStudio(nextActive, store.get(canvasFocusRequestAtom)?.stepId)
       void setActiveThreadIdInDb(nextActive.id).catch(() => undefined)
     }
   }
@@ -743,14 +706,14 @@ export function useCastingThreads({
    * Resets the currently active thread back to a blank Step 1 state and cleans up its local media files.
    */
   function resetActiveThread() {
+    cancelPendingThreadSave()
+    const store = getDefaultStore()
+    const activeThreadId = store.get(activeThreadIdAtom)
     abortThreadRuns(activeThreadId)
-    const current = threadsListRef.current.find(
-      (item) => item.id === activeThreadId
-    )
+    const threadsList = store.get(threadsListAtom)
+    const current = threadsList.find((item) => item.id === activeThreadId)
     if (current) {
-      const others = threadsListRef.current.filter(
-        (item) => item.id !== activeThreadId
-      )
+      const others = threadsList.filter((item) => item.id !== activeThreadId)
       void deleteUploadedAndGeneratedMedia(
         collectOrphanedMediaUrls(current, others)
       ).catch(() => undefined)
@@ -761,7 +724,7 @@ export function useCastingThreads({
     })
 
     const resetThread = createEmptyThread(activeThreadId)
-    setThreadsList((prev) =>
+    store.set(threadsListAtom, (prev) =>
       prev
         .map((item) => (item.id === activeThreadId ? resetThread : item))
         .toSorted((a, b) => b.updatedAt - a.updatedAt)
@@ -771,13 +734,10 @@ export function useCastingThreads({
   }
 
   return {
-    activeThreadId,
     createNewThread,
     deleteThread,
-    isThreadsHydrated,
     renameThread,
     resetActiveThread,
     selectThread,
-    threads: threadsList,
   }
 }

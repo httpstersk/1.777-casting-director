@@ -71,6 +71,7 @@ import type {
 } from "@/lib/pipeline/types"
 import { isRunInFlight } from "@/lib/runs/run-status"
 import type { StudioGuideMode } from "@/lib/studio-guide"
+import { DEFAULT_THREAD_TITLE } from "@/lib/storage/thread-types"
 import type { CastingThread } from "@/lib/storage"
 
 /** Identifier for the eleven pipeline step groups on the React Flow canvas. */
@@ -837,6 +838,30 @@ export const wardrobeAnalyzingKeysAtom = atom<Record<string, boolean>>({})
 
 /** Ordered list of all saved generation threads loaded from IndexedDB. */
 export const threadsListAtom = atom<CastingThread[]>([])
+
+/** Title of the currently active thread, falling back to the default label. */
+export const activeThreadTitleAtom = atom<string>((get) => {
+  const activeId = get(activeThreadIdAtom)
+  return (
+    get(threadsListAtom).find((thread) => thread.id === activeId)?.title ??
+    DEFAULT_THREAD_TITLE
+  )
+})
+
+/** True when any saved thread already holds user uploads or generated outputs. */
+export const hasExistingWorkAtom = atom<boolean>((get) =>
+  get(threadsListAtom).some(
+    (thread) =>
+      Boolean(thread.selfieImage) ||
+      Boolean(thread.sceneStillImage) ||
+      Boolean(thread.castingRun) ||
+      Boolean(thread.burstRun) ||
+      Boolean(thread.directorRun) ||
+      thread.uploadedCharacterSheets.length > 0 ||
+      Object.keys(thread.characterVideoSheets).length > 0 ||
+      Object.keys(thread.voiceAuditions).length > 0
+  )
+)
 
 /** Latest programmatic viewport focus request on the canvas. */
 export const canvasFocusRequestAtom = atom<CanvasFocusRequest | null>(null)

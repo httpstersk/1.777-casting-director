@@ -17,7 +17,7 @@ import {
 /** Allow up to 10 minutes for the Burst Shooting Director agent + 6 burst videos. */
 export const maxDuration = 600
 
-/** Run in the full Node.js runtime for `just-bash` skill loading and video persistence. */
+/** Run in the full Node.js runtime for filesystem skill loading and video persistence. */
 export const runtime = "nodejs"
 
 /**

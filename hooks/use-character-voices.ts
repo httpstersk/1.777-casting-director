@@ -1,6 +1,6 @@
 "use client"
 
-import { getDefaultStore, useAtomValue } from "jotai"
+import { getDefaultStore } from "jotai"
 
 import {
   deleteUploadedAndGeneratedMedia,
@@ -169,13 +169,10 @@ export function discardMainCastVoices(): void {
  * survives sheet regeneration and an extra character's portrait swap.
  */
 export function useCharacterVoices() {
-  const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
-
   /** Converts `file` on the server and makes it the voice for `slot`, replacing any earlier one. */
   async function uploadVoice(slot: number, file: File): Promise<void> {
     const store = getDefaultStore()
-    if (!isThreadsHydrated) return
+    if (!store.get(isThreadsHydratedAtom)) return
     if (store.get(characterVoiceUploadsAtom)[slot]?.uploading) return
 
     const limitReason = getVoiceLimitReason(
@@ -194,7 +191,7 @@ export function useCharacterVoices() {
       return
     }
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     cancelVoiceEnhancement(threadId, slot)
     const attempt: CharacterVoiceUploadState = {
       phase: "converting",
@@ -277,10 +274,10 @@ export function useCharacterVoices() {
    */
   async function enhanceVoice(slot: number): Promise<void> {
     const store = getDefaultStore()
-    if (!isThreadsHydrated) return
+    if (!store.get(isThreadsHydratedAtom)) return
     if (store.get(characterVoiceUploadsAtom)[slot]?.uploading) return
 
-    const threadId = activeThreadId
+    const threadId = store.get(activeThreadIdAtom)
     const key = enhanceJobKey(threadId, slot)
     if (enhanceControllers.has(key)) return
 
@@ -363,7 +360,8 @@ export function useCharacterVoices() {
   /** Switches an enhanced uploaded voice between its enhanced and original MP3 without re-processing. */
   function toggleEnhancedVoice(slot: number): void {
     const store = getDefaultStore()
-    if (!isThreadsHydrated) return
+    if (!store.get(isThreadsHydratedAtom)) return
+    const activeThreadId = store.get(activeThreadIdAtom)
     const voice = store.get(characterVoicesAtom)[slot]
     if (!voice?.originalAudioUrl || !voice.enhancedAudioUrl) return
 

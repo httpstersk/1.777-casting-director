@@ -6,8 +6,9 @@ import {
 } from "@/components/canvas/canvas-actions-context"
 import { CanvasTopBar } from "@/components/canvas/canvas-top-bar"
 import { StudioCanvas } from "@/components/canvas/studio-canvas"
+import { ThreadPersistenceBridge } from "@/hooks/use-casting-threads"
 import { useCastingWorkflow } from "@/hooks/use-casting-workflow"
-import { DEFAULT_THREAD_TITLE } from "@/lib/storage"
+import { CharacterSheetsQueryBridge } from "@/hooks/use-character-sheets-queries"
 
 import { DirectorChatSidebar } from "./director-chat/director-chat-sidebar"
 import { StudioGuideController } from "./studio-guide/studio-guide-controller"
@@ -31,7 +32,6 @@ function queryBurstMonitorVideos(): NodeListOf<HTMLVideoElement> {
  */
 export function CastingStudioRoot() {
   const {
-    activeThreadId,
     addExtraCharacterWardrobeImages,
     addExtraCharacters,
     addPropSheets,
@@ -54,8 +54,6 @@ export function CastingStudioRoot() {
     generateAllVideoSheets,
     generateCharacterVideoSheet,
     handleSceneStillUpload,
-    handleSelfieUpload,
-    isThreadsHydrated,
     reanalyzeSceneStill,
     reblockPreviz,
     redoPreviz,
@@ -79,11 +77,11 @@ export function CastingStudioRoot() {
     replaceUploadedCharacterSheet,
     resetPrevizWorld,
     resetWorkflow,
-    retryDirectorChatReply,
     retryBurstFrames,
     retryBurstVideo,
     retryCastingVariant,
     retryCharacterSheet,
+    retryDirectorChatReply,
     retryDirectorVideo,
     retryPrevizAsset,
     retryVoiceOption,
@@ -94,21 +92,20 @@ export function CastingStudioRoot() {
     savePrevizSnapshot,
     selectThread,
     selectVoiceOption,
+    sendDirectorChatMessage,
     setCharacterPerformanceNotes,
     setCharacterVoiceAccent,
+    setDirectorBrief,
+    setExtraCharacterWardrobeNotes,
     setPrevizBlockingCamera,
     setPrevizHighFidelity,
     setPrevizObjectHidden,
     setPrevizUseInBursts,
-    sendDirectorChatMessage,
-    setDirectorBrief,
-    setExtraCharacterWardrobeNotes,
     setPrimarySelfieImage,
     setWardrobeNotes,
     showAllPrevizObjects,
     stopDirectorChatReply,
     syncShotList,
-    threads,
     toggleDirectorFrame,
     toggleEnhancedCharacterVoice,
     togglePropSheetIncluded,
@@ -121,22 +118,6 @@ export function CastingStudioRoot() {
     upscaleCharacterVideoSheet,
     upscaleDirectorVideo,
   } = useCastingWorkflow()
-
-  const activeThreadTitle =
-    threads.find((thread) => thread.id === activeThreadId)?.title ??
-    DEFAULT_THREAD_TITLE
-
-  const hasExistingWork = threads.some(
-    (thread) =>
-      Boolean(thread.selfieImage) ||
-      Boolean(thread.sceneStillImage) ||
-      Boolean(thread.castingRun) ||
-      Boolean(thread.burstRun) ||
-      Boolean(thread.directorRun) ||
-      thread.uploadedCharacterSheets.length > 0 ||
-      Object.keys(thread.characterVideoSheets).length > 0 ||
-      Object.keys(thread.voiceAuditions).length > 0
-  )
 
   function playAllBursts() {
     queryBurstMonitorVideos().forEach((video) => {
@@ -171,7 +152,6 @@ export function CastingStudioRoot() {
     generateAllVideoSheets,
     generateCharacterVideoSheet,
     handleSceneStillUpload,
-    handleSelfieUpload,
     pauseAllBursts,
     playAllBursts,
     reanalyzeSceneStill,
@@ -245,29 +225,24 @@ export function CastingStudioRoot() {
       }
       sidebar={
         <ThreadsSidebar.Root
-          activeThreadId={activeThreadId}
-          isHydrated={isThreadsHydrated}
           onCreateThread={createNewThread}
           onDeleteThread={deleteThread}
           onRenameThread={renameThread}
           onSelectThread={selectThread}
-          threads={threads}
         />
       }
     >
+      <ThreadPersistenceBridge />
+      <CharacterSheetsQueryBridge />
+
       <CanvasActionsProvider value={actionsContextValue}>
         <CanvasTopBar
-          activeThreadTitle={activeThreadTitle}
           onCreateThread={createNewThread}
           onFocusStep={focusStep}
           onReset={resetWorkflow}
         />
 
-        <StudioGuideController
-          hasExistingWork={hasExistingWork}
-          isHydrated={isThreadsHydrated}
-          onFocusStep={focusStep}
-        />
+        <StudioGuideController onFocusStep={focusStep} />
 
         <StudioCanvas />
       </CanvasActionsProvider>
