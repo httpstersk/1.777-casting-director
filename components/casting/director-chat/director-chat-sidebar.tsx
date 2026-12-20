@@ -70,8 +70,10 @@ function DirectorChatPanel({
     reply !== null || chat.some((message) => message.role !== "note")
   const lastMessage = chat.at(-1)
 
-  const renderProposal = (messageId: string, editedVideos?: readonly DirectorRevisionVideo[]) =>
-    void onRenderProposal(messageId, editedVideos)
+  const renderProposal = (
+    messageId: string,
+    editedVideos?: readonly DirectorRevisionVideo[]
+  ) => void onRenderProposal(messageId, editedVideos)
 
   return (
     <div className="flex size-full min-h-0 flex-col text-xs">
@@ -92,7 +94,7 @@ function DirectorChatPanel({
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-5 pt-1 pb-4">
         <div className="flex flex-col gap-4">
           {!hasConversation && (
-            <div className="flex flex-col gap-2 leading-5 text-muted-foreground text-pretty">
+            <div className="flex flex-col gap-2 leading-5 text-pretty text-muted-foreground">
               {hasDrafts ? (
                 <>
                   <p>
@@ -107,14 +109,18 @@ function DirectorChatPanel({
                 </>
               ) : (
                 <p>
-                  Direct the drafts in step 08 first. Then talk them over here
+                  Direct the drafts in Director first. Then talk them over here
                   and render new takes beside them.
                 </p>
               )}
             </div>
           )}
 
-          <ol aria-label="Director chat" className="flex flex-col gap-4" role="log">
+          <ol
+            aria-label="Director chat"
+            className="flex flex-col gap-4"
+            role="log"
+          >
             {chat.map((message) => (
               <ChatMessage
                 key={message.id}

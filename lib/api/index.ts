@@ -44,8 +44,6 @@ export {
   type RegenerateCastingVariantInput,
   regenerateDirectorVideo,
   type RegenerateDirectorVideoInput,
-  regenerateVideoSheet,
-  type RegenerateVideoSheetInput,
   renameThreadMediaFolder,
   retryVoiceOption,
   type RetryVoiceOptionInput,
@@ -71,4 +69,4 @@ export {
   postNdjsonStream,
   putJson,
 } from "./http-client"
-export { castingMutationKeys, castingQueryKeys } from "./query-keys"
+export { castingQueryKeys } from "./query-keys"

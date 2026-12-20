@@ -21,8 +21,6 @@ export interface GeneratingPlaceholderProps {
   isDetailVisible?: boolean
   /** Visual state of the placeholder tile. */
   mode: "directing" | "error" | "generating" | "idle"
-  /** Optional model badge (unused in minimal UI, kept for prop compatibility). */
-  modelBadge?: string
   /** Callback to retry a failed asset. */
   onRetry?: () => void
   /** Epoch milliseconds when generation started, used for the live elapsed counter. */

@@ -54,6 +54,21 @@ export function isVideoSheetStale(
   return sheetChanged || voiceChanged || accentChanged
 }
 
+/** True when a character has current inputs and needs a non-busy video sheet generated or updated. */
+export function needsVideoSheetGeneration(options: {
+  sheet: CharacterVideoSheet | null | undefined
+  sheetImageUrl: string | undefined
+  voiceAccent?: string
+  voiceAudioUrl: string | undefined
+}): boolean {
+  const { sheet, sheetImageUrl, voiceAccent, voiceAudioUrl } = options
+  if (!sheetImageUrl || !voiceAudioUrl || isVideoSheetBusy(sheet)) return false
+  return (
+    !isVideoSheetReady(sheet) ||
+    isVideoSheetStale(sheet, sheetImageUrl, voiceAudioUrl, voiceAccent)
+  )
+}
+
 /** Returns the best playable URL for a character video sheet (1080p upscale when ready, else base clip). */
 export function getVideoSheetPlaybackUrl(
   sheet: CharacterVideoSheet | null | undefined
@@ -280,7 +295,12 @@ function asUpscalable(
   return {
     draftId: sheet.draftId,
     draftModelId: sheet.draftModelId,
-    status: sheet.status === "done" ? "ready" : sheet.status === "error" ? "error" : "generating",
+    status:
+      sheet.status === "done"
+        ? "ready"
+        : sheet.status === "error"
+          ? "error"
+          : "generating",
     upscaledVideoUrl: sheet.upscaledVideoUrl,
     upscaleError: sheet.upscaleError,
     upscaleStartedAt: sheet.upscaleStartedAt,

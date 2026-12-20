@@ -24,8 +24,3 @@ export function resolveTileStatus(options: {
   if (!asset && runError) return "error"
   return "idle"
 }
-
-/** True while a tile shows a spinner (the run is planning, or the tile is generating). */
-export function isTileBusy(status: string): boolean {
-  return status === "directing" || status === "generating"
-}

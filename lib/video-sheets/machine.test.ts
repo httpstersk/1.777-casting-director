@@ -19,6 +19,7 @@ import {
   markVideoSheetUpscaleError,
   markVideoSheetUpscaleGenerating,
   markVideoSheetUpscaleReady,
+  needsVideoSheetGeneration,
   restoreVideoSheet,
   restoreVoiceAudition,
 } from "./machine"
@@ -119,6 +120,33 @@ describe("video-sheets machine", () => {
     }
     expect(isVideoSheetReady(generating)).toBe(false)
     expect(isVideoSheetBusy(generating)).toBe(true)
+
+    expect(
+      needsVideoSheetGeneration({
+        sheet: READY_DRAFT_VIDEO_SHEET,
+        sheetImageUrl: READY_DRAFT_VIDEO_SHEET.sourceSheetImageUrl,
+        voiceAccent: "Scottish",
+        voiceAudioUrl: READY_DRAFT_VIDEO_SHEET.sourceVoiceAudioUrl,
+      })
+    ).toBe(true)
+    expect(
+      needsVideoSheetGeneration({
+        sheet: {
+          ...READY_DRAFT_VIDEO_SHEET,
+          sourceVoiceAccent: "Scottish",
+        },
+        sheetImageUrl: READY_DRAFT_VIDEO_SHEET.sourceSheetImageUrl,
+        voiceAccent: "Scottish",
+        voiceAudioUrl: READY_DRAFT_VIDEO_SHEET.sourceVoiceAudioUrl,
+      })
+    ).toBe(false)
+    expect(
+      needsVideoSheetGeneration({
+        sheet: generating,
+        sheetImageUrl: READY_DRAFT_VIDEO_SHEET.sourceSheetImageUrl,
+        voiceAudioUrl: READY_DRAFT_VIDEO_SHEET.sourceVoiceAudioUrl,
+      })
+    ).toBe(false)
   })
 
   test("handles 480p draft to 1080p upscale transitions and playback swap", () => {

@@ -59,8 +59,7 @@ import { getErrorMessage } from "@/lib/utils"
 import {
   canUpscaleVideoSheet,
   isVideoSheetBusy,
-  isVideoSheetReady,
-  isVideoSheetStale,
+  needsVideoSheetGeneration,
   isVoiceAuditionBusy,
   markVideoSheetUpscaleError,
   markVideoSheetUpscaleGenerating,
@@ -684,7 +683,8 @@ export function useVideoSheets() {
         ...(prev[slot] ?? {}),
         error: undefined,
         label: context.label,
-        message: "Video Sheet Director is studying the character sheet & voice…",
+        message:
+          "Video Sheet Director is studying the character sheet & voice…",
         resolution,
         signatureNotes,
         sourceSheetImageUrl: context.sheetImageUrl,
@@ -878,17 +878,12 @@ export function useVideoSheets() {
       const context = readCharacterSlotContext(slot)
       const voice = voices[slot]
       const sheet = videoSheets[slot]
-      if (!context || !voice?.audioUrl) return false
-      if (isVideoSheetBusy(sheet)) return false
-      return (
-        !isVideoSheetReady(sheet) ||
-        isVideoSheetStale(
-          sheet,
-          context.sheetImageUrl,
-          voice.audioUrl,
-          voiceAccents[slot] ?? ""
-        )
-      )
+      return needsVideoSheetGeneration({
+        sheet,
+        sheetImageUrl: context?.sheetImageUrl,
+        voiceAccent: voiceAccents[slot] ?? "",
+        voiceAudioUrl: voice?.audioUrl,
+      })
     })
     if (targets.length === 0) return
 

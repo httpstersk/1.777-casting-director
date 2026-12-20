@@ -59,8 +59,6 @@ import type {
   SceneCameraReport,
   ShotListDraft,
   ShotListItem,
-  VideoSheetInputItem,
-  VideoSheetResultItem,
   VoiceDesignOption,
   VoiceDesignOptionInput,
 } from "@/lib/pipeline/types"
@@ -381,7 +379,10 @@ export function saveProviderApiKey(
   apiKey: string,
   signal?: AbortSignal
 ): Promise<ProviderKeyStatus> {
-  return putJson<{ apiKey: string; provider: MediaProviderId }, ProviderKeyStatus>(
+  return putJson<
+    { apiKey: string; provider: MediaProviderId },
+    ProviderKeyStatus
+  >(
     "/api/provider-keys",
     { apiKey, provider },
     "Failed to save API key",
@@ -572,13 +573,28 @@ export interface CharacterSheetReferenceImagesOption {
   urls: readonly string[]
 }
 
+/** Creates a short, stable identity for the actual inputs used to generate a sheet. */
+function characterSheetInputKey(input: unknown): string {
+  const value = JSON.stringify(input)
+  let hash = 2_166_136_261
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16_777_619)
+  }
+  return `${value.length}-${(hash >>> 0).toString(36)}`
+}
+
 export function characterSheetQueryOptions(
   threadId: string,
   variant: FaceVariantResultItem,
   initialSheet?: CharacterSheetResult,
-  onSheetResolved?: (sheet: CharacterSheetResult) => void,
+  onSheetResolved?: (
+    sheet: CharacterSheetResult,
+    queryKey: ReturnType<typeof castingQueryKeys.characterSheet>
+  ) => void,
   wardrobeImageUrls?: readonly string[],
-  referenceImages?: CharacterSheetReferenceImagesOption
+  referenceImages?: CharacterSheetReferenceImagesOption,
+  generationAttempt = 0
 ) {
   const normalizedWardrobeImages =
     wardrobeImageUrls && wardrobeImageUrls.length > 0
@@ -591,6 +607,19 @@ export function characterSheetQueryOptions(
           referenceMode: referenceImages.mode,
         }
       : undefined
+  const queryKey = castingQueryKeys.characterSheet(
+    threadId,
+    variant.variantNumber,
+    `${characterSheetInputKey({
+      referenceImages: normalizedReferenceImages,
+      variant: {
+        imageUrl: variant.imageUrl,
+        transformation: variant.transformation,
+        wardrobe: variant.wardrobe,
+      },
+      wardrobeImageUrls: normalizedWardrobeImages,
+    })}:${generationAttempt}`
+  )
   return queryOptions({
     enabled: Boolean(variant.status === "ready" && variant.imageUrl),
     gcTime: Infinity,
@@ -612,13 +641,13 @@ export function characterSheetQueryOptions(
           wardrobe: variant.wardrobe,
           wardrobeImageUrls: normalizedWardrobeImages,
         })
-        onSheetResolved?.(result)
+        onSheetResolved?.(result, queryKey)
         return result
       } finally {
         endJob()
       }
     },
-    queryKey: castingQueryKeys.characterSheet(threadId, variant.variantNumber),
+    queryKey,
     retry: false,
     staleTime: Infinity,
   })
@@ -671,7 +700,11 @@ export function streamBurstVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchBurstVideosInput, BurstStreamEvent>(
     "/api/burst-videos",
-    withAgentProvider({ videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload }),
+    withAgentProvider({
+      videoModel: currentVideoModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    }),
     "Burst Shooting Director failed",
     onEvent,
     signal
@@ -693,7 +726,11 @@ export function streamDirectorVideos(
 ): Promise<void> {
   return postNdjsonStream<FetchDirectorVideosInput, DirectorStreamEvent>(
     "/api/director-videos",
-    withAgentProvider({ videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload }),
+    withAgentProvider({
+      videoModel: currentVideoModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    }),
     "Epic Director failed",
     onEvent,
     signal
@@ -791,7 +828,11 @@ export async function fetchPrevizModel(
     { modelUrl: string }
   >(
     "/api/previz-models",
-    { imageModel: currentImageModel(), mediaProvider: currentMediaProvider(), ...payload },
+    {
+      imageModel: currentImageModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    },
     "Previz model build failed",
     signal
   )
@@ -829,7 +870,11 @@ export function regenerateDirectorVideo(
 ): Promise<DirectorVideoResultItem> {
   return putJson<RegenerateDirectorVideoInput, DirectorVideoResultItem>(
     "/api/director-videos",
-    { videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload },
+    {
+      videoModel: currentVideoModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    },
     "Director video regeneration failed",
     signal
   )
@@ -884,7 +929,11 @@ export function streamCastingVariants(
 ): Promise<void> {
   return postNdjsonStream<FetchCastingVariantsInput, CastingStreamEvent>(
     "/api/casting-variants",
-    withAgentProvider({ imageModel: currentImageModel(), mediaProvider: currentMediaProvider(), ...payload }),
+    withAgentProvider({
+      imageModel: currentImageModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    }),
     "Face Variation Casting Director failed",
     onEvent,
     signal
@@ -900,7 +949,11 @@ export function regenerateCastingVariant(
 ): Promise<FaceVariantResultItem> {
   return putJson<RegenerateCastingVariantInput, FaceVariantResultItem>(
     "/api/casting-variants",
-    { imageModel: currentImageModel(), mediaProvider: currentMediaProvider(), ...payload },
+    {
+      imageModel: currentImageModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    },
     "Variant portrait regeneration failed",
     signal
   )
@@ -915,7 +968,11 @@ export function regenerateBurstVideo(
 ): Promise<BurstVideoResultItem> {
   return putJson<RegenerateBurstVideoInput, BurstVideoResultItem>(
     "/api/burst-videos",
-    { videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload },
+    {
+      videoModel: currentVideoModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    },
     "Burst video regeneration failed",
     signal
   )
@@ -953,11 +1010,15 @@ export function fetchCharacterSheet(
   const propSheets =
     payload.propSheets ??
     (includedPropSheets.length > 0 ? includedPropSheets : undefined)
-  return postJson<CharacterSheetInput & { mediaProvider?: MediaProviderId }, CharacterSheetResult>(
+  return postJson<
+    CharacterSheetInput & { mediaProvider?: MediaProviderId },
+    CharacterSheetResult
+  >(
     "/api/character-sheets",
     {
       facialWireframe: currentFacialWireframe(),
-      imageModel: currentImageModel(), mediaProvider: currentMediaProvider(),
+      imageModel: currentImageModel(),
+      mediaProvider: currentMediaProvider(),
       ...(sceneLightingImageUrl ? { sceneLightingImageUrl } : {}),
       ...payload,
       ...(propSheets ? { propSheets } : {}),
@@ -1097,22 +1158,6 @@ export interface FetchVideoSheetInput {
   wardrobe?: string
 }
 
-/** Request payload for regenerating a Video Sheet from its stored prompt (`PUT /api/video-sheets`). */
-export interface RegenerateVideoSheetInput {
-  /** Provider override. Defaults to the top-bar selection. */
-  mediaProvider?: MediaProviderId
-  durationSeconds?: number
-  label: string
-  resolution?: BurstVideoResolution
-  sheetImageUrl: string
-  slot: number
-  threadId?: string
-  videoModel?: VideoModelId
-  videoSheet: VideoSheetInputItem
-  voiceAccent?: string
-  voiceAudioUrl: string
-}
-
 /** Request payload for completing a 480p video sheet draft at 1080p (`POST /api/video-sheets/upscale`). */
 export interface FetchVideoSheetUpscaleInput {
   draftId: string
@@ -1165,24 +1210,13 @@ export function streamVideoSheet(
 ): Promise<void> {
   return postNdjsonStream<FetchVideoSheetInput, VideoSheetStreamEvent>(
     "/api/video-sheets",
-    withAgentProvider({ videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload }),
+    withAgentProvider({
+      videoModel: currentVideoModel(),
+      mediaProvider: currentMediaProvider(),
+      ...payload,
+    }),
     "Video sheet generation failed",
     onEvent,
-    signal
-  )
-}
-
-/**
- * Calls `PUT /api/video-sheets` to re-render a Character Video Sheet from its stored prompt.
- */
-export function regenerateVideoSheet(
-  payload: RegenerateVideoSheetInput,
-  signal?: AbortSignal
-): Promise<VideoSheetResultItem> {
-  return putJson<RegenerateVideoSheetInput, VideoSheetResultItem>(
-    "/api/video-sheets",
-    { videoModel: currentVideoModel(), mediaProvider: currentMediaProvider(), ...payload },
-    "Video sheet regeneration failed",
     signal
   )
 }

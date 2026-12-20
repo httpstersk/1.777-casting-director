@@ -280,9 +280,7 @@ export function flushPendingThreadSave(): void {
       return next
     }
     const others = prev.filter((item) => item.id !== nextThread.id)
-    return [nextThread, ...others].toSorted(
-      (a, b) => b.updatedAt - a.updatedAt
-    )
+    return [nextThread, ...others].toSorted((a, b) => b.updatedAt - a.updatedAt)
   })
 
   void saveThreadToDb(nextThread).catch(() => undefined)
@@ -463,16 +461,9 @@ export function useCastingThreads({
     // live in-flight states; only detached work (after a page reload, or a
     // job that ended without settling) restores as retryable.
     const live = hasLiveThreadJobs(savedThread.id)
-    const thread = live ? savedThread : restoreInterruptedThreadRuns(savedThread)
-
-    for (const sheet of Object.values(thread.characterSheets)) {
-      if (sheet) {
-        queryClient.setQueryData(
-          castingQueryKeys.characterSheet(thread.id, sheet.variantNumber),
-          sheet
-        )
-      }
-    }
+    const thread = live
+      ? savedThread
+      : restoreInterruptedThreadRuns(savedThread)
 
     // Media generation keeps running for the thread being left; only the
     // cheap advisory agents (chat reply, camera analysis, shot list draft)

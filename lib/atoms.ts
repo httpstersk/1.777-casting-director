@@ -577,7 +577,8 @@ export const providerCapabilitiesAtom = atom((get) => {
  * the active provider cannot build meshes (the previz falls back to basic shapes).
  */
 export const effectivePrevizHighFidelityAtom = atom(
-  (get) => get(previzHighFidelityAtom) && get(providerCapabilitiesAtom).previzMesh
+  (get) =>
+    get(previzHighFidelityAtom) && get(providerCapabilitiesAtom).previzMesh
 )
 
 /** Whether the Studio Guide modal is currently open. */
@@ -673,6 +674,11 @@ export const characterVoiceUploadsAtom = atom<
 /** Live character sheet query status entries keyed by `variantNumber`, populated by `useCharacterSheetsQueries`. */
 export const characterSheetsStateMapAtom = atom<
   Record<number, CharacterSheetStateEntry>
+>({})
+
+/** Per-thread counters that distinguish intentionally restarted character-sheet generations in the same slot. */
+export const characterSheetGenerationAttemptsAtom = atom<
+  Record<string, Record<number, number>>
 >({})
 
 /** Whether IndexedDB thread history has finished its initial client hydration. */

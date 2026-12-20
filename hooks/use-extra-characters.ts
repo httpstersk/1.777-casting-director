@@ -6,6 +6,7 @@ import { getDefaultStore } from "jotai"
 import { castingQueryKeys } from "@/lib/api"
 import {
   activeThreadIdAtom,
+  characterSheetGenerationAttemptsAtom,
   characterSheetsRecordAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
@@ -79,17 +80,26 @@ export function useExtraCharacters({
 
   /** Stops a sheet that is still generating for `slot`, so its result cannot land after the portrait changed. */
   function cancelSheet(threadId: string, slot: number): Promise<void> {
+    store.set(characterSheetGenerationAttemptsAtom, (prev) => ({
+      ...prev,
+      [threadId]: {
+        ...prev[threadId],
+        [slot]: (prev[threadId]?.[slot] ?? 0) + 1,
+      },
+    }))
     return queryClient.cancelQueries({
-      exact: true,
-      queryKey: castingQueryKeys.characterSheet(threadId, slot),
+      predicate: (query) =>
+        query.queryKey[3] === slot && query.queryKey[2] === threadId,
+      queryKey: castingQueryKeys.characterSheets(threadId),
     })
   }
 
   /** Forgets the sheet for `slot`; a portrait that is still present then generates a fresh one. */
   function discardSheet(threadId: string, slot: number) {
     queryClient.removeQueries({
-      exact: true,
-      queryKey: castingQueryKeys.characterSheet(threadId, slot),
+      predicate: (query) =>
+        query.queryKey[3] === slot && query.queryKey[2] === threadId,
+      queryKey: castingQueryKeys.characterSheets(threadId),
     })
     store.set(characterSheetsRecordAtom, (prev) => {
       if (!(slot in prev)) return prev

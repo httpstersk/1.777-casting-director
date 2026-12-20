@@ -1,6 +1,11 @@
 "use client"
 
-import { type QueryClient, useQueries, useQueryClient } from "@tanstack/react-query"
+import {
+  type QueryClient,
+  replaceEqualDeep,
+  useQueries,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { getDefaultStore, useAtomValue, useSetAtom } from "jotai"
 import { useEffect } from "react"
 
@@ -12,6 +17,7 @@ import {
 import {
   activeThreadIdAtom,
   castingRunAtom,
+  characterSheetGenerationAttemptsAtom,
   characterSheetsRecordAtom,
   characterSheetsStateMapAtom,
   extraCharactersAtom,
@@ -35,31 +41,10 @@ import {
   selectActiveVariants,
 } from "@/lib/utils"
 
-function areSheetMapsEqual(
-  a: Record<number, CharacterSheetStateEntry>,
-  b: Record<number, CharacterSheetStateEntry>
-): boolean {
-  const aKeys = Object.keys(a)
-  const bKeys = Object.keys(b)
-  if (aKeys.length !== bKeys.length) return false
-
-  return aKeys.every((key) => {
-    const itemA = a[Number(key)]
-    const itemB = b[Number(key)]
-    return Boolean(
-      itemA &&
-      itemB &&
-      itemA.status === itemB.status &&
-      itemA.sheetImageUrl === itemB.sheetImageUrl &&
-      itemA.error === itemB.error &&
-      itemA.label === itemB.label
-    )
-  })
-}
-
 function buildSheetQueryOptionsForThread({
   castingRun,
   characterSheetsRecord,
+  generationAttempt,
   extraCharacters,
   queryClient,
   threadId,
@@ -67,6 +52,7 @@ function buildSheetQueryOptionsForThread({
 }: {
   castingRun: CastingRun | null
   characterSheetsRecord: Record<number, CharacterSheetResult>
+  generationAttempt: number
   extraCharacters: readonly ExtraCharacter[]
   queryClient: QueryClient
   threadId: string
@@ -87,15 +73,14 @@ function buildSheetQueryOptionsForThread({
         }
       : undefined
 
-  function handleSheetResolved(sheet: CharacterSheetResult) {
+  function handleSheetResolved(
+    sheet: CharacterSheetResult,
+    queryKey: ReturnType<typeof castingQueryKeys.characterSheet>
+  ) {
     // A removed query means the sheet was discarded while it generated
     // (thread reset or deleted, portrait swapped, cast replaced): since the
     // fetch does not abort on thread switch, drop its late result here.
-    if (
-      !queryClient.getQueryState(
-        castingQueryKeys.characterSheet(threadId, sheet.variantNumber)
-      )
-    ) {
+    if (!queryClient.getQueryState(queryKey)) {
       return
     }
     writeThreadField(threadId, "characterSheets", (prev) => ({
@@ -110,7 +95,8 @@ function buildSheetQueryOptionsForThread({
     characterSheetsRecord[variant.variantNumber],
     handleSheetResolved,
     wardrobeImageUrls,
-    referenceImages
+    referenceImages,
+    generationAttempt
   )
 }
 
@@ -123,6 +109,7 @@ export function CharacterSheetsQueryBridge() {
   const queryClient = useQueryClient()
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const castingRun = useAtomValue(castingRunAtom)
+  const generationAttempts = useAtomValue(characterSheetGenerationAttemptsAtom)
   const characterSheetsRecord = useAtomValue(characterSheetsRecordAtom)
   const setCharacterSheetsStateMap = useSetAtom(characterSheetsStateMapAtom)
   const extraCharacters = useAtomValue(extraCharactersAtom)
@@ -147,6 +134,8 @@ export function CharacterSheetsQueryBridge() {
       ...buildSheetQueryOptionsForThread({
         castingRun,
         characterSheetsRecord,
+        generationAttempt:
+          generationAttempts[activeThreadId]?.[variant.variantNumber] ?? 0,
         extraCharacters,
         queryClient,
         threadId: activeThreadId,
@@ -202,10 +191,10 @@ export function CharacterSheetsQueryBridge() {
 
   // Sync with the Jotai store so canvas tiles subscribe per variantNumber.
   // `characterSheetsMap` is rebuilt fresh each render from `useQueries`;
-  // `areSheetMapsEqual` prevents write-render loops.
+  // structural sharing retains each unchanged entry's reference.
   useEffect(() => {
     setCharacterSheetsStateMap((prev) =>
-      areSheetMapsEqual(prev, characterSheetsMap) ? prev : characterSheetsMap
+      replaceEqualDeep(prev, characterSheetsMap)
     )
   })
 
@@ -224,6 +213,7 @@ export function useCharacterSheetsActions() {
     const threadId = store.get(activeThreadIdAtom)
     const castingRun = store.get(castingRunAtom)
     const characterSheetsRecord = store.get(characterSheetsRecordAtom)
+    const generationAttempts = store.get(characterSheetGenerationAttemptsAtom)
     const extraCharacters = store.get(extraCharactersAtom)
     const uploadedCharacterSheets = store.get(uploadedCharacterSheetsAtom)
     const selectedVariantNumbers = store.get(selectedVariantNumbersAtom)
@@ -241,6 +231,7 @@ export function useCharacterSheetsActions() {
       allVariants,
       castingRun,
       characterSheetsRecord,
+      generationAttempts,
       extraCharacters,
       selectedNumbersSet,
       selectedVariants,
@@ -267,6 +258,8 @@ export function useCharacterSheetsActions() {
       buildSheetQueryOptionsForThread({
         castingRun: ctx.castingRun,
         characterSheetsRecord: ctx.characterSheetsRecord,
+        generationAttempt:
+          ctx.generationAttempts[ctx.threadId]?.[variant.variantNumber] ?? 0,
         extraCharacters: ctx.extraCharacters,
         queryClient,
         threadId: ctx.threadId,
@@ -286,6 +279,8 @@ export function useCharacterSheetsActions() {
         buildSheetQueryOptionsForThread({
           castingRun: ctx.castingRun,
           characterSheetsRecord: ctx.characterSheetsRecord,
+          generationAttempt:
+            ctx.generationAttempts[ctx.threadId]?.[variant.variantNumber] ?? 0,
           extraCharacters: ctx.extraCharacters,
           queryClient,
           threadId: ctx.threadId,
@@ -303,9 +298,19 @@ export function useCharacterSheetsActions() {
     )
     if (!variant) return
 
+    const query = buildSheetQueryOptionsForThread({
+      castingRun: ctx.castingRun,
+      characterSheetsRecord: ctx.characterSheetsRecord,
+      generationAttempt:
+        ctx.generationAttempts[ctx.threadId]?.[variant.variantNumber] ?? 0,
+      extraCharacters: ctx.extraCharacters,
+      queryClient,
+      threadId: ctx.threadId,
+      variant,
+    })
     void queryClient.refetchQueries({
       exact: true,
-      queryKey: castingQueryKeys.characterSheet(ctx.threadId, variantNumber),
+      queryKey: query.queryKey,
     })
   }
 
@@ -319,6 +324,9 @@ export function useCharacterSheetsActions() {
           buildSheetQueryOptionsForThread({
             castingRun: ctx.castingRun,
             characterSheetsRecord: ctx.characterSheetsRecord,
+            generationAttempt:
+              ctx.generationAttempts[ctx.threadId]?.[variant.variantNumber] ??
+              0,
             extraCharacters: ctx.extraCharacters,
             queryClient,
             threadId: ctx.threadId,

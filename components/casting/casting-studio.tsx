@@ -26,7 +26,7 @@ function queryBurstMonitorVideos(): NodeListOf<HTMLVideoElement> {
 }
 
 /**
- * Main interactive studio workspace orchestrating all 10 step groups of the
+ * Main interactive studio workspace orchestrating all 11 step groups of the
  * Face Variation Casting Director, Burst Shooting Director, and Epic Director pipeline on a
  * full-bleed React Flow canvas, with IndexedDB multi-thread history in the sidebar.
  */

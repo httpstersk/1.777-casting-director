@@ -171,7 +171,7 @@ export const PrevizNode = memo(function PrevizNode() {
   const hiddenCount = previz?.hiddenIds.length ?? 0
 
   const emptyHint = !sceneStill
-    ? "Upload a scene still in 04 first."
+    ? "Upload a scene still in Scene first."
     : missingSheets > 0
       ? `Waiting for ${countLabel(missingSheets, "character sheet")}.`
       : subjects.length === 0
@@ -262,7 +262,11 @@ export const PrevizNode = memo(function PrevizNode() {
         </StepAction>
         <label
           className="ml-auto flex items-center gap-2 text-xs text-muted-foreground"
-          title={canBuildMeshes ? undefined : `3D meshes: ${unavailableReason(provider)}. Previz uses basic shapes.`}
+          title={
+            canBuildMeshes
+              ? undefined
+              : `3D meshes: ${unavailableReason(provider)}. Previz uses basic shapes.`
+          }
         >
           <span>High-fidelity meshes</span>
           <Switch

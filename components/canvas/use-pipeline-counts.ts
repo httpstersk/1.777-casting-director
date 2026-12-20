@@ -10,6 +10,7 @@ import {
   castVariantNumbersAtom,
   characterSheetsStateMapAtom,
   characterVideoSheetsAtom,
+  characterVoiceAccentsAtom,
   characterVoicesAtom,
   directCastModeAtom,
   directorFramesAtom,
@@ -44,7 +45,7 @@ import { isRunInFlight } from "@/lib/runs"
 import {
   isVideoSheetBusy,
   isVideoSheetReady,
-  isVideoSheetStale,
+  needsVideoSheetGeneration,
   isVoiceAuditionBusy,
 } from "@/lib/video-sheets/machine"
 
@@ -76,6 +77,7 @@ export const pipelineCountsAtom = atom<PipelineCounts>((get) => {
   const uploadedSheetsCount = get(uploadedCharacterSheetSlotsAtom).length
   const castVariantNumbers = get(castVariantNumbersAtom)
   const sheetsMap = get(characterSheetsStateMapAtom)
+  const characterVoiceAccents = get(characterVoiceAccentsAtom)
   const characterVoices = get(characterVoicesAtom)
   const voiceAuditions = get(voiceAuditionsAtom)
   const characterVideoSheets = get(characterVideoSheetsAtom)
@@ -126,13 +128,13 @@ export const pipelineCountsAtom = atom<PipelineCounts>((get) => {
     const entry = sheetsMap[num]
     const voice = characterVoices[num]
     const videoSheet = characterVideoSheets[num]
-    if (entry?.status !== "ready" || !entry.sheetImageUrl || !voice?.audioUrl) {
-      return false
-    }
-    return (
-      !isVideoSheetReady(videoSheet) ||
-      isVideoSheetStale(videoSheet, entry.sheetImageUrl, voice.audioUrl)
-    )
+    return needsVideoSheetGeneration({
+      sheet: videoSheet,
+      sheetImageUrl:
+        entry?.status === "ready" ? entry.sheetImageUrl : undefined,
+      voiceAccent: characterVoiceAccents[num] ?? "",
+      voiceAudioUrl: voice?.audioUrl,
+    })
   }).length
   const readyBurstsCount =
     burstRun?.bursts.filter(
@@ -292,7 +294,8 @@ export function getStepGroupViewAtom(stepId: CanvasStepId) {
       const { isBusy, isDimmed, isUnlocked, statusPill } =
         resolveStepGroupStatus(stepId, counts)
       return {
-        canSkipToSheets: stepId === "reference" ? canSkipToSheets(counts) : false,
+        canSkipToSheets:
+          stepId === "reference" ? canSkipToSheets(counts) : false,
         canStageSceneFromCasting:
           stepId === "casting" &&
           counts.mainSelectedCount > 0 &&
@@ -311,8 +314,7 @@ export function getStepGroupViewAtom(stepId: CanvasStepId) {
         isDimmed,
         isUnlocked,
         statusPill,
-        videoSheetsIsBusy:
-          stepId === "videoSheets" && counts.videoSheetsIsBusy,
+        videoSheetsIsBusy: stepId === "videoSheets" && counts.videoSheetsIsBusy,
       }
     },
     areStepGroupViewsEqual

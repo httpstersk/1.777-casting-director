@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
-import { STUDIO_MAIN_CONTENT_ID } from "@/components/casting/studio-shell"
 import { IconProvider } from "@/components/icon-provider"
 import { QueryProvider } from "@/components/query-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { STUDIO_MAIN_CONTENT_ID } from "@/lib/studio/constants"
 import { cn } from "@/lib/utils"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })

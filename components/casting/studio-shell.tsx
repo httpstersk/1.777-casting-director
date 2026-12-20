@@ -11,12 +11,7 @@ import {
 } from "@/components/ui/sidebar"
 import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import { directorChatOpenAtom, toggleDirectorChatAtom } from "@/lib/atoms"
-
-/**
- * DOM id of the main workspace landmark. Shared with `app/layout.tsx`'s
- * "skip to main content" link so the two stay in sync.
- */
-export const STUDIO_MAIN_CONTENT_ID = "studio-main-content"
+import { STUDIO_MAIN_CONTENT_ID } from "@/lib/studio/constants"
 
 /** Props for {@link StudioShellRoot}. */
 export interface StudioShellRootProps {

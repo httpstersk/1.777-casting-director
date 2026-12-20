@@ -3,6 +3,11 @@ import { createStore } from "jotai"
 
 import {
   castingRunAtom,
+  characterSheetsStateMapAtom,
+  characterVideoSheetsAtom,
+  characterVoiceAccentsAtom,
+  characterVoicesAtom,
+  selectedVariantNumbersAtom,
   selfieImagesAtom,
   shotListAtom,
 } from "@/lib/atoms"
@@ -88,5 +93,43 @@ describe("pipelineCountsAtom and narrow selectors", () => {
     })
 
     expect(store.get(castingEdgeAtom).isAnimated).toBe(true)
+  })
+
+  test("counts an accent-only video sheet update as missing", () => {
+    const store = createStore()
+    store.set(selectedVariantNumbersAtom, [1])
+    store.set(characterSheetsStateMapAtom, {
+      1: {
+        label: "Character 01",
+        sheetImageUrl: "/generated/t1/sheet-01.jpg",
+        status: "ready",
+        variantNumber: 1,
+      },
+    })
+    store.set(characterVoicesAtom, {
+      1: {
+        audioUrl: "/generated/t1/voice-01.mp3",
+        durationSeconds: 5,
+        fileName: "voice-01.mp3",
+      },
+    })
+    store.set(characterVideoSheetsAtom, {
+      1: {
+        durationSeconds: 10,
+        label: "Character 01",
+        sourceSheetImageUrl: "/generated/t1/sheet-01.jpg",
+        sourceVoiceAudioUrl: "/generated/t1/voice-01.mp3",
+        status: "done",
+        useInDirector: false,
+        variantNumber: 1,
+        videoUrl: "/generated/t1/video-sheet-01.mp4",
+      },
+    })
+
+    expect(store.get(pipelineCountsAtom).videoSheetMissingCount).toBe(0)
+
+    store.set(characterVoiceAccentsAtom, { 1: "Scottish" })
+
+    expect(store.get(pipelineCountsAtom).videoSheetMissingCount).toBe(1)
   })
 })
