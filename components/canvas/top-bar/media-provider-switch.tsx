@@ -43,13 +43,9 @@ export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
   const { data: balances } = useQuery(providerBalancesQueryOptions())
   const info = MEDIA_PROVIDERS[provider]
   const activeBalance = describeActiveProviderBalance(balances?.[provider])
-  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  function refreshBalances() {
-    void queryClient.invalidateQueries({
-      queryKey: castingQueryKeys.providerBalances,
-    })
-  }
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  )
 
   useMountEffect(() => {
     const stop = onThreadJobSettled(() => {
@@ -97,7 +93,7 @@ export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
             </p>
           )}
           <a
-            className="focus-ring flex items-center justify-between gap-2 rounded-field bg-secondary/60 px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex items-center justify-between gap-2 rounded-field bg-secondary/60 px-2.5 py-2 text-xs text-muted-foreground focus-ring transition-colors hover:bg-accent hover:text-foreground"
             href={info.billingUrl}
             rel="noopener noreferrer"
             target="_blank"
@@ -107,13 +103,7 @@ export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
           </a>
         </>
       }
-      onOpenChange={(open) => {
-        if (open) refreshBalances()
-      }}
-      onValueChange={(next) => {
-        setProvider(next)
-        refreshBalances()
-      }}
+      onValueChange={setProvider}
       options={options}
       title="Media provider"
       triggerTitle={`Media provider: ${info.label}. ${activeBalance.title}`}

@@ -526,11 +526,13 @@ function enqueueThreadDbOp(
   const previous = threadWriteQueues.get(threadId) ?? Promise.resolve()
   const next = previous.catch(() => undefined).then(operation)
   threadWriteQueues.set(threadId, next)
-  void next.finally(() => {
-    if (threadWriteQueues.get(threadId) === next) {
-      threadWriteQueues.delete(threadId)
-    }
-  })
+  void next
+    .finally(() => {
+      if (threadWriteQueues.get(threadId) === next) {
+        threadWriteQueues.delete(threadId)
+      }
+    })
+    .catch(() => undefined)
   return next
 }
 

@@ -23,9 +23,21 @@ import {
 
 const IMAGE_TIMEOUT_MS = 5 * 60_000
 const UPLOAD_CACHE_TTL_MS = 10 * 60_000
+const UPLOAD_CACHE_MAX_ENTRIES = 128
 
 /** Hosted-input cache so six bursts that share one sheet upload it once. */
 const uploadCache = new Map<string, { expires: number; url: Promise<string> }>()
+
+function pruneUploadCache(now: number): void {
+  for (const [key, entry] of uploadCache) {
+    if (entry.expires <= now) uploadCache.delete(key)
+  }
+  while (uploadCache.size >= UPLOAD_CACHE_MAX_ENTRIES) {
+    const oldest = uploadCache.keys().next()
+    if (oldest.done) return
+    uploadCache.delete(oldest.value)
+  }
+}
 
 function hostInput(
   provider: RemoteProviderId,
@@ -37,6 +49,7 @@ function hostInput(
   const cached = uploadCache.get(key)
   if (cached && cached.expires > now) return cached.url
 
+  pruneUploadCache(now)
   const url = getProviderAdapter(provider).prepareInput(value, abortSignal)
   uploadCache.set(key, { expires: now + UPLOAD_CACHE_TTL_MS, url })
   url.catch(() => uploadCache.delete(key))
@@ -52,7 +65,9 @@ export interface ProviderMediaResult {
 }
 
 function unavailable(provider: MediaProviderId, what: string): Error {
-  return new Error(`${what} is not available on ${MEDIA_PROVIDERS[provider].label}.`)
+  return new Error(
+    `${what} is not available on ${MEDIA_PROVIDERS[provider].label}.`
+  )
 }
 
 function toResult(run: ProviderRun): ProviderMediaResult {
@@ -92,11 +107,18 @@ export async function generateProviderImage(options: {
   if (!endpointId) throw unavailable(provider, "This image model")
 
   const adapter = getProviderAdapter(provider)
-  const input = await mapMediaInputs(adapter.buildImageInput(model, request), (value) =>
-    hostInput(provider, value, abortSignal)
+  const input = await mapMediaInputs(
+    adapter.buildImageInput(model, request),
+    (value) => hostInput(provider, value, abortSignal)
   )
   return toResult(
-    await adapter.run({ abortSignal, endpointId, input, kind: "image", timeoutMs: IMAGE_TIMEOUT_MS })
+    await adapter.run({
+      abortSignal,
+      endpointId,
+      input,
+      kind: "image",
+      timeoutMs: IMAGE_TIMEOUT_MS,
+    })
   )
 }
 
@@ -120,8 +142,9 @@ export async function generateProviderVideo(options: {
   if (!endpointId) throw unavailable(provider, "This video model")
 
   const adapter = getProviderAdapter(provider)
-  const input = await mapMediaInputs(adapter.buildVideoInput(model, request), (value) =>
-    hostInput(provider, value, abortSignal)
+  const input = await mapMediaInputs(
+    adapter.buildVideoInput(model, request),
+    (value) => hostInput(provider, value, abortSignal)
   )
   const run = await adapter.run({
     abortSignal,

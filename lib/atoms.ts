@@ -966,8 +966,9 @@ const directorTakeItemAtoms = new Map<
   Atom<DirectorVideoResultItem | null>
 >()
 const directorFrameOrderAtoms = new Map<string, Atom<number>>()
+const MAX_DYNAMIC_SELECTOR_ATOMS = 256
 
-/** Keep a stable atom identity for each dynamic key. */
+/** Keeps dynamic selector caches bounded while preserving stable identities for mounted consumers. */
 function getOrCreateAtom<K, V>(
   cache: Map<K, Atom<V>>,
   key: K,
@@ -976,6 +977,10 @@ function getOrCreateAtom<K, V>(
   const cached = cache.get(key)
   if (cached) return cached
 
+  if (cache.size >= MAX_DYNAMIC_SELECTOR_ATOMS) {
+    const oldest = cache.keys().next()
+    if (!oldest.done) cache.delete(oldest.value)
+  }
   const entry = create()
   cache.set(key, entry)
   return entry

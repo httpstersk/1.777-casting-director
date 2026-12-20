@@ -72,9 +72,27 @@ export function readThreadField<K extends ThreadField>(
   if (store.get(activeThreadIdAtom) === threadId) {
     return store.get(FIELD_ATOMS[field])
   }
-  return store
-    .get(threadsListAtom)
-    .find((thread) => thread.id === threadId)?.[field]
+  return store.get(threadsListAtom).find((thread) => thread.id === threadId)?.[
+    field
+  ]
+}
+
+/** Applies one background field update without recreating the list when the field is unchanged. */
+export function updateBackgroundThreadField<K extends ThreadField>(
+  threads: readonly CastingThread[],
+  threadId: string,
+  field: K,
+  updater: (prev: CastingThread[K]) => CastingThread[K]
+): { threads: readonly CastingThread[]; updated?: CastingThread } {
+  let updated: CastingThread | undefined
+  const next = threads.map((thread) => {
+    if (thread.id !== threadId) return thread
+    const nextField = updater(thread[field])
+    if (Object.is(nextField, thread[field])) return thread
+    updated = { ...thread, [field]: nextField } as CastingThread
+    return updated
+  })
+  return { threads: updated ? next : threads, updated }
 }
 
 /**
@@ -100,13 +118,11 @@ export function writeThreadField<K extends ThreadField>(
     return
   }
 
-  let updated: CastingThread | undefined
-  store.set(threadsListAtom, (prev) =>
-    prev.map((thread) => {
-      if (thread.id !== threadId) return thread
-      updated = { ...thread, [field]: updater(thread[field]) } as CastingThread
-      return updated
-    })
-  )
-  if (updated) void saveThreadToDb(updated).catch(() => undefined)
+  let result: ReturnType<typeof updateBackgroundThreadField<K>> | undefined
+  store.set(threadsListAtom, (prev) => {
+    result = updateBackgroundThreadField(prev, threadId, field, updater)
+    return result.threads as CastingThread[]
+  })
+  if (result?.updated)
+    void saveThreadToDb(result.updated).catch(() => undefined)
 }

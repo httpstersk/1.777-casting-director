@@ -79,6 +79,7 @@ import {
 import { useMountEffect } from "./use-mount-effect"
 
 const AUTO_SAVE_DEBOUNCE_MS = 400
+const THREAD_SAVE_RETRY_DELAY_MS = 2_000
 
 /** Options passed to {@link useCastingThreads}. */
 export interface UseCastingThreadsOptions {
@@ -185,6 +186,14 @@ const activeThreadContentAtom = atom<ThreadContentSignature>((get) => {
 
 let lastSyncedThread: ThreadContentSignature | null = null
 let pendingSaveTimer: ReturnType<typeof setTimeout> | null = null
+const pendingThreadSaves = new Map<string, CastingThread>()
+const threadSaveRetryTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+function clearThreadSaveRetry(threadId: string): void {
+  const timer = threadSaveRetryTimers.get(threadId)
+  if (timer !== undefined) clearTimeout(timer)
+  threadSaveRetryTimers.delete(threadId)
+}
 
 function cancelPendingThreadSave(): void {
   if (pendingSaveTimer !== null) {
@@ -202,46 +211,49 @@ function isSameThreadContent(
   synced: ThreadContentSignature | null,
   current: ThreadContentSignature
 ): boolean {
-  if (!synced) return false
   return (
-    synced.burstResolution === current.burstResolution &&
-    synced.burstRun === current.burstRun &&
-    synced.cameraLookLine === current.cameraLookLine &&
-    synced.castingRun === current.castingRun &&
-    synced.castingVividness === current.castingVividness &&
-    synced.characterPerformanceNotes === current.characterPerformanceNotes &&
-    synced.characterSheets === current.characterSheets &&
-    synced.characterVideoSheets === current.characterVideoSheets &&
-    synced.characterVoiceAccents === current.characterVoiceAccents &&
-    synced.characterVoices === current.characterVoices &&
-    synced.directorBrief === current.directorBrief &&
-    synced.directorChat === current.directorChat &&
-    synced.directorDurationSeconds === current.directorDurationSeconds &&
-    synced.directorFrameUrls === current.directorFrameUrls &&
-    synced.directorRun === current.directorRun &&
-    synced.directorTakes === current.directorTakes &&
-    synced.enabledBurstIds === current.enabledBurstIds &&
-    synced.extraCharacters === current.extraCharacters &&
-    synced.id === current.id &&
-    synced.previz === current.previz &&
-    synced.previzHighFidelity === current.previzHighFidelity &&
-    synced.propSheets === current.propSheets &&
-    synced.sceneBrief === current.sceneBrief &&
-    synced.sceneStillFileName === current.sceneStillFileName &&
-    synced.sceneStillImage === current.sceneStillImage &&
-    synced.selectedVariantNumbers === current.selectedVariantNumbers &&
-    synced.selfieFileName === current.selfieFileName &&
-    synced.selfieImage === current.selfieImage &&
-    synced.selfieImages === current.selfieImages &&
-    synced.sheetInheritSceneLighting === current.sheetInheritSceneLighting &&
-    synced.shotList === current.shotList &&
-    synced.steeringNotes === current.steeringNotes &&
-    synced.uploadedCharacterSheets === current.uploadedCharacterSheets &&
-    synced.videoSheetResolution === current.videoSheetResolution &&
-    synced.voiceAuditions === current.voiceAuditions &&
-    synced.wardrobeImages === current.wardrobeImages &&
-    synced.wardrobeNotes === current.wardrobeNotes
+    synced !== null &&
+    (Object.keys(current) as (keyof ThreadContentSignature)[]).every(
+      (key) => synced[key] === current[key]
+    )
   )
+}
+
+function persistActiveThread(thread: CastingThread): void {
+  void saveThreadToDb(thread)
+    .then(() => {
+      if (pendingThreadSaves.get(thread.id) !== thread) return
+      pendingThreadSaves.delete(thread.id)
+      clearThreadSaveRetry(thread.id)
+
+      const store = getDefaultStore()
+      if (
+        store.get(activeThreadIdAtom) === thread.id &&
+        isSameThreadContent(thread, store.get(activeThreadContentAtom))
+      ) {
+        lastSyncedThread = thread
+      }
+    })
+    .catch(() => {
+      if (pendingThreadSaves.get(thread.id) !== thread) return
+      if (threadSaveRetryTimers.has(thread.id)) return
+
+      threadSaveRetryTimers.set(
+        thread.id,
+        setTimeout(() => {
+          threadSaveRetryTimers.delete(thread.id)
+          if (pendingThreadSaves.get(thread.id) === thread) {
+            persistActiveThread(thread)
+          }
+        }, THREAD_SAVE_RETRY_DELAY_MS)
+      )
+    })
+}
+
+function queueActiveThreadSave(thread: CastingThread): void {
+  pendingThreadSaves.set(thread.id, thread)
+  clearThreadSaveRetry(thread.id)
+  persistActiveThread(thread)
 }
 
 /**
@@ -271,8 +283,6 @@ export function flushPendingThreadSave(): void {
     updatedAt: now,
   }
 
-  lastSyncedThread = nextThread
-
   store.set(threadsListAtom, (prev) => {
     if (prev[0]?.id === nextThread.id) {
       const next = [...prev]
@@ -283,7 +293,7 @@ export function flushPendingThreadSave(): void {
     return [nextThread, ...others].toSorted((a, b) => b.updatedAt - a.updatedAt)
   })
 
-  void saveThreadToDb(nextThread).catch(() => undefined)
+  queueActiveThreadSave(nextThread)
 }
 
 /**
