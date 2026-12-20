@@ -11,10 +11,7 @@ import {
   useState,
 } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { SheetVoiceControl } from "@/components/canvas/nodes/sheet-voice-control"
 import { TileNode } from "@/components/canvas/tile/tile-node"
@@ -73,7 +70,6 @@ function resolveSheetTileStatus(
  */
 export const SheetUploadNode = memo(function SheetUploadNode() {
   const { addUploadedCharacterSheets } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
   const castCount = useAtomValue(castVariantNumbersAtom).length
   const uploadedCount = useAtomValue(uploadedCharacterSheetSlotsAtom).length
   const isLocked = useAtomValue(isBurstRunActiveAtom)
@@ -135,7 +131,6 @@ export const SheetUploadNode = memo(function SheetUploadNode() {
           )
         }
         isActive={isDragActive}
-        isDetailVisible={isDetailVisible}
         subtitle={
           isEmptyCast
             ? "Drop 16:9 sheet(s) to skip casting, or cast in Step 03"
@@ -176,7 +171,6 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
     replaceUploadedCharacterSheet,
     retryCharacterSheet,
   } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
   const extraCharacter = useAtomValue(
@@ -216,10 +210,7 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
     }
 
     return (
-      <TileNode.Root
-        className="canvas-node-enter"
-        isDetailVisible={isDetailVisible}
-      >
+      <TileNode.Root className="canvas-node-enter">
         <TileNode.Handle
           position={Position.Right}
           style={{ top: "50%" }}
@@ -318,7 +309,6 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
   return (
     <TileNode.Root
       className={isExtra ? "canvas-node-enter" : undefined}
-      isDetailVisible={isDetailVisible}
       isGenerating={status === "generating"}
       shimmerDelayMs={castIndex * -360}
     >

@@ -16,7 +16,6 @@ export {
 export {
   persistDataUriAndApply,
   type PersistDataUriAndApplyOptions,
-  readCappedImageFiles,
   readCappedImageUploads,
   type ReadImageUpload,
   readWardrobeImageFiles,

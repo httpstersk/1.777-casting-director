@@ -3,10 +3,7 @@
 import { useAtomValue } from "jotai"
 import { memo } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Badge } from "@/components/ui/badge"
@@ -44,7 +41,6 @@ export const FrameTile = memo(function FrameTile({
   frameIndex,
 }: FrameTileProps) {
   const { toggleDirectorFrame } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const directorOrder = useAtomValue(getDirectorFrameOrderAtom(frame.imageUrl))
   const isDirectorAtCap = useAtomValue(directorIsAtCapAtom)
@@ -85,48 +81,44 @@ export const FrameTile = memo(function FrameTile({
         </TileNode.Media>
         {/* Fixed 56px caption bar, reserved even when zoomed out so the media keeps its 16:9 frame. */}
         <div className="h-14 shrink-0 overflow-hidden px-2.5 py-1.5">
-          {isDetailVisible && (
-            <p className="line-clamp-2 text-xs text-muted-foreground">
-              {frame.caption}
-            </p>
-          )}
+          <p className="canvas-detail line-clamp-2 text-xs text-muted-foreground">
+            {frame.caption}
+          </p>
         </div>
       </div>
 
-      {isDetailVisible && (
-        <Button
-          aria-label={
-            isDirectorSelected
-              ? `Remove ${title} from the ${target}`
-              : `Add ${title} to the ${target}`
-          }
-          aria-pressed={isDirectorSelected}
-          className={cn(
-            "absolute top-2.5 right-2.5 transition-[opacity,background-color,color,scale]",
-            !isDirectorSelected &&
-              "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40"
-          )}
-          disabled={isToggleDisabled}
-          onClick={() => toggleDirectorFrame(frame.imageUrl)}
-          size="icon-xs"
-          variant={isDirectorSelected ? "default" : "raised"}
-          title={
-            isToggleDisabled
-              ? `Stills are full (${MAX_DIRECTOR_FRAMES} max)`
-              : isDirectorSelected
-                ? `Remove from ${target}`
-                : `Add to ${target}`
-          }
-        >
-          {isDirectorSelected ? (
-            <span aria-hidden="true" className="text-xs tabular-nums">
-              {directorOrder + 1}
-            </span>
-          ) : (
-            <AddIcon aria-hidden="true" />
-          )}
-        </Button>
-      )}
+      <Button
+        aria-label={
+          isDirectorSelected
+            ? `Remove ${title} from the ${target}`
+            : `Add ${title} to the ${target}`
+        }
+        aria-pressed={isDirectorSelected}
+        className={cn(
+          "canvas-detail absolute top-2.5 right-2.5 transition-[opacity,background-color,color,scale]",
+          !isDirectorSelected &&
+            "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40"
+        )}
+        disabled={isToggleDisabled}
+        onClick={() => toggleDirectorFrame(frame.imageUrl)}
+        size="icon-xs"
+        variant={isDirectorSelected ? "default" : "raised"}
+        title={
+          isToggleDisabled
+            ? `Stills are full (${MAX_DIRECTOR_FRAMES} max)`
+            : isDirectorSelected
+              ? `Remove from ${target}`
+              : `Add to ${target}`
+        }
+      >
+        {isDirectorSelected ? (
+          <span aria-hidden="true" className="text-xs tabular-nums">
+            {directorOrder + 1}
+          </span>
+        ) : (
+          <AddIcon aria-hidden="true" />
+        )}
+      </Button>
     </div>
   )
 })

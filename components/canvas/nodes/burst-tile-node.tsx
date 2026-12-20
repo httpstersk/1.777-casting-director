@@ -5,10 +5,7 @@ import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
 import { memo } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { TileNode } from "@/components/canvas/tile/tile-node"
@@ -167,7 +164,6 @@ interface BurstTileReadyBodyProps {
   burstId: string
   defaultSubtitle: string
   grammar: string
-  isDetailVisible: boolean
   onRetry: () => void
   onUpscale: () => void
   sceneStillImage: string | null
@@ -184,7 +180,6 @@ function BurstTileReadyBody({
   burstId,
   defaultSubtitle,
   grammar,
-  isDetailVisible,
   onRetry,
   onUpscale,
   sceneStillImage,
@@ -231,10 +226,10 @@ function BurstTileReadyBody({
           </TileNode.Badge>
         </div>
 
-        {canUpscale && isDetailVisible && (
+        {canUpscale && (
           <Button
             aria-label={`${hasUpscaleError ? "Retry upscaling" : "Upscale"} Burst ${burstId} to ${BURST_UPSCALE_RESOLUTION}`}
-            className="nodrag nopan absolute bottom-2.5 left-2.5"
+            className="canvas-detail nodrag nopan absolute bottom-2.5 left-2.5"
             onClick={(event) => {
               event.stopPropagation()
               onUpscale()
@@ -269,16 +264,14 @@ function BurstTileReadyBody({
               <ElapsedTimer startedAt={burst.upscaleStartedAt} />
             </TileNode.Subtitle>
           ) : hasUpscaleError ? (
-            isDetailVisible && (
-              <p
-                className="truncate text-xs text-destructive"
-                role="alert"
-                title={burst.upscaleError}
-              >
-                {BURST_UPSCALE_RESOLUTION} upscale failed:{" "}
-                {burst.upscaleError ?? "Try again."}
-              </p>
-            )
+            <p
+              className="canvas-detail truncate text-xs text-destructive"
+              role="alert"
+              title={burst.upscaleError}
+            >
+              {BURST_UPSCALE_RESOLUTION} upscale failed:{" "}
+              {burst.upscaleError ?? "Try again."}
+            </p>
           ) : (
             <TileNode.Subtitle>{defaultSubtitle}</TileNode.Subtitle>
           )}
@@ -300,7 +293,6 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
     data as BurstTileNodeData
 
   const { retryBurstVideo, upscaleBurstVideo } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const isEnabled = useAtomValue(getBurstEnabledAtom(burstId))
   const burst = useAtomValue(getBurstItemAtom(burstId))
@@ -330,7 +322,6 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
         "transition-opacity duration-150",
         isDimmed && "opacity-45"
       )}
-      isDetailVisible={isDetailVisible}
       isGenerating={isGenerating}
       shimmerDelayMs={getCodeShimmerDelayMs(burstId)}
     >
@@ -340,7 +331,6 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
           burstId={burstId}
           defaultSubtitle={defaultSubtitle}
           grammar={grammar}
-          isDetailVisible={isDetailVisible}
           onRetry={() => void retryBurstVideo(burstId)}
           onUpscale={() => void upscaleBurstVideo(burstId)}
           sceneStillImage={sceneStillImage}

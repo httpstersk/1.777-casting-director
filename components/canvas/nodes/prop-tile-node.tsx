@@ -13,19 +13,16 @@ import {
   useState,
 } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
-  burstRunAtom,
-  castingRunAtom,
   castVariantNumbersAtom,
   getPropSheetAtom,
+  isBurstRunActiveAtom,
+  isCastingRunActiveAtom,
   propSheetIdsAtom,
   propSheetsAtom,
 } from "@/lib/atoms"
@@ -33,7 +30,6 @@ import type { PropTileNodeData } from "@/lib/canvas/build-graph"
 import { AddIcon, DeleteIcon, SwapIcon } from "@/lib/icons"
 import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
 import { cn, padTwoDigits } from "@/lib/utils"
-import { isRunInFlight } from "@/lib/runs"
 
 const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
 const PROP_LABEL_MAX_LENGTH = 60
@@ -51,7 +47,6 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
     replacePropSheet,
     togglePropSheetIncluded,
   } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const prop = useAtomValue(getPropSheetAtom(propId))
   const includedIndexAtom = useMemo(
@@ -94,7 +89,6 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         "transition-opacity duration-150",
         !prop.isIncluded && "opacity-60"
       )}
-      isDetailVisible={isDetailVisible}
     >
       <input
         accept={ACCEPTED_IMAGE_TYPES}
@@ -179,7 +173,6 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
  */
 export const PropAddNode = memo(function PropAddNode() {
   const { addPropSheets } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
   const propCount = useAtomValue(propSheetIdsAtom).length
   const isLocked = useIsPropEditLocked()
   const [isDragActive, setIsDragActive] = useState(false)
@@ -226,7 +219,6 @@ export const PropAddNode = memo(function PropAddNode() {
         }}
         icon={<AddIcon aria-hidden="true" className="size-5" />}
         isActive={isDragActive}
-        isDetailVisible={isDetailVisible}
         subtitle={
           isEmpty
             ? `Optional · logos, jewelry, signature objects · up to ${MAX_PROP_SHEETS}`
@@ -239,7 +231,7 @@ export const PropAddNode = memo(function PropAddNode() {
 })
 
 function useIsPropEditLocked(): boolean {
-  const castingRun = useAtomValue(castingRunAtom)
-  const burstRun = useAtomValue(burstRunAtom)
-  return isRunInFlight(castingRun) || isRunInFlight(burstRun)
+  const isCastingActive = useAtomValue(isCastingRunActiveAtom)
+  const isBurstActive = useAtomValue(isBurstRunActiveAtom)
+  return isCastingActive || isBurstActive
 }

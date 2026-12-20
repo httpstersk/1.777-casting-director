@@ -4,10 +4,7 @@ import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { FrameTile } from "@/components/canvas/nodes/frame-tile"
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import { TileNode } from "@/components/canvas/tile/tile-node"
@@ -118,7 +115,6 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
   const { burstId, defaultGrammar, defaultTitle } = data as SelectRowNodeData
 
   const { retryBurstFrames } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
   const burst = useAtomValue(getBurstItemAtom(burstId))
   const selects = useAtomValue(getBurstSelectsAtom(burstId))
   const frames = selects?.frames ?? []
@@ -156,32 +152,28 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
           <p className="mt-3 truncate text-xs font-medium text-foreground">
             {burst?.title ?? defaultTitle}
           </p>
-          {isDetailVisible && (
-            <p className="truncate text-xs text-muted-foreground">
-              {burst?.grammar ?? defaultGrammar}
-            </p>
-          )}
+          <p className="canvas-detail truncate text-xs text-muted-foreground">
+            {burst?.grammar ?? defaultGrammar}
+          </p>
         </div>
 
-        {isDetailVisible && (
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {frameCount > 0 ? `${frameCount} selected` : "—"}
-            </span>
-            {canRepick && selects && (
-              <Button
-                aria-label={`Re-pick frames for Burst ${burstId}`}
-                className="nodrag nopan"
-                onClick={() => void retryBurstFrames(burstId)}
-                size="icon-sm"
-                title="Re-pick frames"
-                variant="raised"
-              >
-                <RegenerateIcon aria-hidden="true" />
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="canvas-detail flex items-center justify-between gap-1">
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {frameCount > 0 ? `${frameCount} selected` : "—"}
+          </span>
+          {canRepick && selects && (
+            <Button
+              aria-label={`Re-pick frames for Burst ${burstId}`}
+              className="nodrag nopan"
+              onClick={() => void retryBurstFrames(burstId)}
+              size="icon-sm"
+              title="Re-pick frames"
+              variant="raised"
+            >
+              <RegenerateIcon aria-hidden="true" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {frameCount > 0 && (

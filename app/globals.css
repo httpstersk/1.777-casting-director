@@ -235,6 +235,13 @@
   outline-offset: 3px;
 }
 
+/* Secondary tile chrome hidden when the canvas is zoomed out past the detail threshold. */
+@utility canvas-detail {
+  [data-canvas-detail="compact"] & {
+    display: none;
+  }
+}
+
 /* --------------------------------------------------------------------------
  * Tonal surfaces (no borders, no shadows, no gradients)
  * -------------------------------------------------------------------------- */

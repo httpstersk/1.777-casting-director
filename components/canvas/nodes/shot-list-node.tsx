@@ -8,7 +8,7 @@ import { InputNode } from "@/components/canvas/input-node/input-node"
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import { ShotRow } from "@/components/canvas/nodes/shot-row"
 import {
-  burstRunAtom,
+  burstSheetCountAtom,
   directorDurationAtom,
   directorFramesAtom,
   isStoryboardDisabledAtom,
@@ -112,7 +112,7 @@ const ShotListEditor = memo(function ShotListEditor() {
   const status = useAtomValue(shotListStatusAtom)
   const error = useAtomValue(shotListErrorAtom)
   const frames = useAtomValue(directorFramesAtom)
-  const burstRun = useAtomValue(burstRunAtom)
+  const sheetCount = useAtomValue(burstSheetCountAtom)
   const duration = useAtomValue(directorDurationAtom)
 
   const isDrafting = status === "drafting"
@@ -122,7 +122,6 @@ const ShotListEditor = memo(function ShotListEditor() {
   )
   const signature = getSlotSignature(slotUrls)
   const hiddenStillCount = frames.length - getMaxSlotCount(duration)
-  const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0
   const canDraft = !isDrafting && frames.length > 0 && sheetCount > 0
   const total = shots.reduce((sum, shot) => sum + shot.durationSeconds, 0)
 

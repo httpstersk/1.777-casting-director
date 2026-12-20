@@ -171,7 +171,7 @@ export async function readCappedImageUploads(
  * Filters `files` down to images that fit within `maxCount - existingCount`
  * and reads each as a base64 `data:` URI.
  */
-export async function readCappedImageFiles(
+async function readCappedImageFiles(
   files: readonly File[],
   existingCount: number,
   maxCount: number

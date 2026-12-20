@@ -5,10 +5,7 @@ import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
 import { memo } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { TileNode } from "@/components/canvas/tile/tile-node"
 import {
@@ -204,7 +201,6 @@ export const VariantTileNode = memo(function VariantTileNode({
   const paddedNumber = padTwoDigits(variantNumber)
 
   const { retryCastingVariant, toggleVariantSelection } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
   const isSelected = useAtomValue(getVariantSelectedAtom(variantNumber))
@@ -241,7 +237,6 @@ export const VariantTileNode = memo(function VariantTileNode({
         isReady && "nodrag nopan cursor-pointer active:scale-[0.985]",
         !isDirectCast && isSelected && "halo-selected"
       )}
-      isDetailVisible={isDetailVisible}
       isGenerating={isGenerating}
       onClick={handleCardClick}
       onKeyDown={(event) => {

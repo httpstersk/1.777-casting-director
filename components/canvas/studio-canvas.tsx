@@ -6,6 +6,7 @@ import {
   type ReactFlowState,
   useOptionsStore,
   useReactFlow,
+  useReactFlowStoreApi,
 } from "@xyflow/react"
 import { useAtomValue, useSetAtom, useStore as useJotaiStore } from "jotai"
 import {
@@ -17,6 +18,7 @@ import {
   useState,
 } from "react"
 
+import { useMountEffect } from "@/hooks/use-mount-effect"
 import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import {
   type CanvasStepId,
@@ -50,10 +52,12 @@ import {
 } from "./use-canvas-viewport"
 
 const USER_PAN_GUARD_MS = 4_000
+const DETAIL_ZOOM_THRESHOLD = 0.42
 const PRO_OPTIONS = { hideAttribution: true } as const
 const selectIsPanZoomReady = (state: ReactFlowState) => Boolean(state.panZoom)
 
 interface CanvasViewportControllerProps {
+  containerRef: RefObject<HTMLDivElement | null>
   lastUserMoveAtRef: RefObject<number>
 }
 
@@ -64,9 +68,11 @@ interface CanvasViewportControllerProps {
  * rebuild the node/edge graph.
  */
 const CanvasViewportController = memo(function CanvasViewportController({
+  containerRef,
   lastUserMoveAtRef,
 }: CanvasViewportControllerProps) {
   const { fitBounds, fitView, zoomIn, zoomOut } = useReactFlow()
+  const { viewportStore } = useReactFlowStoreApi()
   const isPanZoomReady = useOptionsStore(selectIsPanZoomReady)
   const jotaiStore = useJotaiStore()
   const focusRequest = useAtomValue(canvasFocusRequestAtom)
@@ -74,6 +80,19 @@ const CanvasViewportController = memo(function CanvasViewportController({
   const getFitPadding = useCanvasFitPadding()
 
   const [backgroundVariantId, setBackgroundVariantId] = useState(1)
+
+  useMountEffect(() => {
+    const syncDetail = (zoom: number) => {
+      const container = containerRef.current
+      if (!container) return
+      const next = zoom >= DETAIL_ZOOM_THRESHOLD ? "full" : "compact"
+      if (container.dataset.canvasDetail !== next) {
+        container.dataset.canvasDetail = next
+      }
+    }
+    syncDetail(viewportStore.getState().transform[2])
+    return viewportStore.subscribe((state) => syncDetail(state.transform[2]))
+  })
 
   // Read live structural counts and chrome insets on demand when a focus
   // request fires, without re-running the glide effect on sidebar or count changes.
@@ -207,6 +226,7 @@ function StudioCanvasInner() {
   const directorTakes = useAtomValue(directorTakeSlotsAtom)
   const selectBurstIds = useAtomValue(selectRowBurstIdsAtom)
 
+  const containerRef = useRef<HTMLDivElement>(null)
   const lastUserMoveAtRef = useRef(0)
 
   const { edges, nodes } = buildCanvasGraph({
@@ -220,7 +240,11 @@ function StudioCanvasInner() {
   })
 
   return (
-    <div className="relative h-full w-full flex-1 overflow-hidden">
+    <div
+      className="relative h-full w-full flex-1 overflow-hidden"
+      data-canvas-detail="full"
+      ref={containerRef}
+    >
       <ReactFlow
         edges={edges}
         edgesFocusable={false}
@@ -247,7 +271,10 @@ function StudioCanvasInner() {
         zoomOnDoubleClick={false}
         zoomOnPinch
       >
-        <CanvasViewportController lastUserMoveAtRef={lastUserMoveAtRef} />
+        <CanvasViewportController
+          containerRef={containerRef}
+          lastUserMoveAtRef={lastUserMoveAtRef}
+        />
         <CanvasZoomControls />
       </ReactFlow>
     </div>

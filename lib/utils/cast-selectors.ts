@@ -1,4 +1,3 @@
-import type { CharacterSheetsProgress } from "@/lib/atoms"
 import type { DirectorCastRequestRef } from "@/lib/api"
 import {
   DIRECT_CAST_VARIANT,
@@ -147,38 +146,6 @@ export function withCastVoices(
       voiceAudioUrl: voices[sheet.variantNumber]?.audioUrl,
     }
   })
-}
-
-/**
- * Computes aggregate progress metrics across all currently selected character sheets.
- *
- * @param entries - Ordered character sheet state entries for selected variants.
- * @returns Progress counts and readiness flag.
- */
-export function computeCharacterSheetsProgress(
-  entries: readonly CharacterSheetStateEntry[]
-): CharacterSheetsProgress {
-  const counts = entries.reduce(
-    (counts, entry) => {
-      if (entry.status === "ready" && entry.sheetImageUrl) {
-        return { ...counts, completed: counts.completed + 1 }
-      }
-      if (entry.status === "error") {
-        return { ...counts, errored: counts.errored + 1 }
-      }
-      if (entry.status === "pending") {
-        return { ...counts, pending: counts.pending + 1 }
-      }
-      return counts
-    },
-    { completed: 0, errored: 0, pending: 0 }
-  )
-
-  return {
-    ...counts,
-    isAllReady: entries.length > 0 && counts.completed === entries.length,
-    total: entries.length,
-  }
 }
 
 /**

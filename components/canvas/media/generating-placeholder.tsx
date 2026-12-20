@@ -17,8 +17,6 @@ export interface GeneratingPlaceholderProps {
   code: string
   /** Error message when `mode === "error"`. */
   error?: string
-  /** Whether to render fine metadata details (false when zoomed far out). */
-  isDetailVisible?: boolean
   /** Visual state of the placeholder tile. */
   mode: "directing" | "error" | "generating" | "idle"
   /** Callback to retry a failed asset. */
@@ -94,36 +92,32 @@ function PlaceholderBackdrop({
 
 function PlaceholderErrorBody({
   error,
-  isDetailVisible,
   onRetry,
 }: {
   error: string | undefined
-  isDetailVisible: boolean
   onRetry: (() => void) | undefined
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2.5 px-3 text-center">
       <ErrorIcon aria-hidden="true" className="size-5 text-destructive" />
-      {isDetailVisible && (
-        <>
-          <p className="line-clamp-2 text-xs text-destructive">
-            {error ?? "Generation failed"}
-          </p>
-          {onRetry && (
-            <StepAction
-              className="nodrag nopan"
-              icon={<RegenerateIcon aria-hidden="true" />}
-              onClick={(event) => {
-                event.stopPropagation()
-                onRetry()
-              }}
-              size="compact"
-            >
-              Retry
-            </StepAction>
-          )}
-        </>
-      )}
+      <div className="canvas-detail flex flex-col items-center gap-2.5">
+        <p className="line-clamp-2 text-xs text-destructive">
+          {error ?? "Generation failed"}
+        </p>
+        {onRetry && (
+          <StepAction
+            className="nodrag nopan"
+            icon={<RegenerateIcon aria-hidden="true" />}
+            onClick={(event) => {
+              event.stopPropagation()
+              onRetry()
+            }}
+            size="compact"
+          >
+            Retry
+          </StepAction>
+        )}
+      </div>
     </div>
   )
 }
@@ -140,7 +134,6 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
   backdropImageUrl,
   code,
   error,
-  isDetailVisible = true,
   mode,
   onRetry,
   startedAt,
@@ -185,19 +178,15 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
             <span>{code}</span>
           </span>
 
-          {isDetailVisible && isBusy && (
-            <span className="inline-flex h-6 items-center rounded-full bg-card/75 px-2 backdrop-blur-xs">
+          {isBusy && (
+            <span className="canvas-detail inline-flex h-6 items-center rounded-full bg-card/75 px-2 backdrop-blur-xs">
               <ElapsedTimer startedAt={startedAt} />
             </span>
           )}
         </div>
 
         {mode === "error" && (
-          <PlaceholderErrorBody
-            error={error}
-            isDetailVisible={isDetailVisible}
-            onRetry={onRetry}
-          />
+          <PlaceholderErrorBody error={error} onRetry={onRetry} />
         )}
       </div>
     </div>

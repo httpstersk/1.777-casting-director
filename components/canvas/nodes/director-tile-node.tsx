@@ -5,10 +5,7 @@ import { useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
 import { memo } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { TileNode } from "@/components/canvas/tile/tile-node"
@@ -345,7 +342,6 @@ function DirectorTileReadyBody({
 
 /** Props for {@link DirectorNotesCard}. */
 interface DirectorNotesCardProps {
-  isDetailVisible: boolean
   isDirecting: boolean
   video: DirectorVideoResultItem | null
 }
@@ -355,11 +351,7 @@ interface DirectorNotesCardProps {
  * any upscale error. Keeping the notes in their own module lets the draft
  * itself stay a standard 16:9 tile that lines up with Bursts.
  */
-function DirectorNotesCard({
-  isDetailVisible,
-  isDirecting,
-  video,
-}: DirectorNotesCardProps) {
+function DirectorNotesCard({ isDirecting, video }: DirectorNotesCardProps) {
   const upscaleError =
     video?.upscaleStatus === "error" ? video.upscaleError : undefined
   const stageArchitecture = video?.stageArchitecture
@@ -370,9 +362,9 @@ function DirectorNotesCard({
         Stage notes
       </p>
 
-      {isDetailVisible && upscaleError && (
+      {upscaleError && (
         <p
-          className="line-clamp-3 shrink-0 rounded-inset bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
+          className="canvas-detail line-clamp-3 shrink-0 rounded-inset bg-destructive/10 px-2.5 py-2 text-xs text-destructive"
           role="alert"
         >
           {DIRECTOR_UPSCALE_RESOLUTION} upscale failed: {upscaleError}
@@ -380,29 +372,25 @@ function DirectorNotesCard({
       )}
 
       {stageArchitecture ? (
-        isDetailVisible && (
-          <p className="nowheel min-h-0 flex-1 overflow-y-auto text-xs leading-5 whitespace-pre-line text-muted-foreground">
-            {stageArchitecture}
-          </p>
-        )
+        <p className="canvas-detail nowheel min-h-0 flex-1 overflow-y-auto text-xs leading-5 whitespace-pre-line text-muted-foreground">
+          {stageArchitecture}
+        </p>
       ) : (
         <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-inset bg-card px-4 text-center">
           {isDirecting && (
             <div aria-hidden="true" className="canvas-shimmer-sweep" />
           )}
-          {isDetailVisible && (
-            <p
-              className={
-                isDirecting
-                  ? "text-shimmer relative z-10 text-xs text-foreground"
-                  : "text-xs text-muted-foreground"
-              }
-            >
-              {isDirecting
-                ? "Planning blocking and camera notes…"
-                : "Blocking and camera notes appear once this variation is planned."}
-            </p>
-          )}
+          <p
+            className={
+              isDirecting
+                ? "canvas-detail text-shimmer relative z-10 text-xs text-foreground"
+                : "canvas-detail text-xs text-muted-foreground"
+            }
+          >
+            {isDirecting
+              ? "Planning blocking and camera notes…"
+              : "Blocking and camera notes appear once this variation is planned."}
+          </p>
         </div>
       )}
     </div>
@@ -430,7 +418,6 @@ export const DirectorTileNode = memo(function DirectorTileNode({
 
   const { discussDirectorVideo, retryDirectorVideo, upscaleDirectorVideo } =
     useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const video = useAtomValue(
     isTake
@@ -469,7 +456,6 @@ export const DirectorTileNode = memo(function DirectorTileNode({
     <div className="flex h-full w-full flex-col gap-2.5">
       <div className="min-h-0 flex-1">
         <TileNode.Root
-          isDetailVisible={isDetailVisible}
           isGenerating={isGenerating}
           shimmerDelayMs={(variationNumber - 1) * -450}
         >
@@ -501,11 +487,7 @@ export const DirectorTileNode = memo(function DirectorTileNode({
       </div>
 
       <div className="min-h-0 flex-1">
-        <DirectorNotesCard
-          isDetailVisible={isDetailVisible}
-          isDirecting={status === "directing"}
-          video={video}
-        />
+        <DirectorNotesCard isDirecting={status === "directing"} video={video} />
       </div>
     </div>
   )

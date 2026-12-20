@@ -111,11 +111,13 @@ export const WardrobeField = memo(function WardrobeField({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter" && onCommitNotes) {
-      event.preventDefault()
-      commitIfChanged()
-      event.currentTarget.blur()
+    if (event.key !== "Enter" || !onCommitNotes) return
+    event.preventDefault()
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) {
+      return
     }
+    commitIfChanged()
+    event.currentTarget.blur()
   }
 
   return (

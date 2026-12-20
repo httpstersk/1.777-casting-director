@@ -3,11 +3,9 @@
 import { Handle, Position } from "@xyflow/react"
 import {
   type ComponentPropsWithoutRef,
-  createContext,
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
-  use,
 } from "react"
 
 import {
@@ -19,23 +17,6 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { RegenerateIcon } from "@/lib/icons"
 import { cn } from "@/lib/utils"
-
-/** Shared render state passed from {@link TileNodeRoot} to its parts via context. */
-export interface TileNodeContextValue {
-  /** Whether fine metadata (subtitles, hover actions) should render at the current zoom level. */
-  isDetailVisible: boolean
-}
-
-const TileNodeContext = createContext<TileNodeContextValue | null>(null)
-
-/** Reads the nearest {@link TileNodeRoot}'s render state. Throws outside a `TileNode.Root`. */
-function useTileNodeContext(): TileNodeContextValue {
-  const context = use(TileNodeContext)
-  if (!context) {
-    throw new Error("TileNode parts must be rendered within <TileNode.Root>.")
-  }
-  return context
-}
 
 /** Props for {@link TileNodeActionButton}. */
 export interface TileNodeActionButtonProps extends Omit<
@@ -79,16 +60,12 @@ export interface TileNodeActionsProps {
 }
 
 /**
- * Hover-revealed action tray anchored to the tile's top-right corner. Renders
- * nothing when the canvas is zoomed out past the detail threshold, replacing
- * the `{isDetailVisible && (...)}` conditional every tile previously repeated.
+ * Hover-revealed action tray anchored to the tile's top-right corner. Hidden
+ * via CSS when the canvas is zoomed out past the detail threshold.
  */
 function TileNodeActions({ children }: TileNodeActionsProps) {
-  const { isDetailVisible } = useTileNodeContext()
-  if (!isDetailVisible) return null
-
   return (
-    <div className="nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+    <div className="canvas-detail nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
       {children}
     </div>
   )
@@ -180,7 +157,7 @@ function TileNodeMedia({ children }: TileNodeMediaProps) {
 /** Props for {@link TileNodePlaceholder}. */
 export interface TileNodePlaceholderProps extends Omit<
   GeneratingPlaceholderProps,
-  "aspectClassName" | "isDetailVisible"
+  "aspectClassName"
 > {
   /** Secondary footer line, shown under the title like the finished tile's subtitle. */
   subtitle?: string
@@ -197,7 +174,6 @@ function TileNodePlaceholder({
   title,
   ...placeholderProps
 }: TileNodePlaceholderProps) {
-  const { isDetailVisible } = useTileNodeContext()
   const isBusy =
     placeholderProps.mode === "directing" ||
     placeholderProps.mode === "generating"
@@ -208,7 +184,6 @@ function TileNodePlaceholder({
         <GeneratingPlaceholder
           {...placeholderProps}
           aspectClassName="h-full"
-          isDetailVisible={isDetailVisible}
           title={title}
         />
       </TileNodeMedia>
@@ -265,8 +240,6 @@ export interface TileNodeSlotProps {
   icon: ReactNode
   /** Highlights the frame, e.g. while files are dragged over a drop target. */
   isActive?: boolean
-  /** Whether the subtitle should render at the current zoom level. */
-  isDetailVisible: boolean
   /** Secondary caption line under the title. */
   subtitle?: string
   /** Primary caption line. */
@@ -283,7 +256,6 @@ function TileNodeSlot({
   buttonProps,
   icon,
   isActive = false,
-  isDetailVisible,
   subtitle,
   title,
 }: TileNodeSlotProps) {
@@ -308,8 +280,10 @@ function TileNodeSlot({
 
       <TileNodeFooter layout="column">
         <TileNodeTitle>{title}</TileNodeTitle>
-        {subtitle && isDetailVisible && (
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+        {subtitle && (
+          <p className="canvas-detail truncate text-xs text-muted-foreground">
+            {subtitle}
+          </p>
         )}
       </TileNodeFooter>
     </>
@@ -339,8 +313,6 @@ function TileNodeSlot({
 
 /** Props for {@link TileNodeRoot}. */
 export interface TileNodeRootProps extends ComponentPropsWithoutRef<"div"> {
-  /** Whether fine metadata and hover actions should render at the current zoom level. */
-  isDetailVisible: boolean
   /** Renders the animated specular border beam around the tile (e.g. while generating or upscaling). */
   isGenerating?: boolean
   /** Optional negative phase offset (ms) so adjacent tiles sweep organically instead of in lockstep. */
@@ -348,15 +320,13 @@ export interface TileNodeRootProps extends ComponentPropsWithoutRef<"div"> {
 }
 
 /**
- * Outer tile container shared by every canvas tile node. Establishes the
- * {@link TileNodeContext} consumed by `Actions` and `Subtitle`, and carries the
- * app's `studio-tile` chrome; all interactive behavior (click, keyboard, role)
+ * Outer tile container shared by every canvas tile node. Carries the app's
+ * `studio-tile` chrome; all interactive behavior (click, keyboard, role)
  * is passed through as standard `<div>` props since it differs per tile.
  */
 function TileNodeRoot({
   children,
   className,
-  isDetailVisible,
   isGenerating = false,
   shimmerDelayMs,
   style,
@@ -368,19 +338,17 @@ function TileNodeRoot({
       : style
 
   return (
-    <TileNodeContext value={{ isDetailVisible }}>
-      <div
-        className={cn(
-          "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left",
-          isGenerating && "generating-border",
-          className
-        )}
-        style={mergedStyle}
-        {...props}
-      >
-        {children}
-      </div>
-    </TileNodeContext>
+    <div
+      className={cn(
+        "studio-tile group relative flex h-full w-full flex-col overflow-hidden text-left",
+        isGenerating && "generating-border",
+        className
+      )}
+      style={mergedStyle}
+      {...props}
+    >
+      {children}
+    </div>
   )
 }
 
@@ -421,12 +389,15 @@ export interface TileNodeSubtitleProps {
   className?: string
 }
 
-/** Secondary footer line; hidden when `isDetailVisible` is false. */
+/** Secondary footer line; hidden via CSS when the canvas is zoomed out past the detail threshold. */
 function TileNodeSubtitle({ children, className }: TileNodeSubtitleProps) {
-  const { isDetailVisible } = useTileNodeContext()
-  if (!isDetailVisible) return null
   return (
-    <p className={cn("truncate text-xs text-muted-foreground", className)}>
+    <p
+      className={cn(
+        "canvas-detail truncate text-xs text-muted-foreground",
+        className
+      )}
+    >
       {children}
     </p>
   )
@@ -451,13 +422,13 @@ function TileNodeTitle({ children, className }: TileNodeTitleProps) {
 
 /**
  * Compound component for canvas tile nodes (portraits, character sheets, burst
- * monitors, prop sheets, frame selects). Every part reads shared render state
- * (`isDetailVisible`) from {@link TileNodeRoot}'s context instead of each tile
- * re-deriving and re-threading it.
+ * monitors, prop sheets, frame selects). Secondary chrome uses the CSS
+ * `canvas-detail` utility so zooming past the detail threshold never re-renders
+ * tiles.
  *
  * @example
  * ```tsx
- * <TileNode.Root isDetailVisible={isDetailVisible}>
+ * <TileNode.Root>
  *   <TileNode.Media>
  *     <ProgressiveImage ... />
  *     <TileNode.Badge variant="solid">01</TileNode.Badge>

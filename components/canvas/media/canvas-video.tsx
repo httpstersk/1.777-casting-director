@@ -29,8 +29,8 @@ export interface CanvasVideoProps {
 /**
  * Visibility-aware 16:9 video monitor for the React Flow canvas.
  *
- * - Sets explicit integer `width` and `height` attributes and `loading="lazy"`
- *   with `preload="metadata"` to avoid layout shift and defer offscreen bandwidth.
+ * - Sets explicit integer `width` and `height` attributes and `preload="metadata"`
+ *   to avoid layout shift and defer offscreen bandwidth.
  * - Uses `IntersectionObserver` and `prefers-reduced-motion` to automatically
  *   pause playback when scrolled off-canvas or when reduced motion is preferred.
  */
@@ -121,7 +121,6 @@ export const CanvasVideo = memo(function CanvasVideo({
         ref={videoRef}
         src={src}
         width={640}
-        {...({ loading: "lazy" } as Record<string, unknown>)}
       />
 
       <div className="nodrag nopan absolute right-2.5 bottom-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/video:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">

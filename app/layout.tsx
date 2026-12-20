@@ -85,7 +85,7 @@ export default function RootLayout({
         </a>
         <ThemeProvider defaultTheme="dark">
           <QueryProvider>
-            <TooltipProvider>
+            <TooltipProvider delay={280}>
               <IconProvider>{children}</IconProvider>
             </TooltipProvider>
           </QueryProvider>

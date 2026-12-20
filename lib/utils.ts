@@ -3,7 +3,6 @@ export {
   buildCharacterSheetStateEntry,
   buildExtraCharacterVariant,
   cn,
-  computeCharacterSheetsProgress,
   createConcurrencyLimiter,
   type FormatVideoPromptOptions,
   formatPromptForVideoModel,

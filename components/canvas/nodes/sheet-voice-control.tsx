@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import {
   CHARACTER_VOICE_ACCEPT,
-  getVoiceLimitReason,
+  VOICE_LIMIT_MESSAGE,
 } from "@/hooks/use-character-voices"
 import {
-  characterVoicesAtom,
   getCharacterVoiceAtom,
   getCharacterVoiceUploadAtom,
+  isVoiceLimitReachedAtom,
   mediaProviderAtom,
   providerCapabilitiesAtom,
 } from "@/lib/atoms"
@@ -59,7 +59,7 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
   const canEnhance = useAtomValue(providerCapabilitiesAtom).voiceCleanup
   const voice = useAtomValue(getCharacterVoiceAtom(variantNumber))
   const upload = useAtomValue(getCharacterVoiceUploadAtom(variantNumber))
-  const voices = useAtomValue(characterVoicesAtom)
+  const isVoiceLimitReached = useAtomValue(isVoiceLimitReachedAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -67,7 +67,7 @@ export const SheetVoiceControl = memo(function SheetVoiceControl({
 
   const isUploading = upload?.uploading === true
   const isEnhancing = isUploading && upload?.phase === "enhancing"
-  const limitReason = getVoiceLimitReason(voices, variantNumber)
+  const limitReason = !voice && isVoiceLimitReached ? VOICE_LIMIT_MESSAGE : null
   const isUploadedVoice = Boolean(voice && voice.source !== "generated")
   const hasEnhancedVersion = Boolean(
     voice?.enhancedAudioUrl && voice?.originalAudioUrl

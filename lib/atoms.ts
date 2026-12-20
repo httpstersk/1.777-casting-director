@@ -23,6 +23,7 @@ import {
   isImageModelId,
   isVideoModelId,
   MAX_CAST_SIZE,
+  MAX_CHARACTER_VOICES,
   MAX_DIRECTOR_FRAMES,
   resolveCharacterLabel,
   sortBurstIds,
@@ -87,20 +88,6 @@ export type CanvasStepId =
   | "sheets"
   | "shotList"
   | "videoSheets"
-
-/** Summary metrics for background character sheet generation. */
-export interface CharacterSheetsProgress {
-  /** Number of selected character sheets that have finished generating. */
-  completed: number
-  /** Number of selected character sheets that encountered an error. */
-  errored: number
-  /** True when at least one variant is selected and every selected variant has a ready sheet. */
-  isAllReady: boolean
-  /** Number of selected character sheets currently generating in the background. */
-  pending: number
-  /** Total number of selected variants. */
-  total: number
-}
 
 /** Programmatic camera focus target on the React Flow canvas. */
 export interface CanvasFocusRequest {
@@ -169,6 +156,12 @@ export const isBurstRunActiveAtom = selectAtom(burstRunAtom, (run) =>
   isRunInFlight(run)
 )
 
+/** Number of character sheets captured on the current burst run's inputs. */
+export const burstSheetCountAtom = selectAtom(
+  burstRunAtom,
+  (run) => run?.inputs?.characterSheets.length ?? 0
+)
+
 /**
  * Editable "Shot on ..." look line the Scene Camera Analyst read from the scene
  * still. The Step 10 Epic Director builds its optics, light, and grade from it.
@@ -184,6 +177,9 @@ export const sceneCameraReportStatusAtom = atom<SceneCameraReportStatus>("idle")
 
 /** Ordered shots of the Step 09 shot list, drafted by the Shot List Planner and edited by the user. */
 export const shotListAtom = atom<ShotListItem[]>([])
+
+/** Number of shots currently in the Step 09 shot list. */
+export const shotListLengthAtom = selectAtom(shotListAtom, (shots) => shots.length)
 
 /** Lifecycle of the Shot List Planner's draft for the active thread. */
 export type ShotListStatus = "drafting" | "error" | "idle"
@@ -618,6 +614,11 @@ export const directorChatFocusSeqAtom = atom<number>(0)
 /** Progressive state of the Face Variation Casting Director run (10 variants). */
 export const castingRunAtom = atom<CastingRun | null>(null)
 
+/** True while a casting run is staging, directing, or generating, so inputs it already consumed are locked. */
+export const isCastingRunActiveAtom = selectAtom(castingRunAtom, (run) =>
+  isRunInFlight(run)
+)
+
 /**
  * Session-level "Skip casting" switch state in the Step 1 reference card.
  * Determines whether submitting calls `runCastingDirector` or `runDirectCast`,
@@ -636,6 +637,12 @@ export const characterSheetsRecordAtom = atom<
 
 /** Uploaded or designed character voices for the active thread, keyed by cast slot (`1`–`21`). */
 export const characterVoicesAtom = atom<Record<number, CharacterVoice>>({})
+
+/** True once the thread holds {@link MAX_CHARACTER_VOICES} voices. */
+export const isVoiceLimitReachedAtom = selectAtom(
+  characterVoicesAtom,
+  (voices) => Object.keys(voices).length >= MAX_CHARACTER_VOICES
+)
 
 /** Seed Audio 1.5 voice audition sets (3 options per cast slot) for Step 04 · Video Sheets. */
 export const voiceAuditionsAtom = atom<Record<number, CharacterVoiceAudition>>(

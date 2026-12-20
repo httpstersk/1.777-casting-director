@@ -11,10 +11,7 @@ import {
   useState,
 } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { WardrobeField } from "@/components/canvas/nodes/wardrobe-field"
 import { TileNode } from "@/components/canvas/tile/tile-node"
@@ -125,7 +122,6 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
     retryCharacterSheet,
     setExtraCharacterWardrobeNotes,
   } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const character = useAtomValue(getExtraCharacterAtom(characterId))
   const castIndex = useAtomValue(getExtraCharacterCastIndexAtom(characterId))
@@ -156,7 +152,6 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
   return (
     <TileNode.Root
       className="canvas-node-enter flex-row"
-      isDetailVisible={isDetailVisible}
       isGenerating={isSheetGenerating}
     >
       <TileNode.Handle

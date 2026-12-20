@@ -1,6 +1,7 @@
 "use client"
 
 import { useAtom, useAtomValue } from "jotai"
+import { selectAtom } from "jotai/utils"
 import {
   type ChangeEvent,
   type FormEvent,
@@ -51,6 +52,21 @@ import { cn } from "@/lib/utils"
 
 const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
 
+const selectCastingInputState = selectAtom(
+  castingRunAtom,
+  (run) => ({
+    error: run?.status === "error" ? (run.error ?? null) : null,
+    hasDirectCastRun: run?.isDirectCast === true,
+    hasRun: Boolean(run),
+    isLoading: isRunInFlight(run),
+  }),
+  (a, b) =>
+    a.error === b.error &&
+    a.hasDirectCastRun === b.hasDirectCastRun &&
+    a.hasRun === b.hasRun &&
+    a.isLoading === b.isLoading
+)
+
 const VIVIDNESS_SEGMENT_OPTIONS = CASTING_VIVIDNESS_OPTIONS.map((option) => ({
   label: option.label,
   title: option.title,
@@ -85,7 +101,9 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
   const isAnalyzingWardrobe = useAtomValue(
     getWardrobeAnalyzingAtom(MAIN_WARDROBE_ANALYSIS_KEY)
   )
-  const castingRun = useAtomValue(castingRunAtom)
+  const { error, hasDirectCastRun, hasRun, isLoading } = useAtomValue(
+    selectCastingInputState
+  )
   const [isDirectCastMode, setIsDirectCastMode] = useAtom(directCastModeAtom)
   const [facialWireframe, setFacialWireframe] = useAtom(facialWireframeAtom)
 
@@ -94,10 +112,6 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
   const replaceFileInputRef = useRef<HTMLInputElement | null>(null)
   const vividnessLabelId = useId()
 
-  const isLoading = isRunInFlight(castingRun)
-  const error =
-    castingRun?.status === "error" ? (castingRun.error ?? null) : null
-  const hasDirectCastRun = castingRun?.isDirectCast === true
   const activeIndex = Math.min(
     selectedIndex,
     Math.max(0, selfieImages.length - 1)
@@ -418,7 +432,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
             ? hasDirectCastRun
               ? "Regenerate sheet"
               : "Generate sheet"
-            : castingRun
+            : hasRun
               ? "Recast"
               : "Generate cast"}
         </StepAction>

@@ -5,6 +5,7 @@ import { selectAtom } from "jotai/utils"
 
 import {
   burstRunAtom,
+  canvasFocusRequestAtom,
   type CanvasStepId,
   castingRunAtom,
   castVariantNumbersAtom,
@@ -24,7 +25,7 @@ import {
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
-  shotListAtom,
+  shotListLengthAtom,
   shotListStatusAtom,
   uploadedCharacterSheetSlotsAtom,
   voiceAuditionsAtom,
@@ -36,8 +37,11 @@ import {
 } from "@/lib/canvas/step-hints"
 import {
   canSkipToSheets,
+  resolveActiveStepId,
   resolveEdgeUnlocked,
+  resolveStepBadge,
   resolveStepBusy,
+  resolveStepDimmed,
   resolveStepGroupStatus,
 } from "@/lib/canvas/step-status"
 import { isPrevizBuilding } from "@/lib/previz/machine"
@@ -57,8 +61,6 @@ const propCountsAtom = selectAtom(
   }),
   (a, b) => a.included === b.included && a.total === b.total
 )
-
-const shotListCountAtom = selectAtom(shotListAtom, (shots) => shots.length)
 
 export type { PipelineCounts } from "@/lib/canvas/pipeline-counts"
 
@@ -89,7 +91,7 @@ export const pipelineCountsAtom = atom<PipelineCounts>((get) => {
   const enabledBurstsCount = get(enabledBurstIdsAtom).length
   const directorRun = get(directorRunAtom)
   const directorFrames = get(directorFramesAtom)
-  const shotCount = get(shotListCountAtom)
+  const shotCount = get(shotListLengthAtom)
   const shotListStatus = get(shotListStatusAtom)
   const isStoryboardDisabled = get(isStoryboardDisabledAtom)
 
@@ -353,5 +355,61 @@ export function getStepCanvasHintStateAtom(stepId: CanvasStepId) {
       a.isRecommendedNext === b.isRecommendedNext && a.liveHint === b.liveHint
   )
   stepCanvasHintAtoms.set(stepId, next)
+  return next
+}
+
+/** Active pipeline step highlighted in the bottom dock. */
+export const activeCanvasStepIdAtom = atom<CanvasStepId>((get) =>
+  resolveActiveStepId(
+    get(pipelineCountsAtom),
+    get(canvasFocusRequestAtom)?.stepId
+  )
+)
+
+const activeDockStepAtoms = new Map<
+  CanvasStepId,
+  ReturnType<typeof selectAtom<CanvasStepId, boolean>>
+>()
+
+/** Narrow cached selector telling one dock pill whether it is the active step. */
+export function getIsDockStepActiveAtom(stepId: CanvasStepId) {
+  const cached = activeDockStepAtoms.get(stepId)
+  if (cached) return cached
+
+  const next = selectAtom(
+    activeCanvasStepIdAtom,
+    (activeStepId) => activeStepId === stepId
+  )
+  activeDockStepAtoms.set(stepId, next)
+  return next
+}
+
+export interface DockStepViewState {
+  badge: string | undefined
+  isBusy: boolean
+  isDimmed: boolean
+}
+
+const dockStepViewAtoms = new Map<
+  CanvasStepId,
+  ReturnType<typeof selectAtom<PipelineCounts, DockStepViewState>>
+>()
+
+/** Narrow cached selector for a single bottom-dock step pill. */
+export function getDockStepViewAtom(stepId: CanvasStepId) {
+  const cached = dockStepViewAtoms.get(stepId)
+  if (cached) return cached
+
+  const next = selectAtom(
+    pipelineCountsAtom,
+    (counts): DockStepViewState => ({
+      badge: resolveStepBadge(stepId, counts),
+      isBusy: resolveStepBusy(stepId, counts),
+      isDimmed: resolveStepDimmed(stepId, counts),
+    }),
+    (a, b) =>
+      a.badge === b.badge && a.isBusy === b.isBusy && a.isDimmed === b.isDimmed
+  )
+  dockStepViewAtoms.set(stepId, next)
   return next
 }

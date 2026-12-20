@@ -3,7 +3,6 @@
 import { useAtomValue } from "jotai"
 import { memo } from "react"
 
-import { useCanvasDetailVisible } from "@/components/canvas/canvas-actions-context"
 import { getStepCanvasHintStateAtom } from "@/components/canvas/use-pipeline-counts"
 import { canvasHintsVisibleAtom, type CanvasStepId } from "@/lib/atoms"
 import { STEP_HINTS } from "@/lib/canvas/step-hints"
@@ -25,7 +24,7 @@ function StepCanvasHintBody({ onOpenPopover, stepId }: StepCanvasHintProps) {
 
   if (isRecommendedNext && liveHint) {
     return (
-      <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex items-center">
+      <div className="canvas-detail pointer-events-none absolute inset-x-0 bottom-full mb-2 flex items-center">
         <button
           aria-label={`Open tips for Step ${hint.code} ${hint.title}`}
           className="nodrag nopan pointer-events-auto focus-ring inline-flex max-w-full items-center gap-2 rounded-full bg-card px-3 py-1 text-left text-xs text-foreground transition-colors hover:bg-secondary"
@@ -47,7 +46,7 @@ function StepCanvasHintBody({ onOpenPopover, stepId }: StepCanvasHintProps) {
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex items-center px-2.5">
+    <div className="canvas-detail pointer-events-none absolute inset-x-0 bottom-full mb-2 flex items-center px-2.5">
       <p className="truncate text-xs text-frame-muted">{hint.canvasCaption}</p>
     </div>
   )
@@ -64,9 +63,8 @@ export const StepCanvasHint = memo(function StepCanvasHint({
   stepId,
 }: StepCanvasHintProps) {
   const isHintsVisible = useAtomValue(canvasHintsVisibleAtom)
-  const isDetailVisible = useCanvasDetailVisible()
 
-  if (!isHintsVisible || !isDetailVisible) return null
+  if (!isHintsVisible) return null
 
   return <StepCanvasHintBody onOpenPopover={onOpenPopover} stepId={stepId} />
 })

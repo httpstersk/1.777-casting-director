@@ -1,6 +1,7 @@
 "use client"
 
 import { useAtom, useAtomValue } from "jotai"
+import { selectAtom } from "jotai/utils"
 import { type FormEvent, memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
@@ -9,14 +10,14 @@ import { InputNode } from "@/components/canvas/input-node/input-node"
 import { DirectorBriefField } from "@/components/canvas/nodes/director-brief-field"
 import { DirectorCameraField } from "@/components/canvas/nodes/director-camera-field"
 import {
-  burstRunAtom,
+  burstSheetCountAtom,
   directorDurationAtom,
   directorFramesAtom,
   directorPromptsOnlyAtom,
   directorRunAtom,
   effectiveVideoModelAtom,
   isStoryboardDisabledAtom,
-  shotListAtom,
+  shotListLengthAtom,
 } from "@/lib/atoms"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
@@ -27,6 +28,21 @@ import {
 } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
+
+const selectDirectorInputState = selectAtom(
+  directorRunAtom,
+  (run) => ({
+    error: run?.status === "error" ? (run.error ?? null) : null,
+    hasRun: Boolean(run),
+    isLoading: isRunInFlight(run),
+    isRendering: run?.status === "generating",
+  }),
+  (a, b) =>
+    a.error === b.error &&
+    a.hasRun === b.hasRun &&
+    a.isLoading === b.isLoading &&
+    a.isRendering === b.isRendering
+)
 
 const DURATION_SEGMENT_OPTIONS = DIRECTOR_DURATION_OPTIONS.map((seconds) => ({
   label: `${seconds}s`,
@@ -61,19 +77,17 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   const { runDirector, syncShotList } = useCanvasActions()
 
   const frames = useAtomValue(directorFramesAtom)
-  const shots = useAtomValue(shotListAtom)
+  const shotCount = useAtomValue(shotListLengthAtom)
   const isStoryboardDisabled = useAtomValue(isStoryboardDisabledAtom)
-  const burstRun = useAtomValue(burstRunAtom)
-  const directorRun = useAtomValue(directorRunAtom)
+  const sheetCount = useAtomValue(burstSheetCountAtom)
+  const { error, hasRun, isLoading, isRendering } = useAtomValue(
+    selectDirectorInputState
+  )
   const [duration, setDuration] = useAtom(directorDurationAtom)
   const [promptsOnly, setPromptsOnly] = useAtom(directorPromptsOnlyAtom)
   const videoModel = useAtomValue(effectiveVideoModelAtom)
   const videoModelOption = resolveVideoModelOption(videoModel)
 
-  const sheetCount = burstRun?.inputs?.characterSheets.length ?? 0
-  const isLoading = isRunInFlight(directorRun)
-  const error =
-    directorRun?.status === "error" ? (directorRun.error ?? null) : null
   const canRun = !isLoading && frames.length > 0 && sheetCount > 0
 
   const chips = [
@@ -81,7 +95,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
     { label: plural(frames.length, "still"), ready: frames.length > 0 },
     ...(isStoryboardDisabled
       ? []
-      : [{ label: plural(shots.length, "shot"), ready: shots.length > 0 }]),
+      : [{ label: plural(shotCount, "shot"), ready: shotCount > 0 }]),
   ]
 
   const hint = isStoryboardDisabled
@@ -162,16 +176,14 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
           disabled={!canRun}
           icon={<ProceedIcon aria-hidden="true" />}
           isLoading={isLoading}
-          loadingLabel={
-            directorRun?.status === "generating" ? "Rendering…" : "Directing…"
-          }
+          loadingLabel={isRendering ? "Rendering…" : "Directing…"}
           type="submit"
         >
           {promptsOnly
-            ? directorRun
+            ? hasRun
               ? "Re-write prompts"
               : "Write prompts"
-            : directorRun
+            : hasRun
               ? "Re-direct drafts"
               : "Direct drafts"}
         </StepAction>

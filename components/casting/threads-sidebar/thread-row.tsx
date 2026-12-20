@@ -1,7 +1,7 @@
 "use client"
 
 import Image from "next/image"
-import type { FocusEvent, KeyboardEvent } from "react"
+import type { FocusEvent } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -159,15 +159,14 @@ function ThreadRenameForm({ rename, thread }: ThreadRenameFormProps) {
     rename.onCommit()
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault()
-      rename.onCommit()
-    }
-  }
-
   return (
-    <div className="flex items-center gap-2.5 p-2.5">
+    <form
+      className="flex items-center gap-2.5 p-2.5"
+      onSubmit={(event) => {
+        event.preventDefault()
+        rename.onCommit()
+      }}
+    >
       <ThreadThumbnail thread={thread} />
       <label className="sr-only" htmlFor={inputId}>
         Rename thread {thread.title}
@@ -179,15 +178,14 @@ function ThreadRenameForm({ rename, thread }: ThreadRenameFormProps) {
         maxLength={80}
         onBlur={handleBlur}
         onChange={(event) => rename.onChange(event.target.value)}
-        onKeyDown={handleKeyDown}
         type="text"
         value={rename.title}
       />
       <div className="flex shrink-0 items-center gap-0.5">
         <Button
           aria-label={`Save title for ${thread.title}`}
-          onClick={rename.onCommit}
           size="icon-xs"
+          type="submit"
         >
           <CheckIcon aria-hidden="true" />
         </Button>
@@ -195,13 +193,14 @@ function ThreadRenameForm({ rename, thread }: ThreadRenameFormProps) {
           aria-label={`Cancel renaming ${thread.title}`}
           onClick={rename.onCancel}
           size="icon-xs"
+          type="button"
           variant="ghost"
           {...{ [CANCEL_BUTTON_MARKER]: "true" }}
         >
           <CloseIcon aria-hidden="true" />
         </Button>
       </div>
-    </div>
+    </form>
   )
 }
 

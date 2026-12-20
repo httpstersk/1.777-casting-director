@@ -79,7 +79,7 @@ export function CastingStudioRoot() {
         />
       }
       sidebar={
-        <ThreadsSidebar.Root
+        <ThreadsSidebar
           onCreateThread={createNewThread}
           onDeleteThread={deleteThread}
           onRenameThread={renameThread}

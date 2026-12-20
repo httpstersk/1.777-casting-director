@@ -73,6 +73,9 @@ export function collectCharacterVoiceUrls(
 export const CHARACTER_VOICE_ACCEPT =
   ".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a"
 
+/** Message shown when a thread has reached {@link MAX_CHARACTER_VOICES}. */
+export const VOICE_LIMIT_MESSAGE = `A thread can hold ${MAX_CHARACTER_VOICES} voices. Remove one to add another.`
+
 /** Why a voice cannot be added right now, or `null` when it can. Used for the control's disabled title. */
 export function getVoiceLimitReason(
   voices: Readonly<Record<number, unknown>>,
@@ -80,7 +83,7 @@ export function getVoiceLimitReason(
 ): string | null {
   if (slot in voices) return null
   return Object.keys(voices).length >= MAX_CHARACTER_VOICES
-    ? `A thread can hold ${MAX_CHARACTER_VOICES} voices. Remove one to add another.`
+    ? VOICE_LIMIT_MESSAGE
     : null
 }
 

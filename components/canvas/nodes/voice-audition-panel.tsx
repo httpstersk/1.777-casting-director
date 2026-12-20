@@ -10,13 +10,13 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import {
   CHARACTER_VOICE_ACCEPT,
-  getVoiceLimitReason,
+  VOICE_LIMIT_MESSAGE,
 } from "@/hooks/use-character-voices"
 import {
-  characterVoicesAtom,
   getCharacterVoiceAccentAtom,
   getCharacterVoiceAtom,
   getCharacterVoiceUploadAtom,
+  isVoiceLimitReachedAtom,
   mediaProviderAtom,
   providerCapabilitiesAtom,
   getVoiceAuditionAtom,
@@ -82,7 +82,7 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
   const voiceAccent = useAtomValue(getCharacterVoiceAccentAtom(variantNumber))
   const upload = useAtomValue(getCharacterVoiceUploadAtom(variantNumber))
   const audition = useAtomValue(getVoiceAuditionAtom(variantNumber))
-  const voices = useAtomValue(characterVoicesAtom)
+  const isVoiceLimitReached = useAtomValue(isVoiceLimitReachedAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const audioElementsRef = useRef(new Map<string, HTMLAudioElement>())
@@ -91,7 +91,7 @@ export const VoiceAuditionPanel = memo(function VoiceAuditionPanel({
   const isUploading = upload?.uploading === true
   const isEnhancing = isUploading && upload?.phase === "enhancing"
   const isAuditionBusy = isVoiceAuditionBusy(audition)
-  const limitReason = getVoiceLimitReason(voices, variantNumber)
+  const limitReason = !voice && isVoiceLimitReached ? VOICE_LIMIT_MESSAGE : null
   const hasOptions = (audition?.options.length ?? 0) > 0
   const isUploadedVoice = Boolean(voice && voice.source !== "generated")
   const hasEnhancedVersion = Boolean(

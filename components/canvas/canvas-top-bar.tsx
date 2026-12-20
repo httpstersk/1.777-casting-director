@@ -9,20 +9,21 @@ import { MediaProviderSwitch } from "@/components/canvas/top-bar/media-provider-
 import { ProviderApiKeyControl } from "@/components/canvas/top-bar/provider-api-key-control"
 import { MediaProviderLogo } from "@/components/canvas/top-bar/provider-logos"
 import { VideoModelSwitch } from "@/components/canvas/top-bar/video-model-switch"
-import { usePipelineCounts } from "@/components/canvas/use-pipeline-counts"
+import {
+  getDockStepViewAtom,
+  getIsDockStepActiveAtom,
+} from "@/components/canvas/use-pipeline-counts"
 import { Button } from "@/components/ui/button"
 import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
   activeThreadTitleAtom,
   type CanvasStepId,
-  canvasFocusRequestAtom,
   directorChatOpenAtom,
   directorChatUnreadAtom,
   mediaProviderAtom,
@@ -30,14 +31,8 @@ import {
   studioGuideOpenAtom,
   toggleDirectorChatAtom,
 } from "@/lib/atoms"
-import { STEP_GROUP_SPECS } from "@/lib/canvas/layout"
+import { STEP_GROUP_SPECS, type StepGroupLayoutSpec } from "@/lib/canvas/layout"
 import { STEP_HINTS } from "@/lib/canvas/step-hints"
-import {
-  resolveActiveStepId,
-  resolveStepBadge,
-  resolveStepBusy,
-  resolveStepDimmed,
-} from "@/lib/canvas/step-status"
 import { AddIcon, DiscussIcon, HelpIcon, ResetIcon } from "@/lib/icons"
 import { MEDIA_PROVIDERS } from "@/lib/pipeline/providers/provider-ids"
 import { cn } from "@/lib/utils"
@@ -51,6 +46,71 @@ export interface CanvasTopBarProps {
   /** Callback to reset the active thread. */
   onReset: () => void
 }
+
+const DockStepPill = memo(function DockStepPill({
+  onFocusStep,
+  spec,
+}: {
+  onFocusStep: (stepId: CanvasStepId) => void
+  spec: StepGroupLayoutSpec
+}) {
+  const { badge, isBusy, isDimmed } = useAtomValue(
+    getDockStepViewAtom(spec.stepId)
+  )
+  const isActive = useAtomValue(getIsDockStepActiveAtom(spec.stepId))
+  const stepHint = STEP_HINTS[spec.stepId]
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-current={isActive ? "step" : undefined}
+            className={cn("relative px-2.5", isDimmed && "opacity-45")}
+            onClick={() => onFocusStep(spec.stepId)}
+            size="sm"
+            variant={isActive ? "hud-active" : "hud"}
+          />
+        }
+      >
+        <span className={cn(!isActive && "opacity-60", isBusy && "text-shimmer")}>
+          {spec.code}
+        </span>
+        <span
+          className={cn(
+            isActive ? "inline" : "hidden @min-[1100px]:inline",
+            isBusy && "text-shimmer"
+          )}
+        >
+          {spec.title}
+        </span>
+        {badge && (
+          <span className="text-xs tabular-nums opacity-70">{badge}</span>
+        )}
+        {isBusy && <span className="sr-only">(running)</span>}
+      </TooltipTrigger>
+      <TooltipContent
+        className="max-w-xs rounded-md border border-hud-foreground/10 bg-hud px-3 py-2.5 text-hud-foreground shadow-lg"
+        side="top"
+        sideOffset={10}
+      >
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-medium tracking-tight">
+              {spec.code}—{spec.title}
+            </span>
+            <kbd className="rounded-sm bg-hud-active px-1.5 py-0.5 font-mono text-[11px] leading-none text-hud-foreground/80">
+              {stepHint.shortcut}
+            </kbd>
+          </div>
+          <span className="leading-snug text-hud-foreground/70">
+            {stepHint.canvasCaption}
+          </span>
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  )
+})
 
 /**
  * Floating studio chrome over the React Flow canvas, in two pieces:
@@ -69,9 +129,6 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   onReset,
 }: CanvasTopBarProps) {
   const activeThreadTitle = useAtomValue(activeThreadTitleAtom)
-  const counts = usePipelineCounts()
-  const focusRequest = useAtomValue(canvasFocusRequestAtom)
-  const activeStepId = resolveActiveStepId(counts, focusRequest?.stepId)
   const isChatOpen = useAtomValue(directorChatOpenAtom)
   const hasUnreadReply = useAtomValue(directorChatUnreadAtom)
   const toggleChat = useSetAtom(toggleDirectorChatAtom)
@@ -146,81 +203,18 @@ export const CanvasTopBar = memo(function CanvasTopBar({
 
           <span aria-hidden="true" className="hud-divider" />
 
-          <TooltipProvider delay={280}>
-            <nav
-              aria-label="Canvas pipeline step groups"
-              className="flex items-center gap-0.5"
-            >
-              {STEP_GROUP_SPECS.map((spec) => {
-                const badge = resolveStepBadge(spec.stepId, counts)
-                const isBusy = resolveStepBusy(spec.stepId, counts)
-                const isDimmed = resolveStepDimmed(spec.stepId, counts)
-                const isActive = activeStepId === spec.stepId
-                const stepHint = STEP_HINTS[spec.stepId]
-
-                return (
-                  <Tooltip key={spec.stepId}>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          aria-current={isActive ? "step" : undefined}
-                          className={cn(
-                            "relative px-2.5",
-                            isDimmed && "opacity-45"
-                          )}
-                          onClick={() => onFocusStep(spec.stepId)}
-                          size="sm"
-                          variant={isActive ? "hud-active" : "hud"}
-                        />
-                      }
-                    >
-                      <span
-                        className={cn(
-                          !isActive && "opacity-60",
-                          isBusy && "text-shimmer"
-                        )}
-                      >
-                        {spec.code}
-                      </span>
-                      <span
-                        className={cn(
-                          isActive ? "inline" : "hidden @min-[1100px]:inline",
-                          isBusy && "text-shimmer"
-                        )}
-                      >
-                        {spec.title}
-                      </span>
-                      {badge && (
-                        <span className="text-xs tabular-nums opacity-70">
-                          {badge}
-                        </span>
-                      )}
-                      {isBusy && <span className="sr-only">(running)</span>}
-                    </TooltipTrigger>
-                    <TooltipContent
-                      className="max-w-xs rounded-md border border-hud-foreground/10 bg-hud px-3 py-2.5 text-hud-foreground shadow-lg"
-                      side="top"
-                      sideOffset={10}
-                    >
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="font-medium tracking-tight">
-                            {spec.code}—{spec.title}
-                          </span>
-                          <kbd className="rounded-sm bg-hud-active px-1.5 py-0.5 font-mono text-[11px] leading-none text-hud-foreground/80">
-                            {stepHint.shortcut}
-                          </kbd>
-                        </div>
-                        <span className="leading-snug text-hud-foreground/70">
-                          {stepHint.canvasCaption}
-                        </span>
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                )
-              })}
-            </nav>
-          </TooltipProvider>
+          <nav
+            aria-label="Canvas pipeline step groups"
+            className="flex items-center gap-0.5"
+          >
+            {STEP_GROUP_SPECS.map((spec) => (
+              <DockStepPill
+                key={spec.stepId}
+                onFocusStep={onFocusStep}
+                spec={spec}
+              />
+            ))}
+          </nav>
 
           <span aria-hidden="true" className="hud-divider" />
 

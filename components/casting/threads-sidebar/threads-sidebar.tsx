@@ -25,8 +25,8 @@ import { groupThreadsByRecency, matchesSearchQuery } from "./thread-summary"
 
 const SKELETON_TITLE_WIDTHS = ["72%", "56%", "64%"] as const
 
-/** Props for {@link ThreadsSidebarRoot}. */
-export interface ThreadsSidebarRootProps {
+/** Props for {@link ThreadsSidebar}. */
+export interface ThreadsSidebarProps {
   /** Callback to create and switch to a new casting thread. */
   onCreateThread: () => void
   /** Callback to delete a thread and its orphaned local filesystem media. */
@@ -42,12 +42,12 @@ export interface ThreadsSidebarRootProps {
  * field above threads grouped by how recently they changed. Owns the search and
  * rename state, so callers render this one root.
  */
-function ThreadsSidebarRoot({
+export function ThreadsSidebar({
   onCreateThread,
   onDeleteThread,
   onRenameThread,
   onSelectThread,
-}: ThreadsSidebarRootProps) {
+}: ThreadsSidebarProps) {
   const activeThreadId = useAtomValue(activeThreadIdAtom)
   const isHydrated = useAtomValue(isThreadsHydratedAtom)
   const threads = useAtomValue(threadsListAtom)
@@ -183,8 +183,3 @@ function ThreadsSidebarRoot({
     </Sidebar>
   )
 }
-
-/** Compound component namespace for the IndexedDB generation-history sidebar. */
-export const ThreadsSidebar = {
-  Root: ThreadsSidebarRoot,
-} as const

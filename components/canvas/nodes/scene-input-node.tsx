@@ -1,6 +1,7 @@
 "use client"
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { selectAtom } from "jotai/utils"
 import { type FormEvent, memo, useId, useRef } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
@@ -22,6 +23,21 @@ import { BURST_DEFINITIONS } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
 
+const selectBurstInputState = selectAtom(
+  burstRunAtom,
+  (run) => ({
+    error: run?.status === "error" ? (run.error ?? null) : null,
+    hasRun: Boolean(run),
+    isLoading: isRunInFlight(run),
+    isWaiting: run?.status === "waiting",
+  }),
+  (a, b) =>
+    a.error === b.error &&
+    a.hasRun === b.hasRun &&
+    a.isLoading === b.isLoading &&
+    a.isWaiting === b.isWaiting
+)
+
 /**
  * Step 04 · Scene Setup node inside `group-scene`.
  * Houses the 16:9 Scene Visual Still dropzone, dramatic brief textarea,
@@ -33,22 +49,21 @@ export const SceneInputNode = memo(function SceneInputNode() {
   const sceneStillImage = useAtomValue(sceneStillImageAtom)
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
   const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
-  const burstRun = useAtomValue(burstRunAtom)
+  const { error, hasRun, isLoading, isWaiting } = useAtomValue(
+    selectBurstInputState
+  )
   const enabledBurstIds = useAtomValue(enabledBurstIdsAtom)
   const toggleBurstMethod = useSetAtom(toggleBurstMethodAtom)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const methodsLabelId = useId()
 
-  const isLoading = isRunInFlight(burstRun)
-  const error = burstRun?.status === "error" ? (burstRun.error ?? null) : null
-
   const castCount = castVariantNumbers.length
   const enabledCount = enabledBurstIds.length
   const submitLabel =
     enabledCount === 0
       ? "Select a burst method"
-      : `${burstRun ? "Reshoot" : "Shoot"} ${enabledCount} ${enabledCount === 1 ? "burst" : "bursts"}`
+      : `${hasRun ? "Reshoot" : "Shoot"} ${enabledCount} ${enabledCount === 1 ? "burst" : "bursts"}`
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -174,9 +189,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
           }
           icon={<ProceedIcon aria-hidden="true" />}
           isLoading={isLoading}
-          loadingLabel={
-            burstRun?.status === "waiting" ? "Preparing sheets…" : "Shooting…"
-          }
+          loadingLabel={isWaiting ? "Preparing sheets…" : "Shooting…"}
           type="submit"
         >
           {submitLabel}

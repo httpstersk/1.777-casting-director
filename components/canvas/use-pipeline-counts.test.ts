@@ -13,7 +13,9 @@ import {
 } from "@/lib/atoms"
 
 import {
+  getDockStepViewAtom,
   getEdgeVisualStateAtom,
+  getIsDockStepActiveAtom,
   getStepCanvasHintStateAtom,
   getStepGroupViewAtom,
   pipelineCountsAtom,
@@ -131,5 +133,39 @@ describe("pipelineCountsAtom and narrow selectors", () => {
     store.set(characterVoiceAccentsAtom, { 1: "Scottish" })
 
     expect(store.get(pipelineCountsAtom).videoSheetMissingCount).toBe(1)
+  })
+
+  test("preserves dock pill view references across unrelated updates and tracks badge/busy/dimmed", () => {
+    const store = createStore()
+    const castingDockAtom = getDockStepViewAtom("casting")
+    const castingActiveAtom = getIsDockStepActiveAtom("casting")
+
+    const initial = store.get(castingDockAtom)
+    expect(initial).toEqual({
+      badge: undefined,
+      isBusy: false,
+      isDimmed: false,
+    })
+    expect(store.get(castingActiveAtom)).toBe(false)
+
+    store.set(shotListAtom, [
+      {
+        action: "Turns toward the window",
+        camera: "Close-up",
+        dialogue: "",
+        durationSeconds: 4,
+        id: "shot-1",
+      },
+    ])
+
+    expect(store.get(castingDockAtom)).toBe(initial)
+
+    store.set(castingRunAtom, {
+      startedAt: 1,
+      status: "generating",
+      variants: [],
+    })
+
+    expect(store.get(castingDockAtom).isBusy).toBe(true)
   })
 })

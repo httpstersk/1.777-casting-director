@@ -4,10 +4,7 @@ import { type NodeProps, Position } from "@xyflow/react"
 import { useAtomValue } from "jotai"
 import { memo, useId } from "react"
 
-import {
-  useCanvasActions,
-  useCanvasDetailVisible,
-} from "@/components/canvas/canvas-actions-context"
+import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
 import {
   ElapsedTimer,
@@ -61,12 +58,9 @@ import {
  * been selected or uploaded in `04 · Sheets`.
  */
 export const VideoSheetEmptyNode = memo(function VideoSheetEmptyNode() {
-  const isDetailVisible = useCanvasDetailVisible()
-
   return (
     <TileNode.Slot
       icon={<VideoSheetIcon aria-hidden="true" className="size-5" />}
-      isDetailVisible={isDetailVisible}
       subtitle="Pick cast in Step 03 or upload sheets in Step 04 to design voices & 10s video sheets"
       title="No character sheets yet"
     />
@@ -97,7 +91,6 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
     toggleVideoSheetUseInDirector,
     upscaleCharacterVideoSheet,
   } = useCanvasActions()
-  const isDetailVisible = useCanvasDetailVisible()
 
   const variant = useAtomValue(getVariantItemAtom(variantNumber))
   const extraCharacter = useAtomValue(
@@ -178,7 +171,6 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
 
   return (
     <TileNode.Root
-      isDetailVisible={isDetailVisible}
       isGenerating={isBusy || isAuditionBusy}
       shimmerDelayMs={castIndex * -360}
     >
@@ -225,10 +217,10 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
               )}
             </div>
 
-            {canUpscale && isDetailVisible && (
+            {canUpscale && (
               <Button
                 aria-label={`${hasUpscaleError ? "Retry upscaling" : "Upscale"} video sheet for ${label} to ${VIDEO_SHEET_UPSCALE_RESOLUTION}`}
-                className="nodrag nopan absolute bottom-2.5 left-2.5"
+                className="canvas-detail nodrag nopan absolute bottom-2.5 left-2.5"
                 onClick={(event) => {
                   event.stopPropagation()
                   void upscaleCharacterVideoSheet(variantNumber)
@@ -259,7 +251,6 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
             aspectClassName="h-full"
             backdropImageUrl={sheetImageUrl}
             code={imageRefTag}
-            isDetailVisible={isDetailVisible}
             mode={videoSheet.status}
             startedAt={videoSheet.startedAt}
             title={videoSheet.message ?? label}
@@ -269,7 +260,6 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
             aspectClassName="h-full"
             code={imageRefTag}
             error={videoSheet.error}
-            isDetailVisible={isDetailVisible}
             mode="error"
             onRetry={() => void generateCharacterVideoSheet(variantNumber)}
             title={label}

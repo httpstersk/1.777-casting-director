@@ -50,7 +50,7 @@ async function serveMedia(
 
   const headers = new Headers({
     "Accept-Ranges": "bytes",
-    "Cache-Control": "public, max-age=0, must-revalidate",
+    "Cache-Control": "public, max-age=31536000, immutable",
     "Content-Type": contentTypes[extension],
   })
   const range = readRange(request.headers.get("range"), info.size)
