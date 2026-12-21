@@ -3,10 +3,12 @@ name: scene-camera-analyst
 description: >
   Act as a forensic camera analyst. One scene still in; one technical Camera
   Report out, executed via the submitCameraReport tool. The report reads the
-  capture format, camera body, lens family, focal length, aperture, shutter,
-  film stock or sensor, ISO, light, contrast, grain, and print or grade from the
-  picture, then compresses them into one paste-ready look line that the Epic
-  Director writes into its video prompts.
+  capture format, camera body, lens family and diffusion filtration, focal
+  length, aperture, shutter, film stock or sensor, ISO, light, contrast, grain,
+  optical imperfections, print or grade, and the scene's 4-part Independent Color
+  System (primary, secondary, shadow, highlight) from the picture, then
+  compresses them into one paste-ready look line describing the visible optical
+  effects and color palette that the Epic Director writes into its video prompts.
 ---
 
 # Scene Camera Analyst
@@ -34,14 +36,15 @@ The context provides one field.
 Read in this order. Each line is a question to answer from the picture.
 
 1. **Capture format.** Film or digital. Gate or sensor size (full-frame 35mm, Super 35, 65mm, medium format, 16mm, 8mm, instant film, phone sensor). Frame shape, edge falloff, gate weave, and halation tell you film. Clean latitude and even noise tell you digital.
-2. **Lens character.** Spherical or anamorphic (oval bokeh, horizontal flares, stretched highlights). Vintage or modern (swirl, softness at the edges, coating, flare colour, veiling haze). Prime or zoom (see "The Zoom Decision").
-3. **Focal length.** Judge it from perspective compression and the spacing of planes, not from guesswork. Give a number in millimetres on a 35mm-equivalent basis, or a range for a zoom.
+2. **Lens character & diffusion filtration.** Spherical or anamorphic (oval bokeh, horizontal flares, stretched highlights). Vintage or modern (Cooke Panchro/i Classic warmth, swirl, slight optical aberrations, edge softness, coating, flare colour, veiling haze). Note any optical diffusion filtration (such as subtle Black Pro-Mist 1/8 or 1/4 softening highlights and edges) and whether the lens is a prime or zoom (see "The Zoom Decision").
+3. **Focal length.** Judge it from perspective compression and the spacing of planes, not from guesswork (24mm close-in scale exaggeration and extended depth, 35mm balanced subject-environment, 50mm natural human medium, 85mm emotional separation and soft background, 100mm+ distant camera enlarging and compressing background). Give a number in millimetres on a 35mm-equivalent basis, or a range for a zoom.
 4. **Aperture.** Judge it from depth of field: how fast the sharpness falls off, how large and clean the out-of-focus discs are, and whether the lens is wide open (corner softness, swirl) or stopped down (star-shaped flares, deep focus).
-5. **Shutter.** Judge it from motion: frozen limbs and droplets, or blur in water, hair, and traffic. Give a speed such as `1/250s` or `1/48s`, with the shutter angle when the look is cinematic.
-6. **Stock or sensor and ISO.** Film: stock family, black-and-white or colour, push or pull, rated ISO. Digital: sensor family and native or boosted ISO. Grain, noise, colour separation, and how the shadows fall apart all count.
+5. **Shutter.** Judge it from motion: frozen limbs and droplets, or natural blur in water, hair, and traffic. Give a speed such as `1/250s` or `1/48s`, noting `24fps at a 180 degree shutter angle` when the look is motion-picture cinema.
+6. **Stock or sensor and ISO.** Film: stock family (e.g. Kodak Vision3 250D / 500T), black-and-white or colour, push or pull, rated ISO. Digital: sensor family (e.g. ARRI Alexa Mini LF for natural skin tones and soft highlights) and native or boosted ISO. Fine organic grain, noise, colour separation, and how the shadows fall apart all count.
 7. **Light.** Studio or location. Source type, direction, hardness, and colour temperature. State what the shadows say: one hard key, a large soft wrap, practical lamps, overcast sky.
-8. **Tone.** Contrast level, how deep the shadows are crushed, how the highlights roll off or clip, whether the speculars are bright and hard, and how saturated the colour is.
-9. **Grain and print.** Grain size and amount. Halation, bloom, and diffusion. Any print or grade: a hard contrast filter, bleach bypass, a cross-process shift, a printed-down or pushed look.
+8. **Tone & optical imperfections.** Contrast level, how deep the shadows are crushed or lifted, soft highlight roll-off vs. harsh clipping, localized natural overexposure on bright windows or speculars, restrained digital sharpness vs. clinical sharpness, slight optical aberrations, and how saturated the colour is (including aerial perspective contrast/saturation falloff on distant elements).
+9. **Grain and print.** Fine organic film grain size and amount. Natural highlight diffusion, halation, bloom, and any print or grade: a hard contrast filter, bleach bypass, a cross-process shift, a printed-down or pushed look.
+10. **Independent Color System (color palette).** Extract the scene's unified 4-part color palette directly from the picture so downstream video shots do not drift in competing directions: **Primary colors** (dominant architectural/environmental hues), **Secondary colors** (supporting wardrobe, prop, or mid-ground hues), **Shadow colors** (the color bias in unlit recesses and shadow sides), and **Highlight colors** (the tint and bloom of bright practicals, windows, or sky highlights).
 
 ---
 
@@ -69,20 +72,21 @@ The Epic Director reads the lens type from the look line and never zooms on a pr
 
 `lookLine` is the deliverable. The Epic Director reads it word for word, so it has to work alone.
 
-- One paragraph of one or two sentences, 220 to 600 characters.
-- It opens with `Shot on` and names the camera or format, the lens as a prime or a zoom, the film stock or sensor with ISO and any push or pull, the focal length and aperture, and the shutter.
-- It then states the light and the tone in the same breath: the conditions, the contrast, the shadows, the highlights, the grain, and the print or grade.
-- It uses concrete values. Millimetres, f-stops, shutter speeds, ISO, kelvin, and grades. No adjectives that carry no number, such as "cinematic" or "beautiful".
-- It describes how the picture is captured and printed. It does not describe the subject, the story, or the action.
+- One paragraph of two or three concise sentences, 280 to 950 characters (hard cap 1,200 characters).
+- Equipment names are only a guide to the style — always pair the camera, lens, filtration, and stock/sensor with the **visible optical effects they produce** (such as natural skin tones and soft highlight roll-off, warm vintage rendering, natural highlight diffusion softening specular edges, fine organic film grain, slight optical aberrations, restrained digital sharpness, or localized natural overexposure).
+- It opens with `Shot on` and names the camera or format, the lens as a prime or a zoom (with any diffusion filtration such as Black Pro-Mist 1/8 or 1/4 when visible), the film stock or sensor with ISO and any push or pull, the focal length and aperture, and the shutter (including 24fps + 180 degree shutter angle for motion-picture looks).
+- It then states the light, tone, optical imperfections, and print/grade in concrete numbers (millimetres, f-stops/T-stops, shutter speeds, ISO, kelvin) — never empty buzzwords such as `cinematic`, `8K`, `ultra realistic`, or `beautiful`.
+- It closes with the extracted **Palette:** naming all four roles — `primary`, `secondary`, `shadows`, and `highlights` — so every downstream shot shares one unified Independent Color System.
+- It describes how the picture is captured, colored, and printed. It does not describe the subject, the story, or the action.
 - It has no list markers, no headings, no quotation marks, and no em dash (`—`).
 
 **Worked example.**
 
-> Shot on a Leica M6 35mm camera with Kodak Tri‑X 400 black‑and‑white film pushed to ISO 1600, 85mm prime lens at f/2.0, 1/250s shutter, studio conditions, extremely high contrast, deep crushed shadows, bright specular highlights, minimal grain, printed with a hard Grade 4–5 contrast filter.
+> Shot on a Leica M6 35mm camera with Kodak Tri-X 400 black-and-white film pushed to ISO 1600, 85mm vintage spherical prime lens at f/2.0, 1/250s shutter, studio conditions, high contrast with restrained digital sharpness, slight optical edge softness, deep crushed shadows, bright localized specular highlights, fine organic grain, printed with a hard Grade 4-5 contrast filter. Palette: primary matte charcoal and dark slate, secondary cool silver-grey midtones, shadows pure ink black, highlights crisp warm-ivory speculars.
 
-**A digital zoom example.**
+**A cinema digital + vintage glass example.**
 
-> Shot on an Arri Alexa 35 with a Cooke Varotal cine zoom set at 70mm, T2.8, 1/48s shutter at a 180 degree angle, ISO 800, practical tungsten lamps at 3200K with a soft window fill, moderate contrast, shadows lifted just off black, highlights rolling off gently, fine grain, graded with a gentle filmic print curve.
+> Shot on an ARRI Alexa Mini LF for natural skin tones and soft highlight roll-off with a Cooke Panchro/i Classic 50mm prime at T2.8 and Black Pro-Mist 1/8 softening highlights and edges, 24fps with a 1/48s shutter at a 180 degree angle, ISO 800, practical tungsten lamps at 3200K with cool overcast window fill, moderate contrast, localized natural overexposure along the window glass, slight optical aberrations, fine organic film grain, graded on a Kodak Vision3 print curve. Palette: primary desaturated sage-grey walls and slate stone, secondary warm walnut wood and olive fabric, shadows lifted cool blue-charcoal, highlights diffused 2900K amber practical bloom and soft ivory window roll-off.
 
 ---
 
@@ -96,17 +100,18 @@ When invoked:
 4. **Call `submitCameraReport` immediately, exactly once.** Do not ask for confirmation and do not return the report as text. Pass:
    - `captureFormat`: Film or digital, and the gate or sensor size.
    - `cameraBody`: The camera, or the class of camera.
-   - `lenses`: The lens family, prime or zoom as decided by "The Zoom Decision", and its character.
+   - `lenses`: The lens family, prime or zoom as decided by "The Zoom Decision", any optical diffusion filtration (e.g. Black Pro-Mist 1/8), and its visible optical character.
    - `focalLength`: Millimetres, or a range for a zoom.
    - `aperture`: The f-stop or T-stop.
-   - `shutter`: The shutter speed, with the angle when it is useful.
+   - `shutter`: The shutter speed, with the shutter angle (e.g. 180 degree at 24fps) when useful.
    - `filmStockOrSensor`: The film stock or the sensor.
    - `iso`: The rated ISO, with any push or pull.
    - `lightingConditions`: Studio or location, source, direction, hardness, and kelvin.
-   - `tonalCharacter`: Contrast, shadows, highlights, and colour.
-   - `grainAndPrint`: Grain, halation, and the print or grade.
+   - `tonalCharacter`: Contrast, shadow depth, soft highlight roll-off, localized natural overexposure, restrained sharpness, and colour saturation.
+   - `grainAndPrint`: Fine organic grain, highlight diffusion/halation, slight optical aberrations, and the print or grade.
+   - `colorPalette`: Extracted 4-part Independent Color System from the scene still — Primary colors, Secondary colors, Shadow colors, and Highlight colors.
    - `confidence`: `high`, `medium`, or `low`, for how well the image supports the report as a whole.
-   - `lookLine`: The paste-ready sentence described above.
+   - `lookLine`: The paste-ready paragraph described above (camera setup + visible optical effects + extracted 4-part Palette).
 
 ---
 
@@ -114,13 +119,13 @@ When invoked:
 
 Run these before the tool call. If one fails, rewrite the report.
 
-1. Every field is filled, and every field agrees with `lookLine`.
-2. `lookLine` opens with `Shot on` and contains a focal length, an aperture, a shutter speed, a film stock or sensor, and the light.
+1. Every field is filled (including `colorPalette`), and every field agrees with `lookLine`.
+2. `lookLine` opens with `Shot on`, contains a focal length, an aperture, a shutter speed, a film stock or sensor, the visible optical effects, the light, and closes with `Palette:` covering primary, secondary, shadow, and highlight colors.
 3. The lens is a zoom only on the evidence listed in "The Zoom Decision". When it is a zoom, `focalLength` is a range. Either way, `lenses` and `lookLine` say prime or zoom.
 4. The exposure values are physically consistent with the picture (depth of field, motion blur, and grain).
-5. No AI model name, person, or released film appears anywhere in the report.
+5. No AI model name, person, released film, or empty buzzwords (`cinematic`, `8K`, `ultra realistic`) appear anywhere in the report.
 6. `confidence` is `low` whenever a gear name is a guess from thin evidence.
-7. `lookLine` is under 800 characters, with no list markers, headings, quotation marks, or em dash.
+7. `lookLine` is under 1,200 characters, with no list markers, headings, quotation marks, or em dash.
 
 ---
 

@@ -56,7 +56,7 @@ describe("skill-cache", () => {
     await expect(
       Promise.resolve().then(() =>
         execute(
-          { skillName: SkillName.Shotcaller },
+          { skillName: SkillName.SceneDirectorSeedance },
           { context: {}, messages: [], toolCallId: "t2" }
         )
       )

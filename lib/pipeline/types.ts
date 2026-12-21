@@ -1,6 +1,7 @@
 import type {
   BurstVideoResolution,
   CastingVividness,
+  DirectorTechniqueId,
   ImageModelId,
   PREVIZ_SET_KINDS,
   VideoModelId,
@@ -538,7 +539,7 @@ export interface DirectorFrameRef {
 
 /** Input item describing one of the two Epic Director videos (continuous shot or multi-shot cut). */
 export interface DirectorVideoInputItem {
-  /** Full paste-ready Seedance 2.6 prompt (Shotcaller v2 16-slot spine, CAMERA and LOOK through LOCKS) with `@Image` references and timed action. */
+  /** Full paste-ready video prompt (Scene Director Seedance 16-slot spine or Scene Director Muse 8-section structure) with `@Image` references and timed action. */
   prompt: string
   /** Compact beat list (time, event, placement, end state) plus the Landing frame and Maintain consistency lines. */
   stageArchitecture: string
@@ -605,25 +606,27 @@ export interface SceneCameraReport {
   cameraBody: string
   /** Film or digital, and the gate or sensor size. */
   captureFormat: string
+  /** Extracted 4-part Independent Color System (primary, secondary, shadow, highlight colors) from the scene still. */
+  colorPalette: string
   /** How well the image supports the report as a whole. */
   confidence: "high" | "low" | "medium"
   /** Film stock, or the sensor family for digital capture. */
   filmStockOrSensor: string
   /** Estimated focal length in millimetres, or a range for a zoom. */
   focalLength: string
-  /** Grain, halation, and the print or grade. */
+  /** Fine organic grain, highlight diffusion/halation, slight optical aberrations, and the print or grade. */
   grainAndPrint: string
   /** Rated ISO, with any push or pull. */
   iso: string
-  /** Lens family, prime or zoom, and its optical character. */
+  /** Lens family, prime or zoom, any optical diffusion filtration, and its visible optical character. */
   lenses: string
   /** Studio or location, light source, direction, hardness, and colour temperature. */
   lightingConditions: string
-  /** Paste-ready "Shot on ..." sentence the Epic Director writes into its prompts. */
+  /** Paste-ready "Shot on ..." paragraph (camera setup, visible optical effects, and extracted 4-part color palette) for the Epic Director. */
   lookLine: string
-  /** Estimated shutter speed, with the angle when useful. */
+  /** Estimated shutter speed, with the angle (e.g. 180 degree at 24fps) when useful. */
   shutter: string
-  /** Contrast, shadows, highlights, and colour. */
+  /** Contrast, shadow depth, soft highlight roll-off, localized natural overexposure, restrained sharpness, and colour. */
   tonalCharacter: string
 }
 
@@ -663,6 +666,8 @@ export interface DirectorRunInputs {
   cameraReport?: DirectorCameraReport
   /** Ordered character sheets (`@Image 1..N`). */
   characterSheets: BurstCharacterSheetRef[]
+  /** Prompting technique skill used to author this run (`scene-director-seedance` or `scene-director-muse`). */
+  directorTechnique?: DirectorTechniqueId
   /** Setpiece duration in seconds. */
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`), appended after the character sheets. */

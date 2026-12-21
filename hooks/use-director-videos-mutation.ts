@@ -23,6 +23,7 @@ import {
   directorPromptsOnlyAtom,
   directorRunAtom,
   directorTakesAtom,
+  effectiveDirectorTechniqueAtom,
   effectiveVideoModelAtom,
   isStoryboardDisabledAtom,
   requestCanvasFocusAtom,
@@ -162,12 +163,14 @@ export function useDirectorVideosMutation() {
     const shotList = store.get(shotListAtom)
     const isStoryboardDisabled = store.get(isStoryboardDisabledAtom)
     const directorDuration = store.get(directorDurationAtom)
+    const directorTechnique = store.get(effectiveDirectorTechniqueAtom)
     const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
     const inputs: DirectorRunInputs = {
       brief,
       cameraReport: lookLine ? { lookLine } : undefined,
       characterSheets: [...characterSheets],
+      directorTechnique,
       durationSeconds: directorDuration,
       frames: [...directorFrames],
       videoModel,

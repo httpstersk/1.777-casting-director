@@ -1,6 +1,7 @@
 import {
   DEFAULT_BURST_VIDEO_RESOLUTION,
   DEFAULT_CASTING_VIVIDNESS,
+  DEFAULT_DIRECTOR_TECHNIQUE,
   DEFAULT_ENABLED_BURST_IDS,
   DEFAULT_VIDEO_SHEET_RESOLUTION,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
@@ -228,6 +229,7 @@ export function createEmptyThread(id?: string): CastingThread {
     directorFrameUrls: [],
     directorRun: null,
     directorTakes: [],
+    directorTechnique: DEFAULT_DIRECTOR_TECHNIQUE,
     enabledBurstIds: [...DEFAULT_ENABLED_BURST_IDS],
     extraCharacters: [],
     id: threadId,

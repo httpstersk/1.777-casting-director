@@ -14,6 +14,7 @@ import {
   type CastingVividness,
   CHARACTER_VOICE_MAX_SECONDS,
   DEFAULT_CASTING_VIVIDNESS,
+  type DirectorTechniqueId,
   type ImageModelId,
   normalizeBurstIds,
   resolveCharacterLabel,
@@ -128,6 +129,8 @@ export interface RunEpicDirectorAgentOptions {
   cameraReport?: DirectorCameraReport
   /** Selected characters' sheets, each with its voice when one is set. */
   characterSheets: readonly DirectorCastRef[]
+  /** Optional explicit prompting technique override (`scene-director-seedance` or `scene-director-muse`). */
+  directorTechnique?: DirectorTechniqueId
   /** Setpiece duration in seconds applied to every variation. */
   durationSeconds: number
   /** Optional stream event emitter for progressive NDJSON updates. */
@@ -353,7 +356,7 @@ export async function runBurstShootingDirectorAgent(
 
 /**
  * Runs the Epic Director agent (`ToolLoopAgent`), loading
- * `.skills/shotcaller-v2/SKILL.md` inline and
+ * `.skills/scene-director-seedance/SKILL.md` (or `.skills/scene-director-muse/SKILL.md`) inline and
  * rendering two directed videos (a continuous shot and a multi-shot cut) from the
  * character sheets, selected stills, and the user's brief.
  *
@@ -368,6 +371,7 @@ export async function runEpicDirectorAgent(
     brief,
     cameraReport,
     characterSheets,
+    directorTechnique,
     durationSeconds,
     emit,
     frames,
@@ -381,7 +385,10 @@ export async function runEpicDirectorAgent(
   })
 
   const modelOption = resolveVideoModelOption(options.videoModel)
-  const directorSkillName = resolveDirectorSkillName(options.videoModel)
+  const directorSkillName = resolveDirectorSkillName(
+    options.videoModel,
+    directorTechnique
+  )
   const [references, instructions] = await Promise.all([
     resolveDirectorReferences({
       abortSignal,
@@ -405,6 +412,7 @@ export async function runEpicDirectorAgent(
     brief,
     cameraReport,
     characterLabels,
+    directorTechnique: directorSkillName,
     durationSeconds,
     frames,
     shotList,
@@ -443,7 +451,7 @@ export async function runEpicDirectorAgent(
     ...toImageParts([...sheetDataUris, ...frameDataUris]),
     {
       text: [
-        `Following the "${resolveDirectorSkillName(options.videoModel)}" instructions in your system prompt, inspect ${[
+        `Following the "${directorSkillName}" instructions in your system prompt, inspect ${[
           ...sheetDataUris.map(
             (_, i) => `@Image ${i + 1} (${characterLabels[i]})`
           ),

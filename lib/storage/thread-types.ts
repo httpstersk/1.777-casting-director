@@ -1,6 +1,7 @@
 import type {
   BurstVideoResolution,
   CastingVividness,
+  DirectorTechniqueSelection,
 } from "@/lib/pipeline/constants"
 import type {
   BurstId,
@@ -59,6 +60,8 @@ export interface CastingThread {
   directorRun: DirectorRun | null
   /** Takes rendered from the director chat; `directorRun` is Take 1. */
   directorTakes: DirectorTake[]
+  /** Selected prompting technique (`"auto"`, `"scene-director-seedance"`, or `"scene-director-muse"`) for Step 11 · Director. */
+  directorTechnique?: DirectorTechniqueSelection
   /** Enabled burst method IDs (`A`–`F`) selected in Step 04 · Scene. */
   enabledBurstIds: BurstId[]
   /** Additional characters beside the main one; their sheets live in `characterSheets` under slots `11`–`15`. */

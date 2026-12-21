@@ -34,7 +34,7 @@ Load `shot-list-format` and follow its fields, limits, and rules. This skill cov
 4. **Open wide, land close.** Shot 1 is the widest view that still reads the relationship. The last shot is the detail where the beat lands. Vary size and placement between shots, and avoid a centered eye-level hero frame in more than one shot.
 5. **One event per shot.** Make each `action` observable: positions, contact, who is in frame at the end.
 6. **Place the dialogue.** Only when the stills imply speech, or the beat needs it. Follow "Natural Speech" in `shot-list-format`: write spoken lines, with hedges, fragments, and trailing off, not polished sentences. Give each speaker their own want so they talk past each other rather than answering neatly, and allow one overlap per busy shot with a `(cutting in)` or `(talking over)` cue. Keep lines short, about 2.5 spoken words per second including fillers, as `Name: line`. Otherwise leave `dialogue` empty.
-7. **Write the camera.** Size, height or angle, placement, and move, per `shot-list-format`.
+7. **Write the camera.** Shot size, focal/spatial feel (camera distance and how near/far planes relate — 24mm stretched depth, 35mm balanced environment, 50mm natural medium, 85mm emotional soft background, 100mm+ distant compressed background), height or angle, placement, and grounded physical move (never weightless floating drift, never `cinematic` / `8K` / `ultra realistic`), per `shot-list-format`.
 8. **Check the sum.** Add the durations. Fix any mismatch before the tool call.
 
 ---

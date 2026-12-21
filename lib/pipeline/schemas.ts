@@ -24,6 +24,7 @@ import {
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   DIRECTOR_PROMPT_MIN_LENGTH,
+  DIRECTOR_TECHNIQUE_IDS,
   DIRECTOR_VIDEO_COUNT,
   type DirectorDraftModelId,
   EXTRA_CHARACTER_LABEL_MAX_LENGTH,
@@ -112,6 +113,14 @@ const videoModelFieldSchema = z
   .enum(VIDEO_MODEL_IDS)
   .optional()
   .describe("Video model for generation. Defaults to Seedance 2.6.")
+
+/** Optional Epic Director prompting technique override (`scene-director-seedance` or `scene-director-muse`). */
+const directorTechniqueFieldSchema = z
+  .enum(DIRECTOR_TECHNIQUE_IDS)
+  .optional()
+  .describe(
+    "Prompting technique override ('scene-director-seedance' 16-slot spine or 'scene-director-muse' 8-section structure). Defaults to the active video model's technique."
+  )
 
 /** Optional vividness / avant-gardeness tier for Step 02 Face Variation Casting. */
 const castingVividnessFieldSchema = z
@@ -259,7 +268,7 @@ export const burstVideoItemSchema = z.object({
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete 5-second Seedance 2.6 prompt opening with the locked-off motor-drive Camera Block (never handheld) and 'DO NOT DEVIATE:' Look Block, followed by @Image 1+ references (scene, character sheets, and any prop sheets), brief with subject light landing, 5 timed stages (0–1s through 4–5s), and consistency/Audio tail."
+      "Complete 5-second Seedance 2.6 prompt opening with the locked-off motor-drive Camera Block (never handheld) and 'DO NOT DEVIATE:' Look Block (visible optical effects, real-camera imperfections with zero motion blur, 4-part Independent Color System, aerial perspective, real subsurface-scattering skin), followed by @Image 1+ role-separated references, brief with subject light landing, 5 timed stages (0–1s through 4–5s) pairing focal length with camera distance and spatial relationship, and consistency/Audio tail."
     ),
   title: z
     .string()
@@ -408,7 +417,7 @@ export const directorCameraReportSchema = z.object({
     .min(1)
     .max(CAMERA_LOOK_LINE_MAX_LENGTH)
     .describe(
-      "Paste-ready 'Shot on ...' sentence describing the camera, lens, stock, exposure, light, and print of the scene still."
+      "Paste-ready 'Shot on ...' paragraph describing the camera setup, visible optical effects, filtration/imperfections, light, print, and extracted 4-part Palette (primary, secondary, shadow, highlight) of the scene still."
     ),
 })
 
@@ -428,7 +437,7 @@ export const shotListShotSchema = z.object({
     .min(1)
     .max(SHOT_CAMERA_MAX_LENGTH)
     .describe(
-      "Shot size, height or angle, subject placement in frame, and the move (or locked)."
+      "Shot size, focal/spatial feel (camera distance and near/far spatial relationship), height or angle, subject placement in frame, and the grounded rig move (or locked)."
     ),
   dialogue: z
     .string()
@@ -483,7 +492,7 @@ export const directorVideoItemSchema = z.object({
     .min(DIRECTOR_PROMPT_MIN_LENGTH)
     .max(DIRECTOR_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete paste-ready Seedance 2.6 prompt on the Shotcaller v2 16-slot spine, opening with CAMERA (Slot 1) and LOOK ('DO NOT DEVIATE:', Slot 2) through LOCKS (Slot 16), with every reference tagged inline as @ImageN."
+      "Complete paste-ready video prompt (Scene Director Seedance 16-slot spine or Scene Director Muse eight-section structure) with grounded physical camera rig, visible optical effects and real-camera imperfections, focal-length spatial relationships, real-world physics, locked 4-part Independent Color System, and role-separated references."
     ),
   stageArchitecture: z
     .string()
@@ -519,6 +528,7 @@ export const directorVideosRequestSchema = z.object({
     .optional()
     .describe("Optional Camera Report read from the scene still."),
   characterSheets: directorCastFieldSchema,
+  directorTechnique: directorTechniqueFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
   promptsOnly: z
@@ -628,6 +638,7 @@ export const directorChatRequestSchema = z.object({
   brief: z.string().max(DIRECTOR_BRIEF_MAX_LENGTH).optional(),
   cameraReport: directorCameraReportSchema.optional(),
   characterSheets: directorCastFieldSchema,
+  directorTechnique: directorTechniqueFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
   messages: z
@@ -837,6 +848,7 @@ export const regenerateBurstVideoRequestSchema = z.object({
 /** Schema for regenerating a single Epic Director draft from its stored specification. */
 export const regenerateDirectorVideoRequestSchema = z.object({
   characterSheets: directorCastFieldSchema,
+  directorTechnique: directorTechniqueFieldSchema,
   durationSeconds: directorDurationFieldSchema,
   frames: directorFramesFieldSchema,
   promptsOnly: z.boolean().optional(),
@@ -1145,18 +1157,21 @@ export type SelectBurstFramesInput = z.infer<
 >
 
 /** Short factual phrase field of a Camera Report. */
-const cameraReportFieldSchema = z.string().trim().min(1).max(240)
+const cameraReportFieldSchema = z.string().trim().min(1).max(320)
 
 /** Schema for the `submitCameraReport` tool input called by the Scene Camera Analyst agent. */
 export const submitCameraReportInputSchema = z.object({
   aperture: cameraReportFieldSchema.describe(
-    "Estimated aperture from depth of field, e.g. 'f/2.0'."
+    "Estimated aperture from depth of field, e.g. 'f/2.0' or 'T2.8'."
   ),
   cameraBody: cameraReportFieldSchema.describe(
     "Camera body, or the class of camera when the evidence cannot name one."
   ),
   captureFormat: cameraReportFieldSchema.describe(
     "Film or digital, and the gate or sensor size."
+  ),
+  colorPalette: cameraReportFieldSchema.describe(
+    "Extracted 4-part Independent Color System from the scene still: primary colors, secondary colors, shadow colors, and highlight colors."
   ),
   confidence: z
     .enum(["high", "medium", "low"])
@@ -1168,11 +1183,11 @@ export const submitCameraReportInputSchema = z.object({
     "Estimated focal length in millimetres, or a range for a zoom lens."
   ),
   grainAndPrint: cameraReportFieldSchema.describe(
-    "Grain, halation, and the print or grade."
+    "Fine organic film grain, natural highlight diffusion/halation, slight optical aberrations, and the print or grade."
   ),
   iso: cameraReportFieldSchema.describe("Rated ISO, with any push or pull."),
   lenses: cameraReportFieldSchema.describe(
-    "Lens family, prime or zoom, and its optical character."
+    "Lens family, prime or zoom, any optical diffusion filtration (e.g. Black Pro-Mist 1/8), and its visible optical character."
   ),
   lightingConditions: cameraReportFieldSchema.describe(
     "Studio or location, light source, direction, hardness, and colour temperature."
@@ -1183,13 +1198,13 @@ export const submitCameraReportInputSchema = z.object({
     .min(40)
     .max(CAMERA_LOOK_LINE_MAX_LENGTH)
     .describe(
-      "Paste-ready sentence opening with 'Shot on' that names the camera, the lens as a prime or a zoom, stock or sensor with ISO, focal length, aperture, shutter, light, and print."
+      "Paste-ready paragraph opening with 'Shot on' that pairs the camera, lens/filtration, stock or sensor with ISO, focal length, aperture, shutter, light, and print with the visible optical effects they produce, closing with 'Palette:' covering primary, secondary, shadow, and highlight colors."
     ),
   shutter: cameraReportFieldSchema.describe(
-    "Estimated shutter speed, with the shutter angle when useful."
+    "Estimated shutter speed, with the shutter angle (e.g. 180 degree at 24fps) when useful."
   ),
   tonalCharacter: cameraReportFieldSchema.describe(
-    "Contrast, shadows, highlights, and colour."
+    "Contrast, shadow depth, soft highlight roll-off, localized natural overexposure, restrained sharpness, and colour saturation."
   ),
 })
 

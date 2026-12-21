@@ -1,5 +1,6 @@
 import { MEDIA_PROVIDER_IDS, MEDIA_PROVIDERS } from "./providers/provider-ids"
 import type { BurstId, FaceVariantInputItem } from "./types"
+import type { VideoModelId } from "./video-models"
 
 /**
  * Byte ceiling shared by {@link MAX_UPLOAD_BYTES} and {@link MAX_DATA_URI_LENGTH}.
@@ -231,8 +232,8 @@ export {
   resolveBurstVideoResolution,
 } from "./video-models"
 
-/** Maximum character length permitted for the Camera Report look line sent to the Epic Director. */
-export const CAMERA_LOOK_LINE_MAX_LENGTH = 800
+/** Maximum character length permitted for the Camera Report look line (optical effects + 4-part scene color palette) sent to the Epic Director. */
+export const CAMERA_LOOK_LINE_MAX_LENGTH = 1_200
 
 /** Default vividness / avant-gardeness tier for Step 02 Face Variation Casting. */
 export const DEFAULT_CASTING_VIVIDNESS = "medium" as const
@@ -949,10 +950,10 @@ export const SkillName = {
   BurstShootingDirector: "burst-shooting-director",
   FaceVariationCastingDirector: "face-variation-casting-director",
   FrameSelectsEditor: "frame-selects-editor",
-  MuseVideoDirector: "muse-video-2-director",
   PrevizLayoutArtist: "previz-layout-artist",
   SceneCameraAnalyst: "scene-camera-analyst",
-  Shotcaller: "shotcaller-v2",
+  SceneDirectorMuse: "scene-director-muse",
+  SceneDirectorSeedance: "scene-director-seedance",
   ShotListFormat: "shot-list-format",
   ShotListPlanner: "shot-list-planner",
   VideoSheetDirector: "video-sheet-director",
@@ -961,6 +962,91 @@ export const SkillName = {
 
 /** Union of valid skill name literals. */
 export type SkillNameValue = (typeof SkillName)[keyof typeof SkillName]
+
+/** Selectable Epic Director prompting techniques (explicit skill overrides). */
+export const DIRECTOR_TECHNIQUE_IDS = [
+  SkillName.SceneDirectorSeedance,
+  SkillName.SceneDirectorMuse,
+] as const
+
+/** Concrete Epic Director prompting technique identifier. */
+export type DirectorTechniqueId = (typeof DIRECTOR_TECHNIQUE_IDS)[number]
+
+/** Default UI selection for the Director technique switcher (`"auto"` follows the active video model). */
+export const DEFAULT_DIRECTOR_TECHNIQUE = "auto" as const
+
+/** Stored/UI selection for the Epic Director technique switcher. */
+export type DirectorTechniqueSelection =
+  | typeof DEFAULT_DIRECTOR_TECHNIQUE
+  | DirectorTechniqueId
+
+/** Display metadata for one selectable Epic Director prompting technique. */
+export interface DirectorTechniqueOption {
+  /** Concrete skill identifier (`scene-director-seedance` or `scene-director-muse`). */
+  id: DirectorTechniqueId
+  /** Short pill label rendered in the Step 11 technique segmented control. */
+  label: string
+  /** Short format tag shown in tooltips (e.g. `"16-slot spine"`). */
+  shortDescription: string
+}
+
+/** Ordered metadata for the two Epic Director prompting techniques. */
+export const DIRECTOR_TECHNIQUE_OPTIONS: readonly DirectorTechniqueOption[] = [
+  {
+    id: SkillName.SceneDirectorSeedance,
+    label: "Seedance",
+    shortDescription: "16-slot spine",
+  },
+  {
+    id: SkillName.SceneDirectorMuse,
+    label: "Muse",
+    shortDescription: "8-section structure",
+  },
+] as const
+
+/** Type guard for persisted or untrusted {@link DirectorTechniqueId} values. */
+export function isDirectorTechniqueId(
+  value: unknown
+): value is DirectorTechniqueId {
+  return (
+    typeof value === "string" &&
+    (DIRECTOR_TECHNIQUE_IDS as readonly string[]).includes(value)
+  )
+}
+
+/** Type guard for persisted or untrusted {@link DirectorTechniqueSelection} values. */
+export function isDirectorTechniqueSelection(
+  value: unknown
+): value is DirectorTechniqueSelection {
+  return value === DEFAULT_DIRECTOR_TECHNIQUE || isDirectorTechniqueId(value)
+}
+
+/** Resolves a persisted or optional technique selection, falling back to `"auto"`. */
+export function resolveDirectorTechniqueSelection(
+  value: unknown
+): DirectorTechniqueSelection {
+  return isDirectorTechniqueSelection(value)
+    ? value
+    : DEFAULT_DIRECTOR_TECHNIQUE
+}
+
+/**
+ * Resolves the concrete Director prompting technique (`scene-director-seedance`
+ * or `scene-director-muse`) from an optional UI selection and the active video
+ * model. Explicit overrides win; `"auto"` / omitted selects Muse for Muse Video
+ * 2 and Seedance for all other models.
+ */
+export function resolveDirectorTechnique(
+  videoModel?: VideoModelId,
+  selection?: DirectorTechniqueSelection
+): DirectorTechniqueId {
+  if (selection && selection !== DEFAULT_DIRECTOR_TECHNIQUE) {
+    return selection
+  }
+  return videoModel === "muse-video-2"
+    ? SkillName.SceneDirectorMuse
+    : SkillName.SceneDirectorSeedance
+}
 
 /** Maximum character length permitted for the optional steering note. */
 export const STEERING_NOTES_MAX_LENGTH = 500

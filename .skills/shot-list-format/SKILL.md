@@ -20,7 +20,7 @@ A shot list is an ordered list of **3 to 5 shots** that cover one scene beat. Th
 | --- | --- | --- |
 | `action` | yes | One primary physical event, in present tense, using the character labels from the system prompt as names (`Character 01 steps in`). Say who moves, what moves, and how the shot ends. Under 300 characters. |
 | `dialogue` | no | The words spoken in this shot, as `Name: line`, written the way people actually talk (see Natural Speech). One speaker per line, separated by a line break. A short delivery cue in parentheses after the name is allowed: `Character 01 (cutting in): ...`. Empty string when no one speaks. Under 300 characters. Never write `@Image` tags, quotes around the whole field, or stage directions beyond a delivery cue. |
-| `camera` | yes | Shot size, camera height or angle, subject placement in frame, and the move (or `locked`). Example: `Medium two-shot, eye level, Character 01 in the left third, slow push-in`. Under 200 characters. |
+| `camera` | yes | Shot size, focal feel with camera distance & spatial relationship (e.g. 24mm close-in stretching depth, 35mm balanced environment, 50mm natural medium, 85mm emotional soft background, 100mm+ distant compressed background), camera height or angle, subject placement in frame, and the grounded rig move (or `locked`). Example: `Medium two-shot (50mm natural balance), eye level, Character 01 in left third, slow geared dolly push-in`. Under 200 characters. |
 | `durationSeconds` | yes | Whole seconds, **3 or more**. |
 
 ---
@@ -33,7 +33,7 @@ A shot list is an ordered list of **3 to 5 shots** that cover one scene beat. Th
 4. **Continuity.** Each shot starts from where the one before it ended. A shot's `action` never resets positions, props, or wardrobe.
 5. **Names.** Use only the character labels from the system prompt. Never invent a second person, and never use pronouns in place of a name in `action`.
 6. **Dialogue fits the time.** Allow about 2.5 spoken words per second. Fillers and false starts count toward that budget, so natural speech stays short. A line that cannot be said inside its shot is cut down or moved to the next shot.
-7. **Camera is concrete.** Name a size, a height or angle, a placement, and a move. Avoid `cinematic`, `epic`, and `dynamic`. Do not use more than one centered, eye-level hero frame in a list.
+7. **Camera is concrete.** Name a size, focal/spatial feel (camera distance and how subject relates to background), a height or angle, a placement, and a grounded rig move (never a weightless floating camera). Avoid `cinematic`, `8K`, `ultra realistic`, `epic`, and `dynamic`. Do not use more than one centered, eye-level hero frame in a list.
 8. **No model language.** No AI model names, parameter flags, seeds, `@Image` or `@Video` tags, or em dashes.
 
 ---
@@ -66,27 +66,28 @@ Character 02 (gentle, to the model): Just a normal volume, that is good.
 - **Size**: extreme wide, wide, medium wide, medium, medium close-up, close-up, insert.
 - **Angle and height**: eye level, low angle, high angle, overhead, dutch, over-shoulder, profile.
 - **Placement**: left third, right third, center, edge of frame, foreground occlusion.
-- **Move**: locked, slow push-in, pull-out, pan left or right, tilt up or down, track alongside, handheld drift, rack focus.
+- **Focal & spatial feel**: 24mm close-in (exaggerates near-far scale, stretches depth), 35mm balanced (subject and environment), 50mm natural medium, 85mm portrait (emphasizes emotion, softens background), 100mm+ distant (enlarges and compresses background).
+- **Move**: locked tripod, slow dolly push-in, dolly pull-out, pan left or right, tilt up or down, track alongside, shoulder handheld, rack focus (never weightless floating camera drift).
 
 ---
 
 ## How the Director Reads a Shot List
 
-Applies to `shotcaller-v2`, when the system prompt has a `SHOT LIST` block.
+Applies to `scene-director-seedance`, when the system prompt has a `SHOT LIST` block.
 
 1. The shot list drives **only the multi-shot cut (V2)**. The continuous shot (V1) ignores it.
 2. V2 has **one setup per shot, in the same order**. The shot count equals the list length.
 3. Each setup keeps its `durationSeconds`. Action beats on the V2 clock use the cumulative start and end of each shot.
 4. `action` becomes that shot's Action Timing beat. `dialogue` lines stay verbatim: they enter THE SCRIPT numbered and assigned to the speaker's `@Image` tag, reappear inside that shot's Action Timing beat, and appear a third time in Audio with a full delivery spec (emotion, pace, volume, stress, breaths). A parenthetical delivery cue from the list moves into Audio, never into the words. A line that reads as written text may receive at most one small spoken touch (a filler, a false start, or a trail-off). A shot with no dialogue adds none.
-5. `camera` sets that shot's size, height, angle, placement, and move in Camera and its lens lock in Optics. The Camera Report still sets the look, translated as the skill sets out. A `camera` entry that asks for a zoom becomes the equivalent camera move: the lens is locked per shot, never a zoom.
+5. `camera` sets that shot's size, height, angle, placement, and grounded rig move in Camera and its focal length + camera distance + spatial relationship lock in Optics. The Camera Report still sets the optical effects and Independent Color System, translated as the skill sets out so every shot shares one unified color palette. A `camera` entry that asks for a zoom becomes the equivalent camera move: the lens is locked per shot, never a zoom.
 6. Do not add, merge, split, or reorder shots. Do not shorten a shot below its stated duration. Fill in only what the list leaves open: First Frame, Physics, Acting, Light, Atmosphere, wardrobe in Assets, and the audio bed.
 7. A shot list and a written brief never arrive together: a brief turns the storyboard off.
 
-### Muse Video 2 (`muse-video-2-director`)
+### Muse Video 2 (`scene-director-muse`)
 
 The same rules apply, mapped to the eight sections:
 
 - Each shot's `action` and verbatim `dialogue` (in quotes, beside the speaker's `@ImageN` handle) go into that shot's entry in `TIMED SHOTS`.
 - Delivery (emotion, pace, volume, stress, breaths) goes into `SOUND + CONSTRAINTS`, never into the words.
-- `camera` sets that shot's focal length in millimetres (field of view in brackets), distance, framing, and move in `CAMERA + LENS`.
-- Fill in only what the list leaves open: the opening state in `SCENE`, `ACTING`, `LIGHTING + COLOUR`, wardrobe in `IMAGE REFERENCES`, and the ambience.
+- `camera` sets that shot's focal length in millimetres (field of view in brackets), camera distance, spatial relationship conveyed, framing, and grounded rig move in `CAMERA + LENS`.
+- Fill in only what the list leaves open: the opening state in `SCENE`, `ACTING` (including real-world biomechanics), `LIGHTING + COLOUR` (locking the 4-part Independent Color System and aerial perspective across all shots), wardrobe in `IMAGE REFERENCES`, and the ambience.

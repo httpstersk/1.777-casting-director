@@ -31,6 +31,7 @@ import {
   directorFrameUrlsAtom,
   directorRunAtom,
   directorTakesAtom,
+  directorTechniqueAtom,
   enabledBurstIdsAtom,
   extraCharactersAtom,
   isThreadsHydratedAtom,
@@ -118,6 +119,7 @@ type ThreadContentSignature = Pick<
   | "directorFrameUrls"
   | "directorRun"
   | "directorTakes"
+  | "directorTechnique"
   | "enabledBurstIds"
   | "extraCharacters"
   | "id"
@@ -160,6 +162,7 @@ const activeThreadContentAtom = atom<ThreadContentSignature>((get) => {
     directorFrameUrls: get(directorFrameUrlsAtom),
     directorRun: get(directorRunAtom),
     directorTakes: get(directorTakesAtom),
+    directorTechnique: get(directorTechniqueAtom),
     enabledBurstIds: get(enabledBurstIdsAtom),
     extraCharacters: get(extraCharactersAtom),
     id: get(activeThreadIdAtom),
@@ -540,6 +543,7 @@ export function useCastingThreads({
     store.set(directorBriefAtom, thread.directorBrief)
     store.set(cameraLookLineAtom, thread.cameraLookLine)
     store.set(directorDurationAtom, thread.directorDurationSeconds)
+    store.set(directorTechniqueAtom, thread.directorTechnique ?? "auto")
     store.set(directorFrameUrlsAtom, thread.directorFrameUrls)
     store.set(extraCharactersAtom, thread.extraCharacters)
     store.set(uploadedCharacterSheetsAtom, thread.uploadedCharacterSheets)

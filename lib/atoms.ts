@@ -12,11 +12,14 @@ import {
   type CastingVividness,
   DEFAULT_BURST_VIDEO_RESOLUTION,
   DEFAULT_CASTING_VIVIDNESS,
+  DEFAULT_DIRECTOR_TECHNIQUE,
   DEFAULT_ENABLED_BURST_IDS,
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VIDEO_MODEL,
   DEFAULT_VIDEO_SHEET_RESOLUTION,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
+  type DirectorTechniqueId,
+  type DirectorTechniqueSelection,
   FACE_VARIANT_COUNT,
   type ImageModelId,
   isAgentProviderId,
@@ -26,6 +29,7 @@ import {
   MAX_CHARACTER_VOICES,
   MAX_DIRECTOR_FRAMES,
   resolveCharacterLabel,
+  resolveDirectorTechnique,
   sortBurstIds,
   type VideoModelId,
 } from "@/lib/pipeline/constants"
@@ -205,6 +209,19 @@ export const directorPromptsOnlyAtom = atom<boolean>(false)
 /** Setpiece duration in seconds (`15`, `20`, or `30`) for the Step 10 Epic Director. */
 export const directorDurationAtom = atom<number>(
   DIRECTOR_DEFAULT_DURATION_SECONDS
+)
+
+/** Prompting technique selection (`"auto"`, `"scene-director-seedance"`, or `"scene-director-muse"`) for Step 11 · Director. */
+export const directorTechniqueAtom = atom<DirectorTechniqueSelection>(
+  DEFAULT_DIRECTOR_TECHNIQUE
+)
+
+/** Concrete Director prompting technique resolved against the active video model when `"auto"` is selected. */
+export const effectiveDirectorTechniqueAtom = atom<DirectorTechniqueId>((get) =>
+  resolveDirectorTechnique(
+    get(effectiveVideoModelAtom),
+    get(directorTechniqueAtom)
+  )
 )
 
 /** Ordered `imageUrl`s of the Step 08 stills the user selected as Director references. */

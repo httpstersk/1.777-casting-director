@@ -22,6 +22,7 @@ import type {
   CastingVividness,
   CATEGORY_SUBDIRECTORY_MAP,
   DirectorDraftModelId,
+  DirectorTechniqueId,
   GeneratedMediaCategory,
   ImageModelId,
   VideoModelId,
@@ -119,6 +120,8 @@ export interface FetchDirectorVideosInput {
   cameraReport?: DirectorCameraReport
   /** Ordered character sheets (`@Image 1..N`) for the selected cast, each with its current voice. */
   characterSheets: readonly DirectorCastRequestRef[]
+  /** Optional explicit prompting technique override (`scene-director-seedance` or `scene-director-muse`). */
+  directorTechnique?: DirectorTechniqueId
   /** Setpiece duration in seconds (`15`, `20`, or `30`). */
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`). */
@@ -143,6 +146,8 @@ export interface FetchDirectorChatInput {
   cameraReport?: DirectorCameraReport
   /** Ordered character sheets (`@Image 1..N`) of the original run, each with its current voice. */
   characterSheets: readonly DirectorCastRequestRef[]
+  /** Optional explicit prompting technique override (`scene-director-seedance` or `scene-director-muse`). */
+  directorTechnique?: DirectorTechniqueId
   /** Setpiece duration in seconds. */
   durationSeconds: number
   /** Ordered selected stills (`@Image N+1..`) of the original run. */

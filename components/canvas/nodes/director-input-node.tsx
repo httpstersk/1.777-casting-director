@@ -15,6 +15,7 @@ import {
   directorFramesAtom,
   directorPromptsOnlyAtom,
   directorRunAtom,
+  directorTechniqueAtom,
   effectiveVideoModelAtom,
   isStoryboardDisabledAtom,
   shotListLengthAtom,
@@ -23,7 +24,11 @@ import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { CheckIcon, ProceedIcon } from "@/lib/icons"
 import {
+  DEFAULT_DIRECTOR_TECHNIQUE,
   DIRECTOR_DURATION_OPTIONS,
+  DIRECTOR_TECHNIQUE_OPTIONS,
+  type DirectorTechniqueSelection,
+  resolveDirectorTechnique,
   resolveVideoModelOption,
 } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
@@ -85,9 +90,33 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
     selectDirectorInputState
   )
   const [duration, setDuration] = useAtom(directorDurationAtom)
+  const [technique, setTechnique] = useAtom(directorTechniqueAtom)
   const [promptsOnly, setPromptsOnly] = useAtom(directorPromptsOnlyAtom)
   const videoModel = useAtomValue(effectiveVideoModelAtom)
   const videoModelOption = resolveVideoModelOption(videoModel)
+  const autoTechniqueId = resolveDirectorTechnique(
+    videoModel,
+    DEFAULT_DIRECTOR_TECHNIQUE
+  )
+  const autoTechniqueOption =
+    DIRECTOR_TECHNIQUE_OPTIONS.find((opt) => opt.id === autoTechniqueId) ??
+    DIRECTOR_TECHNIQUE_OPTIONS[0]
+  const techniqueOptions: readonly {
+    label: string
+    title: string
+    value: DirectorTechniqueSelection
+  }[] = [
+    {
+      label: "Auto",
+      title: `Match active video model (currently ${autoTechniqueOption.label} · ${autoTechniqueOption.shortDescription})`,
+      value: DEFAULT_DIRECTOR_TECHNIQUE,
+    },
+    ...DIRECTOR_TECHNIQUE_OPTIONS.map((option) => ({
+      label: option.label,
+      title: `${option.id} · ${option.shortDescription}`,
+      value: option.id,
+    })),
+  ]
 
   const canRun = !isLoading && frames.length > 0 && sheetCount > 0
 
@@ -135,6 +164,21 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
       </div>
 
       <DirectorCameraField disabled={isLoading} />
+
+      <section className="studio-tile shrink-0">
+        <div className="flex h-10 items-center justify-between gap-2 pr-1.5 pl-3.5">
+          <span className="text-xs font-medium text-foreground">Technique</span>
+          <SegmentedControl
+            aria-label="Prompting technique"
+            disabled={isLoading}
+            onValueChange={setTechnique}
+            options={techniqueOptions}
+            size="sm"
+            value={technique}
+            variant="raised"
+          />
+        </div>
+      </section>
 
       <div className="flex min-h-0 flex-1 flex-col rounded-tile bg-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
         <DirectorBriefField disabled={isLoading} />

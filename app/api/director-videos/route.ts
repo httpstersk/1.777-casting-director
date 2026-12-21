@@ -46,6 +46,7 @@ export async function POST(request: Request): Promise<Response> {
         brief: parsed.data.brief,
         cameraReport: parsed.data.cameraReport,
         characterSheets: parsed.data.characterSheets,
+        directorTechnique: parsed.data.directorTechnique,
         durationSeconds: parsed.data.durationSeconds,
         emit,
         frames: parsed.data.frames,

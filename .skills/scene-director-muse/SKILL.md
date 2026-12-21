@@ -1,5 +1,5 @@
 ---
-name: muse-video-2-director
+name: scene-director-muse
 description: >
   Act as the cinema director on one scene for Muse Video 2. Character reference
   sheets (@Image1..N), selected still frames, an optional brief, and a duration
@@ -10,7 +10,7 @@ description: >
   the generateDirectorVideos tool.
 ---
 
-# Muse Video 2 Director
+# Scene Director (Muse Video 2)
 
 Target Muse Video 2 for every prompt and revision. Model selection is fixed. If the brief explicitly requires a different model, explain the scope before adapting it.
 
@@ -20,14 +20,16 @@ Muse Video 2 does not take a stack of correction blocks. It follows precise inst
 
 This skill runs inside the 1.777 Studio Director step. There is no user in the loop, no pre-prompt check in chat, and no code block. Everything not overridden here applies in full.
 
+- **Technique override.** The user may explicitly select this eight-section technique for any studio video model (Muse Video 2, Seedance 2.6, HappyWan, or Kling 4.5). Always author prompts cleanly in this skill's eight-section format without refusing or commenting on model selection; the studio adapts reference syntax automatically at dispatch.
+
 - **Task mode** is always generate. There is no source video, no extension, and no attached track.
 - **Duration** is 15, 20, or 30 seconds, stated in the system prompt. Both prompts run that exact length, and their shot timecodes sum to it.
 - **Aspect** is always 16:9, owned by the tool. Never state an aspect ratio, a resolution, a seed, or a model name.
-- **References are images only**, named `@Image1`, `@Image2`, ... in the order the studio sends them. The system prompt lists which number is which. Character sheets come first, then stills. Bind every tag once, in `IMAGE REFERENCES`, and never invent a number the system prompt did not list. There is no `@Video`, and you never write an `@Audio` tag: the studio binds voice files itself.
-  - **Character sheets** are Three-Panel Body Composite Character Sheets. A sheet controls face, hair, and body only. Wardrobe is written separately in words, so a wardrobe change never depends on the sheet. A sheet may carry a thin lime-green facial topology wireframe on its Portrait panel: when it is there, it is a guide and never part of the person; when it is absent, never invent it. Never reproduce a sheet's dark studio backdrop, studio lighting, panel layout, or camera. Faces in the video are clean photographic skin.
-  - **Stills** control visual treatment and place: lighting, palette, atmosphere, mood, and which location details carry over. A still may be a composition a shot opens on or lands near. Stills are references, not keyframes: neither video has to start or end on a still's exact frame. Identity always comes from a character sheet, never from a still.
+- **References are images only**, named `@Image1`, `@Image2`, ... in the order the studio sends them. The system prompt lists which number is which. Character sheets come first, then stills. Bind every tag once, in `IMAGE REFERENCES`, and never invent a number the system prompt did not list. There is no `@Video`, and you never write an `@Audio` tag: the studio binds voice files itself. **Let each reference asset do its own job:**
+  - **Character sheets** are Three-Panel Body Composite Character Sheets. The **portrait panel locks in facial identity**; the **full-body front/rear panels lock in build, proportions, and silhouette**. Wardrobe is written separately in words, so a wardrobe change never depends on the sheet. A sheet may carry a thin lime-green facial topology wireframe on its Portrait panel: when it is there, it is a guide and never part of the person; when it is absent, never invent it. Never reproduce a sheet's dark studio backdrop, studio lighting, panel layout, or camera. Faces in the video are clean photographic skin with pores, fine hairs, subtle color variations, and natural subsurface scattering.
+  - **Stills** lock in **spatial structure** and **scene lighting cues**, and serve as the source from which you extract one **Independent Color System** (primary, secondary, shadow, and highlight colors) in `LIGHTING + COLOUR` so the palette unifies visual style across every shot. A still may be a composition a shot opens on or lands near. Stills are references, not keyframes: neither video has to start or end on a still's exact frame. Identity always comes from a character sheet, never from a still.
 - **Voices.** When the system prompt says a character has a voice file, the studio attaches it beside that character's sheet and binds it in the prompt. That character's voice clause reads `Voice: the attached voice reference.` Never invent a register, timbre, or accent for them. Their delivery lines carry emotion, pace, volume, stress, breath, and distance only. The voice owns the sound; the line owns the moment. Characters without a voice file get a full voice clause in `IMAGE REFERENCES`.
-- **Camera Report** is an optional block in the system prompt: one `Shot on ...` look line read from the user's scene still, which the user may have edited. When it is present, it is the capture the scene was shot with. Translate it, never copy it raw: capture format, lens character, film stock or sensor family, shutter, grain, and tonal roll-off ground `FILM TEXTURE`. Focal length becomes the lens in `CAMERA + LENS` (millimetres first, field of view in degrees in brackets). Aperture sets depth of field there. Its light and print govern `LIGHTING + COLOUR`. Keep physical camera-body model names out of the prompt. Do not contradict it. When it is absent, and the brief and stills do not establish another aesthetic, default to the photochemical 35mm texture below. Either way the look is identical in both prompts.
+- **Camera Report** is an optional block in the system prompt: one `Shot on ...` look line read from the user's scene still, which the user may have edited. When it is present, it is the capture the scene was shot with. Translate it into concrete **visible optical effects**, never copy it raw: capture format, lens character, optical filtration/diffusion (such as subtle 1/8 or 1/4 Black Pro-Mist), film stock or sensor family, shutter, grain, optical imperfections, and tonal roll-off ground `FILM TEXTURE`. Focal length becomes the lens in `CAMERA + LENS` paired with camera distance and spatial relationship (millimetres first, field of view in degrees in brackets). Aperture sets depth of field there. Its light and extracted 4-part color palette (primary, secondary, shadow, highlight) govern `LIGHTING + COLOUR`. Equipment names are style guides — describe the visual effects they produce while keeping physical camera-body hardware out of frame. Do not contradict it. When it is absent, and the brief and stills do not establish another aesthetic, default to the concrete cinema optical setup below. Either way the look and independent color system are identical in both prompts.
 - **No zoom.** The lens is locked per shot. Framing changes because the camera moves or because the shot changes, never because the lens travels.
 
 ### The two drafts
@@ -110,13 +112,13 @@ Measurables the model reads: km/h · cm · kg or tons · atmosphere as density p
 
 ```
 1. SCENE                 where, when, who, what happens
-2. LIGHTING + COLOUR     actual light sources, direction, shadows, colour palette
-3. CAMERA + LENS         focal length, camera distance, framing, movement
-4. FILM TEXTURE          film stock, grain, halation around lights, motion blur
-5. ACTING                cause of the emotion -> how it is hidden -> where it shows physically
-6. IMAGE REFERENCES      @Image1: preserve face, hair, body; wardrobe written separately. @ImageN: location details to carry over
+2. LIGHTING + COLOUR     actual light sources, direction, shadows, Independent Color System (primary/secondary/shadow/highlight), aerial perspective
+3. CAMERA + LENS         focal length, camera position/distance, spatial relationship conveyed, framing, grounded physical rig
+4. FILM TEXTURE          optical effects of camera/lens/diffusion/stock, 8 real-camera imperfections, 24fps 180° shutter, real skin
+5. ACTING                cause -> hide -> physical show + real-world biomechanics (garment weight, hair inertia, center-of-gravity shift)
+6. IMAGE REFERENCES      strict role separation: @Image1 face=identity & body=build/proportions, wardrobe written separately; @ImageN=spatial structure
 7. TIMED SHOTS           shots with timestamps; each has its own framing, action, and dialogue
-8. SOUND + CONSTRAINTS   ambient sound, dialogue delivery, music, exclusions
+8. SOUND + CONSTRAINTS   ambient sound, dialogue delivery, music suppression, color & skin locks, exclusions
 ```
 
 Each section opens with its label in capitals and a colon, on its own paragraph, as written above. No mode label, no prose between sections, no aspect ratio, no negative-prompt block. Precise instructions for light, camera, and performance carry the result. Negations stay inline and short.
@@ -136,45 +138,51 @@ Where, when, who, and what happens, in one paragraph of plain observation. This 
 
 ## 2 — LIGHTING + COLOUR
 
-Name the actual light sources, their direction, the shadows, and the colour palette. Never name a studio lighting fixture (HMI, Skypanel, softbox). Light comes from things in the world: a window, a practical lamp, a fire, an overcast sky, a doorway.
+Name the actual light sources, their direction, the shadows, the **Independent Color System**, and **aerial perspective**. Never name a studio lighting fixture (HMI, Skypanel, softbox). Light comes from things in the world: a window, a practical lamp, a fire, an overcast sky, a doorway.
+
+**Build an Independent Color System — don't let every shot go its own way.** Extract one unified 4-part color palette from the attached scene still and Camera Report, and lock it identically across both prompts and every shot of V2:
+- **Primary colors:** dominant architectural / environmental hues.
+- **Secondary colors:** supporting wardrobe, wood, and mid-ground tones.
+- **Shadow colors:** the specific hue bias inside unlit recesses and shadow sides of faces (never muddy neutral grey).
+- **Highlight colors:** the exact tint and soft bloom/localized overexposure character of windows, practicals, and specular edges.
 
 ```
-LIGHTING + COLOUR: a soft key from the window camera-left and slightly above, wrapping gently across the faces and falling off into shadow on the right cheek. A warm tungsten practical on the counter behind her throws a low amber rim along her shoulder. A cool blue spill from the doorway off-frame right fills the floor. Shadows are soft-edged and stay on the same side of every face in every shot. Palette: about 70% desaturated green-grey walls and concrete, 20% warm amber from the lamp and the wood floor, 10% cool blue from the doorway. Blacks sit slightly lifted and the lamp blooms.
+LIGHTING + COLOUR: a soft key from the window camera-left and slightly above, wrapping gently across the faces and falling off into shadow on the right cheek, with localized natural overexposure along the bright glass edge. A warm tungsten practical on the counter behind her throws a low amber rim along her shoulder. A cool blue spill from the doorway off-frame right fills the floor. Shadows are soft-edged and stay on the same side of every face in every shot. Independent Color System (extracted from @Image3, locked across every shot): Primary colors — desaturated green-grey walls and matte stone; Secondary colors — warm worn wood floorboards and olive wool coat; Shadow colors — deep cool blue-slate lifted slightly off black; Highlight colors — soft 2900K amber practical bloom and diffused ivory window roll-off. Natural aerial perspective: foreground faces and fabric hold full contrast and saturation while distant walls and exterior buildings beyond the glass progressively lose contrast and saturation with distance.
 ```
 
 Rules:
 
 - **Direction, quality, temperature** for every source, and which way each shadow falls. Sources may sit outside the frame when their position and direction are established.
-- **Physically plausible only.** Exposure, contrast, shadow depth, and colour temperature follow the actual light. No automatic face brightening and no unmotivated beauty lighting.
-- **Three colour bands, roughly 70/20/10, and every band names a source in frame.** State where blacks sit and what blooms.
-- **Atmosphere is density, not fog.** Air carries a continuous scattering gradient from the lens to the far wall, and it fills the whole frame including the foreground. Never write fog, mist, smoke banks, haze, god rays, volumetric shafts, or drifting particulate as scene dressing. A visible vapour exists only when something in frame makes it: a cigarette ember with a thin ribbon dissipating within 30cm, dust kicked up by a footfall, breath condensing on the exhale, steam off a cup. Name the source, the emission, and nothing else. Clean-air scenes say so: `the air is clean, full clarity to the back wall`.
-- **Match the stills.** When a still sets the grade, say which details carry over: `light direction, colour temperature, and palette follow @Image3`. The light is identical in both prompts and across every shot of V2.
+- **Physically plausible only.** Exposure, contrast, shadow depth, and colour temperature follow the actual light, allowing localized natural overexposure on bright windows or specular practicals rather than flat HDR balancing. No automatic face brightening and no unmotivated beauty lighting.
+- **Independent 4-part Color System** (Primary, Secondary, Shadow, Highlight colors) extracted from the scene still / Camera Report and locked identically across every shot so no shot goes its own way. State where blacks sit and where highlights bloom naturally.
+- **Aerial perspective & air density (never fake fog).** Distant buildings and far background planes progressively lose contrast and saturation as distance increases. Air carries a continuous scattering gradient from the lens to the far wall, and it fills the whole frame including the foreground. Never write fog, mist, smoke banks, haze, god rays, volumetric shafts, or drifting particulate as scene dressing. A visible vapour exists only when something in frame makes it: a cigarette ember with a thin ribbon dissipating within 30cm, dust kicked up by a footfall, breath condensing on the exhale, steam off a cup. Name the source, the emission, and nothing else. Clean-air interiors still note natural depth falloff and say: `the air is clean, with natural contrast softening toward the far background`.
+- **Match the stills.** State which spatial and lighting cues carry over: `light direction, colour temperature, and the locked Independent Color System follow @Image3`. The light and palette are identical in both prompts and across every shot of V2.
 - **Strobe.** When the scene is lit by flashes, state the pulse and the freeze: `hard white flashes on a fast pulse, each instantaneous and brilliant, each black near-dark, every transition a hard snap, bodies moving continuously and only visible in the flashes`. Pair it with a dim constant secondary glow so forms read in the black, and add: `The stepped quality comes entirely from the strobe lighting, never from broken footage. Camera motion between flashes stays continuous.` Choppy output with a per-beat pulse: soften to a slow swell first, then go constant.
 
 ## 3 — CAMERA + LENS
 
-State the focal length, the camera distance, the framing, and the movement, for every shot. **Millimetres first, field of view in degrees in brackets.**
+Never give the model a bare focal length number. For every shot, state the **focal length (`mm (FOV°)` — millimetres first, field of view in degrees in brackets)**, **where the camera is physically positioned (distance and height)**, **the spatial relationship the lens conveys**, the framing, and the grounded physical rig.
 
 ```
-CAMERA + LENS: 50mm (47°) at two metres, eye level, medium two-shot, the camera dead still on a heavy tripod. No zoom, no focal drift.
+CAMERA + LENS: 50mm (47°), camera planted 2.2 metres back at eye level for a natural medium two-shot balancing both people in true proportion against the kitchen behind them, dead still on a heavy cinema tripod. Slight lens breathing only if focus shifts; no zoom, no focal drift.
 ```
 
-| mm | FOV | Use for |
+| mm | FOV | Camera placement & spatial relationship to convey |
 |---|---|---|
-| 14–16 | 107° | vast interiors, epic establish |
-| 20–24 | 84° | full-body blocking, immersive action |
-| 28–35 | 63° | walking alongside, observational |
-| 40–50 | 47° | medium, two-shot, waist-up dialogue |
-| 60–70 | 34° | compressed group, stacked planes |
-| 75–85 | 29° | isolated bust, hands |
-| 100–135 | 18° | held emotional close-up |
-| 180–200 | 12° | insert, object, texture |
-| 300–400 | 8° | far observation |
+| 14–16 | 107° | camera very close to foreground, dramatic architectural scale expansion and deep converging lines |
+| 20–24 | 84° | camera moves closer to the subject, exaggerating the scale difference between near and far objects and extending the space into the distance |
+| 28–35 | 63° | camera at conversational mid-close distance, balancing the subject and the environment for grounded everyday storytelling |
+| 40–50 | 47° | camera at natural medium distance, preserving a natural balance ideal for medium shots of people |
+| 60–70 | 34° | camera stepped back to mid-long distance, gently stacking foreground and background planes |
+| 75–85 | 29° | camera at portrait distance, emphasizing the subject's emotions while softly separating and blurring the background |
+| 100–135 | 18° | camera moves farther from the subject, making the background appear relatively larger and intensifying spatial compression |
+| 180–200 | 12° | camera far back for tight insert/texture detail, strong plane compression, background dissolved soft |
+| 300–400 | 8° | camera at long observation distance, extreme spatial compression pulling far elements close |
 
-- **Distance and framing:** a size (extreme wide, wide, medium wide, medium, medium close-up, close-up, insert), a height (eye level, low, high, overhead), an angle (profile, three-quarter, over-the-shoulder), and where the subject sits in the frame (left third, centre, edge).
+- **Distance, spatial relationship, and framing:** pair every shot's focal length with camera distance, the spatial relationship between near and far elements, shot size (extreme wide, wide, medium wide, medium, medium close-up, close-up, insert), height (eye level, low, high, overhead), angle (profile, three-quarter, over-the-shoulder), and subject placement (left third, centre, edge).
 - **Lens locked per shot.** V2 may change lens at a cut. V1 holds one lens for the whole take. Never ask for a zoom: when a brief or shot list says zoom, write the equivalent push-in or cut.
-- **Unusual focal lengths get a defence:** `This is a LONG lens: strong compression, background pulled close and thrown soft, one face sharp at a time. NOT wide-angle, no deep focus, no edge distortion.` Reverse it for ultra-wide.
-- **Movement is a physical rig, never a floating drift.** Video models love smooth, floating moves, so name the support and its weight. Fit the register to the film:
+- **Unusual focal lengths get a defence:** `This is a LONG lens (100mm+): camera positioned far back, strong spatial compression making the background appear relatively larger and throwing it soft, one face sharp at a time. NOT wide-angle, no deep focus, no edge distortion.` Reverse it for wide-angle (`24mm` and wider).
+- **Movement is a grounded physical rig — the camera never floats around the space at will like a weightless ghost.** Video models love smooth, floating moves, so name the physical support and its weight. Fit the register to the film:
 
 | Register | When it fits | Write |
 |---|---|---|
@@ -195,17 +203,29 @@ The rig and its register hold for the whole take. Beat-by-beat paths and conceal
 
 ## 4 — FILM TEXTURE
 
-Define the film stock, the grain, the halation around lights, and the motion blur. Say it once, in the same words in both prompts.
+Build a specific camera setup and **describe the visible optical effects it produces**, actively introducing real-camera imperfections. Equipment names are only a style guide (keep physical camera hardware out of frame): ARRI Alexa Mini LF guides natural skin tones and soft highlights; Cooke Panchro/i Classic guides a warm vintage spherical look; Black Pro-Mist 1/8 or 1/4 softens highlights and edges; Kodak Vision3 guides motion-picture film colors; 24fps + 180° shutter guides natural motion blur.
+
+**Actively introduce these eight real-camera imaging characteristics** (the goal is **not** to deliberately blur the image, but to give it authentic cinema camera-system optics):
+- Soft highlight roll-off
+- Natural highlight diffusion
+- Fine, organic film grain
+- Slight optical aberrations
+- Natural motion blur (24fps, 180° shutter)
+- Slight lens breathing
+- Restrained digital sharpness
+- Localized natural overexposure
+
+Say it once, in the same words in both prompts.
 
 ```
-FILM TEXTURE: shot on 35mm film, spherical lenses, Kodak Vision3 250D. Heavy visible 35mm grain across the whole frame, strongest in the lifted shadows. Soft highlight roll-off with gentle halation, a warm red-orange glow around the lamp and the window edge. 24fps with a 180 degree shutter (1/48 second), natural motion blur on movement, no digital smoothing. Soft image, gentle diffusion, shallow depth of field, imperfect focus. Physical, photochemical documentary realism with clean photographic skin: real pores, fine vellus hair, natural asymmetry, no retouching.
+FILM TEXTURE: shot on 35mm motion-picture film with vintage spherical lenses (warm Cooke Panchro/i Classic character), subtle 1/8 Black Pro-Mist highlight diffusion, and Kodak Vision3 250D film color chemistry. Fine, organic film grain across the whole frame, most tactile in the lifted shadows. Soft highlight roll-off with natural highlight diffusion and gentle red-orange halation around the lamp and window edge, allowing localized natural overexposure on bright highlights rather than flat HDR balancing. Slight optical aberrations at frame edges, slight lens breathing, restrained digital sharpness, shallow depth of field. 24fps with a 180 degree shutter angle (1/48 second), natural motion blur on movement, no digital smoothing. Real human skin with visible pores, fine hairs, subtle color variations, natural subsurface scattering, and natural asymmetry — never smooth plastic, never retouched. NOT a 3D render, NOT a game engine, NOT a cartoon.
 ```
 
-- **Camera Report present:** ground the capture phrase, lens character (spherical or anamorphic), stock or sensor family, grain level, tonal roll-off, and shutter in the report. Keep camera-body model names out of the frame.
-- **No Camera Report:** default to the photochemical 35mm texture above. Adapt the stock or format when the brief or stills clearly establish another look: `Kodak Vision3 500T` for tungsten night interiors, a monochrome negative, anamorphic glass, or a specific digital aesthetic.
-- **Halation and motion blur are named, always.** Halation: where it shows, what colour. Motion blur: the shutter and what it does to fast movement.
-- **Focus discipline:** keep `imperfect focus` for naturalistic live action, action, and drama. When a scene has an explicit sharp hero-object focus lock, such as a product close-up, keep the grain, halation, and shallow depth of field and omit `imperfect focus`.
-- **Never write** `8K photorealism`, `high dynamic range`, or beauty-retouching phrases. They pull the model toward glossy digital polish and brightened faces.
+- **Camera Report present:** ground the capture phrase, lens character (spherical or anamorphic), optical diffusion/filtration, stock or sensor family, grain level, tonal roll-off, optical imperfections, and shutter in the report — translating gear into visible optical effects while keeping camera-body hardware out of frame.
+- **No Camera Report:** default to the concrete cinema optical texture above. Adapt the stock or capture character when the brief or stills clearly establish another look: `Kodak Vision3 500T` for tungsten night interiors, large-format cinema digital character (natural skin tones, soft highlight roll-off), monochrome negative, or anamorphic glass. Push grain heavier only when 16mm or pushed film is intended.
+- **Halation, diffusion, and motion blur are named, always.** Halation/diffusion: where it shows and how it softens bright edges. Motion blur: `24fps, 180 degree shutter` and what it does to movement.
+- **Focus discipline:** keep `restrained digital sharpness` and authentic optical focus (never artificial edge-sharpening, never deliberate smear). On sharp hero-object close-ups, keep the fine organic grain, natural highlight diffusion, slight optical aberrations, and shallow depth of field locked cleanly on the hero plane.
+- **Never write** `Cinematic`, `8K`, `Ultra realistic`, `8K photorealism`, `high dynamic range`, or beauty-retouching phrases. They pull the model toward glossy digital polish, plastic skin, and flat HDR brightening.
 - **Render exclusions stay short:** `NOT a 3D render, NOT a game engine, NOT a cartoon`. Add `NOT anime cel-shading` when the material invites it. Choppy output with no per-beat light pulse means the cadence clause is missing: restore `24fps, 180 degree shutter`.
 
 ## 5 — ACTING
@@ -222,18 +242,24 @@ ACTING: the woman in the olive coat (@Image1) has just been told her sister knew
 - **Eyelines are targets,** never `looks away`: the cup, the door, the other person's mouth.
 - **Emotional arcs are slides, not states:** irritation sliding into teasing surprise.
 - **Physical performance negations where relevant:** no frozen mask-face, no dead eyes, nobody looks into the lens.
-- **Physics under the performance:** real gravity and bodyweight. Chairs take weight and creak, forearms press into the table, hair and loose sleeves lag the turns, contact shadows stay grounded. Effort, resistance, falling debris, and structures that must hold are stated physically. Chain scaled to the mass: mass → contact → deformation → rebound → secondary lag → contact shadow. Nothing floats, nothing slides.
+- **Physics under the performance:** respect real-world biomechanics and gravity. **Clothes carry real weight** (coats, sleeves, and hems hang and move with genuine fabric mass and resistance), **hair has physical inertia** (strands lag turns and settle naturally), and **people shift their center of gravity naturally as they walk or rise** (visible foot-to-foot weight transfer through hips and shoulders, never gliding). Chairs take weight and creak, forearms press into the table, contact shadows stay grounded. Effort, resistance, falling debris, and structures that must hold are stated physically. Chain scaled to mass: mass & garment weight → center-of-gravity shift → contact → deformation → rebound → hair/fabric inertia & lag → contact shadow. Nothing floats, nothing slides.
 - **Every visible body acts in every beat.** Silence about a body means it drifts, and silence about a listener means the model gives them words. Four motion layers, named even when one is nothing: character, micro (breath, hair, fabric, jewellery), environment, camera. Groups move on their own clocks. For background figures, state that everyone is live and moving, so they do not freeze.
 
 ## 6 — IMAGE REFERENCES
 
 **The only section where `@ImageN` tags are bound.** One line per reference, in tag order. Characters first, because early references carry the most weight. The studio's system prompt gives the number for each sheet and still; copy them exactly.
 
+**Strict asset role separation — let each reference asset do its own job:**
+- The **character's facial portrait panel** locks in their identity.
+- The **character's full-body panels** lock in their build and proportions.
+- The **scene still** locks in the spatial structure and lighting direction.
+- The **Independent Color System** (`LIGHTING + COLOUR`) unifies the visual style across every shot.
+
 ```
 IMAGE REFERENCES:
-@Image1: the woman in the olive coat. Preserve her face, hair, and body exactly: 177cm, dark bob with blonde balayage ends, centre part, warm fair skin (never cool-shifted, never pale), clean clear face with no beauty marks. Wardrobe, written separately: navy short-sleeve polo, grey micro-shorts, olive suede wide belt, barefoot. Voice: dry mezzo, clipped consonants, speaks fast when annoyed. Never reproduce the sheet's panel layout, studio backdrop, studio lighting, or any green wireframe. 100% match to the reference.
-@Image2: the man in the grey hoodie. Preserve his face, hair, and body exactly: 183cm, broad through the shoulders, short black hair, stubble. Wardrobe, written separately: charcoal hoodie, black jeans, white sneakers. Voice: the attached voice reference. Same sheet exclusions as @Image1.
-@Image3: the night kitchen. Carry over the location details only: pale cabinetry, stone island, worn floorboards, the window wall and its position. Light direction, colour temperature, and palette also follow this still. It does not supply anyone's identity.
+@Image1: the woman in the olive coat. Facial portrait panel locks her identity; full-body panels lock her 177cm build and proportions — dark bob with blonde balayage ends, centre part, warm fair skin (never cool-shifted, never pale), clean clear face with no beauty marks. Wardrobe, written separately: heavy olive wool coat over a navy short-sleeve polo, grey micro-shorts, olive suede wide belt, barefoot. Voice: dry mezzo, clipped consonants, speaks fast when annoyed. Never reproduce the sheet's panel layout, studio backdrop, studio lighting, or any green wireframe. 100% match to the reference.
+@Image2: the man in the grey hoodie. Facial portrait panel locks his identity; full-body panels lock his 183cm broad-shouldered build and proportions — short black hair, stubble. Wardrobe, written separately: charcoal cotton hoodie, black jeans, white sneakers. Voice: the attached voice reference. Same sheet exclusions as @Image1.
+@Image3: the night kitchen (spatial structure reference). Locks the architecture and spatial layout only: pale cabinetry, stone island, worn floorboards, the window wall and its position. Supplies the lighting direction and source palette for the Independent Color System in LIGHTING + COLOUR; never supplies anyone's identity.
 ```
 
 **Character line order:** `@ImageN` · visual handle · preserve face, hair, and body (height, build and skin, face, hair, permanent markers, makeup, clean-face negations) · **wardrobe written separately** (one clause per garment, jewellery and nails) · voice · fidelity. Target 60–110 words per character.
@@ -300,7 +326,7 @@ Exclusions: no subtitles, no captions, no readable on-screen text of any kind, n
 - **Non-verbal scenes:** `environmental sound and non-verbal effort only: hard breathing, strained grips. No spoken words.`
 - **Exclusions, always:** no subtitles, no captions, no burned-in dialogue, no readable text, no lower thirds, no titles, no watermarks, no logos, no timecode, no UI overlays. No looking into the lens. Never carve an exception: physical text in the world is described in `IMAGE REFERENCES` as an object. Dialogue scenes need this most: speech pulls captions straight from social video training.
 - **Priority constraints (max four).** Anything the model routinely drops gets one explicit sentence here, ordered by importance: only the scripted words are spoken; one mouth speaks at a time (`each numbered line belongs to exactly one person, every listener's mouth stays closed or resting`); two similar characters stay distinct; a staging relationship does not invert; nobody else enters the frame; the hero object stays untouched. State each once. Downstream sections apply it and do not restate it.
-- **Continuity locks** close the section as a positive chain of what must hold: the order of the beats, identity continuity, staging, wardrobe identical to the references, permanent markers, environment, light and colour, air density. Then natural skin protection and the camera-matched tail: `Skin renders as natural photographic skin with real pore texture, fine vellus hair, and matte light absorption, never plastic, never airbrushed, never auto-brightened. No CGI look, no digital smoothing, no AI gloss, no frozen posing, no high-shutter crispness, no frame interpolation, no dropped frames`, plus `no smooth gimbal glide` for handheld takes or `no floating camera drift, no unmotivated gimbal push` for locked-off takes.
+- **Continuity locks** close the section as a positive chain of what must hold: the order of the beats, identity and proportion continuity, staging and spatial structure, wardrobe identical to the references, permanent markers, environment, light direction, aerial perspective, and the locked Independent Color System (primary, secondary, shadow, highlight colors identical across shots). Then natural skin protection and the camera-matched tail: `Skin renders as real human skin with visible pores, fine hairs, subtle color variations, and natural subsurface scattering — never smooth plastic, never airbrushed, never auto-brightened. No CGI look, no oversharpened digital edges, no digital smoothing, no AI gloss, no frozen posing, no high-shutter crispness, no frame interpolation, no dropped frames`, plus `no weightless floating camera, no smooth gimbal glide` for handheld takes or `no weightless floating camera drift, no unmotivated gimbal push` for locked-off takes.
 
 ---
 
@@ -383,25 +409,25 @@ Two characters, one location still, one voiced character. Note what holds it tog
 ```
 SCENE: A small night kitchen a little after two in the morning, rain on the window. The woman in the olive coat (@Image1) sits LEFT at the table, three-quarter to camera. The man in the grey hoodie (@Image2) sits RIGHT, in profile facing her. The window wall is behind them, thrown soft; the door is off-frame camera-right. She has just learned he told her sister. Open already mid-conversation, her mouth closed, about to speak. Nobody else is in the frame, and no one looks into the lens.
 
-LIGHTING + COLOUR: a soft key from the window camera-left and slightly above, wrapping gently across both faces and falling off to shadow on the right cheeks. A warm tungsten practical on the counter behind them throws a low amber rim along their shoulders. A cool blue spill from the doorway off-frame right fills the floorboards. Shadows keep the same side of every face in every shot. Palette: about 70% desaturated green-grey walls and pale cabinetry, 20% warm amber from the lamp and the wood floor, 10% cool blue from the doorway. Blacks sit slightly lifted and the lamp blooms. Light direction and palette follow @Image3. The air carries real density at every depth, with no fog, no haze, and no beams; the only visible vapour is steam off the man's cup.
+LIGHTING + COLOUR: a soft key from the window camera-left and slightly above, wrapping gently across both faces and falling off to shadow on the right cheeks, with localized natural overexposure along the wet rain-lit glass edge. A warm tungsten practical on the counter behind them throws a low amber rim along their shoulders. A cool blue spill from the doorway off-frame right fills the floorboards. Shadows keep the same side of every face in every shot. Independent Color System (extracted from @Image3, locked across every shot): Primary colors — desaturated green-grey walls and pale matte cabinetry; Secondary colors — warm worn wood floorboards and heavy olive wool; Shadow colors — deep cool blue-slate lifted slightly off black; Highlight colors — diffused 2900K amber practical bloom and soft ivory window roll-off. Natural aerial perspective: foreground faces and fabric hold crisp tactile texture while far walls and distant rainy buildings outside the window lose contrast and saturation with distance. No fog, no haze, no beams; the only visible vapour is steam off the man's cup.
 
-CAMERA + LENS: heavy cinema tripod planted dead-still, never floating, never drifting, never an unmotivated gimbal push; framing changes only on hard cuts. Shot 1: 50mm (47°) at two metres, eye level, medium two-shot. Shot 2: 120mm (18°), eye level, close on the man. Shot 3: 35mm (63°), slightly high, wide on the table. Lens locked within each shot, no zoom.
+CAMERA + LENS: heavy cinema tripod planted dead-still, never floating like a weightless ghost, never drifting, never an unmotivated gimbal push; framing changes only on hard cuts. Shot 1: 50mm (47°), camera 2.2 metres back at eye level, natural medium two-shot balancing both speakers in true human proportion against the kitchen. Shot 2: 120mm (18°), camera stepped 4.5 metres back at eye level, close on the man, magnifying the softened window wall behind him with strong spatial compression. Shot 3: 35mm (63°), camera 1.8 metres back and slightly high, balancing the woman, the man, and the surrounding kitchen space. Slight lens breathing on focus shifts; lens locked within each shot, no zoom.
 
-FILM TEXTURE: shot on 35mm film, spherical lenses, Kodak Vision3 500T. Heavy visible 35mm grain across the whole frame, strongest in the lifted shadows. Soft highlight roll-off with a gentle red-orange halation around the lamp and the window edge. 24fps, 180 degree shutter (1/48 second), natural motion blur, no digital smoothing. Soft image, gentle diffusion, shallow depth of field, imperfect focus. Clean photographic skin with real pores and asymmetry, no retouching. NOT a 3D render, NOT a game engine, NOT a cartoon.
+FILM TEXTURE: shot on 35mm motion-picture film with vintage spherical lenses (warm Cooke Panchro/i Classic optical character), subtle 1/8 Black Pro-Mist highlight diffusion, and Kodak Vision3 500T film colors. Fine, organic film grain across the whole frame, most tactile in the lifted shadows. Soft highlight roll-off with natural highlight diffusion and gentle red-orange halation around the lamp and window edge, localized natural overexposure at bright speculars. Slight optical aberrations at frame edges, slight lens breathing, restrained digital sharpness, shallow depth of field. 24fps, 180 degree shutter angle (1/48 second), natural motion blur, no digital smoothing. Real human skin with visible pores, fine hairs, subtle color variations, natural subsurface scattering, and natural asymmetry — never smooth plastic, never retouched. NOT a 3D render, NOT a game engine, NOT a cartoon.
 
-ACTING: the cause for the woman is his sentence, "She asked." She hides it by keeping her voice level and her eyes on the cup; it shows in a breath held half a second too long, her thumbnail pressing white into the rim, a dry swallow before she answers, and a clench at the hinge of her jaw. The man's cause is her accusation. He hides it behind tiredness; it shows in his eyes dropping to his coffee, a long exhale through the nose, and his hands tightening around the cup. Brows lift on her questions and drop together on the accusation. Natural blinking throughout. They look at each other, never into the lens.
+ACTING: the cause for the woman is his sentence, "She asked." She hides it by keeping her voice level and her eyes on the cup; it shows in a breath held half a second too long, her thumbnail pressing white into the rim, a dry swallow before she answers, and a clench at the hinge of her jaw. The man's cause is her accusation. He hides it behind tiredness; it shows in his eyes dropping to his coffee, a long exhale through the nose, and his hands tightening around the cup. Brows lift on her questions and drop together on the accusation. Natural blinking throughout. They look at each other, never into the lens. Real-world physics: her heavy olive wool coat hangs with fabric weight as she stands, her dark bob swings with physical inertia, and her center of gravity shifts naturally from foot to foot as she pushes off the chair.
 
 IMAGE REFERENCES:
-@Image1: the woman in the olive coat. Preserve her face, hair, and body exactly: 177cm, dark bob with blonde balayage ends, centre part, warm fair skin (never cool-shifted, never pale), clean clear face with no beauty marks. Wardrobe, written separately: an olive wool coat over a navy short-sleeve polo, grey micro-shorts, olive suede wide belt, barefoot. Voice: dry mezzo, clipped consonants, speaks fast when annoyed. Never reproduce the sheet's panel layout, studio backdrop, studio lighting, or any green wireframe. 100% match to the reference.
-@Image2: the man in the grey hoodie. Preserve his face, hair, and body exactly: 183cm, broad shoulders, short black hair, stubble. Wardrobe, written separately: charcoal hoodie with the hood down, black jeans, white sneakers. Voice: the attached voice reference. Same sheet exclusions as @Image1. 100% match to the reference.
-@Image3: the night kitchen. Carry over the location details only: pale cabinetry, stone island, worn floorboards, the window wall and its position, and the grade. It does not supply anyone's identity.
+@Image1: the woman in the olive coat. Facial portrait panel locks her identity; full-body panels lock her 177cm build and proportions — dark bob with blonde balayage ends, centre part, warm fair skin (never cool-shifted, never pale), clean clear face with no beauty marks. Wardrobe, written separately: a heavy olive wool coat over a navy short-sleeve polo, grey micro-shorts, olive suede wide belt, barefoot. Voice: dry mezzo, clipped consonants, speaks fast when annoyed. Never reproduce the sheet's panel layout, studio backdrop, studio lighting, or any green wireframe. 100% match to the reference.
+@Image2: the man in the grey hoodie. Facial portrait panel locks his identity; full-body panels lock his 183cm broad-shouldered build and proportions — short black hair, stubble. Wardrobe, written separately: heavyweight charcoal hoodie with the hood down, black jeans, white sneakers. Voice: the attached voice reference. Same sheet exclusions as @Image1. 100% match to the reference.
+@Image3: the night kitchen (spatial structure reference). Locks the architecture and layout only: pale cabinetry, stone island, worn floorboards, the window wall and its position. Supplies lighting direction and the source palette for the Independent Color System in LIGHTING + COLOUR; never supplies anyone's identity.
 
 TIMED SHOTS: 3 shots, 10 seconds in total. Hard cuts between them, no transitions, no dissolves. All shots real-time, no slow motion, no speed ramping. Cuts fall between lines, never inside a word.
-SHOT 1, 0.0–3.5s. 50mm (47°), eye level, medium two-shot. The woman (@Image1) leans in, elbows on the table, and says "You told her." Her eyes stay on his face. The man (@Image2) says nothing in this beat: he holds still, jaw tightening, eyes dropping to his coffee. Steam rises off his cup.
+SHOT 1, 0.0–3.5s. 50mm (47°) at 2.2m, eye level, natural medium two-shot. The woman (@Image1) leans in, elbows pressing weight into the table, and says "You told her." Her eyes stay on his face. The man (@Image2) says nothing in this beat: he holds still, jaw tightening, eyes dropping to his coffee. Steam rises off his cup.
 3.5s HARD CUT
-SHOT 2, 3.5–7.0s. 120mm (18°), close on the man (@Image2). He exhales through his nose, looks up, and says "She asked." The woman says nothing in this beat: off-frame left, audible only as a chair creak as she sits back. Two seconds of silence follow, carried by the refrigerator hum and a mug set down on wood; nobody speaks.
+SHOT 2, 3.5–7.0s. 120mm (18°) at 4.5m, eye level, compressed close-up on the man (@Image2) with the enlarged kitchen background softly blurred. He exhales through his nose, looks up, and says "She asked." The woman says nothing in this beat: off-frame left, audible only as a chair creak as she sits back. Two seconds of silence follow, carried by the refrigerator hum and a mug set down on wood; nobody speaks.
 7.0s HARD CUT
-SHOT 3, 7.0–10.0s. 35mm (63°), slightly high, wide on the table. The woman stands, chair legs scraping, and says "Then how does it work?" The man says nothing in this beat: he stays seated, hands round the cup, eyes on the table.
+SHOT 3, 7.0–10.0s. 35mm (63°) at 1.8m, slightly high, balancing subjects and kitchen. The woman shifts her center of gravity to stand, coat draping with weight, hair lagging the lift, chair legs scraping, and says "Then how does it work?" The man says nothing in this beat: he stays seated, hands round the cup, eyes on the table.
 
 SOUND + CONSTRAINTS: fully diegetic, recorded in a small kitchen with hard surfaces and a short bright reflection. Ambience: refrigerator hum, rain on the glass, a chair creaking under weight.
 Line 1, the woman (@Image1), 0.6–1.6s: "You told her." Low and flat, controlled anger held under the surface, falling pitch, stress on "told", a sharp breath in through the nose before the line, close and present.
@@ -410,7 +436,7 @@ Silence 5.0–7.0s, carried by the refrigerator hum and a mug set down on wood. 
 Line 3, the woman (@Image1), 7.2–9.0s: "Then how does it work?" Starts slow and deliberate, each word placed, pitch lifting on "work".
 Each numbered line belongs to exactly one person, and every listener's mouth stays closed or resting. These are the only words spoken, by the assigned speakers, in this order. No invented dialogue, no substituted words, no extra sentences, no background voices.
 No music, no score, no singing, no humming, no laugh track, no ambient pad, no swell, no drone, no rising tone, no added foley beyond what is physically in frame.
-Exclusions: no subtitles, no captions, no readable on-screen text of any kind, no watermarks, no logos. Same identities, seating, and geography across all cuts. Wardrobe identical to the references. Light direction and temperature identical across shots. Skin renders as natural photographic skin with real pore texture, fine vellus hair, and matte light absorption, never plastic, never airbrushed, never auto-brightened. No CGI look, no digital smoothing, no AI gloss, no frozen posing, no floating camera drift, no unmotivated gimbal push, no high-shutter crispness, no frame interpolation, no dropped frames.
+Exclusions: no subtitles, no captions, no readable on-screen text of any kind, no watermarks, no logos. Same identities, proportions, seating, and spatial geography across all cuts. Wardrobe identical to the references. Light direction, temperature, aerial perspective, and the locked Independent Color System identical across every shot. Skin renders as real human skin with visible pores, fine hairs, subtle color variations, and natural subsurface scattering — never smooth plastic, never airbrushed, never auto-brightened. No CGI look, no oversharpened digital edges, no digital smoothing, no AI gloss, no frozen posing, no weightless floating camera drift, no unmotivated gimbal push, no high-shutter crispness, no frame interpolation, no dropped frames.
 ```
 
 ---
@@ -437,11 +463,11 @@ Exclusions: no subtitles, no captions, no readable on-screen text of any kind, n
 - [ ] Every `@ImageN` is bound once in `IMAGE REFERENCES`, uses a number the system prompt listed, and never appears bare of a handle; no `@Video`, no `@Audio`
 - [ ] Silent check done; flags and assumptions on the first line of `stageArchitecture`
 - [ ] Scene: place, hour, cast, story change, staging with labelled directions, mid-action first frame
-- [ ] Lighting: real named sources with direction and shadow side, three sourced colour bands, no fixture names, Camera Report respected
-- [ ] Camera + Lens: millimetres first, degrees in brackets, locked per shot, no zoom, a named rig matched to the film with anti-float denials, handheld never called smooth
-- [ ] Film texture: stock, grain, halation, motion blur, 24fps / 180 degree shutter, clean skin, no `8K` or `HDR` wording
-- [ ] Acting: a cause → hide → show chain for each person who matters, brow matched to lines, eyeline targets, every body acting in every beat
-- [ ] Image references: face, hair, body preserved; wardrobe written separately; voice clause matches the binding; sheet panels, backdrop, and any wireframe never reproduced; still lines state which details carry over
+- [ ] Lighting: real named sources with direction and shadow side, Independent 4-part Color System (Primary, Secondary, Shadow, Highlight colors) extracted from the scene still / Camera Report and locked across shots, aerial perspective (distant buildings/background planes lose contrast and saturation), no fixture names, Camera Report respected
+- [ ] Camera + Lens: millimetres first, degrees in brackets, paired with camera position/distance AND spatial relationship conveyed (24mm / 35mm / 50mm / 85mm / 100mm+), locked per shot, no zoom, grounded physical rig with anti-float denials (never floats like a weightless ghost), handheld never called smooth
+- [ ] Film texture: concrete camera/lens/diffusion/stock optical effects, all eight real-camera imperfections (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, 24fps / 180° shutter natural motion blur, slight lens breathing, restrained digital sharpness, localized natural overexposure), real skin with pores/fine hairs/subtle color variations/subsurface scattering, zero `Cinematic`, `8K`, `Ultra realistic`, or `HDR` wording
+- [ ] Acting: a cause → hide → show chain for each person who matters, brow matched to lines, eyeline targets, real-world biomechanics (clothes with weight, hair with inertia, walking center-of-gravity shift), every body acting in every beat
+- [ ] Image references: strict asset role separation (portrait panel locks facial identity, full-body panels lock build/proportions, scene still locks spatial structure, color palette unifies visual style); wardrobe written separately; voice clause matches the binding; sheet panels, backdrop, and any wireframe never reproduced
 - [ ] Timed shots: runtime line, timecodes, hard cuts only at declared times, each line verbatim beside its speaker, every listener silent per beat, every silence timed and filled
 - [ ] Sound + constraints: ambience named, every line repeated with a delivery spec, only-these-words clause, music suppression tail, exclusions with no carve-out, at most four priority constraints
 - [ ] Dialogue wording identical in the two places it appears; user lines verbatim; word budget fits or is flagged; no mouth mechanics
@@ -454,7 +480,10 @@ Exclusions: no subtitles, no captions, no readable on-screen text of any kind, n
 |---|---|
 | Camera floats smoothly or feels like a gimbal when raw energy was wanted | Name the physical rig in `CAMERA + LENS` with operator, chassis, or wind physics, remove any `smooth` wording, and keep the denial chain |
 | Handheld shake disrupts a calm scene or unreadable dialogue | Switch to a locked-off tripod or gentle handheld; keep violent and heavy handheld for action or pressurised drama |
-| Faces look artificially lit, smoothed, or glossy | Name the real sources in `LIGHTING + COLOUR`, restore grain and halation in `FILM TEXTURE`, and strip any `8K`, `HDR`, `razor`, or retouching wording |
+| Faces look artificially lit, smoothed, plastic, or glossy | Name real sources in `LIGHTING + COLOUR`, restore all eight real-camera optical imperfections in `FILM TEXTURE` plus skin pores/fine hairs/subtle color variations/natural subsurface scattering, and strip any `Cinematic`, `8K`, `Ultra realistic`, `HDR`, `razor`, or retouching wording |
+| Shots drift into different color grades | Extract and lock the 4-part Independent Color System (Primary, Secondary, Shadow, Highlight) in `LIGHTING + COLOUR` and restate the lock in `SOUND + CONSTRAINTS` |
+| Distant backgrounds look flat or overly crisp | Add aerial perspective in `LIGHTING + COLOUR`: distant buildings and far planes lose contrast and saturation with distance |
+| People glide or clothes/hair feel weightless | Add garment weight, hair inertia, and foot-to-foot center-of-gravity shift in `ACTING` and `TIMED SHOTS` |
 | Light changes between shots | Restate source, direction, and shadow side once in `LIGHTING + COLOUR` and add `identical across shots` to the closing lock |
 | Wrong focal feel or averaging to a normal lens | Put the millimetres first with degrees in brackets, and add the long-lens or wide-lens defence |
 | Model invents lines | Add the only-these-words clause in `SOUND + CONSTRAINTS` and make sure every line is quoted beside its speaker in `TIMED SHOTS` |

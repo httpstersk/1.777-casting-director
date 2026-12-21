@@ -4,6 +4,7 @@ import {
   DEFAULT_CASTING_VIVIDNESS,
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
+  type DirectorTechniqueId,
   normalizeBurstIds,
   SkillName,
   WARDROBE_NOTES_MAX_LENGTH,
@@ -42,6 +43,8 @@ export interface BuildEpicDirectorSystemPromptOptions {
   cameraReport?: DirectorCameraReport
   /** Ordered character labels corresponding to `@Image 1..N`. */
   characterLabels: readonly string[]
+  /** Optional explicit prompting technique override (`scene-director-seedance` or `scene-director-muse`). */
+  directorTechnique?: DirectorTechniqueId
   /** Target duration in seconds applied to every variation. */
   durationSeconds: number
   /** Ordered selected stills corresponding to `@Image N+1..`. */
@@ -249,8 +252,9 @@ ${briefSection}
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
    - Anchor every burst prompt to \`@Image 1\` for the environment/lighting/staging and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and default wardrobe/appearance. If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on \`@Image 2+\`, narrow that character's \`@Image\` Asset Map binding to facial identity and unaltered traits, state the alteration explicitly while excluding the overridden trait on \`@Image 2+\`, reflect the altered look in the brief and visual treatment, and lock it in Maintain Consistency so Seedance does not revert to the sheet. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
    - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\` by default — or, when the Scene Brief specifies a wardrobe change, visual alteration, or keeping \`@Image 1\`'s outfit, narrow \`@Image 2+\` to facial identity and unaltered traits and state the override explicitly — adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.
-   - OPENING CAMERA BLOCK & LOOK BLOCK: Open every burst prompt with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER smooth camera drift, floating glide, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block (anchoring photographic look to \`@Image 1\`, physical motivated lighting from scene sources only, no automatic face brightening or unmotivated beauty lighting, crisp optical focus with zero motion blur, no digital smoothing, and the verbatim gaffer Light Lock; in Burst B note that only taking-system capture texture varies per cut).
-   - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, and colour temperature as the set, with contact shadows, matching cast shadows, and the scene's atmosphere. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock)" in the skill, landing it on each bound character before the timed stages.
+   - OPENING CAMERA BLOCK & LOOK BLOCK: Open every burst prompt with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER weightless floating camera drift, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block. Never write empty buzzwords (\`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`). Translate \`@Image 1\`'s camera/lens/diffusion/stock character into visible optical effects and real-camera imperfections compatible with frozen still coverage (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, restrained digital sharpness, localized natural overexposure on bright sources — while keeping crisp optical focus and zero motion blur so every frame stays clean for Step 08 Frame Selects), physically plausible motivated lighting with no automatic face brightening or unmotivated beauty lighting, aerial perspective (distant buildings and background planes lose contrast and saturation with distance), real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic), garment weight, and the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight colors extracted from \`@Image 1\` and held identical across every burst; in Burst B note that only taking-system optical texture varies per cut).
+   - FOCAL LENGTH & SPATIAL RELATIONSHIPS + ROLE SEPARATION: Never give a bare focal length number — pair every smash cut's \`mm\` with camera distance/position and the spatial relationship it conveys (24mm close-in exaggerating near-far scale and stretching depth, 35mm balancing subject and environment, 50mm natural medium balance, 85mm emphasizing emotion and softening background, 100mm+ distant camera enlarging and compressing background). Let each reference asset do its own job: each character sheet's Portrait panel locks facial identity and its full-body panels lock build/proportions, \`@Image 1\` locks spatial structure and light, and the extracted 4-part color palette unifies visual style across every cut.
+   - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, colour temperature, and 4-part color palette as the set, with contact shadows, matching cast shadows, and aerial perspective. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock & Independent Color System)" in the skill, landing it on each bound character before the timed stages.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. REQUESTED BURSTS ONLY (${requestedBurstDefs.length}):
    - Generate ONLY these ${requestedBurstDefs.length} ${burstNoun} in order: ${requestedBurstSummary}. Do not include any unselected burst.
@@ -260,13 +264,19 @@ ${briefSection}
 ${skillInstructions}`
 }
 
-/** Resolves the Director skill for a video model: Muse Video 2 has its own eight-section structure. */
+/**
+ * Resolves the Director skill for a run: honors an explicit `directorTechnique`
+ * override when supplied, otherwise defaults Muse Video 2 to `scene-director-muse`
+ * and all other video models to `scene-director-seedance`.
+ */
 export function resolveDirectorSkillName(
-  videoModel?: VideoModelId
-): typeof SkillName.Shotcaller | typeof SkillName.MuseVideoDirector {
+  videoModel?: VideoModelId,
+  directorTechnique?: DirectorTechniqueId
+): DirectorTechniqueId {
+  if (directorTechnique) return directorTechnique
   return videoModel === "muse-video-2"
-    ? SkillName.MuseVideoDirector
-    : SkillName.Shotcaller
+    ? SkillName.SceneDirectorMuse
+    : SkillName.SceneDirectorSeedance
 }
 
 /**
@@ -276,7 +286,7 @@ export function resolveDirectorSkillName(
  */
 function buildDirectorVoiceSection(
   voicedLabels: readonly string[],
-  skillName: string = SkillName.Shotcaller,
+  skillName: string = SkillName.SceneDirectorSeedance,
   voicedAccentOverrides: readonly {
     label: string
     voiceAccent: string
@@ -289,7 +299,7 @@ function buildDirectorVoiceSection(
     }))
     .filter((entry) => entry.voiceAccent.length > 0)
   if (voicedLabels.length === 0 && accentOverrides.length === 0) return ""
-  const isMuse = skillName === SkillName.MuseVideoDirector
+  const isMuse = skillName === SkillName.SceneDirectorMuse
   const names = voicedLabels.map((label) => `"${label}"`).join(", ")
   const accentClause =
     accentOverrides.length > 0
@@ -346,11 +356,11 @@ function buildDirectorImageMapping(
   return [
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (identity, wardrobe, and proportions only). The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If it is there, it is a guide: do not use it. If it is absent, do not invent it. Do not use the studio backdrop, studio lighting, panel layout, or sheet camera. Faces are clean photographic skin.`
+        `- \`@Image ${index + 1}\` -> Three-Panel Body Composite Character Sheet for "${label}" (Portrait panel locks facial identity; full-body panels lock build, proportions, and default wardrobe). The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If it is there, it is a guide: do not use it. If it is absent, do not invent it. Do not use the studio backdrop, studio lighting, panel layout, or sheet camera. Faces are real human skin with pores, fine hairs, subtle color variations, and natural subsurface scattering.`
     ),
     ...frames.map(
       (frame, index) =>
-        `- \`@Image ${firstFrameImageIndex + index}\` -> Still from Burst ${frame.burstId} at ${frame.timestampSeconds.toFixed(1)}s: "${frame.caption}" (environment, lighting, composition, and mood).`
+        `- \`@Image ${firstFrameImageIndex + index}\` -> Still from Burst ${frame.burstId} at ${frame.timestampSeconds.toFixed(1)}s: "${frame.caption}" (spatial structure, lighting cues, and palette source — never character identity).`
     ),
   ].join("\n")
 }
@@ -365,23 +375,23 @@ function buildDirectorBriefSection(brief: string | undefined): string {
 /** Renders the Camera Report for an Epic Director prompt. The lens is locked per shot: the Director never zooms. */
 function buildDirectorCameraReportSection(
   cameraReport: DirectorCameraReport | undefined,
-  skillName: string = SkillName.Shotcaller
+  skillName: string = SkillName.SceneDirectorSeedance
 ): string {
-  if (skillName === SkillName.MuseVideoDirector) {
+  if (skillName === SkillName.SceneDirectorMuse) {
     return cameraReport?.lookLine.trim()
-      ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Translate it into the skill's terms in both prompts: its capture format, lens character (spherical/anamorphic), film stock or sensor family, shutter, grain, diffusion, and tonal roll-off ground \`FILM TEXTURE\`, its focal length becomes the lens in \`CAMERA + LENS\` (millimetres first, field of view in degrees in brackets), its aperture sets depth of field there, and its light and print govern \`LIGHTING + COLOUR\`. Keep physical camera-body model names out of the prompt. Do not contradict it and do not copy it raw as a standalone sentence.`
-      : "\nCAMERA REPORT:\nNone provided: default `FILM TEXTURE` to the photochemical 35mm look (adapting stock/format only if the brief or stills clearly establish another capture look) and keep it identical in both prompts."
+      ? `\nCAMERA REPORT (technical read and extracted color palette of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture and color system the scene was shot with. Translate it into visible optical effects in both prompts (equipment names are only a style guide; never write \`Cinematic\`, \`8K\`, or \`Ultra realistic\`, and keep physical camera hardware out of frame): its capture format, lens character, optical diffusion filtration, film stock or sensor family, shutter (24fps + 180° shutter angle), fine organic film grain, optical imperfections (soft highlight roll-off, natural highlight diffusion, slight optical aberrations, slight lens breathing, restrained digital sharpness, localized natural overexposure) ground \`FILM TEXTURE\`, its focal length becomes the lens in \`CAMERA + LENS\` paired with camera distance and spatial relationship (millimetres first, field of view in degrees in brackets), its aperture sets depth of field there, and its light and extracted 4-part Palette (primary, secondary, shadow, highlight) govern the locked Independent Color System in \`LIGHTING + COLOUR\`. Do not contradict it and do not copy it raw as a standalone sentence.`
+      : "\nCAMERA REPORT:\nNone provided: default `FILM TEXTURE` to the concrete cinema optical setup (warm vintage spherical character, subtle 1/8 highlight diffusion, Kodak Vision3 color chemistry, 24fps + 180° shutter, and all eight real-camera optical imperfections) and extract one locked 4-part Independent Color System (primary, secondary, shadow, highlight) directly from the attached scene still(s), keeping both identical across both prompts."
   }
   return cameraReport?.lookLine.trim()
-    ? `\nCAMERA REPORT (technical read of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture the scene was shot with. Translate it into the skill's terms in both prompts: its capture format, lens character (spherical/anamorphic), film stock or sensor family, shutter, grain, diffusion, and tonal roll-off ground Slot 2 (\`LOOK\`, opening with \`DO NOT DEVIATE:\`), its focal length becomes the lens lock in FOV degrees (Slot 9), its aperture sets depth of field (Slots 2 and 9), and its light and print govern direction, quality, temperature, and the three colour bands (Slot 10). Capture format, lens character, and film stock or sensor names are welcome in Slot 2; keep physical camera-body model names out of the prompt so no camera hardware appears in frame. Do not contradict it and do not copy it raw as a standalone sentence.`
-    : "\nCAMERA REPORT:\nNone provided: default to Slot 2's photochemical 35mm `DO NOT DEVIATE:` Look Block (adapting stock/format only if the brief or stills clearly establish another capture look) and keep it identical in both prompts."
+    ? `\nCAMERA REPORT (technical read and extracted color palette of the scene still, in the studio's own words):\n"${cameraReport.lookLine.trim()}"\nThis is the capture and color system the scene was shot with. Translate it into visible optical effects in both prompts (equipment names are only a style guide; never write \`Cinematic\`, \`8K\`, or \`Ultra realistic\`, and keep physical camera hardware out of frame): its capture format, lens character, optical diffusion filtration, film stock or sensor family, shutter (24fps + 180° shutter angle), fine organic film grain, optical imperfections (soft highlight roll-off, natural highlight diffusion, slight optical aberrations, slight lens breathing, restrained digital sharpness, localized natural overexposure) ground Slot 2 (\`LOOK\`, opening with \`DO NOT DEVIATE:\`), its focal length becomes the lens lock paired with camera distance and spatial relationship (Slot 9), its aperture sets depth of field (Slots 2 and 9), and its light and extracted 4-part Palette (primary, secondary, shadow, highlight) govern the locked Independent Color System in Slot 10 (\`LIGHT & COLOUR\`). Do not contradict it and do not copy it raw as a standalone sentence.`
+    : "\nCAMERA REPORT:\nNone provided: default Slot 2's `DO NOT DEVIATE:` Look Block to the concrete cinema optical setup (warm vintage spherical character, subtle 1/8 highlight diffusion, Kodak Vision3 color chemistry, 24fps + 180° shutter, and all eight real-camera optical imperfections) and extract one locked 4-part Independent Color System (primary, secondary, shadow, highlight) directly from the attached scene still(s), keeping both identical across both prompts."
 }
 
 /** Renders the user's shot list for an Epic Director prompt; it binds the multi-shot cut only. */
 function buildDirectorShotListSection(
   shotList: readonly ShotListItem[] | undefined,
   durationSeconds: number,
-  skillName: string = SkillName.Shotcaller
+  skillName: string = SkillName.SceneDirectorSeedance
 ): string {
   if (!shotList || shotList.length === 0) return ""
 
@@ -404,7 +414,7 @@ function buildDirectorShotListSection(
     { elapsed: 0, lines: [] as string[] }
   )
 
-  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Keep every shot's dialogue verbatim — a line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text — and write each line's delivery (emotion, pace, volume, stress, breaths) in the ${skillName === SkillName.MuseVideoDirector ? "\`SOUND + CONSTRAINTS\` section" : "Audio slot"}. Follow "Shot list (optional)" in the skill and the \`${SkillName.ShotListFormat}\` guide included below. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${elapsed === durationSeconds
+  return `\nSHOT LIST (written or edited by the user, ${shotList.length} shots, ${elapsed}s in total):\n${lines.join("\n")}\nThis list drives ONLY the multi-shot cut (\`videos[1]\`): one setup per shot, in this order, with these durations, actions, dialogue lines, and cameras. Keep every shot's dialogue verbatim — a line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text — and write each line's delivery (emotion, pace, volume, stress, breaths) in the ${skillName === SkillName.SceneDirectorMuse ? "\`SOUND + CONSTRAINTS\` section" : "Audio slot"}. Follow "Shot list (optional)" in the skill and the \`${SkillName.ShotListFormat}\` guide included below. The continuous shot (\`videos[0]\`) ignores this list and follows the brief.${elapsed === durationSeconds
       ? ""
       : `\nThe list totals ${elapsed}s but the target is ${durationSeconds}s. Keep every shot, in order, and stretch or trim the durations of the last shots so the multi-shot cut sums to exactly ${durationSeconds}s, with none under 3s.`
     }`
@@ -444,14 +454,14 @@ ${buildDirectorImageMapping({ characterLabels, frames })}
 
 There is no written brief: infer the scene beat and its story change directly from the stills and the cast.
 ${slotProtocol}
-5. Name cast members by their labels only: ${characterLabels.map((label) => `"${label}"`).join(", ")}. Never write an \`@Image\` tag in any field.
+5. Name cast members by their labels only: ${characterLabels.map((label) => `"${label}"`).join(", ")}. Never write an \`@Image\` tag in any field. Write each shot's \`camera\` line concretely with shot size, focal/spatial feel (camera distance and how subject relates to background — 24mm stretched depth, 35mm balanced environment, 50mm natural medium, 85mm emotional soft background, 100mm+ distant compressed background), height/angle, placement, and a grounded rig move (never a weightless floating camera, never \`cinematic\`, \`8K\`, or \`ultra realistic\`).
 6. Call the \`submitShotList\` tool EXACTLY ONCE with ${slots ? `${slots.length} ordered shot${slots.length === 1 ? "" : "s"}` : "3 to 5 ordered shots"}, each with \`action\`, \`dialogue\`, \`camera\`, and \`durationSeconds\`.
 
 ${skillInstructions}`
 }
 /** Opening structure rule for the Muse Video 2 Director skill. */
 const MUSE_STRUCTURE_RULE =
-  'STRUCTURE: write every prompt on the skill\'s eight sections, in this order, each opened by its label in capitals and a colon: `SCENE`, `LIGHTING + COLOUR`, `CAMERA + LENS`, `FILM TEXTURE`, `ACTING`, `IMAGE REFERENCES`, `TIMED SHOTS`, `SOUND + CONSTRAINTS`. Match the rig in `CAMERA + LENS` to the film\'s genre, tone, and rig: apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film; for calm, formal, contemplative, product, or Shot-List-locked scenes, state a locked-off tripod or controlled rig, and never call handheld motion "smooth". Give the focal length first in millimetres with the field of view in degrees in brackets, name real light sources in `LIGHTING + COLOUR`, and state stock, grain, halation, and motion blur in `FILM TEXTURE`.'
+  'STRUCTURE & CINEMA REALISM: write every prompt on the skill\'s eight sections, in this order, each opened by its label in capitals and a colon: `SCENE`, `LIGHTING + COLOUR`, `CAMERA + LENS`, `FILM TEXTURE`, `ACTING`, `IMAGE REFERENCES`, `TIMED SHOTS`, `SOUND + CONSTRAINTS`. Never use empty buzzwords (`Cinematic`, `8K`, `Ultra realistic`, `HDR`). Match the grounded physical rig in `CAMERA + LENS` to the film (the camera never floats around space like a weightless ghost; apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it fits the film; for calm, formal, contemplative, product, or Shot-List-locked scenes, use a locked-off tripod or controlled rig, and never call handheld "smooth"). Never give a bare focal length number: pair every shot\'s `mm (FOV°)` with camera distance/position and the spatial relationship conveyed (24mm close-in near-far scale stretch, 35mm balanced environment, 50mm natural medium, 85mm emotional soft background, 100mm+ distant compressed background). In `FILM TEXTURE`, describe the visible optical effects of the camera/lens/diffusion/stock setup and actively include all eight real-camera imperfections (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, 24fps + 180° shutter natural motion blur, slight lens breathing, restrained digital sharpness, localized natural overexposure) plus real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic). In `LIGHTING + COLOUR`, name real light sources, lock one 4-part Independent Color System (Primary, Secondary, Shadow, Highlight) extracted from the scene still/Camera Report across all shots, and state aerial perspective (distant buildings/background planes lose contrast and saturation with distance). In `ACTING`, include garment weight, hair inertia, and natural center-of-gravity shift when walking.'
 
 /**
  * Builds the system instructions for the Epic Director agent.
@@ -466,6 +476,7 @@ export function buildEpicDirectorSystemPrompt(
     brief,
     cameraReport,
     characterLabels,
+    directorTechnique,
     durationSeconds,
     frames,
     shotList,
@@ -475,8 +486,8 @@ export function buildEpicDirectorSystemPrompt(
     voicedAccentOverrides = [],
     voicedLabels = [],
   } = options
-  const skillName = resolveDirectorSkillName(videoModel)
-  const isMuse = skillName === SkillName.MuseVideoDirector
+  const skillName = resolveDirectorSkillName(videoModel, directorTechnique)
+  const isMuse = skillName === SkillName.SceneDirectorMuse
   const imageMappingLines = buildDirectorImageMapping({
     characterLabels,
     frames,
@@ -501,8 +512,8 @@ ${imageMappingLines}
 ${briefSection}
 ${cameraReportSection}${shotListSection}${buildDirectorVoiceSection(voicedLabels, skillName, voicedAccentOverrides)}${buildDirectorVideoSheetsSection(videoSheetRefs)}
 3. TARGET DURATION: ${durationSeconds} seconds for both videos. ${isMuse ? "The shot timecodes in \`TIMED SHOTS\` of each prompt" : "The Header timecodes (Slot 3) of each prompt"} sum to exactly ${durationSeconds} seconds.
-4. ${isMuse ? MUSE_STRUCTURE_RULE : `OPENING CAMERA & LOOK BLOCKS: Open every prompt with Slot 1 (\`CAMERA\`) matched to the film's genre, tone, and rig — apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it makes sense in the context of the film (action sequences, chases, fights, confrontations, intense/urgent drama, horror/thriller tension, vehicular/aerial pursuits); for calm, formal, contemplative, product, or Shot-List-locked scenes, open with a Locked-Off / Controlled Rig block instead, and never call handheld motion "smooth". Follow immediately with Slot 2 (\`LOOK\`), opening with \`DO NOT DEVIATE:\` to lock capture format/lenses/stock, physically plausible motivated light sources only, \`No automatic face brightening or unmotivated beauty lighting\`, grain, natural 24fps 180-degree shutter motion blur, no digital smoothing, and clean photographic skin.`}
-5. ${isMuse ? `In the prompt body, bind every cast member's sheet \`@ImageN\` tag once, in \`IMAGE REFERENCES\`, with a short visual handle (face, hair, and body from the sheet, wardrobe written separately), and bind the stills' \`@ImageN\` tags there too with the location details that carry over. Elsewhere use the handle with its tag.` : `In the prompt body, reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle, and anchor environment, lighting, and composition to the stills' \`@ImageN\` tags.`} Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
+4. ${isMuse ? MUSE_STRUCTURE_RULE : `OPENING CAMERA, LOOK & CINEMA REALISM: Never use empty buzzwords (\`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`). Open every prompt with Slot 1 (\`CAMERA\`) matched to the film's genre and grounded physical rig weight — the camera never floats around space like a weightless ghost (apply handheld, heavy/violent handheld, or the vehicle-mounted & aerial shaking variant ONLY when it fits the film; for calm, formal, contemplative, product, or Shot-List-locked scenes, open with a Locked-Off / Controlled Rig block instead, and never call handheld "smooth"). Follow immediately with Slot 2 (\`LOOK\`), opening with \`DO NOT DEVIATE:\` to translate the camera/lens/diffusion/stock setup into visible optical effects, physically plausible motivated light sources only, \`No automatic face brightening or unmotivated beauty lighting\`, all eight real-camera imperfections (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, 24fps + 180-degree shutter natural motion blur, slight lens breathing, restrained digital sharpness, localized natural overexposure), no digital smoothing, and real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic). In Slot 9 (\`OPTICS\`), never give a bare focal length number: pair every shot's focal length with camera position/distance and the spatial relationship conveyed (24mm close-in scale stretch, 35mm balanced environment, 50mm natural medium, 85mm emotional soft background, 100mm+ distant compressed background). In Slot 10 (\`LIGHT & COLOUR\`), lock one extracted 4-part Independent Color System (Primary, Secondary, Shadow, Highlight) identically across every shot. In Slot 11 (\`ATMOSPHERE\`) and Slot 13 (\`PHYSICS\`), enforce aerial perspective (distant buildings/background planes lose contrast and saturation with distance), garment weight, hair inertia, and natural walking center-of-gravity shift.`}
+5. ${isMuse ? `STRICT ASSET ROLE SEPARATION: let each reference asset do its own job — bind every cast member's sheet \`@ImageN\` tag once in \`IMAGE REFERENCES\` (facial portrait panel locks identity; full-body panels lock build and proportions; wardrobe written separately), bind the scene stills' \`@ImageN\` tags there strictly for spatial structure and lighting cues, and let the Independent Color System in \`LIGHTING + COLOUR\` unify visual style across every shot. Elsewhere use the handle with its tag.` : `STRICT ASSET ROLE SEPARATION: let each reference asset do its own job — reference every cast member by their sheet's \`@ImageN\` tag and a short visual handle (facial portrait panel locks identity; full-body panels lock build and proportions), anchor spatial structure and lighting cues to the stills' \`@ImageN\` tags, and let the locked 4-part Independent Color System in Slot 10 unify visual style across every shot.`} Character labels appear only in \`styleLabel\` and \`stageArchitecture\`, never in the prompt body. Never invent \`@Image\` numbers outside \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`, and never use \`@Video\` or \`@Audio\`.
 6. Write exactly 2 prompts: \`videos[0]\` is the continuous shot and \`videos[1]\` is the multi-shot cut. Then call the \`generateDirectorVideos\` tool EXACTLY ONCE with both in \`videos\`, each with a \`styleLabel\`, a \`stageArchitecture\`, and a complete \`prompt\`. Each \`prompt\` stays under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters and each \`stageArchitecture\` under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}.
 7. When the stills do not connect and the brief does not say how to join them, hide each join in the continuous shot with one concealed transition, such as a whip-pan with directional motion blur. Follow "Joining stills in the continuous shot" in the skill.
 8. DIALOGUE: the user's lines stay verbatim — no synonyms, no reordering, punctuation kept. A line in quotation marks gets nothing added; any other user line may receive at most one small spoken touch (a filler, a false start, or a trail-off) when it reads as written text. Lines you invent are written as natural speech. Every line's delivery (emotion, pace, volume, stress, breaths) lives in the ${isMuse ? "\`SOUND + CONSTRAINTS\` section" : "Audio slot"}, never inside the words. The final wording is identical in ${isMuse ? "\`TIMED SHOTS\` and \`SOUND + CONSTRAINTS\`" : "THE SCRIPT, Action Timing, and Audio"}.
@@ -571,6 +582,7 @@ export function buildDirectorChatSystemPrompt(
     brief,
     cameraReport,
     characterLabels,
+    directorTechnique,
     durationSeconds,
     frames,
     skillInstructions,
@@ -580,8 +592,8 @@ export function buildDirectorChatSystemPrompt(
     voicedAccentOverrides = [],
     voicedLabels = [],
   } = options
-  const skillName = resolveDirectorSkillName(videoModel)
-  const isMuse = skillName === SkillName.MuseVideoDirector
+  const skillName = resolveDirectorSkillName(videoModel, directorTechnique)
+  const isMuse = skillName === SkillName.SceneDirectorMuse
   const modelLabel = resolveVideoModelOption(videoModel).longLabel
 
   return `You are the 1.777 Studio Epic Director, in a conversation with the person who asked for the drafts.
@@ -610,7 +622,7 @@ HOW TO TALK
 
 HOW TO REVISE
 1. Before your first proposeRevision call in this conversation, call the \`skill\` tool with \`skillName: "${skillName}"\` and follow its prompt format.
-2. A revised prompt is a complete, paste-ready prompt, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the look, and the Maintain consistency lines. ${isMuse ? `Older drafts may use the 16-slot Seedance format; when you revise one, rewrite it into the skill's eight sections, SCENE through SOUND + CONSTRAINTS, with the rig in \`CAMERA + LENS\` matched to the scene (handheld only when the scene or user calls for it, locked-off or controlled rig otherwise) and the wardrobe written separately in \`IMAGE REFERENCES\`. Keep the clean-face lock.` : `Older drafts may use the previous HEADER-first or 16-heading sheet format; when you revise one, rewrite it into the skill's 16-slot spine opening with CAMERA (Slot 1 — using handheld, violent handheld, or the vehicle/aerial shaking variant only when the scene or user calls for it, and locked-off / controlled rig otherwise) and LOOK (Slot 2, opening with \`DO NOT DEVIATE:\`), through LOCKS. Keep the clean-face lock.`} The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
+2. A revised prompt is a complete, paste-ready prompt, not a patch. Start from the full prompt of the draft you revise. Change what the user asked for, and what must change with it. Keep everything else, including the \`@Image\` tags, the real-camera optical effects and eight imperfections (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, 24fps + 180° shutter natural motion blur, slight lens breathing, restrained digital sharpness, localized natural overexposure), the focal-length camera distance and spatial relationship per shot, real-world physics (aerial perspective on distant planes, skin pores/fine hairs/subtle color variations/subsurface scattering, garment weight, hair inertia, walking center-of-gravity shift, grounded camera weight), the locked 4-part Independent Color System (Primary, Secondary, Shadow, Highlight), strict asset role separation, and the Maintain consistency lines (never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, or \`HDR\`). ${isMuse ? `Older drafts may use the 16-slot Seedance format; when you revise one, rewrite it into the skill's eight sections, SCENE through SOUND + CONSTRAINTS, with the grounded rig in \`CAMERA + LENS\` matched to the scene (handheld only when the scene or user calls for it, locked-off or controlled rig otherwise) and the wardrobe written separately in \`IMAGE REFERENCES\`. Keep the clean-face lock.` : `Older drafts may use the previous HEADER-first or 16-heading sheet format; when you revise one, rewrite it into the skill's 16-slot spine opening with CAMERA (Slot 1 — using handheld, violent handheld, or the vehicle/aerial shaking variant only when the scene or user calls for it, and locked-off / controlled rig otherwise) and LOOK (Slot 2, opening with \`DO NOT DEVIATE:\`), through LOCKS. Keep the clean-face lock.`} The Facial Wireframe switch may have drawn a lime-green facial topology wireframe on a Portrait panel: when those lines are present they are a guide only, and every face in the video is clean skin. Never add a wireframe face.
 3. Use only \`@Image1\`..\`@Image${characterLabels.length + frames.length}\`. Never use \`@Video\` or \`@Audio\`.
 4. Give each revised draft a styleLabel, a stageArchitecture, a changeNote of one sentence, and its slot in variationNumber.
 5. Each prompt must stay under ${DIRECTOR_PROMPT_MAX_LENGTH.toLocaleString("en-US")} characters, and each stageArchitecture under ${DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH.toLocaleString("en-US")}. The tool rejects anything longer. Tighten wording rather than drop a slot.
@@ -671,8 +683,8 @@ export function buildSceneCameraAnalystSystemPrompt(
 
 MANDATORY EXECUTION PROTOCOL:
 1. Follow the full \`${SkillName.SceneCameraAnalyst}\` instructions included below.
-2. Read the visual input provided in the user message: \`Image 1\` is the uploaded scene still. Report how it was captured, never what it shows.
-3. Call the \`submitCameraReport\` tool EXACTLY ONCE with every field filled and a \`lookLine\` that agrees with them. Do not stop before calling \`submitCameraReport\`.
+2. Read the visual input provided in the user message: \`Image 1\` is the uploaded scene still. Report how it was captured — pairing camera/lens/diffusion filtration/stock with the visible optical effects and real-camera imperfections they produce (never write \`cinematic\`, \`8K\`, or \`ultra realistic\`) — and extract its unified 4-part Independent Color System (\`colorPalette\`: primary, secondary, shadow, and highlight colors). Never describe the subject or story.
+3. Call the \`submitCameraReport\` tool EXACTLY ONCE with every field filled (including \`colorPalette\`) and a \`lookLine\` that agrees with them and closes with the extracted \`Palette:\` (primary, secondary, shadow, highlight). Do not stop before calling \`submitCameraReport\`.
 
 ${skillInstructions}`
 }
@@ -1380,9 +1392,9 @@ MANDATORY EXECUTION PROTOCOL:
 ${contextLines}
 3. REQUIRED SIMULTANEOUS SPLIT-SCREEN ${durationSeconds}-SECOND LAYOUT (0-${durationSeconds}s, continuous single take, zero cuts):
    - Clean 50/50 vertical side-by-side two-panel split-screen across the entire 16:9 frame (crisp center vertical split, no panel borders, no text/labels, no panel swaps).
-   - **Left half (\`LEFT PANEL (TALKING CLOSE-UP)\`, \`0-${durationSeconds}s\`)**: Locked-off 85mm studio portrait close-up of the character speaking one natural 10–18 word in-character line using the attached voice reference, showcasing clear lip-sync, real muscular facial expression shifts, and any vocal signature (such as a dry laugh or wry smile).
-   - **Right half (\`RIGHT PANEL (SILENT TURNAROUND)\`, \`0-${durationSeconds}s\`)**: Running at the exact same time, locked-off 50mm full-body head-to-shoes shot of the exact same character. **STRICTLY NO SPEAKING ON THE RIGHT** (mouth closed or naturally relaxed silent expression throughout — zero lip movement for speech, never mimicking the talking head on the left). Smooth full-body 360-degree turnaround (front, profile, rear, opposite profile, back to front) integrating the character's signature physical move with subtle quiet studio foley only.
-   - Matching plain dark charcoal seamless studio backdrop (plus matte studio floor on the right) and identical soft cinematic directional lighting matching \`@Image1\` across both halves. Exact same living character on both sides with clean photographic skin; never a three-panel triptych, headless body, or facial wireframe.
+   - **Left half (\`LEFT PANEL (TALKING CLOSE-UP)\`, \`0-${durationSeconds}s\`)**: Locked-off 85mm studio portrait lens positioned at portrait distance emphasizing the character's facial emotions with softly blurred dark charcoal backdrop, speaking one natural 10–18 word in-character line using the attached voice reference, showcasing clear lip-sync, real muscular facial expression shifts, and any vocal signature (such as a dry laugh or wry smile).
+   - **Right half (\`RIGHT PANEL (SILENT TURNAROUND)\`, \`0-${durationSeconds}s\`)**: Running at the exact same time, locked-off 50mm studio lens positioned at natural full-body distance preserving true proportions head-to-shoes. **STRICTLY NO SPEAKING ON THE RIGHT** (mouth closed or naturally relaxed silent expression throughout — zero lip movement for speech, never mimicking the talking head on the left). Complete 360-degree turnaround (front, profile, rear, opposite profile, back to front) obeying real-world physics — natural foot-to-foot center-of-gravity weight shift, clothes carrying fabric weight, hair lagging turns with physical inertia — integrating the character's signature physical move with subtle quiet studio foley only.
+   - Matching plain dark charcoal seamless studio backdrop (plus matte studio floor on the right), grounded heavy tripod rigs (never floating or drifting), and identical off-axis diffused directional studio lighting matching \`@Image1\` across both halves. Describe concrete cinema optical effects rather than buzzwords (never \`Cinematic\`, \`8K\`, \`Ultra realistic\`, or \`HDR\`): natural skin tones, soft highlight roll-off, subtle 1/8 highlight diffusion, fine organic film grain, slight optical aberrations, restrained digital sharpness, and 24fps + 180-degree shutter natural motion blur. Exact same living character on both sides (portrait panel locks facial identity; full-body panels lock build and proportions) with real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic); never a three-panel triptych, headless body, or facial wireframe.
 4. Never use \`@Audio\` or \`@Video\` tags, and never reference any \`@Image\` tag other than \`@Image1\`.
 5. Call the \`generateVideoSheet\` tool EXACTLY ONCE with \`spokenLine\`, \`signatureMoveSummary\`, and \`prompt\`.
 

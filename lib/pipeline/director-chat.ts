@@ -15,6 +15,7 @@ import {
   type AgentProviderId,
   DIRECTOR_CHAT_HISTORY_LIMIT,
   DIRECTOR_CHAT_MAX_STEPS,
+  type DirectorTechniqueId,
   resolveAgentModelId,
   resolveAgentProvider,
   resolveCharacterLabel,
@@ -60,6 +61,8 @@ export interface RunDirectorChatOptions {
   cameraReport?: DirectorCameraReport
   /** Selected characters' sheets, each with its voice when one is set. */
   characterSheets: readonly DirectorCastRef[]
+  /** Optional explicit prompting technique override (`scene-director-seedance` or `scene-director-muse`). */
+  directorTechnique?: DirectorTechniqueId
   /** Setpiece duration in seconds applied to every draft. */
   durationSeconds: number
   /** Stream event emitter for the reply text and the proposal. */
@@ -186,6 +189,7 @@ export async function runDirectorChat(
     brief,
     cameraReport,
     characterSheets,
+    directorTechnique,
     durationSeconds,
     emit,
     frames,
@@ -194,7 +198,7 @@ export async function runDirectorChat(
     videoModel,
   } = options
 
-  const skillName = resolveDirectorSkillName(videoModel)
+  const skillName = resolveDirectorSkillName(videoModel, directorTechnique)
   const skill = createSkillLoaderTool([skillName])
   const { orderedReferenceImages, videoSheets = [], voices } =
     await resolveDirectorReferences({
@@ -213,6 +217,7 @@ export async function runDirectorChat(
     characterLabels: characterSheets.map((sheet) =>
       resolveCharacterLabel(sheet.variantNumber, sheet.label)
     ),
+    directorTechnique: skillName,
     durationSeconds,
     frames,
     skillInstructions: `Available skill for the \`skill\` tool: "${skillName}".`,

@@ -36,7 +36,7 @@ const VIDEO_SHEET_REFERENCES_HEADING = "CHARACTER VIDEO REFERENCES"
  */
 const SECTION_START = /^[A-Z][A-Z0-9 /&,'()+-]{2,}(:|$)/
 
-/** The references section the voice block follows: `ACTIVE REFERENCES` in older sheets, `ASSETS` in the Shotcaller spine, `IMAGE REFERENCES` in the Muse Video 2 structure. */
+/** The references section the voice block follows: `ACTIVE REFERENCES` in older sheets, `ASSETS` in the Seedance scene-director spine, `IMAGE REFERENCES` in the Muse scene-director structure. */
 const REFERENCES_SECTION = /^(ACTIVE REFERENCES|ASSETS|IMAGE REFERENCES)(:|$)/
 
 /** One prompt line tying a voice file to its character's sheet. */

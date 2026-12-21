@@ -523,4 +523,43 @@ describe("migrateThreadRecord multi-reference selfieImages", () => {
     expect(migrated.directorRun?.videos[0]?.videoModel).toBe("muse-video-2")
     expect(migrated.directorRun?.videos[0]?.resolution).toBe("1080p")
   })
+
+  test("preserves valid directorTechnique selection and run input while defaulting missing or invalid values", () => {
+    const preserved = migrateThreadRecord({
+      directorRun: {
+        inputs: {
+          characterSheets: [],
+          directorTechnique: "scene-director-muse",
+          durationSeconds: 15,
+          frames: [],
+          videoModel: "seedance-2.6",
+        },
+        status: "done",
+        videos: [],
+      },
+      directorTechnique: "scene-director-muse",
+      id: "t-technique-valid",
+    })
+    expect(preserved.directorTechnique).toBe("scene-director-muse")
+    expect(preserved.directorRun?.inputs?.directorTechnique).toBe(
+      "scene-director-muse"
+    )
+
+    const fallback = migrateThreadRecord({
+      directorRun: {
+        inputs: {
+          characterSheets: [],
+          directorTechnique: "shotcaller-v2" as never,
+          durationSeconds: 15,
+          frames: [],
+        },
+        status: "done",
+        videos: [],
+      },
+      directorTechnique: "shotcaller-v2" as never,
+      id: "t-technique-legacy",
+    })
+    expect(fallback.directorTechnique).toBe("auto")
+    expect(fallback.directorRun?.inputs?.directorTechnique).toBeUndefined()
+  })
 })

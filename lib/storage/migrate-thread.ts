@@ -7,11 +7,13 @@ import {
   DEFAULT_VIDEO_SHEET_RESOLUTION,
   DIRECTOR_DEFAULT_DURATION_SECONDS,
   DIRECTOR_DURATION_OPTIONS,
+  type DirectorTechniqueSelection,
   FIRST_EXTRA_CHARACTER_SLOT,
   FIRST_UPLOADED_SHEET_SLOT,
   formatCharacterLabel,
   isBurstVideoResolution,
   isCastingVividness,
+  isDirectorTechniqueId,
   isVideoModelId,
   MAX_CAST_SIZE,
   MAX_PROP_SHEETS,
@@ -22,6 +24,7 @@ import {
   resolveBurstVideoResolution,
   resolveCastingVividness,
   resolveCharacterLabel,
+  resolveDirectorTechniqueSelection,
   sortBurstIds,
   VOICE_ACCENT_MAX_LENGTH,
   WARDROBE_NOTES_MAX_LENGTH,
@@ -98,6 +101,7 @@ export interface LegacyOrV2ThreadRecord {
   directorFrameUrls?: string[]
   directorRun?: DirectorRun | null
   directorTakes?: DirectorTake[]
+  directorTechnique?: DirectorTechniqueSelection
   enabledBurstIds?: BurstId[]
   extraCharacters?: ExtraCharacter[]
   id: string
@@ -574,9 +578,18 @@ function sanitizeRestoredDirectorRun(
   )
   const hasVideos = videos.length > 0
 
+  const sanitizedInputs = run.inputs
+    ? {
+        ...run.inputs,
+        directorTechnique: isDirectorTechniqueId(run.inputs.directorTechnique)
+          ? run.inputs.directorTechnique
+          : undefined,
+      }
+    : undefined
+
   return {
     ...restoreRunOutcome(run, hasVideos, "Epic Director run was interrupted."),
-    inputs: run.inputs,
+    inputs: sanitizedInputs,
     promptsOnly: run.promptsOnly,
     videos,
   }
@@ -885,6 +898,7 @@ export function migrateThreadRecord(
     directorFrameUrls: raw.directorFrameUrls ?? [],
     directorRun: sanitizeRestoredDirectorRun(raw.directorRun),
     directorTakes,
+    directorTechnique: resolveDirectorTechniqueSelection(raw.directorTechnique),
     enabledBurstIds: sanitizeEnabledBurstIds(raw.enabledBurstIds, burstRun),
     extraCharacters: sanitizeRestoredExtraCharacters(raw.extraCharacters),
     id: raw.id,

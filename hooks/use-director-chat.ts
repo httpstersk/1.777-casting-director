@@ -19,6 +19,8 @@ import {
   directorChatUnreadAtom,
   directorRunAtom,
   directorTakesAtom,
+  directorTechniqueAtom,
+  effectiveDirectorTechniqueAtom,
   effectiveVideoModelAtom,
   requestCanvasFocusAtom,
 } from "@/lib/atoms"
@@ -162,6 +164,12 @@ export function useDirectorChat() {
         if (!store.get(directorChatOpenAtom)) setUnread(true)
       })
 
+    const selectedTechnique = store.get(directorTechniqueAtom)
+    const directorTechnique =
+      selectedTechnique !== "auto"
+        ? selectedTechnique
+        : (inputs.directorTechnique ?? store.get(effectiveDirectorTechniqueAtom))
+
     try {
       await streamDirectorChat(
         {
@@ -174,6 +182,7 @@ export function useDirectorChat() {
             store.get(characterPerformanceNotesAtom),
             store.get(characterVoiceAccentsAtom)
           ),
+          directorTechnique,
           durationSeconds: inputs.durationSeconds,
           frames: inputs.frames,
           messages: toHistory(store.get(directorChatAtom)),

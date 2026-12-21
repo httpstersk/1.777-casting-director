@@ -1,16 +1,26 @@
 import { describe, expect, test } from "bun:test"
 
-import { SkillName } from "./constants"
+import {
+  SkillName,
+  resolveDirectorTechnique,
+} from "./constants"
 import {
   applyFaceVariantReferenceBindings,
+  buildBurstShootingSystemPrompt,
   buildDirectorChatSystemPrompt,
   buildEpicDirectorSystemPrompt,
   buildFaceVariationSystemPrompt,
+  buildSceneCameraAnalystSystemPrompt,
   buildThreePanelCharacterSheetPrompt,
   buildVideoSheetSystemPrompt,
   buildVoiceDesignSystemPrompt,
   resolveDirectorSkillName,
 } from "./prompts"
+import {
+  directorChatRequestSchema,
+  directorVideosRequestSchema,
+  submitCameraReportInputSchema,
+} from "./schemas"
 
 const base = {
   characterLabels: ["Casey"],
@@ -20,39 +30,140 @@ const base = {
 }
 
 describe("director skill resolution", () => {
-  test("only Muse Video 2 uses the Muse director skill", () => {
+  test("only Muse Video 2 uses the Muse scene director skill", () => {
     expect(resolveDirectorSkillName("muse-video-2")).toBe(
-      SkillName.MuseVideoDirector
+      SkillName.SceneDirectorMuse
     )
     for (const model of ["seedance-2.6", "happy-wan", "kling-4.5", undefined] as const) {
-      expect(resolveDirectorSkillName(model)).toBe(SkillName.Shotcaller)
+      expect(resolveDirectorSkillName(model)).toBe(SkillName.SceneDirectorSeedance)
     }
   })
 
   test("Muse Video 2 director prompt names the eight sections, not the 16 slots", () => {
     const prompt = buildEpicDirectorSystemPrompt({ ...base, videoModel: "muse-video-2" })
-    expect(prompt).toContain("muse-video-2-director")
+    expect(prompt).toContain("scene-director-muse")
     expect(prompt).toContain("TIMED SHOTS")
     expect(prompt).not.toContain("Slot 1")
     expect(prompt).not.toContain("DO NOT DEVIATE")
     expect(prompt).not.toContain("THE SCRIPT")
   })
 
-  test("other models keep the Shotcaller prompt", () => {
+  test("other models keep the Seedance scene director prompt", () => {
     const prompt = buildEpicDirectorSystemPrompt({ ...base, videoModel: "seedance-2.6" })
     expect(prompt).toBe(buildEpicDirectorSystemPrompt(base))
-    expect(prompt).toContain("shotcaller-v2")
+    expect(prompt).toContain("scene-director-seedance")
     expect(prompt).toContain("DO NOT DEVIATE")
   })
 
   test("chat prompt follows the selected model", () => {
     const takes = [{ takeNumber: 1, videos: [] }]
     const muse = buildDirectorChatSystemPrompt({ ...base, takes, videoModel: "muse-video-2" })
-    expect(muse).toContain('skillName: "muse-video-2-director"')
+    expect(muse).toContain('skillName: "scene-director-muse"')
     expect(muse).toContain("You directed Muse Video 2 drafts")
     const def = buildDirectorChatSystemPrompt({ ...base, takes })
-    expect(def).toContain('skillName: "shotcaller-v2"')
+    expect(def).toContain('skillName: "scene-director-seedance"')
     expect(def).toContain("You directed Seedance 2.6 drafts")
+  })
+
+  test("explicit directorTechnique override decouples technique from videoModel", () => {
+    expect(
+      resolveDirectorSkillName("seedance-2.6", SkillName.SceneDirectorMuse)
+    ).toBe(SkillName.SceneDirectorMuse)
+    expect(
+      resolveDirectorSkillName("muse-video-2", SkillName.SceneDirectorSeedance)
+    ).toBe(SkillName.SceneDirectorSeedance)
+    expect(resolveDirectorTechnique("seedance-2.6", "auto")).toBe(
+      SkillName.SceneDirectorSeedance
+    )
+    expect(resolveDirectorTechnique("muse-video-2", "auto")).toBe(
+      SkillName.SceneDirectorMuse
+    )
+    expect(
+      resolveDirectorTechnique("seedance-2.6", SkillName.SceneDirectorMuse)
+    ).toBe(SkillName.SceneDirectorMuse)
+
+    const museOnSeedance = buildEpicDirectorSystemPrompt({
+      ...base,
+      directorTechnique: SkillName.SceneDirectorMuse,
+      videoModel: "seedance-2.6",
+    })
+    expect(museOnSeedance).toContain("scene-director-muse")
+    expect(museOnSeedance).toContain("TIMED SHOTS")
+    expect(museOnSeedance).not.toContain("DO NOT DEVIATE")
+
+    const seedanceOnMuse = buildEpicDirectorSystemPrompt({
+      ...base,
+      directorTechnique: SkillName.SceneDirectorSeedance,
+      videoModel: "muse-video-2",
+    })
+    expect(seedanceOnMuse).toContain("scene-director-seedance")
+    expect(seedanceOnMuse).toContain("DO NOT DEVIATE")
+
+    const takes = [{ takeNumber: 1, videos: [] }]
+    const chatOverride = buildDirectorChatSystemPrompt({
+      ...base,
+      directorTechnique: SkillName.SceneDirectorMuse,
+      takes,
+      videoModel: "seedance-2.6",
+    })
+    expect(chatOverride).toContain('skillName: "scene-director-muse"')
+    expect(chatOverride).toContain("You directed Seedance 2.6 drafts")
+  })
+
+  test("director request schemas accept valid directorTechnique overrides and reject invalid values", () => {
+    const common = {
+      characterSheets: [
+        {
+          label: "Character 01",
+          sheetImageUrl: "/generated/t1/03-sheets/c1.jpg",
+          variantNumber: 1,
+        },
+      ],
+      durationSeconds: 15,
+      frames: [
+        {
+          burstId: "E" as const,
+          caption: "wide kitchen",
+          imageUrl: "/generated/t1/05-selects/f1.jpg",
+          timestampSeconds: 1.5,
+        },
+      ],
+    }
+
+    expect(
+      directorVideosRequestSchema.safeParse({
+        ...common,
+        directorTechnique: SkillName.SceneDirectorMuse,
+      }).success
+    ).toBe(true)
+    expect(
+      directorVideosRequestSchema.safeParse({
+        ...common,
+        directorTechnique: "invalid-skill",
+      }).success
+    ).toBe(false)
+
+    expect(
+      directorChatRequestSchema.safeParse({
+        ...common,
+        directorTechnique: SkillName.SceneDirectorSeedance,
+        messages: [{ role: "user", text: "Tighter lens on shot 2." }],
+        takes: [
+          {
+            takeNumber: 1,
+            videos: [
+              {
+                prompt: "p",
+                stageArchitecture: "a",
+                status: "ready",
+                styleLabel: "V1",
+                variationNumber: 1,
+              },
+            ],
+          },
+        ],
+      }).success
+    ).toBe(true)
   })
 })
 
@@ -284,5 +395,96 @@ describe("voice design and director voice accent prompts", () => {
     })
     expect(prompt).toContain("VOICE ACCENT OVERRIDES")
     expect(prompt).toContain('"Casey" speaks with a natural Irish accent')
+  })
+})
+
+describe("cinema-realism prompt directives", () => {
+  test("Seedance and Muse scene director prompts enforce all five cinema-realism pillars", () => {
+    for (const videoModel of ["seedance-2.6", "muse-video-2"] as const) {
+      const prompt = buildEpicDirectorSystemPrompt({ ...base, videoModel })
+      expect(prompt).toContain("soft highlight roll-off")
+      expect(prompt).toContain("natural highlight diffusion")
+      expect(prompt).toContain("fine organic film grain")
+      expect(prompt).toContain("slight optical aberrations")
+      expect(prompt).toContain("slight lens breathing")
+      expect(prompt).toContain("restrained digital sharpness")
+      expect(prompt).toContain("localized natural overexposure")
+      expect(prompt).toContain("natural subsurface scattering")
+      expect(prompt).toContain("garment weight")
+      expect(prompt).toContain("hair inertia")
+      expect(prompt).toContain("Independent Color System")
+      expect(prompt).toContain("STRICT ASSET ROLE SEPARATION")
+      expect(prompt).toContain("24mm")
+      expect(prompt).toContain("100mm+")
+    }
+  })
+
+  test("Director chat prompt preserves cinema-realism rules and Independent Color System", () => {
+    const prompt = buildDirectorChatSystemPrompt({
+      ...base,
+      takes: [{ takeNumber: 1, videos: [] }],
+    })
+    expect(prompt).toContain("slight optical aberrations")
+    expect(prompt).toContain("localized natural overexposure")
+    expect(prompt).toContain("Independent Color System")
+    expect(prompt).toContain("strict asset role separation")
+  })
+
+  test("Burst Shooting Director keeps zero motion blur while enforcing optical imperfections, spatial lenses, and 4-part color palette", () => {
+    const prompt = buildBurstShootingSystemPrompt({
+      characterLabels: ["Character 01"],
+      skillInstructions: "SKILLS",
+    })
+    expect(prompt).toContain("zero motion blur")
+    expect(prompt).toContain("slight optical aberrations")
+    expect(prompt).toContain("restrained digital sharpness")
+    expect(prompt).toContain("localized natural overexposure")
+    expect(prompt).toContain("4-part Independent Color System")
+    expect(prompt).toContain("natural subsurface scattering")
+    expect(prompt).toContain("FOCAL LENGTH & SPATIAL RELATIONSHIPS")
+  })
+
+  test("Scene Camera Analyst prompt and schema require 4-part colorPalette and optical effects", () => {
+    const prompt = buildSceneCameraAnalystSystemPrompt({
+      skillInstructions: "SKILLS",
+    })
+    expect(prompt).toContain("colorPalette")
+    expect(prompt).toContain("Independent Color System")
+
+    const parsed = submitCameraReportInputSchema.safeParse({
+      aperture: "T2.8",
+      cameraBody: "ARRI Alexa Mini LF",
+      captureFormat: "Full-frame digital cinema",
+      colorPalette:
+        "Primary: desaturated sage-grey walls; Secondary: walnut wood and olive wool; Shadows: lifted cool blue-charcoal; Highlights: 2900K amber practical bloom and ivory window roll-off.",
+      confidence: "high",
+      filmStockOrSensor: "Large-format cinema sensor, Kodak Vision3 print curve",
+      focalLength: "50mm",
+      grainAndPrint:
+        "Fine organic film grain, subtle 1/8 Black Pro-Mist highlight diffusion, slight optical aberrations.",
+      iso: "ISO 800",
+      lenses: "Cooke Panchro/i Classic 50mm spherical prime with Black Pro-Mist 1/8",
+      lightingConditions: "Practical 3200K tungsten lamps with soft overcast window fill",
+      lookLine:
+        "Shot on an ARRI Alexa Mini LF for natural skin tones and soft highlight roll-off with a Cooke Panchro/i Classic 50mm prime at T2.8 and Black Pro-Mist 1/8 softening highlights and edges, 24fps at 1/48s (180 degree shutter), ISO 800, practical tungsten lamps at 3200K with cool overcast window fill, localized natural overexposure along window glass, fine organic film grain. Palette: primary desaturated sage-grey walls, secondary walnut wood and olive wool, shadows lifted cool blue-charcoal, highlights 2900K amber practical bloom and ivory window roll-off.",
+      shutter: "1/48s at 180 degree shutter angle (24fps)",
+      tonalCharacter:
+        "Moderate contrast, soft highlight roll-off, localized natural overexposure, restrained sharpness.",
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  test("Video Sheet Director enforces optical realism, skin subsurface scattering, and turnaround biomechanics", () => {
+    const prompt = buildVideoSheetSystemPrompt({
+      durationSeconds: 10,
+      label: "Character 01",
+      skillInstructions: "SKILLS",
+    })
+    expect(prompt).toContain("slight optical aberrations")
+    expect(prompt).toContain("restrained digital sharpness")
+    expect(prompt).toContain("natural subsurface scattering")
+    expect(prompt).toContain("center-of-gravity weight shift")
+    expect(prompt).toContain("clothes carrying fabric weight")
+    expect(prompt).toContain("hair lagging turns with physical inertia")
   })
 })
