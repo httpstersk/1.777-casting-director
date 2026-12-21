@@ -53,6 +53,7 @@ import {
   buildFrameSelectsSystemPrompt,
   buildPrevizLayoutSystemPrompt,
   buildSceneCameraAnalystSystemPrompt,
+  buildSceneDigestPlannerSystemPrompt,
   buildSceneMoodBoardAnalystSystemPrompt,
   buildShotListPlannerSystemPrompt,
   buildVideoSheetSystemPrompt,
@@ -62,6 +63,7 @@ import {
 } from "./prompts"
 import {
   buildSceneDigestBurstSpec,
+  type SceneDigestShot,
   selectSceneDigestReferences,
 } from "./scene-digest"
 import {
@@ -74,9 +76,11 @@ import {
   createSubmitCameraReportTool,
   createSubmitMoodBoardReportTool,
   createSubmitPrevizLayoutTool,
+  createSubmitSceneDigestShotsTool,
   createSubmitShotListTool,
   generateBurstClip,
   normalizeSelfieInputs,
+  type PreparedSceneDigestBurst,
 } from "./tools"
 import type { SubmitPrevizLayoutInput } from "./schemas"
 import { readVoiceDataUri } from "./voice-audio"
@@ -304,7 +308,7 @@ export async function runBurstShootingDirectorAgent(
 
   emit?.({
     message: !hasFreezeBursts
-      ? "Preparing 30s Scene Digest prompt and references…"
+      ? "Choreographing 60 timecoded 0.5s hard-cut shots for 30s Scene Digest…"
       : isMoodBoard
         ? propSheets.length > 0
           ? `Burst Shooting Director is blending ${normalizedSceneCount} mood board refs with character sheets & props…`
@@ -342,41 +346,81 @@ export async function runBurstShootingDirectorAgent(
   )
   const propLabels = propSheets.map((prop) => prop.label)
 
-  const preparedSceneDigest = hasSceneDigest
-    ? (() => {
-        const digestRefs = selectSceneDigestReferences({
-          characterSheets: characterLabels.map((label, index) => ({
-            dataUri: resolvedSheetDataUris[index]!,
-            label,
-          })),
-          propSheets: propLabels.map((label, index) => ({
-            dataUri: resolvedPropDataUris[index]!,
-            label,
-          })),
-          sceneImages: resolvedSceneStillDataUris.map((dataUri) => ({
-            dataUri,
-          })),
-        })
-        const burst = buildSceneDigestBurstSpec({
-          cameraLookLine,
-          directorNotes: sceneDirectorNotes,
-          referenceBindings: digestRefs.bindings,
-          sceneText: sceneBrief,
-          visualStyle: sceneStyleBlend,
-        })
-        return {
-          burst,
-          characterImageIndices: digestRefs.characterImageIndices,
-          orderedReferenceImages: digestRefs.orderedReferenceImages,
-          startImageIndex: digestRefs.startImageIndex,
-        }
-      })()
-    : undefined
+  const planPreparedSceneDigest = async (): Promise<PreparedSceneDigestBurst> => {
+    const digestRefs = selectSceneDigestReferences({
+      characterSheets: characterLabels.map((label, index) => ({
+        dataUri: resolvedSheetDataUris[index]!,
+        label,
+      })),
+      propSheets: propLabels.map((label, index) => ({
+        dataUri: resolvedPropDataUris[index]!,
+        label,
+      })),
+      sceneImages: resolvedSceneStillDataUris.map((dataUri) => ({
+        dataUri,
+      })),
+    })
 
-  // Burst G (30s Scene Digest) is deterministically assembled from the verbatim
-  // screenplay template, so when no A–F camera bursts are selected we bypass
-  // the LLM agent completely.
-  if (!hasFreezeBursts && preparedSceneDigest) {
+    const plannerSystemPrompt = buildSceneDigestPlannerSystemPrompt({
+      cameraLookLine,
+      directorNotes: sceneDirectorNotes,
+      referenceBindings: digestRefs.bindings,
+      sceneBrief,
+      visualStyle: sceneStyleBlend,
+    })
+
+    const submitSceneDigestShots = createSubmitSceneDigestShotsTool()
+    const referenceList =
+      digestRefs.bindings.length > 0
+        ? digestRefs.bindings
+            .map((binding) => `@Image${binding.imageIndex} (${binding.label})`)
+            .join(", ")
+        : "the scene brief"
+
+    const plannerUserContent = [
+      ...toImageParts(digestRefs.orderedReferenceImages),
+      {
+        text: [
+          `Inspect ${referenceList} and call submitSceneDigestShots once with EXACTLY 60 ordered 0.5-second hard-cut shots covering the full 30-second storyline chronologically.`,
+          "Enforce extreme adjacent-cut visual whiplash on every cut (never place similar shot sizes, focal lengths, elevations, or camera setups back-to-back) and keep every shot locked off with zero motion blur.",
+          "Refer to characters with short visual handles plus their exact @ImageN tag (never paste raw filenames or hashes).",
+        ].join("\n"),
+        type: "text" as const,
+      },
+    ]
+
+    const plannedShots = await runToolAgent<SceneDigestShot[]>({
+      abortSignal,
+      agentLabel: "Scene Digest Choreographer",
+      agentProvider: options.agentProvider,
+      instructions: plannerSystemPrompt,
+      messages: [{ content: plannerUserContent, role: "user" }],
+      toolName: ToolName.SubmitSceneDigestShots,
+      tools: { submitSceneDigestShots },
+    })
+
+    const burst = buildSceneDigestBurstSpec({
+      cameraLookLine,
+      directorNotes: sceneDirectorNotes,
+      referenceBindings: digestRefs.bindings,
+      sceneText: sceneBrief,
+      shots: plannedShots,
+      visualStyle: sceneStyleBlend,
+    })
+
+    return {
+      burst,
+      characterImageIndices: digestRefs.characterImageIndices,
+      orderedReferenceImages: digestRefs.orderedReferenceImages,
+      startImageIndex: digestRefs.startImageIndex,
+    }
+  }
+
+  // Burst G (30s Scene Digest) plans 60 explicit 0.5s timecoded HARD CUT shots
+  // so Muse Video 2, Seedance 2.6, and HappyWan execute crisp cuts without
+  // lingering holds. When only G is requested, skip the A–F agent completely.
+  if (!hasFreezeBursts && hasSceneDigest) {
+    const preparedSceneDigest = await planPreparedSceneDigest()
     emit?.({
       bursts: [preparedSceneDigest.burst],
       type: "burst.plan",
@@ -396,6 +440,13 @@ export async function runBurstShootingDirectorAgent(
     emit?.({ burst: result, type: "burst.video" })
     return { bursts: [result] }
   }
+
+  // When both A–F and G are selected, plan Burst G's 60 shots in parallel with
+  // the A–F Burst Shooting Director agent so total planning latency stays flat.
+  const preparedSceneDigestPromise = hasSceneDigest
+    ? planPreparedSceneDigest()
+    : undefined
+  preparedSceneDigestPromise?.catch(() => undefined)
 
   const sceneImageCount = resolvedSceneStillDataUris.length
   const firstCharacterImageIndex = sceneImageCount + 1
@@ -421,7 +472,7 @@ export async function runBurstShootingDirectorAgent(
     previzImageDataUri: resolvedPrevizDataUri,
     propSheetDataUris: resolvedPropDataUris,
     resolution: options.resolution,
-    sceneDigestBurst: preparedSceneDigest,
+    sceneDigestBurst: preparedSceneDigestPromise,
     sceneStillDataUri: resolvedSceneStillDataUri,
     sceneStillDataUris: resolvedSceneStillDataUris,
     threadId: options.threadId,

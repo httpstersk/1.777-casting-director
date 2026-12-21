@@ -58,6 +58,9 @@ import {
   SCENE_BRIEF_MAX_LENGTH,
   SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH,
   SCENE_DIGEST_FRAME_CANDIDATE_MAX,
+  SCENE_DIGEST_SHOT_CAMERA_MAX_LENGTH,
+  SCENE_DIGEST_SHOT_COUNT,
+  SCENE_DIGEST_SHOT_VISUAL_MAX_LENGTH,
   SCENE_STYLE_BLEND_MAX_LENGTH,
   SHOT_ACTION_MAX_LENGTH,
   SHOT_CAMERA_MAX_LENGTH,
@@ -293,7 +296,7 @@ export const burstVideoItemSchema = z.object({
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant high-speed strobe motor-drive prompt (20–25 high-contrast smash cuts) opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look) followed by the locked-off Camera Block, with every cut composed off-center; for G (Scene Digest), a 30-second screenplay-digest prompt structured with VISUAL STYLE & FINISH, optional TIME OF DAY & LIGHTING LOCK, EDITING RULE (0.3s hard cuts, 90+ shots), role-aware CAST & DESIGN LOCK (@Image1..@Image8), optional DIRECTOR NOTES, and FULL SCENE TO SUMMARIZE VISUALLY."
+      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant high-speed strobe motor-drive prompt (20–25 high-contrast smash cuts) opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look) followed by the locked-off Camera Block, with every cut composed off-center; for G (Scene Digest), a 30-second timed hard-cut digest structured with VISUAL STYLE & FINISH, optional TIME OF DAY & LIGHTING LOCK, EDITING RULE (60 × 0.5s hard cuts), role-aware CAST & DESIGN LOCK (@Image1..@Image8), optional DIRECTOR NOTES, explicit 60-shot TIMED SHOTS schedule, and SOUND + CONSTRAINTS."
     ),
   title: z
     .string()
@@ -1156,6 +1159,41 @@ export const previzModelRequestSchema = z.object({
   sourceImageUrl: z.string().min(1).max(MAX_DATA_URI_LENGTH),
   threadId: threadIdFieldSchema,
 })
+
+/** Schema for a single 0.5-second hard-cut shot in Burst G (30s Scene Digest). */
+export const sceneDigestShotSchema = z.object({
+  camera: z
+    .string()
+    .trim()
+    .min(4)
+    .max(SCENE_DIGEST_SHOT_CAMERA_MAX_LENGTH)
+    .describe(
+      "Focal length with FOV, camera angle/elevation, shot size, and locked-off rig (e.g. '24mm (84°), floor-level extreme wide, locked off' or '135mm (18°), macro insert right third, locked off')."
+    ),
+  visual: z
+    .string()
+    .trim()
+    .min(10)
+    .max(SCENE_DIGEST_SHOT_VISUAL_MAX_LENGTH)
+    .describe(
+      "One concrete visible 0.5-second story beat using exact @ImageN tags with a brief visual handle for characters/props, specific location, off-center placement, and observable action or detail (no buzzwords, no dialogue)."
+    ),
+})
+
+/** Schema for the `submitSceneDigestShots` tool input called by the Burst G Scene Digest planner. */
+export const submitSceneDigestShotsInputSchema = z.object({
+  shots: z
+    .array(sceneDigestShotSchema)
+    .length(SCENE_DIGEST_SHOT_COUNT)
+    .describe(
+      `Exactly ${SCENE_DIGEST_SHOT_COUNT} ordered 0.5-second shots covering the full 30-second storyline chronologically, with extreme scale, angle, and focal-length contrast between every pair of adjacent shots.`
+    ),
+})
+
+/** Inferred TypeScript type for `submitSceneDigestShotsInputSchema`. */
+export type SubmitSceneDigestShotsInput = z.infer<
+  typeof submitSceneDigestShotsInputSchema
+>
 
 /** Schema for the `submitShotList` tool input called by the Shot List Planner agent. */
 export const submitShotListInputSchema = z.object({

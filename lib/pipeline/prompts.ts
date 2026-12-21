@@ -9,10 +9,16 @@ import {
   isSceneDigestBurst,
   normalizeBurstIds,
   SCENE_DIGEST_BURST_DURATION_SECONDS,
+  SCENE_DIGEST_SHOT_CAMERA_MAX_LENGTH,
+  SCENE_DIGEST_SHOT_DURATION_SECONDS,
+  SCENE_DIGEST_SHOT_VISUAL_MAX_LENGTH,
   SkillName,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
-import { buildSceneDigestEditingRule } from "./scene-digest"
+import {
+  buildSceneDigestEditingRule,
+  type SceneDigestReferenceBinding,
+} from "./scene-digest"
 import { resolveVideoModelOption, type VideoModelId } from "./video-models"
 import type {
   BurstId,
@@ -22,6 +28,25 @@ import type {
   ShotListItem,
 } from "./types"
 import type { VideoSheetBinding } from "./voice-binding"
+
+/** Options for building the Burst G (30s Scene Digest) 60-shot planner system prompt. */
+export interface BuildSceneDigestPlannerSystemPromptOptions {
+  /** Optional Camera Report look line (used when `visualStyle` is absent). */
+  cameraLookLine?: string
+  /** Optional user look note (up to 600 chars). */
+  directorNotes?: string
+  /** Target burst duration in seconds (defaults to 30). */
+  durationSeconds?: number
+  /** Ordered role-aware `@Image1..@Image8` reference bindings. */
+  referenceBindings: readonly Pick<
+    SceneDigestReferenceBinding,
+    "bindingText" | "imageIndex" | "kind" | "label"
+  >[]
+  /** Full screenplay, scene description, or story pitch from the user. */
+  sceneBrief?: string
+  /** Optional blended mood board visual style description. */
+  visualStyle?: string
+}
 
 /** Options for building the Burst Shooting Director system prompt. */
 export interface BuildBurstShootingSystemPromptOptions {
@@ -352,13 +377,13 @@ export function buildBurstShootingSystemPrompt(
   const briefSection = sceneBrief?.trim()
     ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\n${
         hasSceneDigest && hasFreezeBursts
-          ? 'For Bursts A–F, compress this to one frozen peak dramatic instant and apply any requested wardrobe change or visual alteration. For Burst G (Scene Digest), DO NOT compress to a single instant — cover the ENTIRE scene or storyline chronologically across 30 seconds (90+ razor-sharp 0.3s hard cuts with extreme scale/angle/lens contrast), hitting every location, threshold, vehicle, prop, and key story beat while honoring every requested wardrobe or visual alteration.'
+          ? 'For Bursts A–F, compress this to one frozen peak dramatic instant and apply any requested wardrobe change or visual alteration. For Burst G (Scene Digest), DO NOT compress to a single instant — cover the ENTIRE scene or storyline chronologically across 30 seconds (60 explicit 0.5s timecoded hard cuts with extreme scale/angle/lens contrast), hitting every location, threshold, vehicle, prop, and key story beat while honoring every requested wardrobe or visual alteration.'
           : hasSceneDigest
-            ? 'This is the full scene or storyline for Burst G (Scene Digest). DO NOT compress it into a single frozen instant — cover EVERY location, threshold, vehicle, prop, and key story beat chronologically across 30 seconds with at least 90 razor-sharp 0.3-second hard cuts and extreme cut-to-cut contrast. Whenever the brief alters a character\'s wardrobe, hair, accessories, makeup, weathering, or other appearance traits shown on their character sheet, follow "Subject Visual Alterations & Wardrobe Overrides" in the skill so the brief takes precedence over those altered traits while the sheet stays anchored for facial identity and unaltered features.'
+            ? 'This is the full scene or storyline for Burst G (Scene Digest). DO NOT compress it into a single frozen instant — cover EVERY location, threshold, vehicle, prop, and key story beat chronologically across 30 seconds with 60 explicit 0.5-second timecoded hard cuts and extreme cut-to-cut contrast. Whenever the brief alters a character\'s wardrobe, hair, accessories, makeup, weathering, or other appearance traits shown on their character sheet, follow "Subject Visual Alterations & Wardrobe Overrides" in the skill so the brief takes precedence over those altered traits while the sheet stays anchored for facial identity and unaltered features.'
             : 'Incorporate this dramatic action, staging, and any requested wardrobe change or visual alteration to the cast into every requested burst. Whenever the brief alters a character\'s wardrobe, hair, accessories, makeup, weathering, or other appearance traits shown on their character sheet, follow "Subject Visual Alterations & Wardrobe Overrides" in the skill so the brief takes precedence over those altered traits while the sheet stays anchored for facial identity and unaltered features.'
       }`
     : hasSceneDigest
-      ? `\nUSER SCENE BRIEF:\nNo explicit text brief provided — for Burst G (Scene Digest), expand ${sceneRangeTag}, the cast in ${characterRangeTag}, and any attached props into a relentless 30-second chronological visual scene digest (90+ razor-sharp 0.3s hard cuts slamming between extreme-wide architectural masters, exterior/interior thresholds, tight macro prop inserts, steep overheads, low angles, close-ups, and OTS reverses).`
+      ? `\nUSER SCENE BRIEF:\nNo explicit text brief provided — for Burst G (Scene Digest), expand ${sceneRangeTag}, the cast in ${characterRangeTag}, and any attached props into a relentless 30-second chronological visual scene digest (60 explicit 0.5s hard cuts slamming between extreme-wide architectural masters, exterior/interior thresholds, tight macro prop inserts, steep overheads, low angles, close-ups, and OTS reverses).`
       : `\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from ${sceneRangeTag} and the cast in ${characterRangeTag}.`
 
   const sceneDigestEditingRule = buildSceneDigestEditingRule(
@@ -371,9 +396,9 @@ export function buildBurstShootingSystemPrompt(
 
   const freezeBurstLookRule = `   - LOOK FIRST, THEN HIGH-SPEED STROBE CAMERA BLOCK (BURSTS A–F): Open with the ${isMoodBoard ? "mood board's blended" : "still's"} look as the FIRST paragraph, before any camera, cut or editing instruction: \`Simulated footage shot on [plausible camera body] with [lens family] [focal length] at [aperture], [diffusion filter], 24fps, 180° shutter angle, [film stock] colors.\` followed by two or three sentences on what that capture does to ${sceneLookSourcePhrase}'s scene: highlight roll-off and diffusion, grain, aerial perspective, skin texture, light reflections, restrained digital sharpness and slight optical imperfections. Infer the setup from ${isMoodBoard ? "the mood board references and style blend" : "the still itself"}; never copy a fixed preset. Prefix that paragraph with \`LOOK:\`. Then add the high-speed strobe motor-drive Camera Block (20–25 razor-sharp static exposures of one frozen instant, 4–5 instantaneous 1-frame smash cuts per second at 0.18s–0.25s each, with zero camera movement, zero morphing, and zero transition frames inside any cut). ADJACENT-CUT WHIPLASH: never place polite or similar setups back-to-back — every single cut must violently break at least two visual axes from the previous cut (e.g. extreme-wide crashing into macro ECU, 18–24mm close-in slamming into 135–200mm compressed telephoto, worm's-eye snapping to steep overhead or opposing dutch tilt, left-edge flipping to right-edge or heavy foreground occlusion). The look paragraph also carries where the key light falls and how it rolls off, what stays sharp, how skin, fabric and shadow keep detail, zero motion blur and crisp focus on the subject plane, plus the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight extracted from ${sceneLookSourcePhrase}, identical across every burst; in Burst B only capture texture varies per cut). Never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`, and never use \`DO NOT DEVIATE\` or shouted rule framing. Physically plausible motivated light, no automatic face brightening, aerial perspective, real skin (pores, fine hairs, subsurface scattering), garment weight. COMPOSITION: every cut puts its focal point off-center (thirds, edge, low, high, over a shoulder), with leading lines, foreground layers, frames within frames or negative space guiding the eye; no cut is dead center.`
 
-  const sceneDigestLookRule = `   - OPENING LOOK & EDITING RULE (BURST G — SCENE DIGEST, 30s, 90+ CUTS): Open with the ${isMoodBoard ? "mood board's blended" : "still's"} look as the FIRST paragraph, before any camera, cut or editing instruction: \`Simulated footage shot on [plausible camera body] with [lens family] [focal length] at [aperture], [diffusion filter], 24fps, 180° shutter angle, [film stock] colors.\` followed by two or three sentences on what that capture does to ${sceneLookSourcePhrase}'s scene: highlight roll-off and diffusion, grain, aerial perspective, skin texture, light reflections, restrained digital sharpness and slight optical imperfections. Infer the setup from ${isMoodBoard ? "the mood board references and style blend" : "the still itself"}; never copy a fixed preset. Prefix it with \`LOOK:\`. Immediately AFTER that look paragraph, include this block VERBATIM:
+  const sceneDigestLookRule = `   - OPENING LOOK & EDITING RULE (BURST G — SCENE DIGEST, 30s, 60 TIMED CUTS): Open with the ${isMoodBoard ? "mood board's blended" : "still's"} look as the FIRST paragraph, before any camera, cut or editing instruction: \`Simulated footage shot on [plausible camera body] with [lens family] [focal length] at [aperture], [diffusion filter], 24fps, 180° shutter angle, [film stock] colors.\` followed by two or three sentences on what that capture does to ${sceneLookSourcePhrase}'s scene: highlight roll-off and diffusion, grain, aerial perspective, skin texture, light reflections, restrained digital sharpness and slight optical imperfections. Infer the setup from ${isMoodBoard ? "the mood board references and style blend" : "the still itself"}; never copy a fixed preset. Prefix it with \`LOOK:\`. Immediately AFTER that look paragraph, include this block VERBATIM:
      \`${sceneDigestEditingRule}\`
-     The look carries one coherent palette and tonal response derived from ${sceneLookSourcePhrase} (geography, architecture, light sources, time of day, weather, cast skin and wardrobe) across all 90+ cuts. Each cut is one compact line: \`CAMERA/STOCK, lens + aperture, shutter, sensitivity. Shot size, where the subject sits in frame, leading line or foreground layer, concrete beat; look in a few words (grain, diffusion, contrast).\` Example: \`ARRICAM LT, 500T at 1600, 50mm T1.4, 1/60. Close profile on left third; amber backlight bleeds into haze, fine grain in the blacks.\` Violently contrast scale, angle, lens, and exposure between every pair of adjacent cuts including across block boundaries and never repeat a complete setup, while keeping white balance, palette and film response consistent with the opening look. Pair each lens with credible aperture, shutter and sensitivity, never show camera hardware in frame, and keep every subject sharp enough for a clean still. Every cut is off-center and composed with leading lines, layers or negative space. Never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`, and never use \`DO NOT DEVIATE\`. Follow with the Asset Map, full storyline overview, six relentless 5-second blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, ~15 distinct 0.3s hard-cut shots per block = 90+ shots total covering every location, threshold, vehicle, prop, and story beat), and the hard-cut-only Maintain Consistency tail.`
+     The look carries one coherent palette and tonal response derived from ${sceneLookSourcePhrase} (geography, architecture, light sources, time of day, weather, cast skin and wardrobe) across all 60 timed cuts. Violently contrast scale, angle, lens, and exposure between every pair of adjacent cuts and never repeat a complete setup, while keeping white balance, palette and film response consistent with the opening look.`
 
   const openingBlockRule =
     hasSceneDigest && hasFreezeBursts
@@ -388,9 +413,9 @@ export function buildBurstShootingSystemPrompt(
 
   const toolCallRequirement =
     hasSceneDigest && hasFreezeBursts
-      ? `- \`bursts\`: Exactly ${requestedBurstDefs.length} ${burstNoun} in canonical order (${requestedBurstIds.map((id) => `\`${id}\` (${getBurstDurationSeconds(id)}s)`).join(", ")}). Each 5-second burst (\`A\`–\`F\`) uses \`0–1s\` through \`4–5s\` frozen-instant stages firing 4–5 high-contrast smash cuts per stage (20–25 total); Burst \`G\` (30s Scene Digest) opens with the \`LOOK:\` paragraph, then the verbatim \`EDITING RULE\` and uses six 5-second relentless blocks (\`0–5s\` through \`25–30s\`, 90+ distinct 0.3s hard cuts) and an \`Audio:\` line.`
+      ? `- \`bursts\`: Exactly ${requestedBurstDefs.length} ${burstNoun} in canonical order (${requestedBurstIds.map((id) => `\`${id}\` (${getBurstDurationSeconds(id)}s)`).join(", ")}). Each 5-second burst (\`A\`–\`F\`) uses \`0–1s\` through \`4–5s\` frozen-instant stages firing 4–5 high-contrast smash cuts per stage (20–25 total); Burst \`G\` (30s Scene Digest) opens with the \`LOOK:\` paragraph, then the verbatim \`EDITING RULE\` and uses 60 explicit 0.5-second timecoded hard-cut shots (\`0.0–0.5s\` through \`29.5–30.0s\`) and an \`Audio:\` line.`
       : hasSceneDigest
-        ? `- \`bursts\`: Exactly 1 30-second Scene Digest burst (\`G\`), opening with the \`LOOK:\` paragraph, then the verbatim \`EDITING RULE\`, followed by the per-cut camera-and-look lines, Asset Map, storyline overview, six 5-second relentless blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, totaling at least 90 distinct 0.3-second hard cuts), Maintain Consistency, and an \`Audio:\` line.`
+        ? `- \`bursts\`: Exactly 1 30-second Scene Digest burst (\`G\`), opening with the \`LOOK:\` paragraph, then the verbatim \`EDITING RULE\`, followed by 60 explicit 0.5-second timecoded hard-cut shots (\`0.0–0.5s\` through \`29.5–30.0s\`), Maintain Consistency, and an \`Audio:\` line.`
         : `- \`bursts\`: Exactly ${requestedBurstDefs.length} 5-second Seedance 2.6 ${burstNoun} in order (${requestedBurstIds.map((id) => `\`${id}\``).join(", ")}), each with \`0–1s\`, \`1–2s\`, \`2–3s\`, \`3–4s\`, \`4–5s\` stages (4–5 high-contrast smash cuts per stage, 20–25 total) and an \`Audio:\` line.`
 
   return `You are the 1.777 Studio Burst Shooting Director agent.
@@ -414,6 +439,73 @@ ${openingBlockRule}
    ${toolCallRequirement}
 
 ${skillInstructions}`
+}
+
+/**
+ * Builds the system instructions for the Burst G (30s Scene Digest) shot-planner
+ * agent that expands any screenplay, brief, or premise into 60 explicit
+ * 0.5-second timecoded hard-cut shots with adjacent-cut visual whiplash.
+ */
+export function buildSceneDigestPlannerSystemPrompt(
+  options: BuildSceneDigestPlannerSystemPromptOptions
+): string {
+  const {
+    cameraLookLine,
+    directorNotes,
+    durationSeconds = SCENE_DIGEST_BURST_DURATION_SECONDS,
+    referenceBindings,
+    sceneBrief,
+    visualStyle,
+  } = options
+
+  const shotCount = Math.round(
+    durationSeconds / SCENE_DIGEST_SHOT_DURATION_SECONDS
+  )
+  const resolvedStyle =
+    visualStyle?.trim() ||
+    cameraLookLine?.trim() ||
+    "Grounded 35mm live-action cinematography."
+
+  const referenceSection =
+    referenceBindings.length > 0
+      ? referenceBindings
+          .map(
+            (binding) =>
+              `- \`@Image${binding.imageIndex}\` (${binding.kind}): ${binding.bindingText}`
+          )
+          .join("\n")
+      : "- No reference images attached. Anchor characters and locations cleanly in concrete visual language."
+
+  const briefSection = sceneBrief?.trim()
+    ? `STORYLINE / SCENE BRIEF:\n"""\n${sceneBrief.trim()}\n"""\nExpand EVERY location, threshold, encounter, vehicle, prop, and escalating story beat chronologically across all ${shotCount} shots. If the brief is a high-level pitch or synopsis that asks for scenes to be invented, invent concrete, visually distinct locations, actions, and escalating moments across all ${shotCount} shots — never write meta-commentary about "the film" or "the story".`
+    : `STORYLINE / SCENE BRIEF:\nNo text brief supplied. Invent a vivid, escalating ${durationSeconds}-second visual sequence built directly from the attached cast, scene/moodboard references, and props across all ${shotCount} distinct shots.`
+
+  const notesSection = directorNotes?.trim()
+    ? `\nDIRECTOR LOOK NOTES:\n${directorNotes.trim()}`
+    : ""
+
+  return `You are the 1.777 Studio Scene Digest Choreographer for Burst G (${durationSeconds}s, ${shotCount} explicit ${SCENE_DIGEST_SHOT_DURATION_SECONDS}s hard cuts).
+
+Your ONLY job is to choreograph EXACTLY ${shotCount} distinct, chronological ${SCENE_DIGEST_SHOT_DURATION_SECONDS}-second shots so that video models like Muse Video 2, Seedance 2.6, and HappyWan execute crisp hard cuts every ${SCENE_DIGEST_SHOT_DURATION_SECONDS}s with ZERO lingering holds.
+
+ATTACHED VISUAL REFERENCES (exact order sent to the video model):
+${referenceSection}
+
+VISUAL WORLD & PALETTE:
+${resolvedStyle}${notesSection}
+
+${briefSection}
+
+MANDATORY RULES FOR ALL ${shotCount} SHOTS:
+1. EXACT COUNT: Return EXACTLY ${shotCount} shots in chronological order (Shot 1 = 0.0–0.5s through Shot ${shotCount} = ${(durationSeconds - SCENE_DIGEST_SHOT_DURATION_SECONDS).toFixed(1)}–${durationSeconds.toFixed(1)}s).
+2. ADJACENT-CUT WHIPLASH (CRITICAL): Never put two similar shot sizes, focal lengths, elevations, or camera placements back-to-back. Every single cut must violently break at least TWO visual axes from the preceding shot — crash from vast 18–24mm extreme-wide architecture straight into 135–200mm macro insert/ECU (eyes, fingers, prop, texture), snap from floor-scraping worm's-eye low angle to steep 80° god's-eye overhead, slam from heavy foreground occlusion (doorway, railing, shoulder, glass) into stark edge-pinned profile, hard-cant 25°–35° dutch tilt, or compressed OTS reverse.
+3. CAMERA FIELD FORMAT (max ${SCENE_DIGEST_SHOT_CAMERA_MAX_LENGTH} chars): Always write \`mm (FOV°), angle/elevation, shot size, locked off\` using real cinema optics: \`18mm (100°)\`, \`24mm (84°)\`, \`35mm (63°)\`, \`50mm (47°)\`, \`85mm (29°)\`, \`135mm (18°)\`, \`200mm (12°)\`. Every shot is \`locked off\` (static tripod exposure, zero motion blur, zero drifting camera) so every 0.5s slice produces a razor-sharp still.
+4. VISUAL FIELD FORMAT (max ${SCENE_DIGEST_SHOT_VISUAL_MAX_LENGTH} chars): One punchy, concrete, camera-visible sentence naming WHO (using a brief visual handle + exact \`@ImageN\` tag, e.g. \`the bearded man (@Image1)\` — NEVER paste raw file hashes or filenames), WHERE, off-center frame placement (left third, right edge, bottom corner, framed through doorway), and the exact physical beat or detail happening in that 0.5s instant.
+5. USE THE FULL CAST & PROPS: Feature every attached character (\`@Image1..\`) and prop naturally across the ${shotCount} shots, honoring any wardrobe changes or alterations described in the brief while keeping facial identity anchored to each character's \`@ImageN\`. Ignore studio backdrops, triptych layouts, and any green facial topology wireframe lines on character sheets.
+6. ESCALATION & VARIETY: Never repeat the same framing/location setup consecutively; ramp visual tension, rhythm, and dramatic stakes across the full 30-second arc.
+7. CLEAN VISUAL LANGUAGE: Never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`, dialogue lines, captions, title cards, or camera hardware inside the frame.
+
+Call \`submitSceneDigestShots\` EXACTLY ONCE with \`shots\` containing EXACTLY ${shotCount} items.`
 }
 
 /**

@@ -120,11 +120,24 @@ export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES: readonly string[] =
 /** Default clip duration in seconds for the six frozen-instant camera grammar bursts (`A`–`F`). */
 export const BURST_VIDEO_DURATION_SECONDS = 5
 
-/** Burst identifier for the 30-second visual Scene Digest method (`90+` rapid-fire hard cuts). */
+/** Burst identifier for the 30-second visual Scene Digest method (60 explicit 0.5s hard cuts). */
 export const SCENE_DIGEST_BURST_ID = "G" as const
 
 /** Clip duration in seconds for the Scene Digest burst method (`G`). */
 export const SCENE_DIGEST_BURST_DURATION_SECONDS = 30
+
+/** Target duration in seconds per explicit hard-cut shot in Burst G (`30s / 0.5s = 60` shots). */
+export const SCENE_DIGEST_SHOT_DURATION_SECONDS = 0.5
+
+/** Exact number of timecoded 0.5-second hard-cut shots planned for Burst G (30s Scene Digest). */
+export const SCENE_DIGEST_SHOT_COUNT =
+  SCENE_DIGEST_BURST_DURATION_SECONDS / SCENE_DIGEST_SHOT_DURATION_SECONDS
+
+/** Maximum character length permitted for a single Burst G shot's camera specification. */
+export const SCENE_DIGEST_SHOT_CAMERA_MAX_LENGTH = 85
+
+/** Maximum character length permitted for a single Burst G shot's concrete visual beat. */
+export const SCENE_DIGEST_SHOT_VISUAL_MAX_LENGTH = 150
 
 /** Canonical metadata for all burst methods (`A`–`F` are 5-second camera grammars; `G` is the 30-second Scene Digest). */
 export const BURST_DEFINITIONS = [
@@ -174,7 +187,7 @@ export const BURST_DEFINITIONS = [
     burstId: SCENE_DIGEST_BURST_ID,
     durationSeconds: SCENE_DIGEST_BURST_DURATION_SECONDS,
     grammar: "Scene Digest",
-    subtitle: "30s storyline digest · 90+ cuts",
+    subtitle: "30s storyline digest · 60 timed cuts",
     title: "Scene Digest",
   },
 ] as const satisfies ReadonlyArray<{
@@ -202,7 +215,7 @@ export const SCENE_DIGEST_BURST_DEFINITION = BURST_DEFINITIONS.find(
 )!
 
 /** Short facts line for the Scene Digest, shared by the Scene and Bursts steps. */
-export const SCENE_DIGEST_META_LABEL = `${SCENE_DIGEST_BURST_DURATION_SECONDS}s · 90+ cuts`
+export const SCENE_DIGEST_META_LABEL = `${SCENE_DIGEST_BURST_DURATION_SECONDS}s · ${SCENE_DIGEST_SHOT_COUNT} cuts`
 
 /** Short facts line for the camera bursts, shared by the Scene and Bursts steps. */
 export const CAMERA_BURSTS_META_LABEL = `${BURST_VIDEO_DURATION_SECONDS}s each`
@@ -236,10 +249,10 @@ export function normalizeBurstIds(ids?: readonly BurstId[]): BurstId[] {
 }
 
 /** Maximum character length permitted for a burst prompt passed as read-only editor context. */
-export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 14_000
+export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 18_000
 
 /** Maximum character length permitted for a single burst video prompt. */
-export const BURST_PROMPT_MAX_LENGTH = 14_000
+export const BURST_PROMPT_MAX_LENGTH = 18_000
 
 /** Minimum character length required for a single burst video prompt. */
 export const BURST_PROMPT_MIN_LENGTH = 20
@@ -706,12 +719,12 @@ export const FRAME_CANDIDATE_MAX = 35
 
 /**
  * Number of evenly spaced candidate frames extracted from a 30-second Scene
- * Digest burst clip when fewer than two cuts can be detected (1 every ~0.33s).
+ * Digest burst clip when fewer than two cuts can be detected (1 every 0.5s).
  */
-export const SCENE_DIGEST_FRAME_FALLBACK_COUNT = 90
+export const SCENE_DIGEST_FRAME_FALLBACK_COUNT = SCENE_DIGEST_SHOT_COUNT
 
 /** Upper bound on candidate frames (one per detected cut) extracted from a 30-second Scene Digest clip. */
-export const SCENE_DIGEST_FRAME_CANDIDATE_MAX = 110
+export const SCENE_DIGEST_FRAME_CANDIDATE_MAX = 80
 
 /** Maximum number of candidate frames reviewed in a single Frame Selects Editor vision call. */
 export const FRAME_SELECTS_BATCH_SIZE = 25
@@ -1146,6 +1159,7 @@ export const ToolName = {
   SubmitCameraReport: "submitCameraReport",
   SubmitMoodBoardReport: "submitMoodBoardReport",
   SubmitPrevizLayout: "submitPrevizLayout",
+  SubmitSceneDigestShots: "submitSceneDigestShots",
   SubmitShotList: "submitShotList",
 } as const
 

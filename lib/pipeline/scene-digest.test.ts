@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
-import { SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH } from "./constants"
+import {
+  BURST_PROMPT_MAX_LENGTH,
+  SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH,
+  SCENE_DIGEST_SHOT_COUNT,
+} from "./constants"
+import { buildSceneDigestPlannerSystemPrompt } from "./prompts"
 import {
   buildSceneDigestBurstSpec,
   buildSceneDigestEditingRule,
@@ -8,8 +13,10 @@ import {
   buildTimeOfDayLightingLock,
   DEFAULT_SCENE_DIGEST_VISUAL_STYLE,
   detectSceneTimeOfDay,
+  formatSceneDigestTimedShots,
   selectSceneDigestReferences,
 } from "./scene-digest"
+import { submitSceneDigestShotsInputSchema } from "./schemas"
 
 describe("detectSceneTimeOfDay", () => {
   test("detects unified NIGHT across multiple sluglines including CONTINUOUS inheritance", () => {
@@ -237,5 +244,75 @@ describe("buildSceneDigestPrompt", () => {
     expect(spec.grammar).toBe("Scene Digest")
     expect(spec.title).toBe("Burst G — Scene Digest")
     expect(spec.prompt).toContain("TIME OF DAY & LIGHTING LOCK: DAY")
+  })
+
+  test("formats 60 explicit 0.5s timecoded HARD CUT shots cleanly and stays under BURST_PROMPT_MAX_LENGTH", () => {
+    const sixtyShots = Array.from(
+      { length: SCENE_DIGEST_SHOT_COUNT },
+      (_, idx) => ({
+        camera:
+          idx % 2 === 0
+            ? "24mm (84°), floor-level extreme wide, locked off"
+            : "135mm (18°), macro insert on right third, locked off",
+        visual:
+          idx % 2 === 0
+            ? `The bearded man (@Image1) strides past neon glass in beat ${idx + 1}.`
+            : `Condensation beads slide down a frosted glass beside @Image1's hand in beat ${idx + 1}.`,
+      })
+    )
+
+    const formatted = formatSceneDigestTimedShots(sixtyShots, 30)
+    expect(formatted).toContain(
+      "TIMED SHOTS: 60 shots, 30 seconds in total. Hard cuts every 0.5 seconds"
+    )
+    expect(formatted).toContain(
+      "SHOT 1, 0.0–0.5s. 24mm (84°), floor-level extreme wide, locked off."
+    )
+    expect(formatted).toContain("\n0.5s HARD CUT\nSHOT 2, 0.5–1.0s.")
+    expect(formatted).toContain("\n29.5s HARD CUT\nSHOT 60, 29.5–30.0s.")
+    expect(formatted.match(/HARD CUT/g)).toHaveLength(59)
+    expect(formatted).not.toContain("..")
+
+    const refs = selectSceneDigestReferences({
+      characterSheets: [
+        { dataUri: "data:image/png;base64,c1", label: "Santa" },
+      ],
+      sceneImages: [{ dataUri: "data:image/png;base64,s1" }],
+    })
+    const prompt = buildSceneDigestPrompt({
+      directorNotes: "Keep neon speculars crisp.",
+      referenceBindings: refs.bindings,
+      sceneText: "EXT. POOL DECK - NIGHT\nSanta lounges poolside.",
+      shots: sixtyShots,
+      visualStyle: "High-contrast 35mm neon cinematography.",
+    })
+    expect(prompt).toContain("VISUAL STYLE & FINISH:")
+    expect(prompt).toContain("TIME OF DAY & LIGHTING LOCK: NIGHT")
+    expect(prompt).toContain("EDITING RULE:")
+    expect(prompt).toContain("CAST & DESIGN LOCK:")
+    expect(prompt).toContain("TIMED SHOTS: 60 shots, 30 seconds in total.")
+    expect(prompt).toContain("SOUND + CONSTRAINTS:")
+    expect(prompt).not.toContain("FULL SCENE TO SUMMARIZE VISUALLY:")
+    expect(prompt.length).toBeLessThanOrEqual(BURST_PROMPT_MAX_LENGTH)
+
+    expect(
+      submitSceneDigestShotsInputSchema.safeParse({ shots: sixtyShots }).success
+    ).toBe(true)
+    expect(
+      submitSceneDigestShotsInputSchema.safeParse({
+        shots: sixtyShots.slice(0, 59),
+      }).success
+    ).toBe(false)
+
+    const plannerPrompt = buildSceneDigestPlannerSystemPrompt({
+      directorNotes: "Hard wet reflections.",
+      referenceBindings: refs.bindings,
+      sceneBrief: "Short film about Santa procrastinating until Dec 22.",
+      visualStyle: "High-contrast 35mm neon cinematography.",
+    })
+    expect(plannerPrompt).toContain("EXACTLY 60")
+    expect(plannerPrompt).toContain("ADJACENT-CUT WHIPLASH")
+    expect(plannerPrompt).toContain("submitSceneDigestShots")
+    expect(plannerPrompt).toContain("@Image1")
   })
 })

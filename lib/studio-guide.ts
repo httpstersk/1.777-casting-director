@@ -105,7 +105,7 @@ export const STUDIO_OVERVIEW_STAGES: readonly StudioOverviewStage[] = [
   },
   {
     description:
-      "Shoot 5-second multi-camera bursts or a 30-second Scene Digest (90+ cuts), then pin up to 8 extracted stills from the cuts you like best.",
+      "Shoot 5-second multi-camera bursts or a 30-second Scene Digest (60 timed cuts), then pin up to 8 extracted stills from the cuts you like best.",
     focusStepId: "bursts",
     range: "08–09",
     title: "Shoot",

@@ -129,7 +129,7 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     tips: [
       "1 image locks that location's geography and reads its camera, lens, and stock look for 11—Director.",
       "2–6 images switch to Mood Board mode: the AI agent synthesizes a blended visual world (editable in Style blend) so your cast drops naturally into a fusion of styles.",
-      "Framing is enabled by default for fast 5s coverage; toggle extra camera grammars or enable the separate Scene Digest row (30s · 90+ cuts) and describe the entire storyline for full multi-location coverage.",
+      "Framing is enabled by default for fast 5s coverage; toggle extra camera grammars or enable the separate Scene Digest row (30s · 60 cuts) and describe the entire storyline for full multi-location coverage.",
       "You can shoot bursts right after uploading, or visit 07—Previz first to block the room in 3D.",
     ],
     title: "Scene",
@@ -150,13 +150,13 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     title: "Previz",
   },
   bursts: {
-    canvasCaption: "5s camera bursts & 30s Scene Digest (90+ cuts) · preview or reshoot",
+    canvasCaption: "5s camera bursts & 30s Scene Digest (60 timed cuts) · preview or reshoot",
     code: "08",
     requirement: "Auto",
     shortcut: "8",
     stepId: "bursts",
     summary:
-      "Shoots 5-second camera-grammar bursts (A–F) and/or a 30-second Scene Digest (G, 90+ rapid-fire hard cuts across your full storyline) for every method enabled in 06—Scene.",
+      "Shoots 5-second camera-grammar bursts (A–F) and/or a 30-second Scene Digest (G, 60 explicit 0.5s timecoded hard cuts across your full storyline) for every method enabled in 06—Scene.",
     tips: [
       "Switch between 480p Draft, 720p, 1080p, and 4K in the header before shooting or regenerating a clip.",
       "Clips shot in 480p Draft mode show an Upscale 1080p button over the video once finished.",

@@ -3,8 +3,17 @@ import {
   SCENE_DIGEST_BURST_DURATION_SECONDS,
   SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH,
   SCENE_DIGEST_MAX_REFERENCE_IMAGES,
+  SCENE_DIGEST_SHOT_DURATION_SECONDS,
 } from "./constants"
 import type { BurstVideoInputItem } from "./types"
+
+/** Single timecoded 0.5-second hard-cut shot planned for Burst G (30s Scene Digest). */
+export interface SceneDigestShot {
+  /** Focal length with FOV, camera angle/elevation, shot size, and locked-off rig. */
+  camera: string
+  /** Concrete visible story beat naming `@ImageN` subjects, location, and observable detail. */
+  visual: string
+}
 
 /** Unified time-of-day bucket auto-detected from screenplay sluglines. */
 export type SceneTimeOfDay = "day" | "night" | "twilight"
@@ -64,8 +73,10 @@ export interface BuildSceneDigestPromptOptions {
   durationSeconds?: number
   /** Ordered role-aware `@Image1..@Image8` reference bindings. */
   referenceBindings?: readonly Pick<SceneDigestReferenceBinding, "bindingText">[]
-  /** Full verbatim screenplay / scene text placed in `FULL SCENE TO SUMMARIZE VISUALLY:`. */
+  /** Full verbatim screenplay / scene text placed in `FULL SCENE TO SUMMARIZE VISUALLY:` when `shots` is omitted. */
   sceneText?: string
+  /** Optional 60 ordered 0.5-second hard-cut shots rendered as an explicit `TIMED SHOTS:` schedule. */
+  shots?: readonly SceneDigestShot[]
   /** Optional blended moodboard visual style brief (takes priority over `cameraLookLine`). */
   visualStyle?: string
 }
@@ -182,16 +193,52 @@ export function buildTimeOfDayLightingLock(timeOfDay: SceneTimeOfDay): string {
 }
 
 /**
- * Builds the exact relentless rapid-fire visual Scene Digest `EDITING RULE`
- * for a burst of `durationSeconds` seconds (default 30s -> roughly 90+ distinct
- * full-frame hard cuts, one every 0.3 seconds, with violent scale/angle/lens
- * contrast between adjacent cuts).
+ * Builds the exact rapid-fire visual Scene Digest `EDITING RULE` for a burst
+ * of `durationSeconds` seconds (default 30s -> 60 explicit 0.5-second hard cuts
+ * with violent scale/angle/lens contrast between adjacent shots).
  */
 export function buildSceneDigestEditingRule(
   durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
 ): string {
-  const shotCount = Math.round(durationSeconds * 3)
-  return `EDITING RULE: Create a relentless, high-intensity ${durationSeconds}-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a RAZOR-SHARP HARD CUT EVERY 0.3 SECONDS (roughly ${shotCount}+ distinct full-frame shots in ${durationSeconds} seconds). Never linger on any shot longer than 0.4 seconds — slam instantaneously between wildly contrasting scales, angles, focal lengths, and story beats (vast extreme-wide architectural masters crashing straight into razor-tight macro prop inserts and intense extreme close-ups, floor-scraping low angles snapping to steep overheads, exterior-to-interior thresholds, jagged OTS reverses, vehicles, and foreground-occluded peeks). Never place two similar shot sizes, angles, or camera distances back-to-back. Keep every frame crisp with steady readable composition and zero motion blur. Instant 1-frame full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO whip-pan blur transitions, NO morphs, NO split screens, NO text overlays, NO title cards, NO captions.`
+  const shotCount = Math.round(
+    durationSeconds / SCENE_DIGEST_SHOT_DURATION_SECONDS
+  )
+  return `EDITING RULE: ${shotCount} distinct full-frame shots in ${durationSeconds} seconds — ONE RAZOR-SHARP HARD CUT EVERY 0.5 SECONDS at every exact timestamp below. Never hold any shot longer than 0.5 seconds and never merge adjacent shots. Slam instantaneously between wildly contrasting scales, angles, focal lengths, and locations (vast extreme-wide architectural masters crashing straight into tight macro inserts and intense extreme close-ups, floor-scraping low angles snapping to steep overheads, exterior-to-interior thresholds, jagged OTS reverses, vehicles, and foreground-occluded peeks). Apply the visual style and color palette above across every location and shot scale without lingering on slow framing. Locked-off camera per shot, crisp focus, zero motion blur. Instant 1-frame full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO whip-pan blur transitions, NO morphs, NO split screens, NO text overlays, NO title cards, NO captions.`
+}
+
+function sanitizeShotLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim().replace(/\.+$/, "")
+}
+
+/**
+ * Formats an ordered list of {@link SceneDigestShot} entries into an explicit
+ * Muse-Video-2- and Seedance-compatible `TIMED SHOTS:` schedule with exact
+ * 0.5-second timecodes and `X.Xs HARD CUT` markers between every shot.
+ */
+export function formatSceneDigestTimedShots(
+  shots: readonly SceneDigestShot[],
+  durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
+): string {
+  const count = shots.length
+  const step = count > 0 ? durationSeconds / count : SCENE_DIGEST_SHOT_DURATION_SECONDS
+  const stepLabel = Number(step.toFixed(1))
+  const header = `TIMED SHOTS: ${count} shots, ${durationSeconds} seconds in total. Hard cuts every ${stepLabel} seconds at the exact timestamps below, no transitions, no dissolves, no holds longer than ${stepLabel} seconds. All shots real-time, locked-off camera per shot.`
+
+  const lines: string[] = [header, ""]
+  shots.forEach((shot, index) => {
+    const start = (index * step).toFixed(1)
+    const end =
+      index === count - 1
+        ? durationSeconds.toFixed(1)
+        : ((index + 1) * step).toFixed(1)
+    const camera = sanitizeShotLine(shot.camera)
+    const visual = sanitizeShotLine(shot.visual)
+    lines.push(`SHOT ${index + 1}, ${start}–${end}s. ${camera}. ${visual}.`)
+    if (index < count - 1) {
+      lines.push(`${end}s HARD CUT`)
+    }
+  })
+  return lines.join("\n")
 }
 
 /**
@@ -286,15 +333,16 @@ export function selectSceneDigestReferences(
 }
 
 /**
- * Deterministically assembles the 30-second Burst G (Scene Digest) video prompt
- * using the structured screenplay-digest template:
+ * Assembles the 30-second Burst G (Scene Digest) video prompt:
  *
  * 1. `VISUAL STYLE & FINISH:`
  * 2. `TIME OF DAY & LIGHTING LOCK:` (auto-injected when all sluglines share night/day/twilight)
  * 3. `EDITING RULE:`
  * 4. `CAST & DESIGN LOCK:` (only when >= 1 reference image is bound, up to 8)
  * 5. `DIRECTOR NOTES:` (optional user look note, up to 600 chars)
- * 6. `FULL SCENE TO SUMMARIZE VISUALLY:` (verbatim screenplay text)
+ * 6. When `shots` are provided: explicit 60-shot `TIMED SHOTS:` schedule with
+ *    exact `0.5s HARD CUT` boundaries + `SOUND + CONSTRAINTS:` lock;
+ *    otherwise: `FULL SCENE TO SUMMARIZE VISUALLY:` (verbatim screenplay text).
  */
 export function buildSceneDigestPrompt(
   options: BuildSceneDigestPromptOptions
@@ -305,6 +353,7 @@ export function buildSceneDigestPrompt(
     durationSeconds = SCENE_DIGEST_BURST_DURATION_SECONDS,
     referenceBindings = [],
     sceneText = "",
+    shots,
     visualStyle,
   } = options
 
@@ -343,11 +392,18 @@ export function buildSceneDigestPrompt(
     sections.push(`DIRECTOR NOTES: ${trimmedDirectorNotes}`)
   }
 
-  const sceneBody =
-    trimmedSceneText ||
-    "Establish the world and cast from the attached references across exterior-to-interior thresholds, wide architectural masters, medium two-shots, close-ups, OTS reverses, and recurring prop inserts."
+  if (shots && shots.length > 0) {
+    sections.push(formatSceneDigestTimedShots(shots, durationSeconds))
+    sections.push(
+      "SOUND + CONSTRAINTS: No music, no dialogue, no spoken words, no subtitles, no captions, no readable on-screen text, no watermarks. Real human skin with pores, fine hairs, and natural subsurface scattering; never plastic; no green wireframe lines. Locked color palette, exact character faces and wardrobe, and crisp locked-off focus across every 0.5-second hard cut."
+    )
+  } else {
+    const sceneBody =
+      trimmedSceneText ||
+      "Establish the world and cast from the attached references across exterior-to-interior thresholds, wide architectural masters, medium two-shots, close-ups, OTS reverses, and recurring prop inserts."
 
-  sections.push(`FULL SCENE TO SUMMARIZE VISUALLY:\n${sceneBody}`)
+    sections.push(`FULL SCENE TO SUMMARIZE VISUALLY:\n${sceneBody}`)
+  }
 
   return sections.join("\n\n")
 }

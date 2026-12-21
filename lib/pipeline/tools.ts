@@ -57,6 +57,7 @@ import {
   resolveVideoModelId,
   resolveVideoModelOption,
   SCENE_DIGEST_BURST_POLL_TIMEOUT_MS,
+  SCENE_DIGEST_SHOT_COUNT,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
   SHOT_MIN_DURATION_SECONDS,
@@ -109,6 +110,7 @@ import {
   submitCameraReportInputSchema,
   submitMoodBoardReportInputSchema,
   submitPrevizLayoutInputSchema,
+  submitSceneDigestShotsInputSchema,
   submitShotListInputSchema,
   submitSlotShotListInputSchema,
 } from "./schemas"
@@ -166,8 +168,10 @@ export interface CreateGenerateBurstVideosToolOptions {
   previzImageDataUri?: string
   /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). Defaults to `1080p`. */
   resolution?: BurstVideoResolution
-  /** Optional deterministic Burst G (Scene Digest) merged into the run's plan and execution. */
-  sceneDigestBurst?: PreparedSceneDigestBurst
+  /** Optional Burst G (Scene Digest) payload (or in-flight promise) merged into the run's plan and execution. */
+  sceneDigestBurst?:
+    | PreparedSceneDigestBurst
+    | Promise<PreparedSceneDigestBurst>
   /** Data URI for `@Image 1` (the primary uploaded 16:9 Scene Visual Still), when present. */
   sceneStillDataUri?: string
   /** Optional ordered data URIs for all scene references (`@Image 1..M`). */
@@ -1160,10 +1164,13 @@ export function createGenerateBurstVideosTool(
       { bursts },
       { abortSignal }
     ): Promise<BurstVideosBatchOutput> => {
-      const mergedBursts = sceneDigestBurst
+      const resolvedSceneDigestBurst = sceneDigestBurst
+        ? await sceneDigestBurst
+        : undefined
+      const mergedBursts = resolvedSceneDigestBurst
         ? [
             ...bursts.filter((item) => !isSceneDigestBurst(item.burstId)),
-            sceneDigestBurst.burst,
+            resolvedSceneDigestBurst.burst,
           ].toSorted(
             (a, b) => BURST_IDS.indexOf(a.burstId) - BURST_IDS.indexOf(b.burstId)
           )
@@ -1178,17 +1185,19 @@ export function createGenerateBurstVideosTool(
         mergedBursts,
         BURST_VIDEO_CONCURRENCY,
         async (burst) => {
-          const isDigest = isSceneDigestBurst(burst.burstId) && sceneDigestBurst
+          const isDigest =
+            isSceneDigestBurst(burst.burstId) && resolvedSceneDigestBurst
           const result = await generateBurstClip({
             abortSignal,
             burst,
             ...(isDigest
               ? {
-                  characterImageIndices: sceneDigestBurst.characterImageIndices,
+                  characterImageIndices:
+                    resolvedSceneDigestBurst.characterImageIndices,
                   orderedReferenceImages:
-                    sceneDigestBurst.orderedReferenceImages,
+                    resolvedSceneDigestBurst.orderedReferenceImages,
                   sceneImageCount: resolvedSceneImages.length,
-                  startImageIndex: sceneDigestBurst.startImageIndex,
+                  startImageIndex: resolvedSceneDigestBurst.startImageIndex,
                 }
               : {
                   characterSheetCount: characterSheetDataUris.length,
@@ -1380,6 +1389,18 @@ export function createSubmitPrevizLayoutTool() {
       "Submit the previz layout: people count, floor size, set pieces, one placement for every listed character and prop, an extra for every other person, and the shot camera that matches the scene still. Call this tool exactly once.",
     execute: async (layout): Promise<SubmitPrevizLayoutInput> => layout,
     inputSchema: submitPrevizLayoutInputSchema,
+  })
+}
+
+/**
+ * Creates the `submitSceneDigestShots` tool the Burst G Scene Digest planner
+ * calls once to hand back 60 ordered 0.5-second hard-cut shots.
+ */
+export function createSubmitSceneDigestShotsTool() {
+  return tool({
+    description: `Submit the ${SCENE_DIGEST_SHOT_COUNT} ordered 0.5-second hard-cut shots for Burst G (30s Scene Digest). Call this tool exactly once.`,
+    execute: async ({ shots }) => shots,
+    inputSchema: submitSceneDigestShotsInputSchema,
   })
 }
 

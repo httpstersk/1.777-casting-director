@@ -9,8 +9,8 @@ description: >
   Camera, Angle, Focal length, Framing, Occlusion) firing 4–5 razor-sharp smash
   cuts per second with extreme cut-to-cut visual whiplash. Burst G (Scene
   Digest) is a 30-second rapid-fire visual scene digest of the user's entire
-  scene or storyline with at least 90 crisp 0.3-second hard cuts covering every
-  location, threshold, vehicle, prop, and key story beat. When @Image 1
+  scene or storyline choreographed into 60 explicit 0.5-second timecoded hard
+  cuts covering every location, threshold, vehicle, prop, and key story beat. When @Image 1
   contains a person or people, swap the matching subject(s) completely and
   naturally with the cast from @Image 2+, honoring any wardrobe change or
   visual alteration requested in the scene brief while preserving facial
@@ -23,7 +23,7 @@ description: >
 >
 > **Two burst families:**
 > - **Bursts `A`–`F` (5-second frozen-instant camera grammars):** Return one paste-ready 5-second prompt per requested burst that covers **one frozen instant** as a high-speed strobe motor-drive of aggressive smash cuts (4–5 cuts/sec, 20–25 distinct crops total). Time does not move. Bodies, props, scene light, and geography stay locked. Burst `A` whip-snaps across a **3D orbit** of locked-off positions on a sphere; Burst `B` slams through contrasting **taking systems**; Burst `C` whips through extreme **camera angles**; Burst `D` ping-pongs **focal length** extremes along one sightline; Burst `E` crashes across extreme **framing** scales; Burst `F` ambushes through aggressive **foreground occlusion**. Every smash cut is a **unique crop** — never the input still's angle, never the same uniqueness tuple twice, and never two consecutive cuts with a similar shot size, focal length, elevation, or screen side, inside a burst or across all requested bursts (`A` through `F`).
-> - **Burst `G` — Scene Digest (30-second visual scene digest, 90+ cuts):** Time is **not** frozen. Covers the **entire scene or storyline** described in `SCENE` — every location, threshold, vehicle, prop, and key story beat — in a **30-second** relentless visual digest with a **crisp hard cut every 0.3 seconds** (at least 90 distinct full-frame shots in 30 seconds) and violent scale/angle/lens contrast between adjacent cuts. Opens with the studio's structured template and verbatim `EDITING RULE` block, and uses instant 1-frame full-frame hard cuts ONLY (no dissolves, no crossfades, no whip-pan blur transitions, no morphs, no split screens, no text overlays, no title cards, no captions).
+> - **Burst `G` — Scene Digest (30-second visual scene digest, 60 timed cuts):** Time is **not** frozen. Covers the **entire scene or storyline** described in `SCENE` — every location, threshold, vehicle, prop, and key story beat — in a **30-second** visual digest choreographed into **60 explicit 0.5-second timecoded hard cuts** (`SHOT 1, 0.0–0.5s` through `SHOT 60, 29.5–30.0s` with `X.Xs HARD CUT` markers between every shot) and violent scale/angle/lens contrast between adjacent cuts. Uses instant 1-frame full-frame hard cuts ONLY (no dissolves, no crossfades, no whip-pan blur transitions, no morphs, no split screens, no text overlays, no title cards, no captions).
 >
 > Never write `C1`–`C12` camera codes or codes like `C10E`. Every character is lit only by motivated scene sources matching `@Image 1`'s optical character and 4-part Independent Color System, so each person reads as shot in camera on set.
 
@@ -67,7 +67,7 @@ Generate **only the bursts requested by the studio** for this run, using these e
 - **Burst D — Focal length (`Burst D: Focal length`, 5s)**: One sightline that is not any input still's axis and not a centered hero plate. **Never walk politely in sequential order (`24 -> 35 -> 50 -> 85 -> 135`)** — violently **ping-pong across optical extremes** on every single cut while explicitly stating camera distance and the **spatial relationship** each focal length conveys: crash from `18mm–24mm` (camera inches/feet from the subject, violently exaggerating near-to-far scale and stretching background depth) straight into `135mm–200mm` (camera stepped far back, flattening space and magnifying massive background compression), slam back to `24mm` ultra-close foreground stretch, snap to `85mm–100mm` tight emotional isolation with melted background, crash out to `28mm–35mm` environmental tension, snap back to `150mm` compressed detail. Each punch is a new crop (mm + camera distance + spatial relationship + off-center placement), never two adjacent focal lengths in the same range and never the same frame twice. Bodies do not move. Do not turn D into a framing-walk; A, B, C, E, and F supply angle variety. The viewer should feel violent cinema-lens shockwaves compressing and tearing space open across a stopped instant.
 - **Burst E — Framing (`Burst E: Framing`, 5s)**: High-voltage scale whiplash around the freeze — crash from vast architectural extreme-wide (subject tiny and pinned to a frame edge or corner) straight into razor-tight macro/extreme close-up (eyes, clenched hand, fabric weave, prop contact), slam into jagged over-shoulder, snap to severe edge-pinned tight profile, crash back to low-corner silhouette wide, snap to tight asymmetrical detail. Never place two medium shots or matching crop scales back-to-back. Name mm and exact off-center placement on every cut.
 - **Burst F — Occlusion (`Burst F: Occlusion`, 5s)**: Aggressive foreground ambush around the freeze — smash from heavy dark foreground silhouettes slicing 40–60% of the frame (narrow doorway jambs, blurred shoulder blades, near-plane props, glass edges, railing slats, draped fabric inches from the lens) straight into stark unobstructed micro-details or wide peeking vistas shot through a completely different foreground plane, flipping left/right/top/bottom occlusion edges and scale on every smash cut.
-- **Burst G — Scene Digest (`Burst G: Scene Digest`, 30s, 90+ cuts)**: Deterministically assembled by the studio directly from the verbatim screenplay (`VISUAL STYLE & FINISH`, auto-detected `TIME OF DAY & LIGHTING LOCK`, verbatim `EDITING RULE` for relentless 0.3-second hard cuts with violent scale/angle/lens contrast, role-aware `CAST & DESIGN LOCK` for up to 8 `@Image1..@Image8` bindings, optional `DIRECTOR NOTES`, and `FULL SCENE TO SUMMARIZE VISUALLY`). You do not author Burst `G`; the studio builds and merges it automatically whenever `G` is selected.
+- **Burst G — Scene Digest (`Burst G: Scene Digest`, 30s, 60 timed cuts)**: Planned by the dedicated Scene Digest Choreographer (`submitSceneDigestShots`) and assembled by `lib/pipeline/scene-digest.ts` into 60 explicit 0.5-second timecoded `HARD CUT` shots (`VISUAL STYLE & FINISH`, auto-detected `TIME OF DAY & LIGHTING LOCK`, verbatim `EDITING RULE`, role-aware `CAST & DESIGN LOCK` for up to 8 `@Image1..@Image8` bindings, optional `DIRECTOR NOTES`, 60-shot `TIMED SHOTS` schedule, and `SOUND + CONSTRAINTS`). You do not author Burst `G`; the studio plans and merges it automatically whenever `G` is selected.
 
 ### 5. Off-Center Is the Default
 Place subjects on thirds, at the edge, behind occlusion, small in frame, low, high, or over a shoulder. Every cut has an off-center focal point and a reason the eye travels to it. No cut places the subject dead center.
@@ -163,16 +163,17 @@ Video models default to smooth floating moves and automatic face brightening unl
 
 ---
 
-## Prompt Anatomy — Burst G (30-Second Scene Digest, Handled Deterministically by Studio)
+## Prompt Anatomy — Burst G (30-Second Scene Digest, Handled by Dedicated Choreographer)
 
-Burst `G` (`Scene Digest`) is assembled deterministically by `lib/pipeline/scene-digest.ts` (never authored by the LLM agent) using this six-section structure:
+Burst `G` (`Scene Digest`) is planned by the dedicated Scene Digest Choreographer (`submitSceneDigestShots`) and assembled by `lib/pipeline/scene-digest.ts` (never authored inside the `A`–`F` burst call) using this seven-section structure:
 
 1. `VISUAL STYLE & FINISH:` — Project moodboard style blend, Camera Report look line, or default live-action style guidance.
 2. `TIME OF DAY & LIGHTING LOCK:` — Auto-injected when all screenplay sluglines share `night`, `day`, or `twilight`.
-3. `EDITING RULE:` — Relentless 30-second visual scene digest with crisp 0.3-second hard cuts (~90+ distinct full-frame shots) and extreme scale/angle/lens whiplash between adjacent cuts, instant 1-frame hard cuts only.
+3. `EDITING RULE:` — 60 explicit 0.5-second hard cuts in 30 seconds with extreme scale/angle/lens whiplash between adjacent cuts, instant 1-frame hard cuts only.
 4. `CAST & DESIGN LOCK:` — Up to 8 role-aware `@Image1..@Image8` bindings (characters first, then scene/moodboard refs, then props) when references are attached.
 5. `DIRECTOR NOTES:` — Optional user look note (up to 600 chars).
-6. `FULL SCENE TO SUMMARIZE VISUALLY:` — Full verbatim screenplay scene text.
+6. `TIMED SHOTS:` — 60 explicit timecoded shots (`SHOT 1, 0.0–0.5s` through `SHOT 60, 29.5–30.0s`) separated by `0.5s HARD CUT`..`29.5s HARD CUT` markers so Muse Video 2, Seedance 2.6, and HappyWan hit every cut without lingering holds.
+7. `SOUND + CONSTRAINTS:` — Hard exclusions (no music, dialogue, text, watermarks, or wireframe lines) and visual/skin consistency locks.
 
 ---
 
