@@ -52,7 +52,7 @@ export const DirectorCameraField = memo(function DirectorCameraField({
     >
       <div className="flex h-10 items-center gap-2 pr-1.5 pl-3.5">
         <button
-          aria-controls={cameraFieldId}
+          aria-controls={cameraOpen ? cameraFieldId : undefined}
           aria-expanded={cameraOpen}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-full text-left focus-ring"
           onClick={() => setCameraOpen((open) => !open)}
@@ -115,7 +115,7 @@ export const DirectorCameraField = memo(function DirectorCameraField({
             Camera look line (optional)
           </label>
           <Textarea
-            className="nowheel h-18"
+            className="nowheel field-sizing-content max-h-36 min-h-14"
             disabled={isLocked}
             id={cameraFieldId}
             maxLength={CAMERA_LOOK_LINE_MAX_LENGTH}
@@ -125,6 +125,7 @@ export const DirectorCameraField = memo(function DirectorCameraField({
                 ? "Shot on… camera, lens, stock, light (optional)"
                 : "Upload a scene still in 06 · Scene to read its camera (optional)"
             }
+            rows={3}
             value={lookLine}
           />
         </div>

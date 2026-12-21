@@ -20,7 +20,7 @@ import type {
   DirectorVariationNumber,
   DirectorVideoResultItem,
 } from "@/lib/pipeline/types"
-import { cn } from "@/lib/utils"
+import { cn, isSafeMediaSrc } from "@/lib/utils"
 
 /** Props for {@link ProposalCard}. */
 export interface ProposalCardProps {
@@ -193,7 +193,9 @@ export function ProposalCard({
                   </div>
                 )}
 
-                {rendered?.status === "ready" && videoUrl && (
+                {rendered?.status === "ready" &&
+                  videoUrl &&
+                  isSafeMediaSrc(videoUrl) && (
                   <button
                     aria-label={`Show take ${takeNumber}, V${video.variationNumber} on the canvas`}
                     className="overflow-hidden rounded-inset focus-ring"
@@ -218,10 +220,10 @@ export function ProposalCard({
 
                 {isPending && (
                   <details
-                    className="group/disclosure self-start"
+                    className="group/disclosure w-full"
                     name={`proposal-${messageId}-prompts`}
                   >
-                    <summary className="flex h-6 cursor-pointer list-none items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground focus-ring transition-[background-color,color,scale] duration-150 select-none group-open/disclosure:bg-accent group-open/disclosure:text-foreground hover:bg-accent hover:text-foreground active:scale-97 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex h-6 w-fit cursor-pointer list-none items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground focus-ring transition-[background-color,color,scale] duration-150 select-none group-open/disclosure:bg-accent group-open/disclosure:text-foreground hover:bg-accent hover:text-foreground active:scale-97 [&::-webkit-details-marker]:hidden">
                       {editedPrompts[video.variationNumber] !== undefined &&
                       editedPrompts[video.variationNumber] !== video.prompt
                         ? "Prompt (edited)"
@@ -240,6 +242,7 @@ export function ProposalCard({
                           [video.variationNumber]: event.target.value,
                         }))
                       }
+                      rows={4}
                       value={
                         editedPrompts[video.variationNumber] ?? video.prompt
                       }

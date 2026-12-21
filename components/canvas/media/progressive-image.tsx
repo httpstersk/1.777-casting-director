@@ -83,7 +83,7 @@ export const ProgressiveImage = memo(function ProgressiveImage({
       <Image
         alt={alt}
         className={cn(
-          "h-full w-full object-cover transition-opacity duration-300 ease-out",
+          "h-full w-full object-cover transition-opacity duration-200 ease-out motion-reduce:transition-none",
           isLoaded ? "opacity-100" : "opacity-0",
           className
         )}
@@ -91,11 +91,6 @@ export const ProgressiveImage = memo(function ProgressiveImage({
         height={height}
         onError={() => setFailedSrc(src)}
         onLoad={() => setLoadedSrc(src)}
-        ref={(img) => {
-          if (img && img.complete && img.naturalWidth > 0 && loadedSrc !== src) {
-            setLoadedSrc(src)
-          }
-        }}
         sizes={shouldSkipOptimization ? undefined : sizes}
         src={src}
         unoptimized={shouldSkipOptimization}

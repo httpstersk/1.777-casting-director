@@ -27,6 +27,29 @@ export interface CanvasVideoProps {
 }
 
 let sharedVideoObserver: IntersectionObserver | null = null
+const burstMonitorVideos = new Set<HTMLVideoElement>()
+const userPausedVideos = new WeakSet<HTMLVideoElement>()
+
+function isCanvasCompact(element: Element): boolean {
+  return Boolean(element.closest('[data-canvas-detail="compact"]'))
+}
+
+/** Synchronizes and plays every mounted burst monitor video from `0:00`. */
+export function playAllBurstVideos(): void {
+  for (const video of burstMonitorVideos) {
+    userPausedVideos.delete(video)
+    video.currentTime = 0
+    void video.play().catch(() => undefined)
+  }
+}
+
+/** Pauses every mounted burst monitor video and remembers the user's pause choice. */
+export function pauseAllBurstVideos(): void {
+  for (const video of burstMonitorVideos) {
+    userPausedVideos.add(video)
+    video.pause()
+  }
+}
 
 function observeCanvasVideo(video: HTMLVideoElement): () => void {
   if (typeof IntersectionObserver === "undefined") return () => {}
@@ -35,7 +58,12 @@ function observeCanvasVideo(video: HTMLVideoElement): () => void {
       (entries) => {
         for (const entry of entries) {
           const element = entry.target as HTMLVideoElement
-          if (entry.isIntersecting) {
+          if (
+            entry.isIntersecting &&
+            !document.hidden &&
+            !userPausedVideos.has(element) &&
+            !isCanvasCompact(element)
+          ) {
             void element.play().catch(() => undefined)
           } else {
             element.pause()
@@ -73,20 +101,29 @@ export const CanvasVideo = memo(function CanvasVideo({
     const video = videoRef.current
     if (!video) return
 
-    if (prefersReducedMotion) {
-      video.pause()
-      return
-    }
+    if (isBurstMonitor) burstMonitorVideos.add(video)
 
-    return observeCanvasVideo(video)
-  }, [prefersReducedMotion, src])
+    const cleanupObserver = prefersReducedMotion
+      ? (() => {
+          video.pause()
+          return () => {}
+        })()
+      : observeCanvasVideo(video)
+
+    return () => {
+      cleanupObserver()
+      if (isBurstMonitor) burstMonitorVideos.delete(video)
+    }
+  }, [isBurstMonitor, prefersReducedMotion, src])
 
   function togglePlay() {
     const video = videoRef.current
     if (!video) return
     if (video.paused) {
+      userPausedVideos.delete(video)
       void video.play().catch(() => undefined)
     } else {
+      userPausedVideos.add(video)
       video.pause()
     }
   }

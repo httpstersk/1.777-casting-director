@@ -31,22 +31,45 @@ const clockListeners = new Set<() => void>()
 let clockNow = 0
 let clockIntervalId: number | null = null
 
+function tickClock(): void {
+  clockNow = Date.now()
+  for (const cb of clockListeners) cb()
+}
+
+function startClockInterval(): void {
+  if (clockIntervalId !== null || document.hidden) return
+  clockIntervalId = window.setInterval(tickClock, 1000)
+}
+
+function stopClockInterval(): void {
+  if (clockIntervalId === null) return
+  window.clearInterval(clockIntervalId)
+  clockIntervalId = null
+}
+
+function onClockVisibilityChange(): void {
+  if (document.hidden) {
+    stopClockInterval()
+  } else if (clockListeners.size > 0) {
+    tickClock()
+    startClockInterval()
+  }
+}
+
 function subscribeClock(listener: () => void): () => void {
   if (clockListeners.size === 0) {
     clockNow = Date.now()
-    clockIntervalId = window.setInterval(() => {
-      clockNow = Date.now()
-      for (const cb of clockListeners) cb()
-    }, 1000)
+    startClockInterval()
+    document.addEventListener("visibilitychange", onClockVisibilityChange)
   } else {
     clockNow = Date.now()
   }
   clockListeners.add(listener)
   return () => {
     clockListeners.delete(listener)
-    if (clockListeners.size === 0 && clockIntervalId !== null) {
-      window.clearInterval(clockIntervalId)
-      clockIntervalId = null
+    if (clockListeners.size === 0) {
+      stopClockInterval()
+      document.removeEventListener("visibilitychange", onClockVisibilityChange)
     }
   }
 }

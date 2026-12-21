@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { CheckIcon, CloseIcon, DeleteIcon, RenameIcon } from "@/lib/icons"
 import type { CastingThread } from "@/lib/storage"
-import { cn } from "@/lib/utils"
+import { cn, isSafeMediaSrc } from "@/lib/utils"
 
 import {
   formatRelativeTime,
@@ -210,7 +210,7 @@ function ThreadThumbnail({ thread }: { thread: CastingThread }) {
 
   return (
     <span className="relative flex h-9 w-7 shrink-0 items-center justify-center overflow-hidden rounded-inset bg-secondary text-xs text-muted-foreground">
-      {thumbnail ? (
+      {thumbnail && isSafeMediaSrc(thumbnail) ? (
         <Image
           alt=""
           className="size-full object-cover"

@@ -1,8 +1,9 @@
 "use client"
 
+import { Dialog } from "@base-ui/react/dialog"
 import { useQuery } from "@tanstack/react-query"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { memo, useId, useRef, useState } from "react"
+import { memo, useId, useState } from "react"
 
 import { StepAction } from "@/components/canvas/step-action/step-action"
 import { MediaProviderLogo } from "@/components/canvas/top-bar/provider-logos"
@@ -11,7 +12,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
-import { useMountEffect } from "@/hooks/use-mount-effect"
 import { providerKeysQueryOptions } from "@/lib/api/casting-api"
 import {
   canvasHintsVisibleAtom,
@@ -89,30 +89,12 @@ function resolveHeadingCopy(mode: StudioGuideMode): {
   }
 }
 
-/** Tests whether a pointer event landed outside the dialog's bounding box. */
-function isOutsideDialog(
-  event: PointerEvent,
-  dialog: HTMLDialogElement
-): boolean {
-  const rect = dialog.getBoundingClientRect()
-  return (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  )
-}
-
 interface StudioGuideModalBodyProps {
   mode: StudioGuideMode
   onClose: () => void
   onFocusStep: (stepId: CanvasStepId) => void
 }
 
-/**
- * Mounted only while the Studio Guide is open, so `showModal()` and its
- * light-dismiss fallback live cleanly inside a single `useMountEffect`.
- */
 function StudioGuideModalBody({
   mode,
   onClose,
@@ -130,8 +112,6 @@ function StudioGuideModalBody({
   const activeImageModelLabel = resolveImageModelOption(imageModel).longLabel
   const activeVideoModelLabel = resolveVideoModelOption(videoModel).longLabel
   const [tab, setTab] = useState<GuideTab>("overview")
-  const dialogRef = useRef<HTMLDialogElement | null>(null)
-  const titleId = useId()
   const hintsSwitchId = useId()
 
   const isProviderKeyMissing =
@@ -148,87 +128,32 @@ function StudioGuideModalBody({
         ? `Continue at ${nextStepHint.code}—${nextStepHint.title}`
         : `Go to ${nextStepHint.code}—${nextStepHint.title}`
 
-  useMountEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-
-    if (!dialog.open) {
-      dialog.showModal()
-    }
-
-    const handleNativeClose = () => {
-      dialog.returnValue = ""
-      onClose()
-    }
-    dialog.addEventListener("close", handleNativeClose)
-
-    // Progressive fallback for browsers without native `<dialog closedby="any">`.
-    let cleanupBackdropFallback: (() => void) | undefined
-    if (!("closedBy" in HTMLDialogElement.prototype)) {
-      let pressedOutside = false
-      const handlePointerDown = (event: PointerEvent) => {
-        pressedOutside = isOutsideDialog(event, dialog)
-      }
-      const handlePointerUp = (event: PointerEvent) => {
-        if (pressedOutside && isOutsideDialog(event, dialog)) {
-          dialog.close()
-        }
-        pressedOutside = false
-      }
-      dialog.addEventListener("pointerdown", handlePointerDown)
-      dialog.addEventListener("pointerup", handlePointerUp)
-      cleanupBackdropFallback = () => {
-        dialog.removeEventListener("pointerdown", handlePointerDown)
-        dialog.removeEventListener("pointerup", handlePointerUp)
-      }
-    }
-
-    return () => {
-      dialog.removeEventListener("close", handleNativeClose)
-      cleanupBackdropFallback?.()
-      if (dialog.open) {
-        dialog.close()
-      }
-    }
-  })
-
   function closeAndFocus(stepId: CanvasStepId) {
-    dialogRef.current?.close()
     onClose()
     onFocusStep(stepId)
   }
 
   function handleDismiss() {
-    dialogRef.current?.close()
     onClose()
   }
 
   function handleOpenProviderKeySettings() {
-    dialogRef.current?.close()
     onClose()
     setProviderKeyPopoverOpen(true)
   }
 
   return (
-    <dialog
-      aria-labelledby={titleId}
-      className="studio-dialog fixed inset-0 m-auto max-h-[min(86dvh,42rem)] w-[min(42rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-group bg-popover p-0 text-xs text-popover-foreground outline-none"
-      ref={dialogRef}
-      {...({ closedby: "any" } as Record<string, string>)}
-    >
+    <>
       {/* Header */}
       <div className="flex shrink-0 flex-col gap-3 p-4 pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <h1
-              className="text-xs font-medium text-foreground"
-              id={titleId}
-            >
+            <Dialog.Title className="text-xs font-medium text-foreground">
               {title}
-            </h1>
-            <p className="text-xs leading-5 text-muted-foreground">
+            </Dialog.Title>
+            <Dialog.Description className="text-xs leading-5 text-muted-foreground">
               {subtitle}
-            </p>
+            </Dialog.Description>
           </div>
 
           <Button
@@ -501,7 +426,7 @@ function StudioGuideModalBody({
           </StepAction>
         </div>
       </div>
-    </dialog>
+    </>
   )
 }
 
@@ -523,13 +448,25 @@ export const StudioGuideDialog = memo(function StudioGuideDialog({
     })
   }
 
-  if (!isOpen) return null
-
   return (
-    <StudioGuideModalBody
-      mode={mode}
-      onClose={handleClose}
-      onFocusStep={onFocusStep}
-    />
+    <Dialog.Root
+      onOpenChange={(open) => {
+        if (!open) handleClose()
+      }}
+      open={isOpen}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Popup className="studio-dialog fixed top-1/2 left-1/2 z-50 flex max-h-[min(86dvh,42rem)] w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden overscroll-contain rounded-group bg-popover p-0 text-xs text-popover-foreground outline-none transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none data-ending-style:scale-97 data-ending-style:opacity-0 data-starting-style:scale-97 data-starting-style:opacity-0">
+          {isOpen && (
+            <StudioGuideModalBody
+              mode={mode}
+              onClose={handleClose}
+              onFocusStep={onFocusStep}
+            />
+          )}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 })
