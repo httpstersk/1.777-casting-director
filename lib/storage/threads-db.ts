@@ -83,68 +83,28 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   return requestToPromise(request, "Failed to open IndexedDB casting database.")
 }
 
+function walkCollectGeneratedUrls(value: unknown, out: Set<string>): void {
+  if (typeof value === "string") {
+    if (value.startsWith("/generated/")) out.add(value)
+    return
+  }
+  if (!value || typeof value !== "object") return
+  if (Array.isArray(value)) {
+    for (const item of value) walkCollectGeneratedUrls(item, out)
+    return
+  }
+  for (const entry of Object.values(value)) {
+    walkCollectGeneratedUrls(entry, out)
+  }
+}
+
 /**
- * Collects all `/generated/...` local filesystem paths referenced by a thread.
+ * Collects all `/generated/...` local filesystem paths referenced anywhere in a thread.
  */
 export function collectThreadMediaUrls(thread: CastingThread): string[] {
-  const videos = [
-    ...(thread.directorRun?.videos ?? []),
-    ...thread.directorTakes.flatMap((take) => take.videos),
-  ]
-  const urls = [
-    thread.selfieImage,
-    ...(thread.selfieImages ?? []),
-    ...(thread.castingRun?.referenceImages ?? []),
-    ...thread.wardrobeImages,
-    ...(thread.castingRun?.wardrobeImages ?? []),
-    ...(thread.castingRun?.propSheets ?? []).map((prop) => prop.imageUrl),
-    thread.sceneStillImage,
-    ...thread.propSheets.map((prop) => prop.imageUrl),
-    thread.previz?.snapshotUrl,
-    thread.burstRun?.inputs?.previzImage,
-    ...(thread.previz?.assets ?? []).map((asset) => asset.modelUrl),
-    ...thread.extraCharacters.flatMap((character) => [
-      character.imageUrl,
-      ...(character.wardrobeImages ?? []),
-    ]),
-    ...(thread.castingRun?.variants ?? []).map((variant) => variant.imageUrl),
-    ...Object.values(thread.characterSheets).map(
-      (sheet) => sheet?.sheetImageUrl
-    ),
-    ...thread.uploadedCharacterSheets.map((sheet) => sheet.sheetImageUrl),
-    ...Object.values(thread.characterVoices).flatMap((voice) => [
-      voice.audioUrl,
-      voice.originalAudioUrl,
-      voice.enhancedAudioUrl,
-    ]),
-    ...Object.values(thread.voiceAuditions).flatMap((audition) =>
-      audition.options.map((option) => option.audioUrl)
-    ),
-    ...Object.values(thread.characterVideoSheets).flatMap((sheet) => [
-      sheet.videoUrl,
-      sheet.upscaledVideoUrl,
-    ]),
-    ...(thread.burstRun?.bursts ?? []).flatMap((burst) => [
-      burst.videoUrl,
-      burst.upscaledVideoUrl,
-    ]),
-    ...Object.values(thread.burstRun?.selects ?? {}).flatMap((set) =>
-      (set?.frames ?? []).map((frame) => frame.imageUrl)
-    ),
-    ...videos.flatMap((video) => [
-      video.videoUrl,
-      video.upscaledVideoUrl,
-      video.promptJsonUrl,
-      video.promptTxtUrl,
-    ]),
-  ]
-  return [
-    ...new Set(
-      urls.filter(
-        (url): url is string => url?.startsWith("/generated/") === true
-      )
-    ),
-  ]
+  const urls = new Set<string>()
+  walkCollectGeneratedUrls(thread, urls)
+  return [...urls]
 }
 
 /** Formats `date` in local time as `YYYY-MM-DD-HHmmss`. */
@@ -207,6 +167,31 @@ export function createUniqueReadableThreadId(
  * Returns a copy of the thread with `id` set to `newId` and every
  * `/generated/<oldId>/...` media URL rewritten to `/generated/<newId>/...`.
  */
+function walkRebaseGeneratedUrls<T>(
+  value: T,
+  oldPrefix: string,
+  newPrefix: string
+): T {
+  if (typeof value === "string") {
+    return (
+      value.startsWith(oldPrefix)
+        ? `${newPrefix}${value.slice(oldPrefix.length)}`
+        : value
+    ) as T
+  }
+  if (!value || typeof value !== "object") return value
+  if (Array.isArray(value)) {
+    return value.map((item) =>
+      walkRebaseGeneratedUrls(item, oldPrefix, newPrefix)
+    ) as T
+  }
+  const out: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    out[key] = walkRebaseGeneratedUrls(entry, oldPrefix, newPrefix)
+  }
+  return out as T
+}
+
 export function rebaseThreadMediaUrls(
   thread: CastingThread,
   oldId: string,
@@ -214,204 +199,8 @@ export function rebaseThreadMediaUrls(
 ): CastingThread {
   const oldPrefix = `/generated/${oldId}/`
   const newPrefix = `/generated/${newId}/`
-
-  function rebase<T extends string | null | undefined>(url: T): T {
-    if (typeof url !== "string" || !url.startsWith(oldPrefix)) return url
-    return `${newPrefix}${url.slice(oldPrefix.length)}` as T
-  }
-
-  const rebaseCharacterSheets = <T extends { sheetImageUrl: string }>(
-    sheets: readonly T[]
-  ): T[] =>
-    sheets.map((sheet) => ({
-      ...sheet,
-      sheetImageUrl: rebase(sheet.sheetImageUrl),
-    }))
-
-  const characterSheets = Object.fromEntries(
-    Object.entries(thread.characterSheets).map(([key, sheet]) => [
-      Number(key),
-      { ...sheet, sheetImageUrl: rebase(sheet.sheetImageUrl) },
-    ])
-  )
-
-  const characterVoices = Object.fromEntries(
-    Object.entries(thread.characterVoices).map(([key, voice]) => [
-      Number(key),
-      {
-        ...voice,
-        audioUrl: rebase(voice.audioUrl),
-        ...(voice.enhancedAudioUrl
-          ? { enhancedAudioUrl: rebase(voice.enhancedAudioUrl) }
-          : {}),
-        ...(voice.originalAudioUrl
-          ? { originalAudioUrl: rebase(voice.originalAudioUrl) }
-          : {}),
-      },
-    ])
-  )
-
-  const voiceAuditions = Object.fromEntries(
-    Object.entries(thread.voiceAuditions).map(([key, audition]) => [
-      Number(key),
-      {
-        ...audition,
-        options: audition.options.map((option) => ({
-          ...option,
-          audioUrl: rebase(option.audioUrl),
-        })),
-      },
-    ])
-  )
-
-  const characterVideoSheets = Object.fromEntries(
-    Object.entries(thread.characterVideoSheets).map(([key, sheet]) => [
-      Number(key),
-      {
-        ...sheet,
-        sourceSheetImageUrl: rebase(sheet.sourceSheetImageUrl),
-        sourceVoiceAudioUrl: rebase(sheet.sourceVoiceAudioUrl),
-        upscaledVideoUrl: rebase(sheet.upscaledVideoUrl),
-        videoUrl: rebase(sheet.videoUrl),
-      },
-    ])
-  )
-
-  return {
-    ...thread,
-    burstRun: thread.burstRun
-      ? {
-          ...thread.burstRun,
-          bursts: thread.burstRun.bursts.map((burst) => ({
-            ...burst,
-            upscaledVideoUrl: rebase(burst.upscaledVideoUrl),
-            videoUrl: rebase(burst.videoUrl),
-          })),
-          inputs: thread.burstRun.inputs && {
-            ...thread.burstRun.inputs,
-            characterSheets: rebaseCharacterSheets(
-              thread.burstRun.inputs.characterSheets
-            ),
-            previzImage: rebase(thread.burstRun.inputs.previzImage),
-            propSheets: thread.burstRun.inputs.propSheets?.map((prop) => ({
-              ...prop,
-              imageUrl: rebase(prop.imageUrl),
-            })),
-            sceneStillImage: rebase(thread.burstRun.inputs.sceneStillImage),
-          },
-          selects: thread.burstRun.selects
-            ? Object.fromEntries(
-                Object.entries(thread.burstRun.selects).map(([id, set]) => [
-                  id,
-                  set && {
-                    ...set,
-                    frames: set.frames.map((frame) => ({
-                      ...frame,
-                      imageUrl: rebase(frame.imageUrl),
-                    })),
-                    sourceVideoUrl: rebase(set.sourceVideoUrl),
-                  },
-                ])
-              )
-            : undefined,
-        }
-      : null,
-    castingRun: thread.castingRun
-      ? {
-          ...thread.castingRun,
-          ...(thread.castingRun.propSheets
-            ? {
-                propSheets: thread.castingRun.propSheets.map((prop) => ({
-                  ...prop,
-                  imageUrl: rebase(prop.imageUrl),
-                })),
-              }
-            : {}),
-          ...(thread.castingRun.referenceImages
-            ? {
-                referenceImages: thread.castingRun.referenceImages.map((url) =>
-                  rebase(url)
-                ),
-              }
-            : {}),
-          variants: thread.castingRun.variants.map((variant) => ({
-            ...variant,
-            imageUrl: rebase(variant.imageUrl),
-          })),
-          wardrobeImages: thread.castingRun.wardrobeImages?.map((url) =>
-            rebase(url)
-          ),
-        }
-      : null,
-    characterSheets,
-    characterVideoSheets,
-    characterVoices,
-    directorFrameUrls: thread.directorFrameUrls.map((url) => rebase(url)),
-    directorTakes: thread.directorTakes.map((take) => ({
-      ...take,
-      videos: take.videos.map((video) => ({
-        ...video,
-        upscaledVideoUrl: rebase(video.upscaledVideoUrl),
-        videoUrl: rebase(video.videoUrl),
-      })),
-    })),
-    directorRun: thread.directorRun
-      ? {
-          ...thread.directorRun,
-          inputs: thread.directorRun.inputs && {
-            ...thread.directorRun.inputs,
-            characterSheets: rebaseCharacterSheets(
-              thread.directorRun.inputs.characterSheets
-            ),
-            frames: thread.directorRun.inputs.frames.map((frame) => ({
-              ...frame,
-              imageUrl: rebase(frame.imageUrl),
-            })),
-          },
-          videos: thread.directorRun.videos.map((video) => ({
-            ...video,
-            promptJsonUrl: rebase(video.promptJsonUrl),
-            promptTxtUrl: rebase(video.promptTxtUrl),
-            upscaledVideoUrl: rebase(video.upscaledVideoUrl),
-            videoUrl: rebase(video.videoUrl),
-          })),
-        }
-      : null,
-    extraCharacters: thread.extraCharacters.map((character) => ({
-      ...character,
-      imageUrl: rebase(character.imageUrl),
-      ...(character.wardrobeImages
-        ? {
-            wardrobeImages: character.wardrobeImages.map((url) => rebase(url)),
-          }
-        : {}),
-    })),
-    id: newId,
-    previz: thread.previz && {
-      ...thread.previz,
-      assets: thread.previz.assets.map((asset) => ({
-        ...asset,
-        modelUrl: rebase(asset.modelUrl),
-        sourceImageUrl: rebase(asset.sourceImageUrl),
-      })),
-      snapshotUrl: rebase(thread.previz.snapshotUrl),
-    },
-    propSheets: thread.propSheets.map((prop) => ({
-      ...prop,
-      imageUrl: rebase(prop.imageUrl),
-    })),
-    sceneStillImage: rebase(thread.sceneStillImage),
-    selfieImage: rebase(thread.selfieImage),
-    ...(thread.selfieImages
-      ? { selfieImages: thread.selfieImages.map((url) => rebase(url)) }
-      : {}),
-    uploadedCharacterSheets: thread.uploadedCharacterSheets.map((sheet) => ({
-      ...sheet,
-      sheetImageUrl: rebase(sheet.sheetImageUrl),
-    })),
-    voiceAuditions,
-    wardrobeImages: thread.wardrobeImages.map((url) => rebase(url)),
-  }
+  const rebased = walkRebaseGeneratedUrls(thread, oldPrefix, newPrefix)
+  return { ...rebased, id: newId }
 }
 
 /**

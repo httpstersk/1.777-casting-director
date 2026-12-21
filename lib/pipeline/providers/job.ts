@@ -26,9 +26,11 @@ export async function pollJob<Job>(options: PollJobOptions<Job>): Promise<Job> {
   const { abortSignal } = options
   const deadline = Date.now() + options.timeoutMs
   let job = options.initial
+  let timedOut = false
   try {
     while (!options.settle(job)) {
       if (Date.now() >= deadline) {
+        timedOut = true
         throw new Error(`Timed out waiting for ${options.label}.`)
       }
       await sleep(options.pollIntervalMs ?? BURST_VIDEO_POLL_INTERVAL_MS, abortSignal)
@@ -36,7 +38,7 @@ export async function pollJob<Job>(options: PollJobOptions<Job>): Promise<Job> {
     }
     return job
   } catch (error) {
-    if (abortSignal?.aborted) await options.cancel()
+    if (abortSignal?.aborted || timedOut) await options.cancel()
     throw error
   }
 }

@@ -1,4 +1,3 @@
-import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import { parseJsonBody } from "@/lib/api/route-helpers"
 import { runDirectorChat } from "@/lib/pipeline/director-chat"
 import type { DirectorChatStreamEvent } from "@/lib/pipeline/events"
@@ -26,10 +25,6 @@ export async function POST(request: Request): Promise<Response> {
     "Invalid director chat request payload."
   )
   if (parsed.response) return parsed.response
-
-  const media = guardMediaRequest(parsed.data)
-  if (media.response) return media.response
-  media.enter()
 
   return createNdjsonResponse<DirectorChatStreamEvent>(
     request.signal,

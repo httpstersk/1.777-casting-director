@@ -1,7 +1,8 @@
-import { jsonError, parseJsonBody } from "@/lib/api/route-helpers"
+import { NextResponse } from "next/server"
+
+import { handleRouteError, jsonError, parseJsonBody } from "@/lib/api/route-helpers"
 import { completeBurstDraft } from "@/lib/pipeline/draft-completion"
 import { upscaleBurstVideoRequestSchema } from "@/lib/pipeline/schemas"
-import { getErrorMessage } from "@/lib/utils"
 
 /** Allow up to 10 minutes for fal to render and deliver a completed 1080p burst clip. */
 export const maxDuration = 600
@@ -33,12 +34,11 @@ export async function POST(request: Request): Promise<Response> {
       threadId: parsed.data.threadId,
     })
 
-    return Response.json(result)
+    return NextResponse.json(result)
   } catch (error) {
     if (request.signal.aborted) {
       return jsonError(499, "Burst upscale was cancelled.")
     }
-    console.error("Burst upscale failed.", error)
-    return jsonError(502, getErrorMessage(error, "Burst upscale failed."))
+    return handleRouteError(error, "Burst upscale failed.")
   }
 }

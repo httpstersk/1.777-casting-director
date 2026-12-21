@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import type { z } from "zod"
+import { z } from "zod"
 
 import { isCodexProviderError } from "@/lib/pipeline/codex-app-server"
 import { isProviderApiKeyMissingError } from "@/lib/pipeline/providers/provider-credentials"
@@ -118,7 +118,7 @@ function rejectUntrustedRequest(request: Request): Response | null {
 }
 
 /** Discriminated parse result returned by {@link parseJsonBody}. */
-export type ParsedJsonBody<TSchema extends z.ZodTypeAny> =
+export type ParsedJsonBody<TSchema extends z.ZodType> =
   | { data: z.infer<TSchema>; response?: undefined }
   | { data?: undefined; response: Response }
 
@@ -134,7 +134,7 @@ export type ParsedJsonBody<TSchema extends z.ZodTypeAny> =
  * @param invalidMessage - Message returned when the body fails validation.
  * @returns The validated data, or a 400 JSON response describing the failure.
  */
-export async function parseJsonBody<TSchema extends z.ZodTypeAny>(
+export async function parseJsonBody<TSchema extends z.ZodType>(
   request: Request,
   schema: TSchema,
   invalidMessage: string
@@ -151,7 +151,7 @@ export async function parseJsonBody<TSchema extends z.ZodTypeAny>(
   const parsed = schema.safeParse(rawBody)
   if (!parsed.success) {
     return {
-      response: jsonError(400, invalidMessage, parsed.error.flatten()),
+      response: jsonError(400, invalidMessage, z.flattenError(parsed.error)),
     }
   }
 

@@ -1,7 +1,8 @@
-import { jsonError, parseJsonBody } from "@/lib/api/route-helpers"
+import { NextResponse } from "next/server"
+
+import { handleRouteError, jsonError, parseJsonBody } from "@/lib/api/route-helpers"
 import { completeDirectorDraft } from "@/lib/pipeline/draft-completion"
 import { upscaleDirectorVideoRequestSchema } from "@/lib/pipeline/schemas"
-import { getErrorMessage } from "@/lib/utils"
 
 /** Allow up to 10 minutes for fal to render and deliver a 30s clip at 1080p. */
 export const maxDuration = 600
@@ -33,12 +34,11 @@ export async function POST(request: Request): Promise<Response> {
       variationNumber: parsed.data.variationNumber,
     })
 
-    return Response.json(result)
+    return NextResponse.json(result)
   } catch (error) {
     if (request.signal.aborted) {
       return jsonError(499, "Director upscale was cancelled.")
     }
-    console.error("Director upscale failed.", error)
-    return jsonError(502, getErrorMessage(error, "Director upscale failed."))
+    return handleRouteError(error, "Director upscale failed.")
   }
 }

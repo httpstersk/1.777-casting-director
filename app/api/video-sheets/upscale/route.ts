@@ -1,7 +1,8 @@
-import { jsonError, parseJsonBody } from "@/lib/api/route-helpers"
+import { NextResponse } from "next/server"
+
+import { handleRouteError, jsonError, parseJsonBody } from "@/lib/api/route-helpers"
 import { completeVideoSheetDraft } from "@/lib/pipeline/draft-completion"
 import { upscaleVideoSheetRequestSchema } from "@/lib/pipeline/schemas"
-import { getErrorMessage } from "@/lib/utils"
 
 /** Allow up to 10 minutes for fal to complete a 480p video sheet draft at 1080p. */
 export const maxDuration = 600
@@ -31,15 +32,11 @@ export async function POST(request: Request): Promise<Response> {
       slot: parsed.data.slot,
       threadId: parsed.data.threadId,
     })
-    return Response.json(result)
+    return NextResponse.json(result)
   } catch (error) {
     if (request.signal.aborted) {
       return jsonError(499, "Video sheet upscale was cancelled.")
     }
-    console.error("Video sheet upscale failed.", error)
-    return jsonError(
-      502,
-      getErrorMessage(error, "Video sheet 1080p upscale failed.")
-    )
+    return handleRouteError(error, "Video sheet 1080p upscale failed.")
   }
 }
