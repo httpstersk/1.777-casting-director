@@ -892,6 +892,9 @@ export const MAX_PROP_SHEETS = 6
 /** Maximum number of reference portraits of the same subject in Step 01 · Reference. */
 export const MAX_REFERENCE_IMAGES = 5
 
+/** Maximum number of scene images (1 location still or 2–6 mood board refs) in Step 06 · Scene. */
+export const MAX_SCENE_IMAGES = 6
+
 /** Maximum number of wardrobe reference images attached to a single character. */
 export const MAX_WARDROBE_IMAGES = 3
 
@@ -985,6 +988,9 @@ export const PROP_LABEL_MAX_LENGTH = 80
 /** Maximum character length permitted for the optional scene brief / full scene storyline. */
 export const SCENE_BRIEF_MAX_LENGTH = 6_000
 
+/** Maximum character length permitted for the AI-synthesized or user-edited mood board style blend. */
+export const SCENE_STYLE_BLEND_MAX_LENGTH = 1_500
+
 /** Maximum character length of one shot's action. */
 export const SHOT_ACTION_MAX_LENGTH = 300
 
@@ -1018,6 +1024,7 @@ export const SkillName = {
   SceneCameraAnalyst: "scene-camera-analyst",
   SceneDirectorMuse: "scene-director-muse",
   SceneDirectorSeedance: "scene-director-seedance",
+  SceneMoodBoardAnalyst: "scene-mood-board-analyst",
   ShotListFormat: "shot-list-format",
   ShotListPlanner: "shot-list-planner",
   VideoSheetDirector: "video-sheet-director",
@@ -1131,6 +1138,7 @@ export const ToolName = {
   ProposeRevision: "proposeRevision",
   SelectBurstFrames: "selectBurstFrames",
   SubmitCameraReport: "submitCameraReport",
+  SubmitMoodBoardReport: "submitMoodBoardReport",
   SubmitPrevizLayout: "submitPrevizLayout",
   SubmitShotList: "submitShotList",
 } as const

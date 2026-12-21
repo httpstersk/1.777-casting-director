@@ -6,7 +6,10 @@ import {
   runToolAgent,
   toImageParts,
 } from "./agent-runner"
-import { resolveBurstReferenceImages } from "./burst-references"
+import {
+  normalizeSceneInputs,
+  resolveBurstReferenceImages,
+} from "./burst-references"
 import {
   type AgentProviderId,
   BURST_DEFINITIONS,
@@ -50,6 +53,7 @@ import {
   buildFrameSelectsSystemPrompt,
   buildPrevizLayoutSystemPrompt,
   buildSceneCameraAnalystSystemPrompt,
+  buildSceneMoodBoardAnalystSystemPrompt,
   buildShotListPlannerSystemPrompt,
   buildVideoSheetSystemPrompt,
   buildVoiceDesignSystemPrompt,
@@ -64,6 +68,7 @@ import {
   createGenerateVoiceOptionsTool,
   createSelectBurstFramesTool,
   createSubmitCameraReportTool,
+  createSubmitMoodBoardReportTool,
   createSubmitPrevizLayoutTool,
   createSubmitShotListTool,
   normalizeSelfieInputs,
@@ -86,6 +91,7 @@ import type {
   PrevizLayoutSubject,
   PropSheetRef,
   SceneCameraReport,
+  SceneMoodBoardReport,
   ShotListDraft,
   ShotListItem,
   VideoSheetResultItem,
@@ -116,8 +122,12 @@ export interface RunBurstShootingDirectorAgentOptions {
   resolution?: BurstVideoResolution
   /** Optional scene description or dramatic action brief. */
   sceneBrief?: string
-  /** Data URI or public URL of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
+  /** Data URI or public URL of the primary uploaded 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
+  /** Optional ordered data URIs or URLs of all scene images (`@Image 1..M`; length > 1 = mood board mode). */
+  sceneStillDataUris?: readonly string[]
+  /** Optional blended visual style description synthesized from a multi-image mood board. */
+  sceneStyleBlend?: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Video model for rendering burst clips. Defaults to Seedance 2.6. */
@@ -183,6 +193,16 @@ export interface RunSceneCameraAnalystAgentOptions {
   sceneStillDataUri: string
 }
 
+/** Options for running the Scene Mood Board Analyst agent. */
+export interface RunSceneMoodBoardAnalystAgentOptions {
+  /** Optional abort signal to cancel the agent. */
+  abortSignal?: AbortSignal
+  /** Optional backend provider override (`"openai"` or `"codex"`). */
+  agentProvider?: AgentProviderId
+  /** Ordered data URIs or public URLs of the uploaded mood board images (`Image 1..M`, at least 2). */
+  sceneStillDataUris: readonly string[]
+}
+
 /** Options for running the Previz Layout Artist agent. */
 export interface RunPrevizLayoutAgentOptions {
   /** Optional abort signal to cancel the agent. */
@@ -191,8 +211,12 @@ export interface RunPrevizLayoutAgentOptions {
   agentProvider?: AgentProviderId
   /** Optional scene description or dramatic action brief. */
   sceneBrief?: string
-  /** Data URI or public URL of the uploaded Scene Visual Still (`Image 1`). */
+  /** Data URI or public URL of the primary uploaded Scene Visual Still (`Image 1`). */
   sceneStillDataUri: string
+  /** Optional ordered data URIs or URLs of all scene mood board references (`Image 1..M`). */
+  sceneStillDataUris?: readonly string[]
+  /** Optional blended visual style description synthesized from a multi-image mood board. */
+  sceneStyleBlend?: string
   /** Every character and prop to place, each with its reference image. */
   subjects: readonly PrevizLayoutSubject[]
 }
@@ -245,6 +269,8 @@ export async function runBurstShootingDirectorAgent(
     propSheets = [],
     sceneBrief,
     sceneStillDataUri,
+    sceneStillDataUris,
+    sceneStyleBlend,
   } = options
 
   const requestedBurstIds = normalizeBurstIds(burstIds)
@@ -254,9 +280,18 @@ export async function runBurstShootingDirectorAgent(
   const burstCount = requestedBurstDefs.length
   const burstNoun = burstCount === 1 ? "burst" : "bursts"
 
+  const normalizedSceneCount = normalizeSceneInputs(
+    sceneStillDataUri,
+    sceneStillDataUris
+  ).length
+  const isMoodBoard = normalizedSceneCount > 1
+
   emit?.({
-    message:
-      propSheets.length > 0
+    message: isMoodBoard
+      ? propSheets.length > 0
+        ? `Burst Shooting Director is blending ${normalizedSceneCount} mood board refs with character sheets & props…`
+        : `Burst Shooting Director is blending ${normalizedSceneCount} mood board refs with character sheets…`
+      : propSheets.length > 0
         ? "Burst Shooting Director is reading scene still, character sheets & props…"
         : "Burst Shooting Director is reading scene still & character sheets…",
     type: "status",
@@ -267,6 +302,7 @@ export async function runBurstShootingDirectorAgent(
       previzDataUri: resolvedPrevizDataUri,
       propDataUris: resolvedPropDataUris,
       sceneStillDataUri: resolvedSceneStillDataUri,
+      sceneStillDataUris: resolvedSceneStillDataUris,
       sheetDataUris: resolvedSheetDataUris,
     },
     instructions,
@@ -276,16 +312,21 @@ export async function runBurstShootingDirectorAgent(
       previzImage,
       propSheets,
       sceneStillDataUri,
+      sceneStillDataUris,
     }),
     loadAgentSkills(SkillName.BurstShootingDirector),
   ])
+
+  const sceneImageCount = resolvedSceneStillDataUris.length
+  const firstCharacterImageIndex = sceneImageCount + 1
 
   const characterLabels = characterSheets.map((sheet) =>
     resolveCharacterLabel(sheet.variantNumber, sheet.label)
   )
 
   const propLabels = propSheets.map((prop) => prop.label)
-  const firstPropImageIndex = resolvedSheetDataUris.length + 2
+  const firstPropImageIndex =
+    firstCharacterImageIndex + resolvedSheetDataUris.length
 
   const previzImageIndex = firstPropImageIndex + propLabels.length
 
@@ -295,6 +336,8 @@ export async function runBurstShootingDirectorAgent(
     hasPreviz: Boolean(resolvedPrevizDataUri),
     propLabels,
     sceneBrief,
+    sceneImageCount,
+    sceneStyleBlend,
     skillInstructions: instructions,
   })
 
@@ -306,6 +349,7 @@ export async function runBurstShootingDirectorAgent(
     propSheetDataUris: resolvedPropDataUris,
     resolution: options.resolution,
     sceneStillDataUri: resolvedSceneStillDataUri,
+    sceneStillDataUris: resolvedSceneStillDataUris,
     threadId: options.threadId,
     videoModel: options.videoModel,
   })
@@ -325,18 +369,31 @@ export async function runBurstShootingDirectorAgent(
     (def) => !isSceneDigestBurst(def.burstId)
   )
 
+  const sceneImageDescriptors =
+    sceneImageCount > 1
+      ? resolvedSceneStillDataUris.map(
+          (_, i) => `@Image ${i + 1} (Mood Board Ref ${i + 1})`
+        )
+      : ["@Image 1 (Scene Visual Still)"]
+
+  const characterRangeCue =
+    resolvedSheetDataUris.length > 1
+      ? `@Image ${firstCharacterImageIndex}..@Image ${firstCharacterImageIndex + resolvedSheetDataUris.length - 1}`
+      : `@Image ${firstCharacterImageIndex}`
+
   const userContent = [
     ...toImageParts([
-      resolvedSceneStillDataUri,
+      ...resolvedSceneStillDataUris,
       ...resolvedSheetDataUris,
       ...resolvedPropDataUris,
       ...(resolvedPrevizDataUri ? [resolvedPrevizDataUri] : []),
     ]),
     {
       text: [
-        `Following the "${SkillName.BurstShootingDirector}" instructions in your system prompt, inspect @Image 1 (Scene Visual Still), ${[
+        `Following the "${SkillName.BurstShootingDirector}" instructions in your system prompt, inspect ${[
+          ...sceneImageDescriptors,
           ...resolvedSheetDataUris.map(
-            (_, i) => `@Image ${i + 2} (${characterLabels[i]})`
+            (_, i) => `@Image ${firstCharacterImageIndex + i} (${characterLabels[i]})`
           ),
           ...propLabels.map(
             (label, i) => `@Image ${firstPropImageIndex + i} (Prop: ${label})`
@@ -348,18 +405,23 @@ export async function runBurstShootingDirectorAgent(
           ", "
         )}, and then call generateBurstVideos with ONLY these ${burstCount} ${burstNoun} in order: ${requestedBurstLabel}.`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
-        "If @Image 1 contains one or more people, replace the matching person(s) completely and naturally with the attached character sheet(s) (@Image 2+) and refer to them by their exact bound labels throughout every prompt.",
+        sceneImageCount > 1
+          ? `Treat @Image 1..@Image ${sceneImageCount} as a visual mood board and synthesize ONE cohesive blended-style world (never a collage or split-screen). Insert the cast from ${characterRangeCue} natively into that blended visual world using their exact bound labels throughout every prompt, ignoring any unrelated people in the mood board images unless the Scene Brief explicitly borrows their staging.`
+          : "If @Image 1 contains one or more people, replace the matching person(s) completely and naturally with the attached character sheet(s) (@Image 2+) and refer to them by their exact bound labels throughout every prompt.",
+        ...(sceneImageCount > 1 && sceneStyleBlend?.trim()
+          ? [`Mood Board Style Blend: ${sceneStyleBlend.trim()}`]
+          : []),
         sceneBrief?.trim()
           ? `Scene Brief: ${sceneBrief.trim()}\n${
               hasSceneDigest && !hasFreezeBursts
-                ? "For Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat from this Scene Brief across 30 seconds (60+ crisp 0.5s hard cuts) opening verbatim with the EDITING RULE. "
+                ? "For Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat from this Scene Brief across 30 seconds (60+ crisp 0.5s hard cuts) opening with the photographic look paragraph, then the verbatim EDITING RULE, and giving every cut its own lens, exposure and off-center composition within one coherent palette. "
                 : hasSceneDigest
-                  ? "For Bursts A–F, compress to one frozen peak instant; for Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat across 30 seconds (60+ crisp 0.5s hard cuts) opening verbatim with the EDITING RULE. "
+                  ? "For Bursts A–F, compress to one frozen peak instant; for Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat across 30 seconds (60+ crisp 0.5s hard cuts) opening with the photographic look paragraph, then the verbatim EDITING RULE, and giving every cut its own lens, exposure and off-center composition within one coherent palette. "
                   : ""
-            }If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on @Image 2+, honor it across every requested burst by narrowing that character's @Image Asset Map binding to facial identity and unaltered traits, excluding the overridden sheet trait, and locking the altered look in Maintain Consistency.`
+            }If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on ${characterRangeCue}, honor it across every requested burst by narrowing that character's @Image Asset Map binding to facial identity and unaltered traits, excluding the overridden sheet trait, and locking the altered look in Maintain Consistency.`
           : hasSceneDigest
-            ? "No written brief provided — expand the visual still, character sheets, and attached props into a rich 30-second chronological visual scene digest (60+ crisp 0.5s hard cuts) for Burst G."
-            : "No written brief provided — derive the dramatic beat directly from the visual still and character sheets.",
+            ? `No written brief provided — expand the ${sceneImageCount > 1 ? "blended mood board world" : "visual still"}, character sheets, and attached props into a rich 30-second chronological visual scene digest (60+ crisp 0.5s hard cuts) for Burst G.`
+            : `No written brief provided — derive the dramatic beat directly from the ${sceneImageCount > 1 ? "blended mood board world" : "visual still"} and character sheets.`,
       ].join("\n"),
       type: "text" as const,
     },
@@ -626,31 +688,93 @@ export async function runSceneCameraAnalystAgent(
 }
 
 /**
+ * Runs the Scene Mood Board Analyst agent (`ToolLoopAgent` vision), loading
+ * `.skills/scene-mood-board-analyst/SKILL.md` and blending the visual styles
+ * across 2–6 uploaded mood board images.
+ *
+ * @param options - Ordered mood board image data URIs/URLs and an optional abort signal.
+ * @returns The Blended Visual Style & Camera Report (`styleBlend`, `imageContributions`, `lookLine`, etc.).
+ */
+export async function runSceneMoodBoardAnalystAgent(
+  options: RunSceneMoodBoardAnalystAgentOptions
+): Promise<SceneMoodBoardReport> {
+  const { abortSignal, sceneStillDataUris } = options
+
+  const [resolvedSceneDataUris, instructions] = await Promise.all([
+    Promise.all(
+      sceneStillDataUris.map((image) => resolveMediaToDataUri(image))
+    ),
+    loadAgentSkills(SkillName.SceneMoodBoardAnalyst),
+  ])
+
+  const imageCount = resolvedSceneDataUris.length
+  const systemPrompt = buildSceneMoodBoardAnalystSystemPrompt({
+    imageCount,
+    skillInstructions: instructions,
+  })
+
+  const submitMoodBoardReport = createSubmitMoodBoardReportTool()
+
+  const userContent = [
+    ...toImageParts(resolvedSceneDataUris),
+    {
+      text: `Following the "${SkillName.SceneMoodBoardAnalyst}" instructions in your system prompt, analyze Image 1 through Image ${imageCount} together as a visual mood board, blend their visual styles into ONE cohesive shootable aesthetic where cast characters can be inserted naturally, and call submitMoodBoardReport once with all ${imageCount} imageContributions, the paste-ready styleBlend, the 4-part colorPalette, and the matching technical lookLine.`,
+      type: "text" as const,
+    },
+  ]
+
+  return runToolAgent<SceneMoodBoardReport>({
+    abortSignal,
+    agentLabel: "Scene Mood Board Analyst",
+    agentProvider: options.agentProvider,
+    instructions: systemPrompt,
+    messages: [{ content: userContent, role: "user" }],
+    toolName: ToolName.SubmitMoodBoardReport,
+    tools: { submitMoodBoardReport },
+  })
+}
+
+/**
  * Runs the Previz Layout Artist agent (`ToolLoopAgent`), loading
  * `.skills/previz-layout-artist/SKILL.md` and laying out a floor, set pieces,
- * placements, and a shot camera from the scene still and the cast and props.
+ * placements, and a shot camera from the scene still (or mood board) and the cast and props.
  *
- * @param options - Scene still, optional brief, and the subjects to place.
+ * @param options - Scene image(s), optional style blend & brief, and the subjects to place.
  * @returns The sanitized layout: every subject placed exactly once.
  */
 export async function runPrevizLayoutAgent(
   options: RunPrevizLayoutAgentOptions
 ): Promise<PrevizLayout> {
-  const { abortSignal, sceneBrief, sceneStillDataUri, subjects } = options
+  const {
+    abortSignal,
+    sceneBrief,
+    sceneStillDataUri,
+    sceneStillDataUris,
+    sceneStyleBlend,
+    subjects,
+  } = options
 
-  const [
-    resolvedSceneStillDataUri,
-    subjectDataUris,
-    instructions,
-  ] = await Promise.all([
-    resolveMediaToDataUri(sceneStillDataUri),
-    Promise.all(
-      subjects.map((subject) => resolveMediaToDataUri(subject.imageUrl))
-    ),
-    loadAgentSkills(SkillName.PrevizLayoutArtist),
-  ])
+  const normalizedSceneRefs = normalizeSceneInputs(
+    sceneStillDataUri,
+    sceneStillDataUris
+  )
+
+  const [resolvedSceneDataUris, subjectDataUris, instructions] =
+    await Promise.all([
+      Promise.all(
+        normalizedSceneRefs.map((ref) => resolveMediaToDataUri(ref))
+      ),
+      Promise.all(
+        subjects.map((subject) => resolveMediaToDataUri(subject.imageUrl))
+      ),
+      loadAgentSkills(SkillName.PrevizLayoutArtist),
+    ])
+
+  const sceneImageCount = resolvedSceneDataUris.length
+  const isMoodBoard = sceneImageCount > 1
 
   const systemPrompt = buildPrevizLayoutSystemPrompt({
+    sceneImageCount,
     skillInstructions: instructions,
   })
 
@@ -658,18 +782,25 @@ export async function runPrevizLayoutAgent(
 
   const subjectLines = subjects.map(
     (subject, index) =>
-      `- Image ${index + 2}: assetId "${subject.assetId}" (${subject.assetId.startsWith("prop-") ? "prop" : "character"}: ${subject.label})`
+      `- Image ${sceneImageCount + index + 1}: assetId "${subject.assetId}" (${subject.assetId.startsWith("prop-") ? "prop" : "character"}: ${subject.label})`
   )
 
   const userContent = [
-    ...toImageParts([resolvedSceneStillDataUri, ...subjectDataUris]),
+    ...toImageParts([...resolvedSceneDataUris, ...subjectDataUris]),
     {
       text: [
-        `Following the "${SkillName.PrevizLayoutArtist}" instructions in your system prompt, study Image 1 (the scene still), and count every person the brief and still call for, then call submitPrevizLayout once with a placement for every asset below (copying each assetId exactly), an extra for every other person, and set pieces for everything the brief implies (seats, doors, tables), not only what the still shows.`,
+        isMoodBoard
+          ? `Following the "${SkillName.PrevizLayoutArtist}" instructions in your system prompt, study Image 1 through Image ${sceneImageCount} as a visual mood board and synthesize ONE coherent playable 3D stage (room/exterior architecture, set pieces, and sampled palette) matching their blended style and the Scene Brief. Ignore unrelated people in the mood board images, count every person the brief calls for, then call submitPrevizLayout once with a placement for every asset below (copying each assetId exactly), an extra for every other person, and set pieces for everything the brief and blended world imply.`
+          : `Following the "${SkillName.PrevizLayoutArtist}" instructions in your system prompt, study Image 1 (the scene still), and count every person the brief and still call for, then call submitPrevizLayout once with a placement for every asset below (copying each assetId exactly), an extra for every other person, and set pieces for everything the brief implies (seats, doors, tables), not only what the still shows.`,
+        ...(isMoodBoard && sceneStyleBlend?.trim()
+          ? [`Mood Board Style Blend: ${sceneStyleBlend.trim()}`]
+          : []),
         subjectLines.join("\n"),
         sceneBrief?.trim()
           ? `Scene Brief: ${sceneBrief.trim()}`
-          : "No written brief provided: derive the staging directly from the scene still.",
+          : isMoodBoard
+            ? "No written brief provided: derive a cohesive stage and blocking layout directly from the blended mood board references."
+            : "No written brief provided: derive the staging directly from the scene still.",
       ].join("\n"),
       type: "text" as const,
     },

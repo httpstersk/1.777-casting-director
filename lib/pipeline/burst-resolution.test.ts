@@ -9,6 +9,7 @@ import {
   isBurstVideoDraftResolution,
   isBurstVideoResolution,
   isSceneDigestBurst,
+  MAX_SCENE_IMAGES,
   resolveBurstVideoResolution,
   SCENE_DIGEST_BURST_DURATION_SECONDS,
   SCENE_DIGEST_BURST_ID,
@@ -18,9 +19,15 @@ import {
   sortBurstIds,
 } from "./constants"
 import {
+  normalizeSceneInputs,
+  resolveBurstReferenceImages,
+} from "./burst-references"
+import {
   burstVideosRequestSchema,
   createSelectBurstFramesInputSchema,
+  previzLayoutRequestSchema,
   regenerateBurstVideoRequestSchema,
+  sceneCameraReportRequestSchema,
   upscaleBurstVideoRequestSchema,
 } from "./schemas"
 import { buildBurstVideoRequest } from "./tools"
@@ -357,6 +364,103 @@ describe("Scene Digest burst method (G, 30s, 60+ cuts)", () => {
     expect(
       createSelectBurstFramesInputSchema(1, SCENE_DIGEST_FRAME_CANDIDATE_MAX).safeParse({
         selects: [{ caption: "Last cut", frameNumber: SCENE_DIGEST_FRAME_CANDIDATE_MAX }],
+      }).success
+    ).toBe(true)
+  })
+})
+
+describe("Multi-image scene mood board references and schemas", () => {
+  test("normalizeSceneInputs keeps primary first, deduplicates, and caps at MAX_SCENE_IMAGES", () => {
+    const raw = Array.from(
+      { length: MAX_SCENE_IMAGES + 3 },
+      (_, idx) => `data:image/png;base64,img-${idx + 1}`
+    )
+    expect(normalizeSceneInputs(raw[0]!, [...raw, raw[0]!])).toEqual(
+      raw.slice(0, MAX_SCENE_IMAGES)
+    )
+    expect(
+      normalizeSceneInputs("data:image/png;base64,primary", [
+        "data:image/png;base64,second",
+        "data:image/png;base64,third",
+      ])
+    ).toEqual([
+      "data:image/png;base64,primary",
+      "data:image/png;base64,second",
+      "data:image/png;base64,third",
+    ])
+  })
+
+  test("resolveBurstReferenceImages places all mood board refs before character sheets, props, and previz", async () => {
+    const sceneRefs = [
+      "data:image/png;base64,mood-1",
+      "data:image/png;base64,mood-2",
+      "data:image/png;base64,mood-3",
+    ]
+    const resolved = await resolveBurstReferenceImages({
+      characterSheets: [
+        { sheetImageUrl: "data:image/png;base64,sheet-1" },
+        { sheetImageUrl: "data:image/png;base64,sheet-2" },
+      ],
+      previzImage: "data:image/png;base64,previz-1",
+      propSheets: [{ imageUrl: "data:image/png;base64,prop-1" }],
+      sceneStillDataUri: sceneRefs[0]!,
+      sceneStillDataUris: sceneRefs,
+    })
+
+    expect(resolved.sceneStillDataUri).toBe(sceneRefs[0])
+    expect(resolved.sceneStillDataUris).toEqual(sceneRefs)
+    expect(resolved.orderedReferenceImages).toEqual([
+      "data:image/png;base64,mood-1",
+      "data:image/png;base64,mood-2",
+      "data:image/png;base64,mood-3",
+      "data:image/png;base64,sheet-1",
+      "data:image/png;base64,sheet-2",
+      "data:image/png;base64,prop-1",
+      "data:image/png;base64,previz-1",
+    ])
+  })
+
+  test("request schemas accept 2–6 mood board refs and reject more than MAX_SCENE_IMAGES", () => {
+    const moodBoard = Array.from(
+      { length: MAX_SCENE_IMAGES },
+      (_, idx) => `/generated/t1/01-uploads/mood-${idx + 1}.jpg`
+    )
+    const tooMany = [...moodBoard, "/generated/t1/01-uploads/mood-extra.jpg"]
+
+    expect(
+      sceneCameraReportRequestSchema.safeParse({
+        sceneStillDataUri: moodBoard[0]!,
+        sceneStillDataUris: moodBoard,
+      }).success
+    ).toBe(true)
+    expect(
+      sceneCameraReportRequestSchema.safeParse({
+        sceneStillDataUri: moodBoard[0]!,
+        sceneStillDataUris: tooMany,
+      }).success
+    ).toBe(false)
+
+    expect(
+      burstVideosRequestSchema.safeParse({
+        characterSheets: [VALID_CHARACTER_SHEET],
+        sceneStillDataUri: moodBoard[0]!,
+        sceneStillDataUris: moodBoard,
+        sceneStyleBlend: "Wet neon brutalism with warm 35mm tungsten bloom.",
+      }).success
+    ).toBe(true)
+
+    expect(
+      previzLayoutRequestSchema.safeParse({
+        sceneStillDataUri: moodBoard[0]!,
+        sceneStillDataUris: moodBoard.slice(0, 3),
+        sceneStyleBlend: "Atmospheric mist over dark concrete hall.",
+        subjects: [
+          {
+            assetId: "char-1",
+            imageUrl: VALID_CHARACTER_SHEET.sheetImageUrl,
+            label: "Character 01",
+          },
+        ],
       }).success
     ).toBe(true)
   })

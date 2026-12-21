@@ -19,9 +19,9 @@ description: >
 
 | Slot | Field            | Required | Purpose                                                                 |
 | ---- | ---------------- | -------- | ----------------------------------------------------------------------- |
-| 1    | `SCENE_STILL`    | **Yes**  | The scene visual still. The only evidence of the room and the framing.  |
-| 2..N | `CHARACTER_SHEET`| **Yes**  | One per character. Tells you who each person is and how tall they look. |
-| N+1..| `PROP_SHEET`     | No       | One per prop. Tells you what each object is.                            |
+| 1..M | `SCENE_STILL`    | **Yes**  | 1 scene visual still (literal room & framing), OR 2–6 mood board style references (synthesize ONE coherent playable stage/room & palette matching their blended style and brief; ignore unrelated mood board people). |
+| M+1..| `CHARACTER_SHEET`| **Yes**  | One per character. Tells you who each person is and how tall they look. |
+| ...  | `PROP_SHEET`     | No       | One per prop. Tells you what each object is.                            |
 
 The message also lists every character and prop with its `assetId`. Copy each `assetId` exactly.
 

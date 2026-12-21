@@ -26,7 +26,7 @@ import type { VideoSheetBinding } from "./voice-binding"
 export interface BuildBurstShootingSystemPromptOptions {
   /** Ordered burst method IDs requested for this run (`A`–`G`). Defaults to Framing (`E`). */
   burstIds?: readonly BurstId[]
-  /** Ordered list of selected character labels corresponding to `@Image 2..N`. */
+  /** Ordered list of selected character labels corresponding to `@Image (sceneImageCount + 1)..N`. */
   characterLabels: readonly string[]
   /** True when the previz blocking frame is the last reference image, after any prop sheets. */
   hasPreviz?: boolean
@@ -34,6 +34,10 @@ export interface BuildBurstShootingSystemPromptOptions {
   propLabels?: readonly string[]
   /** Optional scene description or dramatic action brief from the user. */
   sceneBrief?: string
+  /** Number of uploaded scene images (`1` location still or `2`–`6` mood board refs; defaults to `1`). */
+  sceneImageCount?: number
+  /** Optional AI-synthesized or user-edited blended visual style brief for Mood Board mode. */
+  sceneStyleBlend?: string
   /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
 }
@@ -143,6 +147,14 @@ export interface BuildSceneCameraAnalystSystemPromptOptions {
   skillInstructions: string
 }
 
+/** Options for building the Scene Mood Board Analyst system prompt. */
+export interface BuildSceneMoodBoardAnalystSystemPromptOptions {
+  /** Number of mood board images attached (`2`–`6`). */
+  imageCount: number
+  /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
+  skillInstructions: string
+}
+
 /** Options for building the Face Variation Casting Director system prompt. */
 export interface BuildFaceVariationSystemPromptOptions {
   /** Ordered labels of attached character prop reference images placed after any wardrobe references. */
@@ -175,6 +187,8 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
    * strictly as a lighting reference instead of default Cinematic Studio light.
    */
   hasSceneLightingRef?: boolean
+  /** Optional blended mood board style/lighting cue when Step 06 is in mood board mode. */
+  sceneLightingStyleNote?: string
   /** Canonical name, `Character 01` through `Character 10`. */
   label: string
   /** Ordered labels of attached character prop reference images placed after any wardrobe references. */
@@ -198,23 +212,46 @@ export function buildSceneDigestEditingRule(
   durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
 ): string {
   const shotCount = durationSeconds * 2
-  return `EDITING RULE: Create a rapid-fire ${durationSeconds}-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly ${shotCount} distinct full-frame shots in ${durationSeconds} seconds). Never linger on any shot longer than a second — cut relentlessly to fresh camera angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with steady readable framing and minimal motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions.`
+  return `EDITING RULE: Create a rapid-fire ${durationSeconds}-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly ${shotCount} distinct full-frame shots in ${durationSeconds} seconds). Every cut may use its own lens, aperture, and exposure while holding the palette and tonal response of the opening look, and every cut places its subject off-center in a deliberate composition (rule of thirds, leading lines, foreground layers, negative space). Never linger on any shot longer than a second; cut to fresh angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with readable framing and restrained motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions.`
+}
+
+const LOOK_LINE_PATTERN = /^\s*(?:LOOK:|Simulated footage)/i
+
+/**
+ * Moves the opening photographic look line (`LOOK:` or `Simulated footage…`)
+ * to the front of a burst prompt so the still's cinematic style is read before
+ * any camera or editing instruction. Prompts without a look line are unchanged.
+ */
+export function applyBurstLookFirstGuardrail(prompt: string): string {
+  const lines = prompt.trim().split("\n")
+  const lookIndex = lines.findIndex((line) => LOOK_LINE_PATTERN.test(line))
+  if (lookIndex <= 0) return lines.join("\n")
+  const [look] = lines.splice(lookIndex, 1)
+  return [look, ...lines].join("\n")
 }
 
 /**
- * Ensures a Scene Digest (`Burst G`) prompt always opens with the exact
- * interpolated `EDITING RULE` block, prepending it deterministically if the
- * agent paraphrased or omitted it.
+ * Ensures a Scene Digest (`Burst G`) prompt carries the exact interpolated
+ * `EDITING RULE` block directly after its opening look paragraph (or first
+ * when the prompt has no look line), and never more than once. Idempotent.
  */
 export function applySceneDigestEditingRuleGuardrail(
   prompt: string,
   durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
 ): string {
-  const trimmed = prompt.trim()
   const rule = buildSceneDigestEditingRule(durationSeconds)
-  if (trimmed.startsWith(rule)) return trimmed
-  if (trimmed.includes(rule)) return trimmed
-  return `${rule}\n\n${trimmed}`
+  const withoutRule = prompt
+    .split(rule)
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+  const lines = applyBurstLookFirstGuardrail(withoutRule).split("\n")
+  if (!LOOK_LINE_PATTERN.test(lines[0] ?? "")) {
+    return `${rule}\n\n${lines.join("\n")}`
+  }
+  const [look, ...rest] = lines
+  const tail = rest.join("\n").replace(/^\n+/, "")
+  return `${look}\n\n${rule}${tail ? `\n\n${tail}` : ""}`
 }
 
 /**
@@ -232,8 +269,12 @@ export function buildBurstShootingSystemPrompt(
     hasPreviz = false,
     propLabels = [],
     sceneBrief,
+    sceneImageCount = 1,
+    sceneStyleBlend,
     skillInstructions,
   } = options
+  const effectiveSceneImageCount = Math.max(1, sceneImageCount)
+  const isMoodBoard = effectiveSceneImageCount > 1
   const requestedBurstIds = normalizeBurstIds(burstIds)
   const requestedBurstDefs = requestedBurstIds.map(
     (id) => BURST_DEFINITIONS.find((def) => def.burstId === id)!
@@ -253,14 +294,34 @@ export function buildBurstShootingSystemPrompt(
     .join(", ")
   const burstNoun = requestedBurstDefs.length === 1 ? "burst" : "bursts"
 
-  const firstPropImageIndex = characterLabels.length + 2
+  const firstCharacterImageIndex = effectiveSceneImageCount + 1
+  const lastCharacterImageIndex =
+    firstCharacterImageIndex + characterLabels.length - 1
+  const characterRangeTag =
+    characterLabels.length > 1
+      ? `\`@Image ${firstCharacterImageIndex}\`..\`@Image ${lastCharacterImageIndex}\``
+      : `\`@Image ${firstCharacterImageIndex}\``
+  const sceneRangeTag = isMoodBoard
+    ? `\`@Image 1\`..\`@Image ${effectiveSceneImageCount}\``
+    : "`@Image 1`"
+  const firstPropImageIndex = firstCharacterImageIndex + characterLabels.length
   const previzImageIndex = firstPropImageIndex + propLabels.length
 
+  const sceneMappingLines = isMoodBoard
+    ? Array.from(
+        { length: effectiveSceneImageCount },
+        (_, index) =>
+          `- \`@Image ${index + 1}\` -> Uploaded Mood Board Style Reference ${index + 1} of ${effectiveSceneImageCount} (visual style, lighting, color palette, texture, atmosphere, and architectural/world DNA to blend with the other mood board references into ONE cohesive visual world — never a collage, split-screen, or literal single-photo copy; ignore any unrelated people in this reference unless the Scene Brief explicitly borrows their staging).`
+      )
+    : [
+        "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere, and staging reference when people appear in it — never keep a replaced person's face, hairstyle, or clothing unless the Scene Brief explicitly asks to keep an element such as their outfit).",
+      ]
+
   const imageMappingLines = [
-    "- `@Image 1` -> Uploaded 16:9 Scene Visual Still (environment, lighting, architecture, atmosphere, and staging reference when people appear in it — never keep a replaced person's face, hairstyle, or clothing unless the Scene Brief explicitly asks to keep an element such as their outfit).",
+    ...sceneMappingLines,
     ...characterLabels.map(
       (label, index) =>
-        `- \`@Image ${index + 2}\` -> Three-Panel Body Composite Character Sheet for "${label}". Supplies facial identity, hairstyle, build, and clothing by default — if the Scene Brief specifies a wardrobe change or any other visual alteration for "${label}", honor that override while keeping "${label}"'s facial identity and all unaltered traits anchored to this sheet, and refer to this character strictly as "${label}" throughout every prompt. The Reference step's Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If those lines are present, they are a guide and not part of the person. If they are absent, do not invent them.`
+        `- \`@Image ${firstCharacterImageIndex + index}\` -> Three-Panel Body Composite Character Sheet for "${label}". Supplies facial identity, hairstyle, build, and clothing by default — if the Scene Brief specifies a wardrobe change or any other visual alteration for "${label}", honor that override while keeping "${label}"'s facial identity and all unaltered traits anchored to this sheet, and refer to this character strictly as "${label}" throughout every prompt. The Reference step's Facial Wireframe switch may have drawn a lime-green facial topology wireframe on the Portrait panel. If those lines are present, they are a guide and not part of the person. If they are absent, do not invent them.`
     ),
     ...propLabels.map(
       (label, index) =>
@@ -273,13 +334,21 @@ export function buildBurstShootingSystemPrompt(
       : []),
   ].join("\n")
 
+  const moodBoardSection = isMoodBoard
+    ? `\nMOOD BOARD STYLE BLEND (${effectiveSceneImageCount} REFERENCES: @Image 1..@Image ${effectiveSceneImageCount}):\n${
+        sceneStyleBlend?.trim()
+          ? `"${sceneStyleBlend.trim()}"\nFuse ${sceneRangeTag} according to this blended visual style brief so all ${effectiveSceneImageCount} references merge into ONE physically unified, shootable visual world.`
+          : `Analyze ${sceneRangeTag} together as a visual mood board and fuse their strongest architectural motifs, surface materials, lighting philosophy, atmosphere, 4-part color palette, and optical rendering into ONE physically unified, shootable visual world.`
+      }`
+    : ""
+
   const propsRule =
     propLabels.length > 0
       ? `\n   - Prop sheets (\`@Image ${firstPropImageIndex}\`${propLabels.length > 1 ? `..@Image ${firstPropImageIndex + propLabels.length - 1}` : ""}) are character props (clothing logos/emblems, worn jewelry/accessories, or personal signature objects already integrated on the character sheet) and/or standalone set dressing and hand props: preserve exact design, artwork, materials, color, and real-world scale from each prop sheet; keep props worn or carried by a character consistent with their character sheet without duplicating them loosely in the environment, and feature standalone props only in bursts where they fit the action naturally, referencing each prop by its \`@Image\` tag when it appears. Never treat a prop sheet as a character or as the environment.`
       : ""
 
   const previzRule = hasPreviz
-    ? `\n   - \`@Image ${previzImageIndex}\` is a rough 3D blocking mock-up. Use it ONLY for where each character and prop stands, how far apart they are, which way they face, and their relative scale. Grey mannequins are people who have no character sheet: render them as ordinary background people fitting the brief and environment, in the same position, posture and facing. Cast figures in the mock-up may stand where the brief says they sit: take posture from the brief and \`@Image 1\`. Never copy its look, materials, colors, lighting, mannequin faces, or labels, and never describe it as an image in a prompt. Identity and default wardrobe still come from the character sheets (with any wardrobe change or visual alteration requested in the Scene Brief taking precedence over the altered sheet trait), and environment and lighting from \`@Image 1\`.`
+    ? `\n   - \`@Image ${previzImageIndex}\` is a rough 3D blocking mock-up. Use it ONLY for where each character and prop stands, how far apart they are, which way they face, and their relative scale. Grey mannequins are people who have no character sheet: render them as ordinary background people fitting the brief and environment, in the same position, posture and facing. Cast figures in the mock-up may stand where the brief says they sit: take posture from the brief and ${sceneRangeTag}. Never copy its look, materials, colors, lighting, mannequin faces, or labels, and never describe it as an image in a prompt. Identity and default wardrobe still come from the character sheets (with any wardrobe change or visual alteration requested in the Scene Brief taking precedence over the altered sheet trait), and environment and lighting from ${sceneRangeTag}.`
     : ""
 
   const briefSection = sceneBrief?.trim()
@@ -291,30 +360,38 @@ export function buildBurstShootingSystemPrompt(
             : 'Incorporate this dramatic action, staging, and any requested wardrobe change or visual alteration to the cast into every requested burst. Whenever the brief alters a character\'s wardrobe, hair, accessories, makeup, weathering, or other appearance traits shown on their character sheet, follow "Subject Visual Alterations & Wardrobe Overrides" in the skill so the brief takes precedence over those altered traits while the sheet stays anchored for facial identity and unaltered features.'
       }`
     : hasSceneDigest
-      ? "\nUSER SCENE BRIEF:\nNo explicit text brief provided — for Burst G (Scene Digest), expand `@Image 1`, the cast in `@Image 2+`, and any attached props into a rich 30-second chronological visual scene digest (60+ crisp 0.5s hard cuts across exterior/interior thresholds, architectural masters, two-shots, close-ups, OTS reverses, and prop inserts)."
-      : "\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from `@Image 1` and the cast in `@Image 2+`."
+      ? `\nUSER SCENE BRIEF:\nNo explicit text brief provided — for Burst G (Scene Digest), expand ${sceneRangeTag}, the cast in ${characterRangeTag}, and any attached props into a rich 30-second chronological visual scene digest (60+ crisp 0.5s hard cuts across exterior/interior thresholds, architectural masters, two-shots, close-ups, OTS reverses, and prop inserts).`
+      : `\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from ${sceneRangeTag} and the cast in ${characterRangeTag}.`
 
   const sceneDigestEditingRule = buildSceneDigestEditingRule(
     SCENE_DIGEST_BURST_DURATION_SECONDS
   )
 
+  const sceneLookSourcePhrase = isMoodBoard
+    ? `the blended mood board (${sceneRangeTag})`
+    : "`@Image 1`"
+
   const openingBlockRule =
     hasSceneDigest && hasFreezeBursts
-      ? `   - OPENING CAMERA BLOCK & LOOK BLOCK (BURSTS A–F): Open every 5-second burst prompt (A–F) with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER weightless floating camera drift, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block (zero motion blur, crisp optical focus).
-   - OPENING EDITING RULE & LOOK BLOCK (BURST G — SCENE DIGEST, 30s, 60+ CUTS): Open Burst \`G\` VERBATIM with:
+      ? `   - LOOK FIRST, THEN CAMERA BLOCK (BURSTS A–F): Open with the ${isMoodBoard ? "mood board's blended" : "still's"} look as the FIRST paragraph, before any camera, cut or editing instruction: \`Simulated footage shot on [plausible camera body] with [lens family] [focal length] at [aperture], [diffusion filter], 24fps, 180° shutter angle, [film stock] colors.\` followed by two or three sentences on what that capture does to ${sceneLookSourcePhrase}'s scene: highlight roll-off and diffusion, grain, aerial perspective, skin texture, light reflections, restrained digital sharpness and slight optical imperfections. Infer the setup from ${isMoodBoard ? "the mood board references and style blend" : "the still itself"}; never copy a fixed preset. Prefix that paragraph with \`LOOK:\`. Then add the locked-off motor-drive Camera Block (static exposures of one frozen instant joined by hard cuts; the camera never moves inside a cut). The look paragraph also carries where the key light falls and how it rolls off, what stays sharp, how skin, fabric and shadow keep detail, zero motion blur and crisp focus on the subject plane, plus the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight extracted from ${sceneLookSourcePhrase}, identical across every burst; in Burst B only capture texture varies per cut). Never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`, and never use \`DO NOT DEVIATE\` or shouted rule framing. Physically plausible motivated light, no automatic face brightening, aerial perspective, real skin (pores, fine hairs, subsurface scattering), garment weight. COMPOSITION: every cut puts its focal point off-center (thirds, edge, low, high, over a shoulder), with leading lines, foreground layers, frames within frames or negative space guiding the eye; no cut is dead center.
+   - OPENING LOOK & EDITING RULE (BURST G — SCENE DIGEST, 30s, 60+ CUTS): Open with the ${isMoodBoard ? "mood board's blended" : "still's"} look as the FIRST paragraph, before any camera, cut or editing instruction: \`Simulated footage shot on [plausible camera body] with [lens family] [focal length] at [aperture], [diffusion filter], 24fps, 180° shutter angle, [film stock] colors.\` followed by two or three sentences on what that capture does to ${sceneLookSourcePhrase}'s scene: highlight roll-off and diffusion, grain, aerial perspective, skin texture, light reflections, restrained digital sharpness and slight optical imperfections. Infer the setup from ${isMoodBoard ? "the mood board references and style blend" : "the still itself"}; never copy a fixed preset. Prefix it with \`LOOK:\`. Immediately AFTER that look paragraph, include this block VERBATIM:
      \`${sceneDigestEditingRule}\`
-     Follow immediately with the \`DO NOT DEVIATE:\` Look Block (steady readable framing, minimal motion blur, cinema optical character and locked 4-part Independent Color System anchored to \`@Image 1\`), Asset Map, full storyline overview, six rapid-fire 5-second blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, ~10 distinct 0.5s hard-cut shots per block = 60+ shots total covering every location, threshold, vehicle, prop, and story beat), and the hard-cut-only Maintain Consistency tail.`
+     The look carries one coherent palette and tonal response derived from ${sceneLookSourcePhrase} (geography, architecture, light sources, time of day, weather, cast skin and wardrobe) across all 60 cuts. Each cut is one compact line: \`CAMERA/STOCK, lens + aperture, shutter, sensitivity. Shot size, where the subject sits in frame, leading line or foreground layer, concrete beat; look in a few words (grain, diffusion, contrast).\` Example: \`ARRICAM LT, 500T at 1600, 50mm T1.4, 1/60. Close profile on left third; amber backlight bleeds into haze, fine grain in the blacks.\` Change lens, framing and exposure between adjacent cuts including across block boundaries and never repeat a complete setup, but keep white balance, palette and film response consistent with the opening look. Pair each lens with credible aperture, shutter and sensitivity, never show camera hardware in frame, and keep every subject sharp enough for a clean still. Every cut is off-center and composed with leading lines, layers or negative space. Never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`, and never use \`DO NOT DEVIATE\`. Follow with the Asset Map, full storyline overview, six rapid-fire 5-second blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, ~10 distinct 0.5s hard-cut shots per block = 60+ shots total covering every location, threshold, vehicle, prop, and story beat), and the hard-cut-only Maintain Consistency tail.`
       : hasSceneDigest
-        ? `   - OPENING EDITING RULE & LOOK BLOCK (BURST G — SCENE DIGEST, 30s, 60+ CUTS): Open Burst \`G\` VERBATIM with:
+        ? `   - OPENING LOOK & EDITING RULE (BURST G — SCENE DIGEST, 30s, 60+ CUTS): Open with the ${isMoodBoard ? "mood board's blended" : "still's"} look as the FIRST paragraph, before any camera, cut or editing instruction: \`Simulated footage shot on [plausible camera body] with [lens family] [focal length] at [aperture], [diffusion filter], 24fps, 180° shutter angle, [film stock] colors.\` followed by two or three sentences on what that capture does to ${sceneLookSourcePhrase}'s scene: highlight roll-off and diffusion, grain, aerial perspective, skin texture, light reflections, restrained digital sharpness and slight optical imperfections. Infer the setup from ${isMoodBoard ? "the mood board references and style blend" : "the still itself"}; never copy a fixed preset. Prefix it with \`LOOK:\`. Immediately AFTER that look paragraph, include this block VERBATIM:
      \`${sceneDigestEditingRule}\`
-     Follow immediately with the \`DO NOT DEVIATE:\` Look Block. Never write empty buzzwords (\`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`). Translate \`@Image 1\`'s camera/lens/diffusion/stock character into visible optical effects and real-camera imperfections compatible with rapid-fire readable stills (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, restrained digital sharpness, localized natural overexposure on bright sources — while keeping steady readable framing and minimal motion blur so every 0.5s hard cut yields a clean still for Step 09 Frame Selects), physically plausible motivated lighting with no automatic face brightening or unmotivated beauty lighting, aerial perspective (distant buildings and background planes lose contrast and saturation with distance), real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic), garment weight, and the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight colors extracted from \`@Image 1\` and held across every location in the storyline). Follow with the Asset Map, full storyline overview, six rapid-fire 5-second blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, ~10 distinct 0.5s hard-cut shots per block = 60+ shots total covering every location, threshold, vehicle, prop, and story beat), and the hard-cut-only Maintain Consistency tail.`
-        : `   - OPENING CAMERA BLOCK & LOOK BLOCK: Open every burst prompt with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER weightless floating camera drift, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block. Never write empty buzzwords (\`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`). Translate \`@Image 1\`'s camera/lens/diffusion/stock character into visible optical effects and real-camera imperfections compatible with frozen still coverage (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, restrained digital sharpness, localized natural overexposure on bright sources — while keeping crisp optical focus and zero motion blur so every frame stays clean for Step 08 Frame Selects), physically plausible motivated lighting with no automatic face brightening or unmotivated beauty lighting, aerial perspective (distant buildings and background planes lose contrast and saturation with distance), real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic), garment weight, and the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight colors extracted from \`@Image 1\` and held identical across every burst; in Burst B note that only taking-system optical texture varies per cut).`
+     The look carries one coherent palette and tonal response derived from ${sceneLookSourcePhrase} (geography, architecture, light sources, time of day, weather, cast skin and wardrobe) across all 60 cuts. Each cut is one compact line: \`CAMERA/STOCK, lens + aperture, shutter, sensitivity. Shot size, where the subject sits in frame, leading line or foreground layer, concrete beat; look in a few words (grain, diffusion, contrast).\` Example: \`ARRICAM LT, 500T at 1600, 50mm T1.4, 1/60. Close profile on left third; amber backlight bleeds into haze, fine grain in the blacks.\` Change lens, framing and exposure between adjacent cuts including across block boundaries and never repeat a complete setup, but keep white balance, palette and film response consistent with the opening look. Pair each lens with credible aperture, shutter and sensitivity, never show camera hardware in frame, and keep every subject sharp enough for a clean still. Every cut is off-center and composed with leading lines, layers or negative space. Never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`, and never use \`DO NOT DEVIATE\`. Follow with the Asset Map, full storyline overview, six rapid-fire 5-second blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, ~10 distinct 0.5s hard-cut shots per block = 60+ shots total covering every location, threshold, vehicle, prop, and story beat), and the hard-cut-only Maintain Consistency tail.`
+        : `   - LOOK FIRST, THEN CAMERA BLOCK (BURSTS A–F): Open with the ${isMoodBoard ? "mood board's blended" : "still's"} look as the FIRST paragraph, before any camera, cut or editing instruction: \`Simulated footage shot on [plausible camera body] with [lens family] [focal length] at [aperture], [diffusion filter], 24fps, 180° shutter angle, [film stock] colors.\` followed by two or three sentences on what that capture does to ${sceneLookSourcePhrase}'s scene: highlight roll-off and diffusion, grain, aerial perspective, skin texture, light reflections, restrained digital sharpness and slight optical imperfections. Infer the setup from ${isMoodBoard ? "the mood board references and style blend" : "the still itself"}; never copy a fixed preset. Prefix that paragraph with \`LOOK:\`. Then add the locked-off motor-drive Camera Block (static exposures of one frozen instant joined by hard cuts; the camera never moves inside a cut). The look paragraph also carries where the key light falls and how it rolls off, what stays sharp, how skin, fabric and shadow keep detail, zero motion blur and crisp focus on the subject plane, plus the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight extracted from ${sceneLookSourcePhrase}, identical across every burst; in Burst B only capture texture varies per cut). Never write \`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`, and never use \`DO NOT DEVIATE\` or shouted rule framing. Physically plausible motivated light, no automatic face brightening, aerial perspective, real skin (pores, fine hairs, subsurface scattering), garment weight. COMPOSITION: every cut puts its focal point off-center (thirds, edge, low, high, over a shoulder), with leading lines, foreground layers, frames within frames or negative space guiding the eye; no cut is dead center.`
+
+  const characterPlacementRule = isMoodBoard
+    ? `   - MOOD BOARD STYLE BLEND & CHARACTER INSERTION: ${sceneRangeTag} is a **visual mood board** (${effectiveSceneImageCount} style references), NOT a single literal location photo. Synthesize ONE original, physically unified set and aesthetic blending the strongest environmental motifs, materials/textures, lighting plot, atmosphere, optical rendering, and 4-part color palette from ${sceneRangeTag}${sceneStyleBlend?.trim() ? " (guided by the MOOD BOARD STYLE BLEND above)" : ""}. Never generate a collage, split-screen, or clashing style shifts between cuts. Insert the cast (${characterLabels.map((label, idx) => `"${label}" from \`@Image ${firstCharacterImageIndex + idx}\``).join(", ")}) natively into this synthesized blended-style world — ignore and omit any unrelated people appearing in the mood board images (unless the Scene Brief explicitly asks to borrow a pose or staging from one reference). Keep exact facial identity, bone structure, build, and default wardrobe (or any Scene Brief override) anchored to ${characterRangeTag}, while rendering their skin, hair, clothing drape, shadows, grain, and optical edge softness fully unified with the blended mood board style so they look natively shot in that world, never pasted over a backdrop.`
+    : `   - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\` by default — or, when the Scene Brief specifies a wardrobe change, visual alteration, or keeping \`@Image 1\`'s outfit, narrow \`@Image 2+\` to facial identity and unaltered traits and state the override explicitly — adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.`
 
   const toolCallRequirement =
     hasSceneDigest && hasFreezeBursts
-      ? `- \`bursts\`: Exactly ${requestedBurstDefs.length} ${burstNoun} in canonical order (${requestedBurstIds.map((id) => `\`${id}\` (${getBurstDurationSeconds(id)}s)`).join(", ")}). Each 5-second burst (\`A\`–\`F\`) uses \`0–1s\` through \`4–5s\` frozen-instant stages; Burst \`G\` (30s Scene Digest) opens verbatim with the \`EDITING RULE\` and uses six 5-second rapid-fire blocks (\`0–5s\` through \`25–30s\`, 60+ distinct 0.5s hard cuts) and an \`Audio:\` line.`
+      ? `- \`bursts\`: Exactly ${requestedBurstDefs.length} ${burstNoun} in canonical order (${requestedBurstIds.map((id) => `\`${id}\` (${getBurstDurationSeconds(id)}s)`).join(", ")}). Each 5-second burst (\`A\`–\`F\`) uses \`0–1s\` through \`4–5s\` frozen-instant stages; Burst \`G\` (30s Scene Digest) opens with the \`LOOK:\` paragraph, then the verbatim \`EDITING RULE\` and uses six 5-second rapid-fire blocks (\`0–5s\` through \`25–30s\`, 60+ distinct 0.5s hard cuts) and an \`Audio:\` line.`
       : hasSceneDigest
-        ? `- \`bursts\`: Exactly 1 30-second Scene Digest burst (\`G\`), opening verbatim with the \`EDITING RULE\`, followed by the \`DO NOT DEVIATE:\` Look Block, Asset Map, storyline overview, six 5-second rapid-fire blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, totaling at least 60 distinct 0.5-second hard cuts), Maintain Consistency, and an \`Audio:\` line.`
+        ? `- \`bursts\`: Exactly 1 30-second Scene Digest burst (\`G\`), opening with the \`LOOK:\` paragraph, then the verbatim \`EDITING RULE\`, followed by the per-cut camera-and-look lines, Asset Map, storyline overview, six 5-second rapid-fire blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, totaling at least 60 distinct 0.5-second hard cuts), Maintain Consistency, and an \`Audio:\` line.`
         : `- \`bursts\`: Exactly ${requestedBurstDefs.length} 5-second Seedance 2.6 ${burstNoun} in order (${requestedBurstIds.map((id) => `\`${id}\``).join(", ")}), each with \`0–1s\`, \`1–2s\`, \`2–3s\`, \`3–4s\`, \`4–5s\` stages and an \`Audio:\` line.`
 
   return `You are the 1.777 Studio Burst Shooting Director agent.
@@ -322,15 +399,15 @@ export function buildBurstShootingSystemPrompt(
 MANDATORY EXECUTION PROTOCOL:
 1. Follow the full \`${SkillName.BurstShootingDirector}\` instructions included below.
 2. Read the visual inputs provided in the user message:
-${imageMappingLines}
+${imageMappingLines}${moodBoardSection}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
-   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting/staging${hasSceneDigest ? " (or visual world, optical look, and 4-part color system across locations in Burst G)" : ""} and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and default wardrobe/appearance. If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on \`@Image 2+\`, narrow that character's \`@Image\` Asset Map binding to facial identity and unaltered traits, state the alteration explicitly while excluding the overridden trait on \`@Image 2+\`, reflect the altered look in the brief and visual treatment, and lock it in Maintain Consistency so Seedance does not revert to the sheet. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
-   - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\` by default — or, when the Scene Brief specifies a wardrobe change, visual alteration, or keeping \`@Image 1\`'s outfit, narrow \`@Image 2+\` to facial identity and unaltered traits and state the override explicitly — adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.
+   - Anchor every burst prompt to ${sceneRangeTag} for ${isMoodBoard ? "the blended visual world, lighting philosophy, textures, optical style, and 4-part color system" : `the environment/lighting/staging${hasSceneDigest ? " (or visual world, optical look, and 4-part color system across locations in Burst G)" : ""}`} and ${characterRangeTag} for character identity and default wardrobe/appearance. If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on ${characterRangeTag}, narrow that character's \`@Image\` Asset Map binding to facial identity and unaltered traits, state the alteration explicitly while excluding the overridden trait on ${characterRangeTag}, reflect the altered look in the brief and visual treatment, and lock it in Maintain Consistency so Seedance does not revert to the sheet. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
+${characterPlacementRule}
 ${openingBlockRule}
-   - FOCAL LENGTH & SPATIAL RELATIONSHIPS + ROLE SEPARATION: Never give a bare focal length number — pair every cut's \`mm\` with camera distance/position and the spatial relationship it conveys (24mm close-in exaggerating near-far scale and stretching depth, 35mm balancing subject and environment, 50mm natural medium balance, 85mm emphasizing emotion and softening background, 100mm+ distant camera enlarging and compressing background). Let each reference asset do its own job: each character sheet's Portrait panel locks facial identity and its full-body panels lock build/proportions, \`@Image 1\` locks spatial structure/optical look and light, and the extracted 4-part color palette unifies visual style across every cut.
-   - Light every character and prop from motivated scene sources matching \`@Image 1\`'s lighting character and 4-part color palette, with contact shadows, matching cast shadows, and aerial perspective. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock & Independent Color System)" in the skill.
+   - FOCAL LENGTH & SPATIAL RELATIONSHIPS + ROLE SEPARATION: Never give a bare focal length number — pair every cut's \`mm\` with camera distance/position and the spatial relationship it conveys (24mm close-in exaggerating near-far scale and stretching depth, 35mm balancing subject and environment, 50mm natural medium balance, 85mm emphasizing emotion and softening background, 100mm+ distant camera enlarging and compressing background). Let each reference asset do its own job: each character sheet's Portrait panel locks facial identity and its full-body panels lock build/proportions, ${sceneRangeTag} ${isMoodBoard ? "supplies the blended visual style, world textures, optical rendering, and unified lighting" : "locks spatial structure/optical look and light"}, and the extracted 4-part color palette unifies visual style across every cut.
+   - Light every character and prop from motivated scene sources matching ${sceneLookSourcePhrase}'s lighting character and 4-part color palette, with contact shadows, matching cast shadows, and aerial perspective. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock & Independent Color System)" in the skill.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. REQUESTED BURSTS ONLY (${requestedBurstDefs.length}):
    - Generate ONLY these ${requestedBurstDefs.length} ${burstNoun} in order: ${requestedBurstSummary}. Do not include any unselected burst.
@@ -771,6 +848,28 @@ MANDATORY EXECUTION PROTOCOL:
 ${skillInstructions}`
 }
 
+/**
+ * Builds the system instructions for the Scene Mood Board Analyst agent.
+ *
+ * @param options - Mood board image count and skill discovery instructions.
+ * @returns Complete system prompt string for `ToolLoopAgent`.
+ */
+export function buildSceneMoodBoardAnalystSystemPrompt(
+  options: BuildSceneMoodBoardAnalystSystemPromptOptions
+): string {
+  const { imageCount, skillInstructions } = options
+
+  return `You are the 1.777 Studio Scene Mood Board Analyst agent.
+
+MANDATORY EXECUTION PROTOCOL:
+1. Follow the full \`${SkillName.SceneMoodBoardAnalyst}\` instructions included below.
+2. Read all ${imageCount} uploaded mood board reference images provided in the user message (\`Image 1\` through \`Image ${imageCount}\`). Treat them as a visual mood board to blend into ONE coherent, shootable visual world — never a collage, split-screen, or conflicting mashup, and never carry over unrelated people or stories from the references.
+3. Map every image's concrete visual contribution (\`imageContributions\` for \`imageIndex\` 1..${imageCount}), synthesize a concrete, paste-ready \`styleBlend\` describing the unified world/architecture, textures, lighting plot, atmosphere, blended optical treatment, and how cast characters integrate into that blended style, extract one unified 4-part Independent Color System (\`colorPalette\`), and author a matching technical \`lookLine\` opening with \`Shot on\` and closing with \`Palette:\` (never write \`cinematic\`, \`8K\`, or \`ultra realistic\`).
+4. Call the \`submitMoodBoardReport\` tool EXACTLY ONCE with every field filled and mutually consistent. Do not stop before calling \`submitMoodBoardReport\`.
+
+${skillInstructions}`
+}
+
 interface CastingVividnessDirective {
   /** High-level casting mandate for the 10 looks. */
   lookDirection: string
@@ -1139,6 +1238,7 @@ export function buildThreePanelCharacterSheetPrompt(
     label,
     propLabels = [],
     referenceMode = "supplementary",
+    sceneLightingStyleNote,
     transformation,
     wardrobe,
     wardrobeImageCount = 0,
@@ -1229,8 +1329,9 @@ export function buildThreePanelCharacterSheetPrompt(
     hasAdditionalSubjectRefs || hasWardrobeImages || hasProps
       ? `the final reference image (reference image ${layout.sceneLightingIndex})`
       : "the second reference image"
+  const trimmedLightingStyleNote = sceneLightingStyleNote?.trim()
   const lightingOpening = hasSceneLightingRef
-    ? `1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless studio backdrop. Inherit the lighting strictly from ${sceneLightingRefPhrase}: match its motivated key direction, light quality (soft or hard), color temperature, key-to-fill contrast ratio, shadow depth, and overall exposure uniformly across all three panels, while completely ignoring its location, environment, architecture, props, framing, camera angle, and any people or clothing in it.`
+    ? `1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless studio backdrop. Inherit the lighting strictly from ${sceneLightingRefPhrase}${trimmedLightingStyleNote ? ` harmonized with the mood board's blended lighting and palette direction (${trimmedLightingStyleNote})` : ""}: match its motivated key direction, light quality (soft or hard), color temperature, key-to-fill contrast ratio, shadow depth, and overall exposure uniformly across all three panels, while completely ignoring its location, environment, architecture, props, framing, camera angle, and any people or clothing in it.`
     : "1x3 horizontal triptych character reference sheet in 16:9 landscape aspect ratio (2048x1152), three equal-width vertical panels side by side with thin clean vertical separation lines on a plain, textureless dark charcoal neutral seamless Cinematic Studio backdrop under soft cinematic lighting: a single large diffused soft key placed off-axis (three-quarter, slightly above eye level, neutral-warm 4600K–5000K cinema daylight) feathered for gentle wrap and a soft shadow penumbra, with subtle passive negative fill holding the shadow side 1.5 to 2 stops under key uniformly across all three panels."
 
   const clutterClause = hasProps
@@ -1257,6 +1358,8 @@ export function buildThreePanelCharacterSheetPrompt(
 
 /** Options for building the Previz Layout Artist system prompt. */
 export interface BuildPrevizLayoutSystemPromptOptions {
+  /** Number of scene reference images (`1` location still or `2`–`6` mood board refs; defaults to `1`). */
+  sceneImageCount?: number
   /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
 }
@@ -1264,17 +1367,23 @@ export interface BuildPrevizLayoutSystemPromptOptions {
 /**
  * Builds the system instructions for the Previz Layout Artist agent.
  *
- * @param options - Skill discovery instructions.
+ * @param options - Skill discovery instructions and optional scene reference count.
  * @returns Complete system prompt string for `ToolLoopAgent`.
  */
 export function buildPrevizLayoutSystemPrompt(
   options: BuildPrevizLayoutSystemPromptOptions
 ): string {
+  const sceneCount = Math.max(1, options.sceneImageCount ?? 1)
+  const sceneInputLine =
+    sceneCount > 1
+      ? `\`Image 1\` through \`Image ${sceneCount}\` are mood board style references (synthesize ONE coherent playable room/stage architecture, set pieces, and sampled palette from their blended world and the Scene Brief), followed by one image per listed character or prop.`
+      : "`Image 1` is the scene still, then one image per listed character or prop."
+
   return `You are the 1.777 Studio Previz Layout Artist agent.
 
 MANDATORY EXECUTION PROTOCOL:
 1. Follow the full \`${SkillName.PrevizLayoutArtist}\` instructions included below.
-2. Read the visual inputs provided in the user message: \`Image 1\` is the scene still, then one image per listed character or prop.
+2. Read the visual inputs provided in the user message: ${sceneInputLine}
 3. Call the \`submitPrevizLayout\` tool EXACTLY ONCE with the people count, floor size, typed set pieces, one placement for every listed asset id, an extra for every other person the scene calls for, and the shot camera. Do not stop before calling \`submitPrevizLayout\`.
 
 ${options.skillInstructions}`

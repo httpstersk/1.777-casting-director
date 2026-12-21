@@ -2,12 +2,21 @@
 
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { selectAtom } from "jotai/utils"
-import { type FormEvent, memo, useId, useRef } from "react"
+import {
+  type ChangeEvent,
+  type FormEvent,
+  memo,
+  useId,
+  useRef,
+  useState,
+} from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
-import { StepAction } from "@/components/canvas/step-action/step-action"
 import { InputNode } from "@/components/canvas/input-node/input-node"
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
+import { StepAction } from "@/components/canvas/step-action/step-action"
+import { Badge } from "@/components/ui/badge"
+import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -15,22 +24,38 @@ import {
   castVariantNumbersAtom,
   enabledBurstIdsAtom,
   sceneBriefAtom,
-  sceneStillImageAtom,
+  sceneCameraReportStatusAtom,
+  sceneImagesAtom,
+  sceneStyleBlendAtom,
+  sceneStyleRolesAtom,
   toggleBurstMethodAtom,
 } from "@/lib/atoms"
-import { ProceedIcon, SceneDigestIcon, SwapIcon, UploadIcon } from "@/lib/icons"
 import {
-  BURST_DEFINITIONS,
+  AddIcon,
+  CheckIcon,
+  CloseIcon,
+  ExpandIcon,
+  ProceedIcon,
+  RegenerateIcon,
+  SceneDigestIcon,
+  SwapIcon,
+  UploadIcon,
+  VividnessIcon,
+} from "@/lib/icons"
+import {
   CAMERA_BURST_DEFINITIONS,
   CAMERA_BURSTS_META_LABEL,
+  MAX_SCENE_IMAGES,
   SCENE_BRIEF_MAX_LENGTH,
   SCENE_DIGEST_BURST_DEFINITION,
   SCENE_DIGEST_BURST_ID,
   SCENE_DIGEST_META_LABEL,
+  SCENE_STYLE_BLEND_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
 
+const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp"
 const SCENE_DIGEST_BURST = SCENE_DIGEST_BURST_DEFINITION
 
 const selectBurstInputState = selectAtom(
@@ -49,15 +74,27 @@ const selectBurstInputState = selectAtom(
 )
 
 /**
- * Step 04 · Scene Setup node inside `group-scene`.
- * Houses the 16:9 Scene Visual Still dropzone, dramatic brief textarea,
- * burst method switches, and the burst shooting action button.
+ * Step 06 · Scene Setup node inside `group-scene`.
+ * Houses the Scene Visual Still / Mood Board dropzone (1 still or 2–6 mood
+ * board style refs), the AI-analysed Style blend drawer in mood board mode,
+ * dramatic brief textarea, burst method switches, and burst shooting button.
  */
 export const SceneInputNode = memo(function SceneInputNode() {
-  const { handleSceneStillUpload, runBurstShooting } = useCanvasActions()
+  const {
+    addSceneImages,
+    reanalyzeSceneStill,
+    removeSceneImage,
+    replaceSceneImage,
+    runBurstShooting,
+    setPrimarySceneImage,
+    setSceneStyleBlend,
+  } = useCanvasActions()
 
-  const sceneStillImage = useAtomValue(sceneStillImageAtom)
+  const sceneImages = useAtomValue(sceneImagesAtom)
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
+  const sceneStyleBlend = useAtomValue(sceneStyleBlendAtom)
+  const sceneStyleRoles = useAtomValue(sceneStyleRolesAtom)
+  const analysisStatus = useAtomValue(sceneCameraReportStatusAtom)
   const castVariantNumbers = useAtomValue(castVariantNumbersAtom)
   const { error, hasRun, isLoading, isWaiting } = useAtomValue(
     selectBurstInputState
@@ -65,8 +102,21 @@ export const SceneInputNode = memo(function SceneInputNode() {
   const enabledBurstIds = useAtomValue(enabledBurstIdsAtom)
   const toggleBurstMethod = useSetAtom(toggleBurstMethodAtom)
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [styleOpen, setStyleOpen] = useState(false)
+  const replaceIndexRef = useRef<number>(0)
+  const addFileInputRef = useRef<HTMLInputElement | null>(null)
+  const replaceFileInputRef = useRef<HTMLInputElement | null>(null)
   const methodsLabelId = useId()
+  const styleFieldId = useId()
+
+  const primarySceneImage = sceneImages[0] ?? null
+  const isMoodBoard = sceneImages.length > 1
+  const remainingSlots = MAX_SCENE_IMAGES - sceneImages.length
+  const isAnalyzingStyle = isMoodBoard && analysisStatus === "analyzing"
+  const hasStyleError = isMoodBoard && analysisStatus === "error"
+  const roleByImageIndex = new Map(
+    sceneStyleRoles.map((entry) => [entry.imageIndex, entry])
+  )
 
   const castCount = castVariantNumbers.length
   const enabledCount = enabledBurstIds.length
@@ -79,35 +129,193 @@ export const SceneInputNode = memo(function SceneInputNode() {
       ? "Select a burst method"
       : `${hasRun ? "Reshoot" : "Shoot"} ${enabledCount} ${enabledCount === 1 ? "burst" : "bursts"}`
 
+  async function handleAddFiles(files: File[]) {
+    const valid = files.filter((file) => file.type.startsWith("image/"))
+    if (valid.length === 0 || remainingSlots <= 0) return
+    await addSceneImages(valid)
+  }
+
+  function openReplacePicker(index: number) {
+    replaceIndexRef.current = index
+    replaceFileInputRef.current?.click()
+  }
+
+  async function handleReplaceChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ""
+    if (file) {
+      await replaceSceneImage(replaceIndexRef.current, file)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     await runBurstShooting()
   }
 
+  const moodBoardGridClass =
+    sceneImages.length === 2
+      ? "grid-cols-2 grid-rows-1"
+      : sceneImages.length <= 4
+        ? "grid-cols-2 grid-rows-2"
+        : "grid-cols-3 grid-rows-2"
+
   return (
     <InputNode.Root onSubmit={handleSubmit}>
+      <input
+        accept={ACCEPTED_IMAGE_TYPES}
+        aria-label="Replace scene image"
+        className="sr-only"
+        disabled={isLoading}
+        hidden
+        onChange={handleReplaceChange}
+        ref={replaceFileInputRef}
+        tabIndex={-1}
+        type="file"
+      />
+
       <InputNode.Dropzone
-        accept="image/jpeg,image/png,image/webp"
-        ariaLabel="Upload 16:9 scene visual still"
+        accept={ACCEPTED_IMAGE_TYPES}
+        ariaLabel="Upload a 16:9 scene still or 2 to 6 mood board style references"
         className="aspect-video shrink-0"
         disabled={isLoading}
-        fileInputRef={fileInputRef}
-        onFileSelected={handleSceneStillUpload}
+        fileInputRef={addFileInputRef}
+        multiple
+        onFilesSelected={handleAddFiles}
       >
-        {sceneStillImage ? (
+        {isMoodBoard ? (
+          <>
+            <div
+              aria-label={`Scene mood board with ${sceneImages.length} style references`}
+              className={cn(
+                "grid h-full w-full gap-0.5 bg-background/70 p-0.5",
+                moodBoardGridClass
+              )}
+              role="group"
+            >
+              {sceneImages.map((imageUrl, index) => {
+                const contribution = roleByImageIndex.get(index + 1)
+                const isThreeTileHero =
+                  sceneImages.length === 3 && index === 0
+                return (
+                  <div
+                    className={cn(
+                      "group/tile relative min-h-0 min-w-0 overflow-hidden bg-secondary",
+                      isThreeTileHero && "row-span-2"
+                    )}
+                    key={`${imageUrl.slice(0, 64)}-${imageUrl.length}-${index}`}
+                    title={
+                      contribution
+                        ? `#${index + 1} ${contribution.role}: ${contribution.contribution}`
+                        : index === 0
+                          ? "Mood board reference 1 (Primary)"
+                          : `Mood board reference ${index + 1}`
+                    }
+                  >
+                    <ProgressiveImage
+                      alt={`Mood board reference ${index + 1} of ${sceneImages.length}`}
+                      height={225}
+                      sizes="200px"
+                      src={imageUrl}
+                      width={400}
+                    />
+
+                    <div className="pointer-events-none absolute bottom-1 left-1 flex max-w-[calc(100%-0.5rem)] items-center gap-1">
+                      <span className="truncate rounded-full bg-scrim/70 px-1.5 py-0.5 text-[10px] leading-none font-medium text-white tabular-nums backdrop-blur-xs">
+                        {contribution
+                          ? `${index + 1} · ${contribution.role}`
+                          : index === 0
+                            ? "1 · Primary"
+                            : String(index + 1)}
+                      </span>
+                    </div>
+
+                    <div className="absolute top-1 right-1 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/tile:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+                      {index > 0 && (
+                        <button
+                          aria-label={`Set mood board reference ${index + 1} as primary`}
+                          className="inline-flex size-5 items-center justify-center rounded-full bg-scrim/75 text-white transition-colors hover:bg-primary hover:text-primary-foreground focus-ring disabled:pointer-events-none"
+                          disabled={isLoading}
+                          onClick={() => setPrimarySceneImage(index)}
+                          title="Set as primary anchor (#1)"
+                          type="button"
+                        >
+                          <CheckIcon aria-hidden="true" className="size-3" />
+                        </button>
+                      )}
+                      <button
+                        aria-label={`Replace mood board reference ${index + 1}`}
+                        className="inline-flex size-5 items-center justify-center rounded-full bg-scrim/75 text-white transition-colors hover:bg-primary hover:text-primary-foreground focus-ring disabled:pointer-events-none"
+                        disabled={isLoading}
+                        onClick={() => openReplacePicker(index)}
+                        title={`Replace reference ${index + 1}`}
+                        type="button"
+                      >
+                        <SwapIcon aria-hidden="true" className="size-3" />
+                      </button>
+                      <button
+                        aria-label={`Remove mood board reference ${index + 1}`}
+                        className="inline-flex size-5 items-center justify-center rounded-full bg-scrim/75 text-white transition-colors hover:bg-destructive hover:text-destructive-foreground focus-ring disabled:pointer-events-none"
+                        disabled={isLoading}
+                        onClick={() => removeSceneImage(index)}
+                        title={`Remove reference ${index + 1}`}
+                        type="button"
+                      >
+                        <CloseIcon aria-hidden="true" className="size-3" />
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5">
+              <Badge className="tabular-nums" variant="solid">
+                Mood board · {sceneImages.length}/{MAX_SCENE_IMAGES}
+              </Badge>
+            </div>
+
+            {remainingSlots > 0 && (
+              <InputNode.MediaActions>
+                <StepAction
+                  disabled={isLoading}
+                  icon={<AddIcon aria-hidden="true" />}
+                  onClick={() => addFileInputRef.current?.click()}
+                  size="compact"
+                  title={`Add up to ${remainingSlots} more mood board style references`}
+                  variant="raised"
+                >
+                  Add ref
+                </StepAction>
+              </InputNode.MediaActions>
+            )}
+          </>
+        ) : primarySceneImage ? (
           <>
             <ProgressiveImage
               alt="Uploaded 16:9 scene visual still"
               height={450}
               sizes="400px"
-              src={sceneStillImage}
+              src={primarySceneImage}
               width={800}
             />
             <InputNode.MediaActions>
+              {remainingSlots > 0 && (
+                <StepAction
+                  disabled={isLoading}
+                  icon={<AddIcon aria-hidden="true" />}
+                  onClick={() => addFileInputRef.current?.click()}
+                  size="compact"
+                  title="Add more images to switch to a multi-image visual mood board"
+                  variant="raised"
+                >
+                  Add ref
+                </StepAction>
+              )}
               <StepAction
                 disabled={isLoading}
                 icon={<SwapIcon aria-hidden="true" />}
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => openReplacePicker(0)}
                 size="compact"
                 variant="raised"
               >
@@ -118,19 +326,129 @@ export const SceneInputNode = memo(function SceneInputNode() {
         ) : (
           <InputNode.DropzoneEmpty
             disabled={isLoading}
+            hint={`1 location still or up to ${MAX_SCENE_IMAGES} mood board refs · click to browse`}
             icon={<UploadIcon aria-hidden="true" className="size-5" />}
-            onClick={() => fileInputRef.current?.click()}
-            title="Drop scene still"
+            onClick={() => addFileInputRef.current?.click()}
+            title="Drop scene still or mood board"
           />
         )}
       </InputNode.Dropzone>
+
+      {/* Mood Board Visual Style Blend Bar (shown when 2+ scene images are uploaded) */}
+      {isMoodBoard && (
+        <section
+          className={cn(
+            "studio-tile shrink-0",
+            isAnalyzingStyle && "generating-border"
+          )}
+        >
+          <div className="flex h-9 items-center gap-2 pr-1.5 pl-3">
+            <button
+              aria-controls={styleOpen ? styleFieldId : undefined}
+              aria-expanded={styleOpen}
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full text-left focus-ring"
+              onClick={() => setStyleOpen((open) => !open)}
+              type="button"
+            >
+              <VividnessIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+              <span className="shrink-0 text-xs font-medium text-foreground">
+                Style blend
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                {sceneStyleBlend ||
+                  (isAnalyzingStyle ? "" : "Blended visual world")}
+              </span>
+              <ExpandIcon
+                aria-hidden="true"
+                className={cn(
+                  "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+                  styleOpen && "rotate-180"
+                )}
+              />
+            </button>
+
+            {isAnalyzingStyle && (
+              <span
+                className="flex items-center gap-1.5 pr-1.5 text-xs text-foreground"
+                role="status"
+              >
+                <Spinner size="xs" />
+                <span className="text-shimmer">Analysing…</span>
+              </span>
+            )}
+            {hasStyleError && (
+              <span className="flex items-center gap-1.5">
+                <span className="text-xs text-destructive" role="alert">
+                  Read failed
+                </span>
+                <StepAction
+                  disabled={isLoading}
+                  icon={<RegenerateIcon aria-hidden="true" />}
+                  onClick={() => void reanalyzeSceneStill()}
+                  size="compact"
+                  variant="raised"
+                >
+                  Try again
+                </StepAction>
+              </span>
+            )}
+            {!isAnalyzingStyle && !hasStyleError && (
+              <StepAction
+                disabled={isLoading}
+                icon={<RegenerateIcon aria-hidden="true" />}
+                onClick={() => void reanalyzeSceneStill()}
+                size="compact"
+                variant="raised"
+              >
+                Re-analyse
+              </StepAction>
+            )}
+          </div>
+
+          {styleOpen && (
+            <div className="space-y-1.5 px-1.5 pb-1.5">
+              {sceneStyleRoles.length > 0 && (
+                <div className="flex flex-wrap gap-1 px-1">
+                  {sceneStyleRoles.map((item) => (
+                    <span
+                      className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums"
+                      key={item.imageIndex}
+                      title={item.contribution}
+                    >
+                      #{item.imageIndex} {item.role}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <label className="sr-only" htmlFor={styleFieldId}>
+                Blended mood board visual style (editable)
+              </label>
+              <Textarea
+                className="nowheel max-h-24 min-h-14"
+                disabled={isLoading}
+                id={styleFieldId}
+                maxLength={SCENE_STYLE_BLEND_MAX_LENGTH}
+                onChange={(event) => setSceneStyleBlend(event.target.value)}
+                placeholder="Blended visual style: architecture, textures, lighting, atmosphere, and color palette…"
+                rows={3}
+                value={sceneStyleBlend}
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Dramatic Brief / Storyline Textarea */}
       <div className="flex min-h-0 flex-1 flex-col">
         <label className="sr-only" htmlFor="canvas-scene-brief">
           {isSceneDigestEnabled
             ? "Entire scene or storyline: every location, threshold, vehicle, prop, and key story beat"
-            : "Action, wardrobe or look changes, blocking, or other brief (optional)"}
+            : isMoodBoard
+              ? "Scene setting, character action, wardrobe changes, or how to blend the mood board (optional)"
+              : "Action, wardrobe or look changes, blocking, or other brief (optional)"}
         </label>
         <Textarea
           className="nowheel min-h-0 flex-1"
@@ -141,7 +459,9 @@ export const SceneInputNode = memo(function SceneInputNode() {
           placeholder={
             isSceneDigestEnabled
               ? "Describe the entire scene or storyline: every location, threshold, vehicle, prop, and key story beat…"
-              : "Action, wardrobe/look changes, blocking, or other notes (optional)…"
+              : isMoodBoard
+                ? "Action, setting details, wardrobe overrides, or mood board notes (optional)…"
+                : "Action, wardrobe/look changes, blocking, or other notes (optional)…"
           }
           value={sceneBrief}
         />
@@ -254,7 +574,10 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
         <StepAction
           disabled={
-            !sceneStillImage || castCount === 0 || enabledCount === 0 || isLoading
+            !primarySceneImage ||
+            castCount === 0 ||
+            enabledCount === 0 ||
+            isLoading
           }
           icon={<ProceedIcon aria-hidden="true" />}
           isLoading={isLoading}

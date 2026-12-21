@@ -23,6 +23,8 @@ export interface CanvasActionsContextValue {
   addExtraCharacters: (files: readonly File[]) => Promise<void>
   /** Adds one Step 05 prop node per uploaded image file (up to the prop cap). */
   addPropSheets: (files: readonly File[]) => Promise<void>
+  /** Adds up to 6 scene images (1 location still or 2–6 mood board refs) in Step 06. */
+  addSceneImages: (files: readonly File[]) => Promise<void>
   /** Adds up to 5 reference portrait angles of the same subject in Step 01. */
   addSelfieImages: (files: readonly File[]) => Promise<void>
   /** Uploads one or more character sheet images directly in Step 03 (skipping Reference and Casting). */
@@ -85,6 +87,8 @@ export interface CanvasActionsContextValue {
   ) => Promise<void>
   /** Removes a prop node from Step 05. */
   removePropSheet: (id: string) => void
+  /** Removes one scene image (still or mood board ref) from Step 06. */
+  removeSceneImage: (index: number) => void
   /** Removes one reference portrait angle from Step 01. */
   removeSelfieImage: (index: number) => void
   /** Removes a user-uploaded character sheet and its voice from Step 03. */
@@ -95,8 +99,12 @@ export interface CanvasActionsContextValue {
   renameExtraCharacter: (id: string, label: string) => void
   /** Updates an additional character's wardrobe text notes. */
   setExtraCharacterWardrobeNotes: (id: string, notes: string) => void
+  /** Promotes a secondary mood board reference to primary (index 0) in Step 06. */
+  setPrimarySceneImage: (index: number) => void
   /** Promotes a secondary reference portrait to primary (index 0) in Step 01. */
   setPrimarySelfieImage: (index: number) => void
+  /** Updates the mood board's blended visual style description (cancelling in-flight analysis). */
+  setSceneStyleBlend: (value: string) => void
   /** Updates the main character's wardrobe text notes (cancelling any in-flight auto-fill). */
   setWardrobeNotes: (value: string) => void
   /** Updates the display label of a prop node. */
@@ -107,6 +115,8 @@ export interface CanvasActionsContextValue {
   replaceExtraCharacter: (id: string, file: File) => Promise<void>
   /** Replaces the image of an existing prop node. */
   replacePropSheet: (id: string, file: File) => Promise<void>
+  /** Replaces one scene still or mood board image in place in Step 06. */
+  replaceSceneImage: (index: number, file: File) => Promise<void>
   /** Replaces one reference portrait angle in place in Step 01. */
   replaceSelfieImage: (index: number, file: File) => Promise<void>
   /** Replaces the image of a user-uploaded character sheet, keeping its name and voice. */

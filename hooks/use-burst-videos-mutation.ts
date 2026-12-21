@@ -18,21 +18,27 @@ import {
   effectivePrevizHighFidelityAtom,
   effectiveVideoModelAtom,
   enabledBurstIdsAtom,
+  isThreadsHydratedAtom,
   previzAtom,
   propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
+  sceneImagesAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
+  sceneStyleBlendAtom,
+  sceneStyleRolesAtom,
 } from "@/lib/atoms"
 import {
   type DirectorDraftModelId,
   formatBurstVideoResolutionForModel,
   FRAME_SELECTS_CONCURRENCY,
   getBurstDurationSeconds,
+  MAX_SCENE_IMAGES,
   resolveBurstVideoResolutionForModel,
   resolveImageModelOption,
   resolveVideoModelOption,
+  SCENE_STYLE_BLEND_MAX_LENGTH,
   sortBurstIds,
 } from "@/lib/pipeline/constants"
 import type {
@@ -57,24 +63,32 @@ import {
   markUpscaleError,
   markUpscaleGenerating,
   markUpscaleReady,
+  persistDataUriAndApply,
+  readCappedImageUploads,
+  replaceFirstMediaMatch,
   resolveAttempt,
   settleRun,
   UNFINISHED_ITEM_MESSAGE,
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
-  useMediaUploadPersistence,
   useThreadedRuns,
   withThreadJob,
   writeThreadField,
 } from "@/lib/runs"
-import { createConcurrencyLimiter, getErrorMessage } from "@/lib/utils"
+import {
+  createConcurrencyLimiter,
+  getErrorMessage,
+  readFileAsDataUri,
+} from "@/lib/utils"
 
 /** Options passed to {@link useBurstVideosMutation}. */
 export interface UseBurstVideosMutationOptions {
   /** Awaits all background character sheets for the currently selected variants. */
   ensureAllSelectedSheetsReady: () => Promise<CharacterSheetResult[]>
-  /** Called once a newly uploaded scene still is in place, with the value the studio now holds for it. */
-  onSceneStillUploaded?: (sceneStill: string, threadId: string) => void
+  /** Aborts any in-flight scene analysis (called on manual style-blend edits). */
+  onCancelSceneAnalysis?: () => void
+  /** Called whenever the ordered scene image list changes (1 still or 2–6 mood board refs). */
+  onSceneImagesChanged?: (sceneImages: readonly string[], threadId: string) => void
 }
 
 /**
@@ -86,11 +100,11 @@ export interface UseBurstVideosMutationOptions {
  */
 export function useBurstVideosMutation({
   ensureAllSelectedSheetsReady,
-  onSceneStillUploaded,
+  onCancelSceneAnalysis,
+  onSceneImagesChanged,
 }: UseBurstVideosMutationOptions) {
   const store = getDefaultStore()
   const burstShootingRun = useThreadedRuns()
-  const { uploadAndPersist } = useMediaUploadPersistence()
   const runSelectsRef = useRef(
     createConcurrencyLimiter(FRAME_SELECTS_CONCURRENCY)
   )
@@ -167,18 +181,129 @@ export function useBurstVideosMutation({
   }
 
   /**
-   * Step 4: Reads the uploaded 16:9 Scene Visual Still file and persists it
-   * to `public/generated/<threadId>/01-uploads/` on the local filesystem.
+   * Step 6: Appends up to {@link MAX_SCENE_IMAGES} scene images (1 location
+   * still or 2–6 mood board style refs), persists each under
+   * `public/generated/<threadId>/01-uploads/`, and triggers scene analysis.
    */
-  async function handleSceneStillUpload(file: File): Promise<void> {
+  async function addSceneImages(files: readonly File[]): Promise<void> {
     const threadId = store.get(activeThreadIdAtom)
-    const sceneStill = await uploadAndPersist(file, {
-      onFileName: (name) => store.set(sceneStillFileNameAtom, name),
-      onImage: (image) => store.set(sceneStillImageAtom, image),
+    const isHydrated = store.get(isThreadsHydratedAtom)
+    const existingCount = store.get(sceneImagesAtom).length
+    const uploads = await readCappedImageUploads(
+      files,
+      existingCount,
+      MAX_SCENE_IMAGES
+    )
+    if (uploads.length === 0 || store.get(activeThreadIdAtom) !== threadId) {
+      return
+    }
+
+    if (store.get(sceneImagesAtom).length === 0 && uploads[0]) {
+      store.set(sceneStillFileNameAtom, uploads[0].fileName)
+    }
+
+    const addedDataUris = uploads.map((upload) => upload.dataUri)
+    store.set(sceneImagesAtom, (prev) =>
+      [...prev, ...addedDataUris].slice(0, MAX_SCENE_IMAGES)
+    )
+
+    await Promise.all(
+      addedDataUris.map((dataUri) =>
+        persistDataUriAndApply({
+          activeThreadId: threadId,
+          dataUri,
+          isThreadsHydrated: isHydrated,
+          onPersisted: (url) =>
+            store.set(sceneImagesAtom, (prev) =>
+              replaceFirstMediaMatch(prev, dataUri, url)
+            ),
+          prefix: "scene-still",
+        })
+      )
+    )
+
+    if (store.get(activeThreadIdAtom) !== threadId) return
+    onSceneImagesChanged?.(store.get(sceneImagesAtom), threadId)
+  }
+
+  /**
+   * Step 6: Replaces the scene image at `index` (or uploads as primary when
+   * empty), persists it, and re-runs scene analysis.
+   */
+  async function replaceSceneImage(index: number, file: File): Promise<void> {
+    if (!file.type.startsWith("image/")) return
+    const threadId = store.get(activeThreadIdAtom)
+    const isHydrated = store.get(isThreadsHydratedAtom)
+    const dataUri = await readFileAsDataUri(file)
+    if (store.get(activeThreadIdAtom) !== threadId) return
+
+    if (index === 0 || store.get(sceneImagesAtom).length === 0) {
+      store.set(sceneStillFileNameAtom, file.name)
+    }
+
+    store.set(sceneImagesAtom, (prev) => {
+      if (prev.length === 0) return [dataUri]
+      const targetIndex = Math.min(Math.max(0, index), prev.length - 1)
+      const next = [...prev]
+      next[targetIndex] = dataUri
+      return next
+    })
+
+    await persistDataUriAndApply({
+      activeThreadId: threadId,
+      dataUri,
+      isThreadsHydrated: isHydrated,
+      onPersisted: (url) =>
+        store.set(sceneImagesAtom, (prev) =>
+          replaceFirstMediaMatch(prev, dataUri, url)
+        ),
       prefix: "scene-still",
     })
 
-    if (sceneStill) onSceneStillUploaded?.(sceneStill, threadId)
+    if (store.get(activeThreadIdAtom) !== threadId) return
+    onSceneImagesChanged?.(store.get(sceneImagesAtom), threadId)
+  }
+
+  /** Step 6: Removes one scene image; clears filename when none remain and re-runs analysis for the updated set. */
+  function removeSceneImage(index: number): void {
+    const threadId = store.get(activeThreadIdAtom)
+    let nextImages: string[] = []
+    store.set(sceneImagesAtom, (prev) => {
+      nextImages = prev.filter((_, i) => i !== index)
+      if (nextImages.length === 0) store.set(sceneStillFileNameAtom, null)
+      if (nextImages.length < 2) {
+        store.set(sceneStyleBlendAtom, "")
+        store.set(sceneStyleRolesAtom, [])
+      }
+      return nextImages
+    })
+    onSceneImagesChanged?.(nextImages, threadId)
+  }
+
+  /** Step 6: Promotes a mood board image to primary (index `0`, used for single-frame fallbacks & posters). */
+  function setPrimarySceneImage(index: number): void {
+    const threadId = store.get(activeThreadIdAtom)
+    let nextImages: string[] | null = null
+    store.set(sceneImagesAtom, (prev) => {
+      if (index <= 0 || index >= prev.length) return prev
+      const picked = prev[index]!
+      nextImages = [picked, ...prev.slice(0, index), ...prev.slice(index + 1)]
+      return nextImages
+    })
+    if (nextImages) {
+      onSceneImagesChanged?.(nextImages, threadId)
+    }
+  }
+
+  /** Step 6: Manually edits the mood board style blend, cancelling any in-flight auto-fill. */
+  function setSceneStyleBlend(value: string): void {
+    onCancelSceneAnalysis?.()
+    store.set(sceneStyleBlendAtom, value.slice(0, SCENE_STYLE_BLEND_MAX_LENGTH))
+  }
+
+  /** Single-file wrapper preserved for backward compatibility. */
+  async function handleSceneStillUpload(file: File): Promise<void> {
+    await addSceneImages([file])
   }
 
   /**
@@ -186,7 +311,8 @@ export function useBurstVideosMutation({
    * Director agent (`POST /api/burst-videos`) to generate the selected 5-second bursts.
    */
   async function runBurstShooting(): Promise<void> {
-    const sceneStillImage = store.get(sceneStillImageAtom)
+    const sceneImages = store.get(sceneImagesAtom)
+    const sceneStillImage = sceneImages[0] ?? null
     const selectedCastCount = store.get(castVariantNumbersAtom).length
     const requestedBurstIds = sortBurstIds(store.get(enabledBurstIdsAtom))
     if (
@@ -209,6 +335,11 @@ export function useBurstVideosMutation({
         label: prop.label.trim() || "Prop",
       }))
     const trimmedBrief = store.get(sceneBriefAtom).trim() || undefined
+    const runSceneImages = [...sceneImages]
+    const trimmedStyleBlend =
+      runSceneImages.length > 1
+        ? store.get(sceneStyleBlendAtom).trim() || undefined
+        : undefined
     const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
     const resolution = resolveBurstVideoResolutionForModel(
@@ -231,6 +362,8 @@ export function useBurstVideosMutation({
       resolution,
       sceneBrief: trimmedBrief,
       sceneStillImage,
+      sceneStillImages: runSceneImages,
+      sceneStyleBlend: trimmedStyleBlend,
       videoModel,
     }
 
@@ -270,9 +403,13 @@ export function useBurstVideosMutation({
         bursts: [],
         inputs,
         message:
-          includedPropSheets.length > 0
-            ? "Burst Shooting Director is reading scene still, character sheets & props…"
-            : "Burst Shooting Director is reading scene still & character sheets…",
+          runSceneImages.length > 1
+            ? includedPropSheets.length > 0
+              ? `Burst Shooting Director is blending ${runSceneImages.length} mood board refs with character sheets & props…`
+              : `Burst Shooting Director is blending ${runSceneImages.length} mood board refs with character sheets…`
+            : includedPropSheets.length > 0
+              ? "Burst Shooting Director is reading scene still, character sheets & props…"
+              : "Burst Shooting Director is reading scene still & character sheets…",
         startedAt,
         status: "directing",
       }))
@@ -286,6 +423,8 @@ export function useBurstVideosMutation({
           resolution,
           sceneBrief: trimmedBrief,
           sceneStillDataUri: sceneStillImage,
+          sceneStillDataUris: runSceneImages,
+          sceneStyleBlend: trimmedStyleBlend,
           threadId,
           videoModel,
         },
@@ -401,8 +540,15 @@ export function useBurstVideosMutation({
     const target = burstRun.bursts.find((item) => item.burstId === burstId)
     if (!target || target.status === "generating") return
 
+    const resolvedSceneImages =
+      burstRun.inputs?.sceneStillImages &&
+      burstRun.inputs.sceneStillImages.length > 0
+        ? burstRun.inputs.sceneStillImages
+        : burstRun.inputs?.sceneStillImage
+          ? [burstRun.inputs.sceneStillImage]
+          : store.get(sceneImagesAtom)
     const resolvedSceneStill =
-      burstRun.inputs?.sceneStillImage ?? store.get(sceneStillImageAtom)
+      resolvedSceneImages[0] ?? store.get(sceneStillImageAtom)
     const resolvedSheets = burstRun.inputs?.characterSheets ?? []
     const resolvedPropSheets = burstRun.inputs?.propSheets ?? []
 
@@ -446,6 +592,10 @@ export function useBurstVideosMutation({
         propSheets: resolvedPropSheets,
         resolution,
         sceneStillDataUri: resolvedSceneStill,
+        sceneStillDataUris:
+          resolvedSceneImages.length > 0
+            ? resolvedSceneImages
+            : [resolvedSceneStill],
         threadId,
         videoModel,
       })
@@ -554,11 +704,16 @@ export function useBurstVideosMutation({
   }
 
   return {
+    addSceneImages,
     handleSceneStillUpload,
+    removeSceneImage,
+    replaceSceneImage,
     resetBurstMutation: burstShootingRun.reset,
     retryBurstFrames,
     retryBurstVideo,
     runBurstShooting,
+    setPrimarySceneImage,
+    setSceneStyleBlend,
     upscaleBurstVideo,
   }
 }

@@ -17,7 +17,9 @@ import {
   previzHighFidelityAtom,
   previzSubjectsAtom,
   sceneBriefAtom,
+  sceneImagesAtom,
   sceneStillImageAtom,
+  sceneStyleBlendAtom,
 } from "@/lib/atoms"
 import {
   MediaCategory,
@@ -162,7 +164,12 @@ export function usePreviz() {
     signal: AbortSignal
   ): Promise<string | null> {
     const store = getDefaultStore()
-    const sceneStill = store.get(sceneStillImageAtom)
+    const sceneImages = store.get(sceneImagesAtom)
+    const sceneStill = sceneImages[0] ?? store.get(sceneStillImageAtom)
+    const sceneStyleBlend =
+      sceneImages.length > 1
+        ? store.get(sceneStyleBlendAtom).trim() || undefined
+        : undefined
     const { subjects } = store.get(previzSubjectsAtom)
     if (!sceneStill) return "Upload a scene still first."
 
@@ -171,6 +178,8 @@ export function usePreviz() {
         {
           sceneBrief: store.get(sceneBriefAtom).trim() || undefined,
           sceneStillDataUri: sceneStill,
+          sceneStillDataUris: sceneImages.length > 0 ? sceneImages : [sceneStill],
+          sceneStyleBlend,
           subjects: subjects.map((subject) => ({
             assetId: subject.id,
             imageUrl: subject.sourceImageUrl,

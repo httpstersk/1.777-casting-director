@@ -50,6 +50,8 @@ export async function POST(request: Request): Promise<Response> {
         resolution: parsed.data.resolution,
         sceneBrief: parsed.data.sceneBrief,
         sceneStillDataUri: parsed.data.sceneStillDataUri,
+        sceneStillDataUris: parsed.data.sceneStillDataUris,
+        sceneStyleBlend: parsed.data.sceneStyleBlend,
         threadId: parsed.data.threadId,
         videoModel: parsed.data.videoModel,
       })
@@ -77,12 +79,14 @@ export async function PUT(request: Request): Promise<Response> {
   media.enter()
 
   try {
-    const { orderedReferenceImages } = await resolveBurstReferenceImages({
-      characterSheets: parsed.data.characterSheets,
-      previzImage: parsed.data.previzImage,
-      propSheets: parsed.data.propSheets,
-      sceneStillDataUri: parsed.data.sceneStillDataUri,
-    })
+    const { orderedReferenceImages, sceneStillDataUris } =
+      await resolveBurstReferenceImages({
+        characterSheets: parsed.data.characterSheets,
+        previzImage: parsed.data.previzImage,
+        propSheets: parsed.data.propSheets,
+        sceneStillDataUri: parsed.data.sceneStillDataUri,
+        sceneStillDataUris: parsed.data.sceneStillDataUris,
+      })
 
     const result = await generateBurstClip({
       abortSignal: request.signal,
@@ -90,6 +94,7 @@ export async function PUT(request: Request): Promise<Response> {
       characterSheetCount: parsed.data.characterSheets.length,
       orderedReferenceImages,
       resolution: parsed.data.resolution,
+      sceneImageCount: sceneStillDataUris.length,
       threadId: parsed.data.threadId,
       videoModel: parsed.data.videoModel,
     })

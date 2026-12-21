@@ -92,6 +92,7 @@ import type {
 } from "./events"
 import {
   applyFaceVariantLightingGuardrail,
+  applyBurstLookFirstGuardrail,
   applyFaceVariantReferenceBindings,
   applySceneDigestEditingRuleGuardrail,
   buildThreePanelCharacterSheetPrompt,
@@ -105,6 +106,7 @@ import {
   generateVoiceOptionsInputSchema,
   proposeRevisionInputSchema,
   submitCameraReportInputSchema,
+  submitMoodBoardReportInputSchema,
   submitPrevizLayoutInputSchema,
   submitShotListInputSchema,
   submitSlotShotListInputSchema,
@@ -125,6 +127,7 @@ import type {
   FaceVariantResultItem,
   FaceVariantsBatchOutput,
   SceneCameraReport,
+  SceneMoodBoardReport,
   ShotListDraft,
   VideoSheetInputItem,
   VideoSheetResultItem,
@@ -150,8 +153,10 @@ export interface CreateGenerateBurstVideosToolOptions {
   previzImageDataUri?: string
   /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). Defaults to `1080p`. */
   resolution?: BurstVideoResolution
-  /** Data URI for `@Image 1` (the uploaded 16:9 Scene Visual Still). */
+  /** Data URI for `@Image 1` (the primary uploaded 16:9 Scene Visual Still). */
   sceneStillDataUri: string
+  /** Optional ordered data URIs for all scene references (`@Image 1..M`). */
+  sceneStillDataUris?: readonly string[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Video model for rendering burst clips. Defaults to Seedance 2.6. */
@@ -206,12 +211,14 @@ export interface GenerateBurstClipOptions {
   abortSignal?: AbortSignal
   /** Burst specification (id, grammar, title, prompt). */
   burst: BurstVideoInputItem
-  /** Number of character sheets following the scene still (used to label character tags on single-frame models). */
+  /** Number of character sheets following the scene image(s) (used to label character tags on single-frame models). */
   characterSheetCount?: number
-  /** Ordered reference images: `@Image 1` scene still, then character sheets, then prop sheets. */
+  /** Ordered reference images: `@Image 1..M` scene image(s), then character sheets, then prop sheets. */
   orderedReferenceImages: readonly string[]
   /** Output resolution for this burst clip (`480p`, `720p`, `1080p`, or `4k`). Defaults to `1080p`. */
   resolution?: BurstVideoResolution
+  /** Number of leading scene reference images (`1` for a single still, `2`–`6` for a mood board). Defaults to `1`. */
+  sceneImageCount?: number
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Video model for rendering this clip. Defaults to Seedance 2.6. */
@@ -505,8 +512,14 @@ export function buildBurstVideoRequest(options: {
 export async function generateBurstClip(
   options: GenerateBurstClipOptions
 ): Promise<BurstVideoResultItem> {
-  const { abortSignal, burst, characterSheetCount = 0, orderedReferenceImages } =
-    options
+  const {
+    abortSignal,
+    burst,
+    characterSheetCount = 0,
+    orderedReferenceImages,
+    sceneImageCount = 1,
+  } = options
+  const effectiveSceneImageCount = Math.max(1, sceneImageCount)
   const durationSeconds = getBurstDurationSeconds(burst.burstId)
   const videoModel = resolveVideoModelId(options.videoModel)
   const effectiveReferenceImages = capReferenceImagesForVideoModel(
@@ -522,10 +535,10 @@ export async function generateBurstClip(
         normalizedBasePrompt,
         durationSeconds
       )
-    : normalizedBasePrompt
+    : applyBurstLookFirstGuardrail(normalizedBasePrompt)
   const characterImageIndices = Array.from(
     { length: characterSheetCount },
-    (_, idx) => idx + 2
+    (_, idx) => idx + effectiveSceneImageCount + 1
   )
   const dispatchedPrompt = formatPromptForVideoModel(normalizedPrompt, {
     characterImageIndices,
@@ -1085,6 +1098,7 @@ export function createGenerateBurstVideosTool(
     propSheetDataUris = [],
     resolution,
     sceneStillDataUri,
+    sceneStillDataUris,
     videoModel,
   } = options
   const modelOption = resolveVideoModelOption(videoModel)
@@ -1092,8 +1106,12 @@ export function createGenerateBurstVideosTool(
     BurstId,
     ...BurstId[],
   ]
+  const resolvedSceneImages =
+    sceneStillDataUris && sceneStillDataUris.length > 0
+      ? [...sceneStillDataUris]
+      : [sceneStillDataUri]
   const orderedReferenceImages = [
-    sceneStillDataUri,
+    ...resolvedSceneImages,
     ...characterSheetDataUris,
     ...propSheetDataUris,
     ...(previzImageDataUri ? [previzImageDataUri] : []),
@@ -1102,9 +1120,13 @@ export function createGenerateBurstVideosTool(
     .map((id) => `${id} (${getBurstDurationSeconds(id)}s)`)
     .join(", ")
   const count = requestedBurstIds.length
+  const sceneAnchorLabel =
+    resolvedSceneImages.length > 1
+      ? `@Image 1..@Image ${resolvedSceneImages.length} (Scene Mood Board)`
+      : "@Image 1 (Scene Visual Still)"
 
   return tool({
-    description: `Generate ${count} ${modelOption.longLabel} burst ${count === 1 ? "video" : "videos"} (${idList}) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.`,
+    description: `Generate ${count} ${modelOption.longLabel} burst ${count === 1 ? "video" : "videos"} (${idList}) anchored to ${sceneAnchorLabel}, the character sheets, and any prop sheets that follow them. Call this tool exactly once.`,
     execute: async (
       { bursts },
       { abortSignal }
@@ -1124,6 +1146,7 @@ export function createGenerateBurstVideosTool(
             characterSheetCount: characterSheetDataUris.length,
             orderedReferenceImages,
             resolution,
+            sceneImageCount: resolvedSceneImages.length,
             threadId: options.threadId,
             videoModel,
           })
@@ -1277,6 +1300,22 @@ export function createSubmitCameraReportTool() {
       "Submit the technical Camera Report for the scene still: capture format, camera, lenses, exposure, stock or sensor, light, tone, and the paste-ready look line. Call this tool exactly once.",
     execute: async (report): Promise<SceneCameraReport> => report,
     inputSchema: submitCameraReportInputSchema,
+  })
+}
+
+/**
+ * Creates the `submitMoodBoardReport` tool the Scene Mood Board Analyst calls
+ * once to hand back its blended visual style synthesis, per-image roles, and
+ * unified Camera Report.
+ *
+ * @returns An AI SDK tool whose output is the validated {@link SceneMoodBoardReport}.
+ */
+export function createSubmitMoodBoardReportTool() {
+  return tool({
+    description:
+      "Submit the Blended Visual Style & Camera Report for the multi-image scene mood board: per-image contributions, unified styleBlend, 4-part colorPalette, capture details, and paste-ready lookLine. Call this tool exactly once.",
+    execute: async (report): Promise<SceneMoodBoardReport> => report,
+    inputSchema: submitMoodBoardReportInputSchema,
   })
 }
 
@@ -1535,6 +1574,7 @@ export async function generateCharacterSheet(
     referenceImageUrls = [],
     referenceMode = "supplementary",
     sceneLightingImageUrl,
+    sceneLightingStyleNote,
     transformation,
     variantImageUrl,
     variantNumber,
@@ -1585,6 +1625,7 @@ export async function generateCharacterSheet(
     label,
     propLabels: propSheets.map((prop) => prop.label),
     referenceMode,
+    sceneLightingStyleNote,
     transformation,
     wardrobe,
     wardrobeImageCount: wardrobeDataUris.length,

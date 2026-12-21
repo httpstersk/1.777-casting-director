@@ -63,6 +63,8 @@ export interface PipelineCounts {
   readyVariantsCount: number
   /** Cast members with a finished 10s Character Video Sheet in Step 04. */
   readyVideoSheetsCount: number
+  /** Number of uploaded scene images (`0` empty, `1` single still, `2`–`6` mood board). */
+  sceneImageCount?: number
   sceneStillImage: string | null
   /** Whole cast: the main character's selected variants plus every additional character. */
   selectedCount: number

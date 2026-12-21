@@ -22,6 +22,7 @@ import {
   isStoryboardDisabledAtom,
   previzAtom,
   propSheetsAtom,
+  sceneImagesAtom,
   sceneStillImageAtom,
   selectedVariantNumbersAtom,
   selfieImageAtom,
@@ -83,6 +84,7 @@ export const pipelineCountsAtom = atom<PipelineCounts>((get) => {
   const characterVoices = get(characterVoicesAtom)
   const voiceAuditions = get(voiceAuditionsAtom)
   const characterVideoSheets = get(characterVideoSheetsAtom)
+  const sceneImages = get(sceneImagesAtom)
   const sceneStillImage = get(sceneStillImageAtom)
   const propCounts = get(propCountsAtom)
   const previzState = get(previzAtom)
@@ -191,6 +193,7 @@ export const pipelineCountsAtom = atom<PipelineCounts>((get) => {
     readySheetsCount,
     readyVariantsCount,
     readyVideoSheetsCount,
+    sceneImageCount: sceneImages.length,
     sceneStillImage,
     selectedCount,
     selectedFramesCount,

@@ -118,17 +118,19 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     title: "Video Sheets",
   },
   scene: {
-    canvasCaption: "Drop a 16:9 scene still, brief the action, and pick bursts",
+    canvasCaption:
+      "Drop a 16:9 scene still or 2–6 mood board refs, brief the action, and pick bursts",
     code: "06",
     requirement: "Core",
     shortcut: "6",
     stepId: "scene",
     summary:
-      "Sets the location, mood, and lighting with a 16:9 visual still (@Image 1). Add an optional dramatic brief and choose which camera bursts to shoot.",
+      "Upload 1 location still (@Image 1) to lock an exact set, or 2–6 images as a visual mood board so the AI agent analyses and blends their styles for inserting your cast.",
     tips: [
-      "Uploading a still automatically reads its camera, lens, and stock look for 11—Director.",
+      "1 image locks that location's geography and reads its camera, lens, and stock look for 11—Director.",
+      "2–6 images switch to Mood Board mode: the AI agent synthesizes a blended visual world (editable in Style blend) so your cast drops naturally into a fusion of styles.",
       "Framing is enabled by default for fast 5s coverage; toggle extra camera grammars or enable the separate Scene Digest row (30s · 60+ cuts) and describe the entire storyline for full multi-location coverage.",
-      "You can shoot bursts right after dropping a still, or visit 07—Previz first to block the room in 3D.",
+      "You can shoot bursts right after uploading, or visit 07—Previz first to block the room in 3D.",
     ],
     title: "Scene",
   },
@@ -350,10 +352,10 @@ export function resolveStepLiveHint(
 
     case "scene":
       if (counts.selectedCount === 0 && !counts.sceneStillImage) {
-        return "Select or upload a cast first, then drop a 16:9 scene still here."
+        return "Select or upload a cast first, then drop 1 scene still or 2–6 mood board refs here."
       }
       if (!counts.sceneStillImage) {
-        return "Drop a 16:9 location still to anchor lighting, framing, and the Director's camera look."
+        return "Drop 1 location still to lock a set, or 2–6 images to build an AI-blended mood board."
       }
       if (counts.burstsIsBusy) {
         return "Bursts are shooting — watch the monitor tiles stream in 08—Bursts."
@@ -362,9 +364,11 @@ export function resolveStepLiveHint(
         return "Turn on at least one burst method below before shooting."
       }
       if (!counts.burstRun) {
-        return `Ready to shoot ${counts.enabledBurstsCount} burst${counts.enabledBurstsCount === 1 ? "" : "s"} — or block the room in 07—Previz first.`
+        return (counts.sceneImageCount ?? 0) > 1
+          ? `Mood board ready (${counts.sceneImageCount} refs) — tweak Style blend if needed, then shoot ${counts.enabledBurstsCount} burst${counts.enabledBurstsCount === 1 ? "" : "s"}.`
+          : `Ready to shoot ${counts.enabledBurstsCount} burst${counts.enabledBurstsCount === 1 ? "" : "s"} — or block the room in 07—Previz first.`
       }
-      return "Adjust the brief or toggle different burst methods anytime to reshoot coverage."
+      return "Adjust the mood board, brief, or burst methods anytime to reshoot coverage."
 
     case "previz":
       if (isBusy) {

@@ -4,6 +4,7 @@ import {
   DEFAULT_BURST_VIDEO_RESOLUTION,
   DEFAULT_VIDEO_SHEET_RESOLUTION,
   MAX_REFERENCE_IMAGES,
+  MAX_SCENE_IMAGES,
 } from "@/lib/pipeline/constants"
 
 import {
@@ -612,5 +613,92 @@ describe("migrateThreadRecord multi-reference selfieImages", () => {
     expect(migrated.burstRun?.bursts[0]?.burstId).toBe("G")
     expect(migrated.burstRun?.bursts[0]?.durationSeconds).toBe(30)
     expect(migrated.burstRun?.selects?.G?.frames).toHaveLength(2)
+  })
+})
+
+describe("migrateThreadRecord multi-image sceneImages mood board", () => {
+  test("migrates legacy single sceneStillImage into sceneImages and preserves mood board lists with capping, roles, and URL rebasing", () => {
+    const legacy = migrateThreadRecord({
+      id: "scene-legacy",
+      sceneStillImage: "/generated/scene-legacy/01-uploads/scene-still-1.jpg",
+      sceneStyleBlend: "Stale blend text",
+    })
+    expect(legacy.sceneImages).toEqual([
+      "/generated/scene-legacy/01-uploads/scene-still-1.jpg",
+    ])
+    expect(legacy.sceneStillImage).toBe(
+      "/generated/scene-legacy/01-uploads/scene-still-1.jpg"
+    )
+    // Single-still threads clear mood-board-only blend metadata.
+    expect(legacy.sceneStyleBlend).toBe("")
+    expect(legacy.sceneStyleRoles).toEqual([])
+
+    const rawRefs = Array.from(
+      { length: MAX_SCENE_IMAGES + 2 },
+      (_, i) => `/generated/old-scene/01-uploads/mood-${i + 1}.jpg`
+    )
+    const moodBoard = migrateThreadRecord({
+      burstRun: {
+        bursts: [],
+        inputs: {
+          characterSheets: [],
+          sceneStillImage: rawRefs[0]!,
+          sceneStillImages: rawRefs.slice(0, 3),
+          sceneStyleBlend:
+            "Brutalist rain-wet concrete fused with warm amber tungsten halation.",
+        },
+        status: "done",
+      },
+      id: "old-scene",
+      sceneImages: [...rawRefs, rawRefs[0]!],
+      sceneStyleBlend:
+        "Brutalist rain-wet concrete fused with warm amber tungsten halation.",
+      sceneStyleRoles: [
+        {
+          contribution: "Wet brutalist stone geometry",
+          imageIndex: 1,
+          role: "Architecture",
+        },
+        {
+          contribution: "Warm sodium-vapor backlight bloom",
+          imageIndex: 2,
+          role: "Lighting",
+        },
+        {
+          contribution: "Out of range role",
+          imageIndex: MAX_SCENE_IMAGES + 3,
+          role: "Invalid",
+        },
+      ],
+    })
+
+    expect(moodBoard.sceneImages).toEqual(rawRefs.slice(0, MAX_SCENE_IMAGES))
+    expect(moodBoard.sceneStillImage).toBe(rawRefs[0])
+    expect(moodBoard.sceneStyleBlend).toContain("Brutalist rain-wet concrete")
+    expect(moodBoard.sceneStyleRoles).toHaveLength(2)
+
+    const collected = collectThreadMediaUrls(moodBoard)
+    for (const url of rawRefs.slice(0, MAX_SCENE_IMAGES)) {
+      expect(collected).toContain(url)
+    }
+
+    const rebased = rebaseThreadMediaUrls(
+      moodBoard,
+      "old-scene",
+      "2026-12-21-170000"
+    )
+    expect(rebased.sceneStillImage).toBe(
+      "/generated/2026-12-21-170000/01-uploads/mood-1.jpg"
+    )
+    expect(rebased.sceneImages).toEqual(
+      rawRefs
+        .slice(0, MAX_SCENE_IMAGES)
+        .map((url) => url.replace("/old-scene/", "/2026-12-21-170000/"))
+    )
+    expect(rebased.burstRun?.inputs?.sceneStillImages).toEqual([
+      "/generated/2026-12-21-170000/01-uploads/mood-1.jpg",
+      "/generated/2026-12-21-170000/01-uploads/mood-2.jpg",
+      "/generated/2026-12-21-170000/01-uploads/mood-3.jpg",
+    ])
   })
 })

@@ -17,6 +17,7 @@ import type {
   ExtraCharacter,
   PrevizState,
   PropSheet,
+  SceneMoodBoardContribution,
   ShotListItem,
   UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
@@ -78,10 +79,16 @@ export interface CastingThread {
   schemaVersion: 2
   /** Optional user-provided scene brief for Step 4. */
   sceneBrief: string
-  /** Filename of the uploaded 16:9 Scene Visual Still. */
+  /** Ordered scene reference image URLs or data URIs (`1` location still or `2`–`6` mood board refs; index `0` is primary). */
+  sceneImages?: string[]
+  /** Filename of the primary uploaded 16:9 Scene Visual Still. */
   sceneStillFileName: string | null
-  /** Local `/generated/uploads/...` URL or data URI of the uploaded 16:9 Scene Visual Still. */
+  /** Local `/generated/uploads/...` URL or data URI of the primary uploaded 16:9 Scene Visual Still (always mirrors `sceneImages[0]`). */
   sceneStillImage: string | null
+  /** AI-synthesized or user-edited blended visual style description when Step 06 is in mood board mode (2+ images). */
+  sceneStyleBlend?: string
+  /** Per-image visual role breakdown returned by the Scene Mood Board Analyst. */
+  sceneStyleRoles?: SceneMoodBoardContribution[]
   /** Ordered list of 1-based variant numbers selected by the user in Step 2. */
   selectedVariantNumbers: number[]
   /** Filename of the primary uploaded user selfie. */

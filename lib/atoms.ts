@@ -71,6 +71,7 @@ import type {
   FaceVariantResultItem,
   PrevizState,
   PropSheet,
+  SceneMoodBoardContribution,
   ShotListItem,
   UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
@@ -712,14 +713,30 @@ export const previzSubjectsAtom = selectAtom(
   isSamePrevizSubjects
 )
 
-/** Optional user-provided scene description / dramatic brief for Step 4. */
+/** Optional user-provided scene description / dramatic brief for Step 6. */
 export const sceneBriefAtom = atom<string>("")
 
-/** Filename of the uploaded 16:9 Scene Visual Still. */
+/** Ordered scene reference image URLs or data URIs (`1` location still or `2`–`6` mood board refs; index `0` is primary). */
+export const sceneImagesAtom = atom<string[]>([])
+
+/** Filename of the primary uploaded 16:9 Scene Visual Still. */
 export const sceneStillFileNameAtom = atom<string | null>(null)
 
-/** Local `/generated/uploads/...` URL or base64 data URI of the uploaded 16:9 Scene Visual Still (`@Image 1`). */
-export const sceneStillImageAtom = atom<string | null>(null)
+/** Primary uploaded 16:9 Scene Visual Still (`@Image 1`), derived from {@link sceneImagesAtom}. */
+export const sceneStillImageAtom = atom<string | null>(
+  (get) => get(sceneImagesAtom)[0] ?? null
+)
+
+/** True when Step 06 · Scene holds 2 or more images and operates in Mood Board mode. */
+export const isSceneMoodBoardAtom = atom<boolean>(
+  (get) => get(sceneImagesAtom).length > 1
+)
+
+/** AI-synthesized or user-edited blended visual style description for Mood Board mode. */
+export const sceneStyleBlendAtom = atom<string>("")
+
+/** Per-image visual contribution roles read by the Scene Mood Board Analyst. */
+export const sceneStyleRolesAtom = atom<SceneMoodBoardContribution[]>([])
 
 /** Ordered list of 1-based variant numbers selected by the user in Step 2. */
 export const selectedVariantNumbersAtom = atom<number[]>([])
@@ -831,6 +848,7 @@ export const hasExistingWorkAtom = atom<boolean>((get) =>
     (thread) =>
       Boolean(thread.selfieImage) ||
       Boolean(thread.sceneStillImage) ||
+      (thread.sceneImages?.length ?? 0) > 0 ||
       Boolean(thread.castingRun) ||
       Boolean(thread.burstRun) ||
       Boolean(thread.directorRun) ||

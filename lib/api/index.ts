@@ -28,6 +28,7 @@ export {
   fetchPrevizModel,
   type FetchSceneCameraReportInput,
   fetchSceneCameraReport,
+  type SceneCameraReportResponse,
   type FetchShotListInput,
   fetchShotList,
   type FetchVideoSheetInput,

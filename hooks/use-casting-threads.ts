@@ -40,8 +40,10 @@ import {
   propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
+  sceneImagesAtom,
   sceneStillFileNameAtom,
-  sceneStillImageAtom,
+  sceneStyleBlendAtom,
+  sceneStyleRolesAtom,
   selectedVariantNumbersAtom,
   selfieFileNameAtom,
   selfieImagesAtom,
@@ -127,8 +129,11 @@ type ThreadContentSignature = Pick<
   | "previzHighFidelity"
   | "propSheets"
   | "sceneBrief"
+  | "sceneImages"
   | "sceneStillFileName"
   | "sceneStillImage"
+  | "sceneStyleBlend"
+  | "sceneStyleRoles"
   | "selectedVariantNumbers"
   | "selfieFileName"
   | "selfieImage"
@@ -145,6 +150,7 @@ type ThreadContentSignature = Pick<
 
 const activeThreadContentAtom = atom<ThreadContentSignature>((get) => {
   const selfieImages = get(selfieImagesAtom)
+  const sceneImages = get(sceneImagesAtom)
   return {
     burstResolution: get(burstResolutionAtom),
     burstRun: get(burstRunAtom),
@@ -170,8 +176,11 @@ const activeThreadContentAtom = atom<ThreadContentSignature>((get) => {
     previzHighFidelity: get(previzHighFidelityAtom),
     propSheets: get(propSheetsAtom),
     sceneBrief: get(sceneBriefAtom),
+    sceneImages,
     sceneStillFileName: get(sceneStillFileNameAtom),
-    sceneStillImage: get(sceneStillImageAtom),
+    sceneStillImage: sceneImages[0] ?? null,
+    sceneStyleBlend: get(sceneStyleBlendAtom),
+    sceneStyleRoles: get(sceneStyleRolesAtom),
     selectedVariantNumbers: get(selectedVariantNumbersAtom),
     selfieFileName: get(selfieFileNameAtom),
     selfieImage: selfieImages[0] ?? null,
@@ -523,9 +532,20 @@ export function useCastingThreads({
     store.set(characterVoiceAccentsAtom, thread.characterVoiceAccents)
     store.set(characterPerformanceNotesAtom, thread.characterPerformanceNotes)
     store.set(videoSheetResolutionAtom, thread.videoSheetResolution)
-    store.set(sceneStillImageAtom, thread.sceneStillImage)
+    store.set(
+      sceneImagesAtom,
+      thread.sceneImages && thread.sceneImages.length > 0
+        ? thread.sceneImages
+        : thread.sceneStillImage
+          ? [thread.sceneStillImage]
+          : Array.isArray(thread.sceneImages)
+            ? thread.sceneImages
+            : []
+    )
     store.set(sceneStillFileNameAtom, thread.sceneStillFileName)
     store.set(sceneBriefAtom, thread.sceneBrief)
+    store.set(sceneStyleBlendAtom, thread.sceneStyleBlend ?? "")
+    store.set(sceneStyleRolesAtom, thread.sceneStyleRoles ?? [])
     store.set(propSheetsAtom, thread.propSheets)
     store.set(
       previzAtom,

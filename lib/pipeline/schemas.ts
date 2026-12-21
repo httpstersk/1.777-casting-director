@@ -43,6 +43,7 @@ import {
   MAX_DIRECTOR_FRAMES,
   MAX_PROP_SHEETS,
   MAX_REFERENCE_IMAGES,
+  MAX_SCENE_IMAGES,
   MAX_WARDROBE_IMAGES,
   MEDIA_PREFIX_DEFAULT,
   PERFORMANCE_NOTES_MAX_LENGTH,
@@ -54,6 +55,7 @@ import {
   PROP_LABEL_MAX_LENGTH,
   SCENE_BRIEF_MAX_LENGTH,
   SCENE_DIGEST_FRAME_CANDIDATE_MAX,
+  SCENE_STYLE_BLEND_MAX_LENGTH,
   SHOT_ACTION_MAX_LENGTH,
   SHOT_CAMERA_MAX_LENGTH,
   SHOT_DIALOGUE_MAX_LENGTH,
@@ -167,6 +169,25 @@ const wardrobeNotesFieldSchema = z
     "Optional text description of the clothing or wardrobe for the character to wear."
   )
 
+/** Optional ordered scene mood board image references (1–6 images; 2+ enables mood board mode). */
+const sceneStillDataUrisFieldSchema = z
+  .array(mediaRefFieldSchema)
+  .min(1)
+  .max(MAX_SCENE_IMAGES)
+  .optional()
+  .describe(
+    "Optional ordered scene reference images (1 location still or 2–6 mood board images)."
+  )
+
+/** Optional blended visual style description synthesized from a multi-image scene mood board. */
+const sceneStyleBlendFieldSchema = z
+  .string()
+  .max(SCENE_STYLE_BLEND_MAX_LENGTH)
+  .optional()
+  .describe(
+    "Optional blended visual style description synthesized from a multi-image scene mood board."
+  )
+
 /** Schema for a single character sheet reference passed to `POST /api/burst-videos`. */
 export const burstCharacterSheetRefSchema = z.object({
   label: z.string().min(1).max(EXTRA_CHARACTER_LABEL_MAX_LENGTH),
@@ -269,7 +290,7 @@ export const burstVideoItemSchema = z.object({
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant motor-drive prompt opening with the locked-off Camera Block and 'DO NOT DEVIATE:' Look Block; for G (Scene Digest), a 30-second rapid-fire visual scene digest opening verbatim with the EDITING RULE (crisp hard cut every 0.5s, 60+ distinct full-frame shots) followed by the 'DO NOT DEVIATE:' Look Block, @Image 1+ role-separated Asset Map, 0–30s beat-by-beat shot digest, and hard-cut-only consistency tail."
+      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant motor-drive prompt opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look) followed by the locked-off Camera Block, with every cut composed off-center; for G (Scene Digest), a 30-second rapid-fire visual scene digest opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look), then the verbatim EDITING RULE (crisp hard cut every 0.5s, 60+ distinct full-frame shots), @Image 1+ role-separated Asset Map, 0–30s beat-by-beat digest where every cut is a compact line naming its own lens, exposure and off-center composition within one coherent palette, and a hard-cut-only consistency tail."
     ),
   title: z
     .string()
@@ -325,8 +346,10 @@ export const burstVideosRequestSchema = z.object({
     .optional()
     .describe("Optional scene description or dramatic action brief."),
   sceneStillDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
+    "Base64 data URI or local /generated/ URL of the primary uploaded 16:9 scene visual still."
   ),
+  sceneStillDataUris: sceneStillDataUrisFieldSchema,
+  sceneStyleBlend: sceneStyleBlendFieldSchema,
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
   mediaProvider: mediaProviderFieldSchema,
@@ -379,6 +402,7 @@ export const characterSheetRequestSchema = z.object({
     .describe(
       "Optional uploaded scene still used strictly as a lighting reference when scene-lighting inheritance is enabled."
     ),
+  sceneLightingStyleNote: sceneStyleBlendFieldSchema,
   threadId: threadIdFieldSchema,
   transformation: z
     .string()
@@ -841,8 +865,9 @@ export const regenerateBurstVideoRequestSchema = z.object({
   propSheets: propSheetsFieldSchema,
   resolution: burstResolutionFieldSchema,
   sceneStillDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the uploaded 16:9 scene visual still."
+    "Base64 data URI or local /generated/ URL of the primary uploaded 16:9 scene visual still."
   ),
+  sceneStillDataUris: sceneStillDataUrisFieldSchema,
   threadId: threadIdFieldSchema,
   videoModel: videoModelFieldSchema,
   mediaProvider: mediaProviderFieldSchema,
@@ -897,8 +922,9 @@ export const renameThreadMediaRequestSchema = z.object({
 export const sceneCameraReportRequestSchema = z.object({
   agentProvider: agentProviderFieldSchema,
   sceneStillDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
+    "Base64 data URI or local /generated/ URL of the primary uploaded scene visual still."
   ),
+  sceneStillDataUris: sceneStillDataUrisFieldSchema,
 })
 
 /** Schema for `POST /api/wardrobe-description` request body. */
@@ -1052,8 +1078,10 @@ export const previzLayoutRequestSchema = z.object({
   agentProvider: agentProviderFieldSchema,
   sceneBrief: z.string().max(SCENE_BRIEF_MAX_LENGTH).optional(),
   sceneStillDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the uploaded scene visual still."
+    "Base64 data URI or local /generated/ URL of the primary uploaded scene visual still."
   ),
+  sceneStillDataUris: sceneStillDataUrisFieldSchema,
+  sceneStyleBlend: sceneStyleBlendFieldSchema,
   subjects: z
     .array(
       z.object({
@@ -1225,6 +1253,57 @@ export const submitCameraReportInputSchema = z.object({
 /** Inferred TypeScript type for `submitCameraReportInputSchema`. */
 export type SubmitCameraReportInput = z.infer<
   typeof submitCameraReportInputSchema
+>
+
+/** Schema for one mood board image's contribution returned by `submitMoodBoardReport`. */
+export const sceneMoodBoardContributionSchema = z.object({
+  contribution: z
+    .string()
+    .trim()
+    .min(4)
+    .max(200)
+    .describe(
+      "Concrete visual qualities (lighting, textures, palette, architecture, or optical feel) drawn from this image."
+    ),
+  imageIndex: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_SCENE_IMAGES)
+    .describe("1-based index of the mood board reference image."),
+  role: z
+    .string()
+    .trim()
+    .min(2)
+    .max(40)
+    .describe(
+      "Short 1–2 word role label such as 'Lighting', 'Palette', 'Architecture', 'Texture', 'Atmosphere', or 'Optics'."
+    ),
+})
+
+/** Schema for the `submitMoodBoardReport` tool input called by the Scene Mood Board Analyst agent. */
+export const submitMoodBoardReportInputSchema =
+  submitCameraReportInputSchema.extend({
+    imageContributions: z
+      .array(sceneMoodBoardContributionSchema)
+      .min(2)
+      .max(MAX_SCENE_IMAGES)
+      .describe(
+        "Per-image breakdown stating what each uploaded mood board reference contributes to the unified style blend."
+      ),
+    styleBlend: z
+      .string()
+      .trim()
+      .min(60)
+      .max(SCENE_STYLE_BLEND_MAX_LENGTH)
+      .describe(
+        "Concrete, paste-ready blended visual world & style synthesis fusing all mood board references into one cohesive aesthetic (architecture/space, textures/materials, lighting philosophy, atmosphere, optical treatment, and how cast characters integrate into the blend)."
+      ),
+  })
+
+/** Inferred TypeScript type for `submitMoodBoardReportInputSchema`. */
+export type SubmitMoodBoardReportInput = z.infer<
+  typeof submitMoodBoardReportInputSchema
 >
 
 /** Schema for saving a local fal.ai API key (`PUT /api/fal-key`). */

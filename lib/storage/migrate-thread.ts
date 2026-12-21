@@ -18,6 +18,7 @@ import {
   MAX_CAST_SIZE,
   MAX_PROP_SHEETS,
   MAX_REFERENCE_IMAGES,
+  MAX_SCENE_IMAGES,
   MAX_WARDROBE_IMAGES,
   PERFORMANCE_NOTES_MAX_LENGTH,
   PROP_LABEL_MAX_LENGTH,
@@ -25,6 +26,7 @@ import {
   resolveCastingVividness,
   resolveCharacterLabel,
   resolveDirectorTechniqueSelection,
+  SCENE_STYLE_BLEND_MAX_LENGTH,
   sortBurstIds,
   VOICE_ACCENT_MAX_LENGTH,
   WARDROBE_NOTES_MAX_LENGTH,
@@ -48,6 +50,7 @@ import type {
   PrevizState,
   PropSheet,
   PropSheetRef,
+  SceneMoodBoardContribution,
   ShotListItem,
   UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
@@ -109,8 +112,11 @@ export interface LegacyOrV2ThreadRecord {
   previzHighFidelity?: boolean
   propSheets?: PropSheet[]
   sceneBrief?: string
+  sceneImages?: string[]
   sceneStillFileName?: string | null
   sceneStillImage?: string | null
+  sceneStyleBlend?: string
+  sceneStyleRoles?: SceneMoodBoardContribution[]
   schemaVersion?: number
   shotList?: ShotListItem[]
   selectedVariantNumbers?: number[]
@@ -131,7 +137,8 @@ export interface LegacyOrV2ThreadRecord {
 
 function sanitizeReferenceImages(
   images: unknown,
-  fallbackSingle?: string | null
+  fallbackSingle?: string | null,
+  maxCount: number = MAX_REFERENCE_IMAGES
 ): string[] {
   const seen = new Set<string>()
   const unique: string[] = []
@@ -142,7 +149,7 @@ function sanitizeReferenceImages(
     }
     seen.add(item)
     unique.push(item)
-    if (unique.length >= MAX_REFERENCE_IMAGES) return unique
+    if (unique.length >= maxCount) return unique
   }
   if (
     unique.length === 0 &&
@@ -152,6 +159,40 @@ function sanitizeReferenceImages(
     return [fallbackSingle]
   }
   return unique
+}
+
+function sanitizeSceneStyleBlend(value: unknown): string {
+  return typeof value === "string"
+    ? value.slice(0, SCENE_STYLE_BLEND_MAX_LENGTH)
+    : ""
+}
+
+function sanitizeSceneStyleRoles(
+  roles: unknown,
+  sceneImageCount: number
+): SceneMoodBoardContribution[] {
+  if (sceneImageCount < 2 || !Array.isArray(roles)) return []
+  return roles
+    .flatMap((item): SceneMoodBoardContribution[] => {
+      if (!item || typeof item !== "object") return []
+      const candidate = item as Record<string, unknown>
+      const imageIndex =
+        typeof candidate.imageIndex === "number" &&
+        Number.isInteger(candidate.imageIndex) &&
+        candidate.imageIndex >= 1 &&
+        candidate.imageIndex <= sceneImageCount
+          ? candidate.imageIndex
+          : null
+      const role =
+        typeof candidate.role === "string" ? candidate.role.trim().slice(0, 40) : ""
+      const contribution =
+        typeof candidate.contribution === "string"
+          ? candidate.contribution.trim().slice(0, 200)
+          : ""
+      if (imageIndex === null || !role || !contribution) return []
+      return [{ contribution, imageIndex, role }]
+    })
+    .slice(0, MAX_SCENE_IMAGES)
 }
 
 function sanitizeWardrobeImages(images: unknown): string[] {
@@ -870,6 +911,17 @@ export function migrateThreadRecord(
   )
 
   const selfieImages = sanitizeReferenceImages(raw.selfieImages, raw.selfieImage)
+  const sceneImages = sanitizeReferenceImages(
+    raw.sceneImages,
+    raw.sceneStillImage,
+    MAX_SCENE_IMAGES
+  )
+  const sceneStyleBlend =
+    sceneImages.length > 1 ? sanitizeSceneStyleBlend(raw.sceneStyleBlend) : ""
+  const sceneStyleRoles = sanitizeSceneStyleRoles(
+    raw.sceneStyleRoles,
+    sceneImages.length
+  )
 
   return {
     burstResolution: resolveBurstVideoResolution(
@@ -909,8 +961,11 @@ export function migrateThreadRecord(
       Boolean(raw.previz?.assets?.some((asset) => asset.modelUrl)),
     propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
+    sceneImages,
     sceneStillFileName: raw.sceneStillFileName ?? null,
-    sceneStillImage: raw.sceneStillImage ?? null,
+    sceneStillImage: sceneImages[0] ?? null,
+    sceneStyleBlend,
+    sceneStyleRoles,
     schemaVersion: 2,
     selectedVariantNumbers: raw.selectedVariantNumbers ?? [],
     shotList: raw.shotList ?? [],

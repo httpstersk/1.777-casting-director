@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import {
   cameraLookLineAtom,
+  isSceneMoodBoardAtom,
   sceneCameraReportStatusAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
@@ -34,6 +35,7 @@ export const DirectorCameraField = memo(function DirectorCameraField({
   const [lookLine, setLookLine] = useAtom(cameraLookLineAtom)
   const status = useAtomValue(sceneCameraReportStatusAtom)
   const sceneStill = useAtomValue(sceneStillImageAtom)
+  const isMoodBoard = useAtomValue(isSceneMoodBoardAtom)
   const [cameraOpen, setCameraOpen] = useState(false)
   const cameraFieldId = useId()
 
@@ -60,7 +62,12 @@ export const DirectorCameraField = memo(function DirectorCameraField({
         >
           <span className="text-xs font-medium text-foreground">Camera</span>
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            {lookLine || (hasSceneStill ? "Not set" : "From 06 · Scene")}
+            {lookLine ||
+              (hasSceneStill
+                ? "Not set"
+                : isMoodBoard
+                  ? "Blended from 06 · Scene"
+                  : "From 06 · Scene")}
           </span>
           <ExpandIcon
             aria-hidden="true"
@@ -77,7 +84,9 @@ export const DirectorCameraField = memo(function DirectorCameraField({
             role="status"
           >
             <Spinner size="xs" />
-            <span className="text-shimmer">Reading the camera…</span>
+            <span className="text-shimmer">
+              {isMoodBoard ? "Reading mood board…" : "Reading the camera…"}
+            </span>
           </span>
         )}
         {hasError && (
@@ -123,7 +132,7 @@ export const DirectorCameraField = memo(function DirectorCameraField({
             placeholder={
               hasSceneStill
                 ? "Shot on… camera, lens, stock, light (optional)"
-                : "Upload a scene still in 06 · Scene to read its camera (optional)"
+                : "Upload a scene still or mood board in 06 · Scene to read its camera (optional)"
             }
             rows={3}
             value={lookLine}

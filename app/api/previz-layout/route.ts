@@ -30,6 +30,8 @@ export async function POST(request: Request): Promise<Response> {
       agentProvider: parsed.data.agentProvider,
       sceneBrief: parsed.data.sceneBrief,
       sceneStillDataUri: parsed.data.sceneStillDataUri,
+      sceneStillDataUris: parsed.data.sceneStillDataUris,
+      sceneStyleBlend: parsed.data.sceneStyleBlend,
       subjects: parsed.data.subjects,
     })
     return NextResponse.json({ layout })

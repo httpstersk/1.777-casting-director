@@ -45,6 +45,7 @@ export async function POST(request: Request): Promise<Response> {
       referenceImageUrls: parsed.data.referenceImageUrls,
       referenceMode: parsed.data.referenceMode,
       sceneLightingImageUrl: parsed.data.sceneLightingImageUrl,
+      sceneLightingStyleNote: parsed.data.sceneLightingStyleNote,
       threadId: parsed.data.threadId,
       transformation: parsed.data.transformation,
       variantImageUrl: parsed.data.variantImageUrl,

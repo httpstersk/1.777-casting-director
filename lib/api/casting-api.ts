@@ -9,7 +9,9 @@ import {
   facialWireframeAtom,
   mediaProviderAtom,
   propSheetsAtom,
+  sceneImagesAtom,
   sceneStillImageAtom,
+  sceneStyleBlendAtom,
   sheetInheritSceneLightingAtom,
   threadsListAtom,
 } from "@/lib/atoms"
@@ -58,6 +60,7 @@ import type {
   PrevizLayoutSubject,
   PropSheetRef,
   SceneCameraReport,
+  SceneMoodBoardReport,
   ShotListDraft,
   ShotListItem,
   VoiceDesignOption,
@@ -102,8 +105,12 @@ export interface FetchBurstVideosInput {
   resolution?: BurstVideoResolution
   /** Optional dramatic brief or dialogue direction for the scene. */
   sceneBrief?: string
-  /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
+  /** Base64 data URI or local `/generated/...` path of the primary 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
+  /** Optional ordered scene references (`1` still or `2`–`6` mood board refs; index `0` is primary). */
+  sceneStillDataUris?: readonly string[]
+  /** Optional AI-synthesized or user-edited blended visual style brief for Mood Board mode. */
+  sceneStyleBlend?: string
   /** Optional thread identifier (e.g. YYYY-MM-DD-timestamp) for folder scoping. */
   threadId?: string
   /** Video model override. Defaults to the global top-bar selection. */
@@ -162,13 +169,20 @@ export interface FetchDirectorChatInput {
   videoModel?: VideoModelId
 }
 
-/** Request payload for reading the scene still's camera details (`POST /api/scene-camera-report`). */
+/** Request payload for reading the scene still's camera details or mood board style blend (`POST /api/scene-camera-report`). */
 export interface FetchSceneCameraReportInput {
   /** Studio agent backend provider override (`openai` or `codex`). */
   agentProvider?: AgentProviderId
-  /** Base64 data URI or local `/generated/...` path of the uploaded Scene Visual Still. */
+  /** Base64 data URI or local `/generated/...` path of the primary uploaded Scene Visual Still. */
   sceneStillDataUri: string
+  /** Optional ordered scene references (`2`–`6` images triggers Mood Board Visual Style Analyst). */
+  sceneStillDataUris?: readonly string[]
 }
+
+/** Discriminated response returned by `POST /api/scene-camera-report`. */
+export type SceneCameraReportResponse =
+  | { mode: "mood-board"; report: SceneMoodBoardReport }
+  | { mode: "single"; report: SceneCameraReport }
 
 /** Request payload for analyzing uploaded wardrobe photo(s) (`POST /api/wardrobe-description`). */
 export interface FetchWardrobeDescriptionInput {
@@ -183,8 +197,12 @@ export interface FetchPrevizLayoutInput {
   /** Studio agent backend provider override (`openai` or `codex`). */
   agentProvider?: AgentProviderId
   sceneBrief?: string
-  /** Base64 data URI or local `/generated/...` path of the Scene Visual Still. */
+  /** Base64 data URI or local `/generated/...` path of the primary Scene Visual Still. */
   sceneStillDataUri: string
+  /** Optional ordered mood board references (`2`–`6` images) when Step 06 is in mood board mode. */
+  sceneStillDataUris?: readonly string[]
+  /** Optional blended visual style description synthesized from a multi-image mood board. */
+  sceneStyleBlend?: string
   subjects: readonly PrevizLayoutSubject[]
 }
 
@@ -444,6 +462,23 @@ function currentSceneLightingImageUrl(threadId?: string): string | undefined {
 }
 
 /**
+ * Reads the mood board's blended style note when "Scene lighting" is enabled
+ * and Step 06 holds 2+ mood board images for `threadId`.
+ */
+function currentSceneLightingStyleNote(threadId?: string): string | undefined {
+  const store = getDefaultStore()
+  if (!threadId || store.get(activeThreadIdAtom) === threadId) {
+    if (!store.get(sheetInheritSceneLightingAtom)) return undefined
+    if (store.get(sceneImagesAtom).length < 2) return undefined
+    return store.get(sceneStyleBlendAtom).trim() || undefined
+  }
+  const thread = store.get(threadsListAtom).find((item) => item.id === threadId)
+  if (!thread?.sheetInheritSceneLighting) return undefined
+  if ((thread.sceneImages?.length ?? 0) < 2) return undefined
+  return thread.sceneStyleBlend?.trim() || undefined
+}
+
+/**
  * Reads the currently included character prop sheets from Step 02 · Props for
  * `threadId` (or the active thread) so newly generated or regenerated sheets
  * always include attached character props, even after a thread switch.
@@ -522,8 +557,10 @@ export interface RegenerateBurstVideoInput {
   propSheets?: readonly BurstPropSheetRef[]
   /** Output resolution for the regenerated clip (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
-  /** Base64 data URI or local `/generated/...` path of the 16:9 Scene Visual Still (`@Image 1`). */
+  /** Base64 data URI or local `/generated/...` path of the primary 16:9 Scene Visual Still (`@Image 1`). */
   sceneStillDataUri: string
+  /** Optional ordered scene references used by the original run (`@Image 1..M`). */
+  sceneStillDataUris?: readonly string[]
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Video model override. Defaults to the global top-bar selection. */
@@ -613,6 +650,7 @@ export function characterSheetQueryOptions(
         }
       : undefined
   const sceneLightingImageUrl = currentSceneLightingImageUrl(threadId)
+  const sceneLightingStyleNote = currentSceneLightingStyleNote(threadId)
   const includedPropSheets = currentIncludedPropSheets(threadId)
   const queryKey = castingQueryKeys.characterSheet(
     threadId,
@@ -624,6 +662,7 @@ export function characterSheetQueryOptions(
       propSheets: includedPropSheets.length > 0 ? includedPropSheets : undefined,
       referenceImages: normalizedReferenceImages,
       sceneLightingImageUrl,
+      sceneLightingStyleNote,
       variant: {
         imageUrl: variant.imageUrl,
         transformation: variant.transformation,
@@ -772,25 +811,26 @@ export function streamDirectorChat(
 }
 
 /**
- * Calls `POST /api/scene-camera-report` to have the Scene Camera Analyst read
- * the camera, lens, exposure, stock, light, and print of the scene still.
- *
- * @returns The technical Camera Report, including the paste-ready look line.
+ * Calls `POST /api/scene-camera-report` to have the Scene Camera Analyst (1 image)
+ * or Scene Mood Board Analyst (2+ images) analyse the uploaded scene reference(s).
  */
 export async function fetchSceneCameraReport(
   payload: FetchSceneCameraReportInput,
   signal?: AbortSignal
-): Promise<SceneCameraReport> {
-  const { report } = await postJson<
+): Promise<SceneCameraReportResponse> {
+  const response = await postJson<
     FetchSceneCameraReportInput,
-    { report: SceneCameraReport }
+    SceneCameraReportResponse | { report: SceneCameraReport }
   >(
     "/api/scene-camera-report",
     withAgentProvider(payload),
-    "Scene camera analysis failed",
+    "Scene style & camera analysis failed",
     signal
   )
-  return report
+  if ("mode" in response) {
+    return response
+  }
+  return { mode: "single", report: response.report }
 }
 
 /**
@@ -1018,6 +1058,7 @@ export function fetchCharacterSheet(
   signal?: AbortSignal
 ): Promise<CharacterSheetResult> {
   const sceneLightingImageUrl = currentSceneLightingImageUrl(payload.threadId)
+  const sceneLightingStyleNote = currentSceneLightingStyleNote(payload.threadId)
   const includedPropSheets = currentIncludedPropSheets(payload.threadId)
   const propSheets =
     payload.propSheets ??
@@ -1032,6 +1073,7 @@ export function fetchCharacterSheet(
       imageModel: currentImageModel(),
       mediaProvider: currentMediaProvider(),
       ...(sceneLightingImageUrl ? { sceneLightingImageUrl } : {}),
+      ...(sceneLightingStyleNote ? { sceneLightingStyleNote } : {}),
       ...payload,
       ...(propSheets ? { propSheets } : {}),
     },

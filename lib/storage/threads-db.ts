@@ -237,8 +237,11 @@ export function createEmptyThread(id?: string): CastingThread {
     previzHighFidelity: false,
     propSheets: [],
     sceneBrief: "",
+    sceneImages: [],
     sceneStillFileName: null,
     sceneStillImage: null,
+    sceneStyleBlend: "",
+    sceneStyleRoles: [],
     schemaVersion: 2,
     selectedVariantNumbers: [],
     shotList: [],
@@ -364,7 +367,9 @@ export function isThreadEmpty(thread: CastingThread): boolean {
     !thread.steeringNotes.trim() &&
     !thread.castingRun &&
     !thread.sceneStillImage &&
+    (thread.sceneImages?.length ?? 0) === 0 &&
     !thread.sceneBrief.trim() &&
+    !(thread.sceneStyleBlend ?? "").trim() &&
     !thread.cameraLookLine.trim() &&
     thread.propSheets.length === 0 &&
     !thread.previz &&

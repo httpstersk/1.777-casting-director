@@ -498,8 +498,12 @@ export interface BurstRunInputs {
   resolution?: BurstVideoResolution
   /** Optional scene brief. */
   sceneBrief?: string
-  /** Scene Visual Still (`@Image 1`). */
+  /** Primary Scene Visual Still (`@Image 1`, mirrors `sceneStillImages[0]`). */
   sceneStillImage: string
+  /** Ordered scene reference images (`@Image 1..M`); length > 1 indicates mood board mode. */
+  sceneStillImages?: string[]
+  /** Optional blended visual style description synthesized from a multi-image mood board. */
+  sceneStyleBlend?: string
   /** Video model requested for this run. */
   videoModel?: VideoModelId
 }
@@ -628,6 +632,27 @@ export interface SceneCameraReport {
   shutter: string
   /** Contrast, shadow depth, soft highlight roll-off, localized natural overexposure, restrained sharpness, and colour. */
   tonalCharacter: string
+}
+
+/** Per-image visual contribution identified by the Scene Mood Board Analyst. */
+export interface SceneMoodBoardContribution {
+  /** Concise note explaining what visual elements this reference contributes to the blend. */
+  contribution: string
+  /** 1-based index of the uploaded mood board image (`1`..`MAX_SCENE_IMAGES`). */
+  imageIndex: number
+  /** Short role label (e.g. `"Lighting"`, `"Palette"`, `"Architecture"`, `"Texture"`, `"Optics"`). */
+  role: string
+}
+
+/**
+ * Blended Visual Style & Camera Report produced by the Scene Mood Board Analyst
+ * when 2 or more images are uploaded to Step 06 · Scene.
+ */
+export interface SceneMoodBoardReport extends SceneCameraReport {
+  /** Per-image breakdown of how each reference contributes to the blended visual world. */
+  imageContributions: SceneMoodBoardContribution[]
+  /** Paste-ready blended visual style synthesis used to stage characters in a fusion of styles. */
+  styleBlend: string
 }
 
 /** One shot of the Step 09 shot list. The user can edit every field. */
@@ -790,6 +815,8 @@ export interface CharacterSheetInput {
   referenceMode?: CharacterSheetReferenceMode
   /** Optional uploaded scene still used strictly as a lighting reference for the character sheet. */
   sceneLightingImageUrl?: string
+  /** Optional blended mood board style/lighting cue when Step 06 is in mood board mode. */
+  sceneLightingStyleNote?: string
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Physical facial/hair transformation notes from the casting variant. */

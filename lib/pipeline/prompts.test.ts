@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
 
 import {
@@ -5,14 +7,17 @@ import {
   resolveDirectorTechnique,
 } from "./constants"
 import {
+  applyBurstLookFirstGuardrail,
   applyFaceVariantReferenceBindings,
   applySceneDigestEditingRuleGuardrail,
   buildBurstShootingSystemPrompt,
   buildDirectorChatSystemPrompt,
   buildEpicDirectorSystemPrompt,
   buildFaceVariationSystemPrompt,
+  buildPrevizLayoutSystemPrompt,
   buildSceneCameraAnalystSystemPrompt,
   buildSceneDigestEditingRule,
+  buildSceneMoodBoardAnalystSystemPrompt,
   buildThreePanelCharacterSheetPrompt,
   buildVideoSheetSystemPrompt,
   buildVoiceDesignSystemPrompt,
@@ -22,6 +27,7 @@ import {
   directorChatRequestSchema,
   directorVideosRequestSchema,
   submitCameraReportInputSchema,
+  submitMoodBoardReportInputSchema,
 } from "./schemas"
 
 const base = {
@@ -432,24 +438,54 @@ describe("cinema-realism prompt directives", () => {
     expect(prompt).toContain("strict asset role separation")
   })
 
-  test("Burst Shooting Director keeps zero motion blur while enforcing optical imperfections, spatial lenses, and 4-part color palette", () => {
+  test("Burst Shooting Director asks for photographic looks and off-center composition without shouted framing", () => {
+    const skill = readFileSync(
+      join(process.cwd(), ".skills/burst-shooting-director/SKILL.md"),
+      "utf8"
+    )
+    for (const text of [
+      skill,
+      buildBurstShootingSystemPrompt({
+        characterLabels: ["Character 01"],
+        skillInstructions: "SKILLS",
+      }),
+      buildBurstShootingSystemPrompt({
+        burstIds: ["G"],
+        characterLabels: ["Character 01"],
+        skillInstructions: "SKILLS",
+      }),
+    ]) {
+      expect(text).not.toMatch(/DO NOT DEVIATE:/)
+      expect(text).not.toContain("allowed at most once per burst")
+    }
     const prompt = buildBurstShootingSystemPrompt({
       characterLabels: ["Character 01"],
       skillInstructions: "SKILLS",
     })
     expect(prompt).toContain("zero motion blur")
-    expect(prompt).toContain("slight optical aberrations")
-    expect(prompt).toContain("restrained digital sharpness")
-    expect(prompt).toContain("localized natural overexposure")
+    expect(prompt).toContain("off-center")
+    expect(prompt).toContain("leading lines")
     expect(prompt).toContain("4-part Independent Color System")
-    expect(prompt).toContain("natural subsurface scattering")
     expect(prompt).toContain("FOCAL LENGTH & SPATIAL RELATIONSHIPS")
+    expect(skill).toContain("change camera or format between adjacent shots")
+  })
+
+  test("Burst G varies lens, framing and exposure per cut within one palette", () => {
+    const prompt = buildBurstShootingSystemPrompt({
+      burstIds: ["G"],
+      characterLabels: ["Character 01"],
+      skillInstructions: "SKILLS",
+    })
+    expect(prompt).toContain("Change lens, framing and exposure between adjacent cuts")
+    expect(prompt).toContain("keep white balance, palette and film response consistent")
+    expect(prompt).toContain("never repeat a complete setup")
+    expect(prompt).toContain("sensitivity")
   })
 
   test("Burst G Scene Digest prompt builder and guardrail inject the exact 30s / 60-cut EDITING RULE", () => {
     const exactRule = buildSceneDigestEditingRule(30)
     expect(exactRule).toBe(
-      "EDITING RULE: Create a rapid-fire 30-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly 60 distinct full-frame shots in 30 seconds). Never linger on any shot longer than a second — cut relentlessly to fresh camera angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with steady readable framing and minimal motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions."
+      "EDITING RULE: Create a rapid-fire 30-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly 60 distinct full-frame shots in 30 seconds). Every cut may use its own lens, aperture, and exposure while holding the palette and tonal response of the opening look, and every cut places its subject off-center in a deliberate composition (rule of thirds, leading lines, foreground layers, negative space). Never linger on any shot longer than a second; cut to fresh angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with readable framing and restrained motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions."
     )
 
     const digestOnly = buildBurstShootingSystemPrompt({
@@ -474,11 +510,46 @@ describe("cinema-realism prompt directives", () => {
     expect(mixed).toContain("`G` (30s)")
 
     const guarded = applySceneDigestEditingRuleGuardrail(
-      "DO NOT DEVIATE: 35mm cinema optics.",
+      "35mm cinema optics.",
       30
     )
     expect(guarded.startsWith(exactRule)).toBe(true)
     expect(applySceneDigestEditingRuleGuardrail(guarded, 30)).toBe(guarded)
+  })
+
+  test("Burst prompts lead with the still's look before camera or editing rules", () => {
+    const exactRule = buildSceneDigestEditingRule(30)
+    const look = "LOOK: Simulated footage shot on an ARRI Alexa Mini LF with Cooke Panchro/i Classic 50mm."
+
+    // Editing rule first -> look moves ahead of it.
+    const reordered = applySceneDigestEditingRuleGuardrail(
+      `${exactRule}\n\n${look}\nAsset map.`,
+      30
+    )
+    expect(reordered.startsWith(look)).toBe(true)
+    expect(reordered.indexOf(exactRule)).toBeGreaterThan(0)
+    expect(reordered.split(exactRule).length).toBe(2)
+    expect(applySceneDigestEditingRuleGuardrail(reordered, 30)).toBe(reordered)
+
+    // Rule missing -> inserted right after the look.
+    const inserted = applySceneDigestEditingRuleGuardrail(`${look}\nAsset map.`, 30)
+    expect(inserted.startsWith(`${look}\n\n${exactRule}`)).toBe(true)
+
+    // A-F: misplaced look is moved to the front; idempotent; no-look unchanged.
+    const camera = "Motor-drive burst of one frozen instant."
+    const fixed = applyBurstLookFirstGuardrail(`${camera}\n${look}\n0–1s: cut.`)
+    expect(fixed.startsWith(look)).toBe(true)
+    expect(applyBurstLookFirstGuardrail(fixed)).toBe(fixed)
+    expect(applyBurstLookFirstGuardrail(camera)).toBe(camera)
+
+    const system = buildBurstShootingSystemPrompt({
+      burstIds: ["A", "G"],
+      characterLabels: ["Character 01"],
+      skillInstructions: "SKILLS",
+    })
+    expect(system).toContain("FIRST paragraph")
+    expect(system).toContain("Simulated footage shot on")
+    expect(system).not.toContain("not a single grade")
   })
 
   test("Scene Camera Analyst prompt and schema require 4-part colorPalette and optical effects", () => {
@@ -523,5 +594,109 @@ describe("cinema-realism prompt directives", () => {
     expect(prompt).toContain("center-of-gravity weight shift")
     expect(prompt).toContain("clothes carrying fabric weight")
     expect(prompt).toContain("hair lagging turns with physical inertia")
+  })
+
+  test("Burst Shooting Director switches to Mood Board Style-Blend mode with shifted character indices when sceneImageCount > 1", () => {
+    const prompt = buildBurstShootingSystemPrompt({
+      burstIds: ["E"],
+      characterLabels: ["Character 01", "Character 02"],
+      hasPreviz: true,
+      propLabels: ["Brass Compass"],
+      sceneImageCount: 3,
+      sceneStyleBlend:
+        "Rain-slicked brutalist concrete architecture fused with soft 16mm amber sodium backlight and cool indigo shadow fill.",
+      skillInstructions: "SKILLS",
+    })
+
+    expect(prompt).toContain("Mood Board Style Reference 1 of 3")
+    expect(prompt).toContain("Mood Board Style Reference 3 of 3")
+    expect(prompt).toContain("MOOD BOARD STYLE BLEND (3 REFERENCES: @Image 1..@Image 3)")
+    expect(prompt).toContain("Rain-slicked brutalist concrete architecture")
+    // Character sheets start at @Image 4 and @Image 5, Prop at @Image 6, Previz at @Image 7
+    expect(prompt).toContain('`@Image 4` -> Three-Panel Body Composite Character Sheet for "Character 01"')
+    expect(prompt).toContain('`@Image 5` -> Three-Panel Body Composite Character Sheet for "Character 02"')
+    expect(prompt).toContain('`@Image 6` -> Prop Sheet for "Brass Compass"')
+    expect(prompt).toContain("`@Image 7` -> Previz Blocking Frame")
+    expect(prompt).toContain("MOOD BOARD STYLE BLEND & CHARACTER INSERTION")
+    expect(prompt).not.toContain("CHARACTER SWAP: Inspect `@Image 1`")
+  })
+
+  test("Scene Mood Board Analyst prompt, Previz mood board prompt, Character Sheet lighting note, and mood board schema work together", () => {
+    const moodPrompt = buildSceneMoodBoardAnalystSystemPrompt({
+      imageCount: 4,
+      skillInstructions: "SKILLS",
+    })
+    expect(moodPrompt).toContain("Image 1` through `Image 4")
+    expect(moodPrompt).toContain("submitMoodBoardReport")
+    expect(moodPrompt).toContain("styleBlend")
+
+    const previzPrompt = buildPrevizLayoutSystemPrompt({
+      sceneImageCount: 3,
+      skillInstructions: "SKILLS",
+    })
+    expect(previzPrompt).toContain("Image 1` through `Image 3")
+    expect(previzPrompt).toContain("mood board style references")
+
+    const sheetPrompt = buildThreePanelCharacterSheetPrompt({
+      hasSceneLightingRef: true,
+      label: "Character 01",
+      sceneLightingStyleNote:
+        "Warm 2700K sodium rim light against cool teal dusk ambient fill",
+      transformation: "Short dark hair",
+      wardrobe: "Charcoal wool coat",
+    })
+    expect(sheetPrompt).toContain(
+      "Warm 2700K sodium rim light against cool teal dusk ambient fill"
+    )
+
+    const validMoodBoardReport = submitMoodBoardReportInputSchema.safeParse({
+      aperture: "T2.0",
+      cameraBody: "ARRI Alexa 35",
+      captureFormat: "Super 35 digital cinema",
+      colorPalette:
+        "Primary: wet slate concrete; Secondary: weathered brass and olive wool; Shadows: deep blue-black; Highlights: warm 2600K amber bloom.",
+      confidence: "high",
+      filmStockOrSensor: "Super 35 digital sensor graded to Kodak 500T curve",
+      focalLength: "40mm",
+      grainAndPrint:
+        "Medium organic 35mm grain with subtle 1/4 Black Pro-Mist highlight bloom.",
+      imageContributions: [
+        {
+          contribution: "Brutalist stepped concrete corridors and wet stone sheen",
+          imageIndex: 1,
+          role: "Architecture",
+        },
+        {
+          contribution: "Warm amber practical halation against indigo shadow fill",
+          imageIndex: 2,
+          role: "Lighting",
+        },
+      ],
+      iso: "ISO 1600",
+      lenses: "Cooke Panchro/i Classic 40mm prime with Black Pro-Mist 1/4",
+      lightingConditions:
+        "Motivated 2600K sodium practicals with cool overcast 6500K sky bounce",
+      lookLine:
+        "Shot on an ARRI Alexa 35 with a Cooke Panchro/i Classic 40mm prime at T2.0 and Black Pro-Mist 1/4 softening highlight edges, 24fps at 1/48s (180 degree shutter), ISO 1600, motivated 2600K sodium practicals with cool overcast 6500K sky bounce, medium organic grain and soft highlight roll-off. Palette: primary wet slate concrete, secondary weathered brass and olive wool, shadows deep blue-black, highlights warm 2600K amber bloom.",
+      shutter: "1/48s at 180 degree shutter angle (24fps)",
+      styleBlend:
+        "Wet brutalist concrete corridors softened by low coastal mist and warm 2600K amber sodium practicals casting long reflections over dark slate floors, balanced by cool 6500K indigo sky fill three stops under, unified by subtle 1/4 diffusion halation and organic 35mm grain so inserted characters' skin and garments absorb warm key spill and cool shadow wrap seamlessly. Palette: primary wet slate concrete, secondary weathered brass and olive wool, shadows deep blue-black, highlights warm 2600K amber bloom.",
+      tonalCharacter:
+        "Rich mid-contrast with lifted cool shadows and soft amber highlight roll-off.",
+    })
+    expect(validMoodBoardReport.success).toBe(true)
+
+    // Requires at least 2 imageContributions for a mood board report.
+    const singleContribution = submitMoodBoardReportInputSchema.safeParse({
+      ...(validMoodBoardReport.success ? validMoodBoardReport.data : {}),
+      imageContributions: [
+        {
+          contribution: "Only one image",
+          imageIndex: 1,
+          role: "Lighting",
+        },
+      ],
+    })
+    expect(singleContribution.success).toBe(false)
   })
 })

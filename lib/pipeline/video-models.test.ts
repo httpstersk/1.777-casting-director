@@ -907,4 +907,27 @@ describe("draft completion payloads and schemas", () => {
       }).success
     ).toBe(true)
   })
+
+  test("formatPromptForVideoModel maps shifted character indices accurately in multi-image mood board mode", () => {
+    // 3 mood board refs (@Image 1..3) + 2 character sheets (@Image 4, @Image 5)
+    const prompt =
+      "Blend style from @Image 1, @Image 2, and @Image 3. Place @Image 4 beside @Image 5."
+    const klingFormatted = formatPromptForVideoModel(prompt, {
+      characterImageIndices: [4, 5],
+      startImageIndex: 1,
+      videoModel: "kling-4.5",
+    })
+    expect(klingFormatted).toBe(
+      "Blend style from @image_1, the scene, and the scene. Place subject 1 beside subject 2."
+    )
+
+    const happyWanFormatted = formatPromptForVideoModel(prompt, {
+      characterImageIndices: [4, 5],
+      startImageIndex: 1,
+      videoModel: "happy-wan",
+    })
+    expect(happyWanFormatted).toBe(
+      "Blend style from Image 1, Image 2, and Image 3. Place Image 4 beside Image 5."
+    )
+  })
 })

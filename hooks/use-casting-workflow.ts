@@ -46,10 +46,11 @@ export function useCastingWorkflow() {
   const shotList = useShotList()
   const burstVideos = useBurstVideosMutation({
     ensureAllSelectedSheetsReady: characterSheets.ensureAllSelectedSheetsReady,
-    onSceneStillUploaded: (sceneStill, threadId) =>
-      void cameraReport.analyzeSceneStill({
+    onCancelSceneAnalysis: cameraReport.cancelCameraReport,
+    onSceneImagesChanged: (sceneImages, threadId) =>
+      void cameraReport.analyzeSceneImages({
         replaceExisting: true,
-        sceneStill,
+        sceneImages,
         threadId,
       }),
   })
@@ -86,6 +87,7 @@ export function useCastingWorkflow() {
       extraCharacters.addExtraCharacterWardrobeImages,
     addExtraCharacters: extraCharacters.addExtraCharacters,
     addPropSheets: propSheets.addPropSheets,
+    addSceneImages: burstVideos.addSceneImages,
     addSelfieImages: castingVariants.addSelfieImages,
     addUploadedCharacterSheets: uploadedSheets.addUploadedCharacterSheets,
     addWardrobeImages: castingVariants.addWardrobeImages,
@@ -116,6 +118,7 @@ export function useCastingWorkflow() {
       extraCharacters.removeExtraCharacterWardrobeImage,
     removePrevizSetPiece: previz.removePrevizSetPiece,
     removePropSheet: propSheets.removePropSheet,
+    removeSceneImage: burstVideos.removeSceneImage,
     removeSelfieImage: castingVariants.removeSelfieImage,
     removeUploadedCharacterSheet: uploadedSheets.removeUploadedCharacterSheet,
     removeWardrobeImage: castingVariants.removeWardrobeImage,
@@ -126,6 +129,7 @@ export function useCastingWorkflow() {
     renderProposal: directorChat.renderProposal,
     replaceExtraCharacter: extraCharacters.replaceExtraCharacter,
     replacePropSheet: propSheets.replacePropSheet,
+    replaceSceneImage: burstVideos.replaceSceneImage,
     replaceSelfieImage: castingVariants.replaceSelfieImage,
     replaceUploadedCharacterSheet: uploadedSheets.replaceUploadedCharacterSheet,
     resetPrevizWorld: previz.resetPrevizWorld,
@@ -155,7 +159,9 @@ export function useCastingWorkflow() {
     setPrevizHighFidelity: previz.setPrevizHighFidelity,
     setPrevizObjectHidden: previz.setPrevizObjectHidden,
     setPrevizUseInBursts: previz.setPrevizUseInBursts,
+    setPrimarySceneImage: burstVideos.setPrimarySceneImage,
     setPrimarySelfieImage: castingVariants.setPrimarySelfieImage,
+    setSceneStyleBlend: burstVideos.setSceneStyleBlend,
     setWardrobeNotes: castingVariants.setWardrobeNotes,
     showAllPrevizObjects: previz.showAllPrevizObjects,
     stopDirectorChatReply: directorChat.stopReply,
