@@ -74,18 +74,17 @@ function SidebarsShortcut() {
  * the open sidebars take, so the floating chrome slides clear of them.
  */
 function StudioInset({ children }: { children: ReactNode }) {
-  const { isMobile, open } = useSidebar()
+  const { open } = useSidebar()
   const isChatOpen = useAtomValue(directorChatOpenAtom)
   const style: CSSProperties = {
-    "--chrome-left": !isMobile && open ? SIDEBAR_PANEL_EDGE : "0px",
-    "--chrome-right": !isMobile && isChatOpen ? SIDEBAR_PANEL_EDGE : "0px",
+    "--chrome-left": open ? SIDEBAR_PANEL_EDGE : "0px",
+    "--chrome-right": isChatOpen ? SIDEBAR_PANEL_EDGE : "0px",
   }
 
   return (
     <SidebarInset
-      className="relative flex h-dvh w-full flex-col overflow-hidden"
+      className="studio-chrome-inset relative flex h-dvh w-full flex-col overflow-hidden"
       id={STUDIO_MAIN_CONTENT_ID}
-      role="main"
       style={style}
       tabIndex={-1}
     >

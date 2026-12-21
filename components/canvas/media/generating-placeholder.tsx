@@ -74,7 +74,7 @@ export function ElapsedTimer({ startedAt }: { startedAt?: number }) {
 
 function resolveCodePillTone(mode: GeneratingPlaceholderProps["mode"]): string {
   if (mode === "directing" || mode === "generating") {
-    return "bg-card/85 text-foreground backdrop-blur-xs"
+    return "bg-card/95 text-foreground"
   }
   if (mode === "error") {
     return "bg-destructive/10 text-destructive"
@@ -199,7 +199,7 @@ export const GeneratingPlaceholder = memo(function GeneratingPlaceholder({
           </span>
 
           {isBusy && (
-            <span className="canvas-detail inline-flex h-6 items-center rounded-full bg-card/75 px-2 backdrop-blur-xs">
+            <span className="canvas-detail inline-flex h-6 items-center rounded-full bg-card/95 px-2">
               <ElapsedTimer startedAt={startedAt} />
             </span>
           )}
