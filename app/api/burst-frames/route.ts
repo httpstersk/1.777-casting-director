@@ -5,7 +5,7 @@ import { runFrameSelectsAgent } from "@/lib/pipeline/agents"
 import { burstFramesRequestSchema } from "@/lib/pipeline/schemas"
 import type { BurstFrameSet } from "@/lib/pipeline/types"
 
-/** Allow up to 5 minutes for 60+ cut extraction + batched Frame Selects Editor on 30s Scene Digest clips. */
+/** Allow up to 5 minutes for 90+ cut extraction + batched Frame Selects Editor on 30s Scene Digest clips. */
 export const maxDuration = 300
 
 /** Run in the full Node.js runtime for ffmpeg, filesystem skill loading, and image persistence. */

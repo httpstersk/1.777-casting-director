@@ -289,7 +289,7 @@ describe("burst draft upscale state helpers", () => {
   })
 })
 
-describe("Scene Digest burst method (G, 30s, 60+ cuts)", () => {
+describe("Scene Digest burst method (G, 30s, 90+ cuts)", () => {
   test("resolves 30s duration for G and 5s for A–F while preserving canonical A–G sort order", () => {
     expect(isSceneDigestBurst(SCENE_DIGEST_BURST_ID)).toBe(true)
     expect(isSceneDigestBurst("E")).toBe(false)

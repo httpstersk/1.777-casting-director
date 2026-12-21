@@ -45,8 +45,8 @@ const FFMPEG_FRAME_FILENAME_PATTERN = "frame-%03d.jpg"
  */
 const SCENE_CUT_THRESHOLD = 0.15
 
-/** Segments shorter than this are transition flashes between cuts, not shots. */
-const MIN_SEGMENT_SECONDS = 0.1
+/** Segments shorter than this (~2 frames at 24fps) are transition flashes between cuts, not shots. */
+const MIN_SEGMENT_SECONDS = 0.08
 
 /** Fewer detected cuts than this means the clip is treated as having no usable cut structure. */
 const MIN_DETECTED_CUTS = 2

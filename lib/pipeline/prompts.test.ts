@@ -467,13 +467,17 @@ describe("cinema-realism prompt directives", () => {
     expect(prompt).toContain("leading lines")
     expect(prompt).toContain("4-part Independent Color System")
     expect(prompt).toContain("FOCAL LENGTH & SPATIAL RELATIONSHIPS")
+    expect(prompt).toContain("ADJACENT-CUT WHIPLASH")
+    expect(prompt).toContain("20–25 razor-sharp static exposures")
     expect(skill).toContain("Burst G — Scene Digest")
+    expect(skill).toContain("Adjacent-Cut Whiplash")
+    expect(skill).toContain("0.18s to 0.25s")
   })
 
-  test("Burst G Scene Digest prompt builder and guardrail inject the exact 30s / 60-cut EDITING RULE and preserve structured prompts", () => {
+  test("Burst G Scene Digest prompt builder and guardrail inject the exact 30s / 90+ cut EDITING RULE and preserve structured prompts", () => {
     const exactRule = buildSceneDigestEditingRule(30)
     expect(exactRule).toBe(
-      "EDITING RULE: Create a rapid-fire 30-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly 60 distinct full-frame shots in 30 seconds). Never linger on any shot longer than a second — cut relentlessly to fresh camera angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with steady readable framing and minimal motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions."
+      "EDITING RULE: Create a relentless, high-intensity 30-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a RAZOR-SHARP HARD CUT EVERY 0.3 SECONDS (roughly 90+ distinct full-frame shots in 30 seconds). Never linger on any shot longer than 0.4 seconds — slam instantaneously between wildly contrasting scales, angles, focal lengths, and story beats (vast extreme-wide architectural masters crashing straight into razor-tight macro prop inserts and intense extreme close-ups, floor-scraping low angles snapping to steep overheads, exterior-to-interior thresholds, jagged OTS reverses, vehicles, and foreground-occluded peeks). Never place two similar shot sizes, angles, or camera distances back-to-back. Keep every frame crisp with steady readable composition and zero motion blur. Instant 1-frame full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO whip-pan blur transitions, NO morphs, NO split screens, NO text overlays, NO title cards, NO captions."
     )
 
     const structured = [

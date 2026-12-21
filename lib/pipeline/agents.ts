@@ -942,7 +942,7 @@ export async function runFrameSelectsAgent(
   )
 
   const batches: (typeof candidates)[] = []
-  if (candidates.length <= FRAME_CANDIDATE_MAX) {
+  if (candidates.length <= FRAME_SELECTS_BATCH_SIZE) {
     batches.push(candidates)
   } else {
     for (

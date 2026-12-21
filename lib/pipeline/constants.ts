@@ -120,7 +120,7 @@ export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES: readonly string[] =
 /** Default clip duration in seconds for the six frozen-instant camera grammar bursts (`A`–`F`). */
 export const BURST_VIDEO_DURATION_SECONDS = 5
 
-/** Burst identifier for the 30-second visual Scene Digest method (`60+` rapid-fire hard cuts). */
+/** Burst identifier for the 30-second visual Scene Digest method (`90+` rapid-fire hard cuts). */
 export const SCENE_DIGEST_BURST_ID = "G" as const
 
 /** Clip duration in seconds for the Scene Digest burst method (`G`). */
@@ -174,7 +174,7 @@ export const BURST_DEFINITIONS = [
     burstId: SCENE_DIGEST_BURST_ID,
     durationSeconds: SCENE_DIGEST_BURST_DURATION_SECONDS,
     grammar: "Scene Digest",
-    subtitle: "30s storyline digest · 60+ cuts",
+    subtitle: "30s storyline digest · 90+ cuts",
     title: "Scene Digest",
   },
 ] as const satisfies ReadonlyArray<{
@@ -202,7 +202,7 @@ export const SCENE_DIGEST_BURST_DEFINITION = BURST_DEFINITIONS.find(
 )!
 
 /** Short facts line for the Scene Digest, shared by the Scene and Bursts steps. */
-export const SCENE_DIGEST_META_LABEL = `${SCENE_DIGEST_BURST_DURATION_SECONDS}s · 60+ cuts`
+export const SCENE_DIGEST_META_LABEL = `${SCENE_DIGEST_BURST_DURATION_SECONDS}s · 90+ cuts`
 
 /** Short facts line for the camera bursts, shared by the Scene and Bursts steps. */
 export const CAMERA_BURSTS_META_LABEL = `${BURST_VIDEO_DURATION_SECONDS}s each`
@@ -697,21 +697,21 @@ export function resolveCharacterLabel(
 
 /**
  * Number of evenly spaced candidate frames extracted from a 5-second burst clip
- * when no cuts can be detected in it.
+ * when no cuts can be detected in it (1 every 0.2s).
  */
-export const FRAME_CANDIDATE_COUNT = 20
+export const FRAME_CANDIDATE_COUNT = 25
 
 /** Upper bound on candidate frames (one per detected cut) extracted from a 5-second burst clip. */
-export const FRAME_CANDIDATE_MAX = 30
+export const FRAME_CANDIDATE_MAX = 35
 
 /**
  * Number of evenly spaced candidate frames extracted from a 30-second Scene
- * Digest burst clip when fewer than two cuts can be detected (1 every 0.5s).
+ * Digest burst clip when fewer than two cuts can be detected (1 every ~0.33s).
  */
-export const SCENE_DIGEST_FRAME_FALLBACK_COUNT = 60
+export const SCENE_DIGEST_FRAME_FALLBACK_COUNT = 90
 
 /** Upper bound on candidate frames (one per detected cut) extracted from a 30-second Scene Digest clip. */
-export const SCENE_DIGEST_FRAME_CANDIDATE_MAX = 80
+export const SCENE_DIGEST_FRAME_CANDIDATE_MAX = 110
 
 /** Maximum number of candidate frames reviewed in a single Frame Selects Editor vision call. */
 export const FRAME_SELECTS_BATCH_SIZE = 25

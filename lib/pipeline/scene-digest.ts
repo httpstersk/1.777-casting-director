@@ -182,15 +182,16 @@ export function buildTimeOfDayLightingLock(timeOfDay: SceneTimeOfDay): string {
 }
 
 /**
- * Builds the exact rapid-fire visual Scene Digest `EDITING RULE` for a burst
- * of `durationSeconds` seconds (default 30s -> roughly 60 distinct full-frame
- * hard cuts, one every 0.5 seconds).
+ * Builds the exact relentless rapid-fire visual Scene Digest `EDITING RULE`
+ * for a burst of `durationSeconds` seconds (default 30s -> roughly 90+ distinct
+ * full-frame hard cuts, one every 0.3 seconds, with violent scale/angle/lens
+ * contrast between adjacent cuts).
  */
 export function buildSceneDigestEditingRule(
   durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
 ): string {
-  const shotCount = durationSeconds * 2
-  return `EDITING RULE: Create a rapid-fire ${durationSeconds}-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly ${shotCount} distinct full-frame shots in ${durationSeconds} seconds). Never linger on any shot longer than a second — cut relentlessly to fresh camera angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with steady readable framing and minimal motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions.`
+  const shotCount = Math.round(durationSeconds * 3)
+  return `EDITING RULE: Create a relentless, high-intensity ${durationSeconds}-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a RAZOR-SHARP HARD CUT EVERY 0.3 SECONDS (roughly ${shotCount}+ distinct full-frame shots in ${durationSeconds} seconds). Never linger on any shot longer than 0.4 seconds — slam instantaneously between wildly contrasting scales, angles, focal lengths, and story beats (vast extreme-wide architectural masters crashing straight into razor-tight macro prop inserts and intense extreme close-ups, floor-scraping low angles snapping to steep overheads, exterior-to-interior thresholds, jagged OTS reverses, vehicles, and foreground-occluded peeks). Never place two similar shot sizes, angles, or camera distances back-to-back. Keep every frame crisp with steady readable composition and zero motion blur. Instant 1-frame full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO whip-pan blur transitions, NO morphs, NO split screens, NO text overlays, NO title cards, NO captions.`
 }
 
 /**

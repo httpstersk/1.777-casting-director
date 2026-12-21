@@ -293,7 +293,7 @@ export const burstVideoItemSchema = z.object({
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant motor-drive prompt opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look) followed by the locked-off Camera Block, with every cut composed off-center; for G (Scene Digest), a 30-second screenplay-digest prompt structured with VISUAL STYLE & FINISH, optional TIME OF DAY & LIGHTING LOCK, EDITING RULE (0.5s hard cuts), role-aware CAST & DESIGN LOCK (@Image1..@Image8), optional DIRECTOR NOTES, and FULL SCENE TO SUMMARIZE VISUALLY."
+      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant high-speed strobe motor-drive prompt (20–25 high-contrast smash cuts) opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look) followed by the locked-off Camera Block, with every cut composed off-center; for G (Scene Digest), a 30-second screenplay-digest prompt structured with VISUAL STYLE & FINISH, optional TIME OF DAY & LIGHTING LOCK, EDITING RULE (0.3s hard cuts, 90+ shots), role-aware CAST & DESIGN LOCK (@Image1..@Image8), optional DIRECTOR NOTES, and FULL SCENE TO SUMMARIZE VISUALLY."
     ),
   title: z
     .string()
