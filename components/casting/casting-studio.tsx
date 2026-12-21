@@ -15,6 +15,7 @@ import { useCastingWorkflow } from "@/hooks/use-casting-workflow"
 import { CharacterSheetsQueryBridge } from "@/hooks/use-character-sheets-queries"
 
 import { DirectorChatSidebar } from "./director-chat/director-chat-sidebar"
+import { PersistedPreferencesBridge } from "./persisted-preferences-bridge"
 import { StudioGuideController } from "./studio-guide/studio-guide-controller"
 import { StudioShellRoot } from "./studio-shell"
 import { ThreadsSidebar } from "./threads-sidebar/threads-sidebar"
@@ -68,6 +69,7 @@ export function CastingStudioRoot() {
         />
       }
     >
+      <PersistedPreferencesBridge />
       <ThreadPersistenceBridge />
       <CharacterSheetsQueryBridge />
 

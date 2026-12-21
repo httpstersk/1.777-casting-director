@@ -29,7 +29,6 @@ function StepCanvasHintBody({ onOpenPopover, stepId }: StepCanvasHintProps) {
           aria-label={`Open tips for Step ${hint.code} ${hint.title}`}
           className="nodrag nopan pointer-events-auto focus-ring inline-flex max-w-full items-center gap-2 rounded-full bg-card px-3 py-1 text-left text-xs text-foreground transition-colors hover:bg-secondary"
           onClick={onOpenPopover}
-          style={{ backgroundImage: "var(--noise-texture)" }}
           type="button"
         >
           <span

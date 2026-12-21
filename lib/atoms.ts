@@ -400,8 +400,7 @@ export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
   createValidatedStorage(
     (value): value is AgentProviderId | null =>
       value === null || isAgentProviderId(value)
-  ),
-  { getOnInit: true }
+  )
 )
 
 /**
@@ -413,8 +412,7 @@ export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
 export const imageModelAtom = atomWithStorage<ImageModelId>(
   "casting-director:image-model",
   DEFAULT_IMAGE_MODEL,
-  createValidatedStorage(isImageModelId),
-  { getOnInit: true }
+  createValidatedStorage(isImageModelId)
 )
 
 /**
@@ -426,8 +424,7 @@ export const imageModelAtom = atomWithStorage<ImageModelId>(
 export const videoModelAtom = atomWithStorage<VideoModelId>(
   "casting-director:video-model",
   DEFAULT_VIDEO_MODEL,
-  createValidatedStorage(isVideoModelId),
-  { getOnInit: true }
+  createValidatedStorage(isVideoModelId)
 )
 
 /**
@@ -438,8 +435,7 @@ export const videoModelAtom = atomWithStorage<VideoModelId>(
 export const facialWireframeAtom = atomWithStorage<boolean>(
   "casting-director:facial-wireframe",
   true,
-  createValidatedStorage(isBoolean),
-  { getOnInit: true }
+  createValidatedStorage(isBoolean)
 )
 
 /**
@@ -457,8 +453,7 @@ export const sheetInheritSceneLightingAtom = atom<boolean>(false)
 export const canvasHintsVisibleAtom = atomWithStorage<boolean>(
   "casting-director:canvas-hints",
   true,
-  createValidatedStorage(isBoolean),
-  { getOnInit: true }
+  createValidatedStorage(isBoolean)
 )
 
 /** Whether the top-bar provider API key settings popover is currently open. */
@@ -471,9 +466,23 @@ export const providerKeyPopoverOpenAtom = atom<boolean>(false)
 export const mediaProviderAtom = atomWithStorage<MediaProviderId>(
   "casting-director:media-provider",
   DEFAULT_MEDIA_PROVIDER,
-  createValidatedStorage(isMediaProviderId),
-  { getOnInit: true }
+  createValidatedStorage(isMediaProviderId)
 )
+
+/**
+ * Every `localStorage`-backed preference. They start at their defaults so the
+ * first client render matches the server HTML, and load the stored value once
+ * mounted. `PersistedPreferencesBridge` keeps them all mounted so imperative
+ * `store.get` reads see the stored values too.
+ */
+export const persistedPreferenceAtoms = [
+  agentProviderAtom,
+  imageModelAtom,
+  videoModelAtom,
+  facialWireframeAtom,
+  canvasHintsVisibleAtom,
+  mediaProviderAtom,
+] as const
 
 /**
  * The image model requests actually use: the stored choice, or the first

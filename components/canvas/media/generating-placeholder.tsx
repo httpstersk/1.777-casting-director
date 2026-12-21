@@ -167,7 +167,7 @@ function PlaceholderErrorBody({
 
 /**
  * Luminous stand-in for a tile's media frame while work is queued, directing,
- * or rendering: a veiled reference backdrop, dot-matrix grain, and a compositor
+ * or rendering: a veiled reference backdrop, a dot-matrix grid, and a compositor
  * shimmer sweep paired with the parent tile's animated specular border.
  * It fills only the frame the finished image or video will occupy; the caption
  * belongs to the tile footer so the tile keeps its shape when media arrives.
