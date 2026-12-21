@@ -1,5 +1,5 @@
 export { writeIfActiveThread } from "./active-thread-guard"
-export { beginThreadJob, hasLiveThreadJobs } from "./live-runs"
+export { beginThreadJob, hasLiveThreadJobs, withThreadJob } from "./live-runs"
 export {
   isActiveThread,
   readThreadField,

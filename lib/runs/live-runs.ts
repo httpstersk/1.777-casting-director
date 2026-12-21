@@ -41,3 +41,22 @@ export function beginThreadJob(threadId: string): () => void {
 export function hasLiveThreadJobs(threadId: string): boolean {
   return (jobCounts.get(threadId) ?? 0) > 0
 }
+
+/**
+ * Runs an async job tracked under `threadId` via {@link beginThreadJob},
+ * guaranteeing release (and optional `onFinally` cleanup) without requiring a
+ * `try/finally` inside a React hook body.
+ */
+export async function withThreadJob<T>(
+  threadId: string,
+  task: () => Promise<T>,
+  onFinally?: () => void
+): Promise<T> {
+  const endJob = beginThreadJob(threadId)
+  try {
+    return await task()
+  } finally {
+    onFinally?.()
+    endJob()
+  }
+}

@@ -11,6 +11,7 @@ export { isGlobalShortcutEvent, isSafeMediaSrc, isTypingTarget } from "./dom"
 export { getErrorMessage, isNotFoundEndpointError } from "./errors"
 export { readFileAsDataUri } from "./file-reader"
 export {
+  deriveLabelFromFileName,
   getCodeShimmerDelayMs,
   padTwoDigits,
   slugify,

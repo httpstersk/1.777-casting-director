@@ -43,7 +43,6 @@ import type {
   ShotListItem,
 } from "@/lib/pipeline/types"
 import {
-  beginThreadJob,
   canUpscaleDraftAsset,
   clearDraftUpscale,
   failPendingItems,
@@ -60,6 +59,7 @@ import {
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
   useThreadedRuns,
+  withThreadJob,
   writeThreadField,
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
@@ -153,7 +153,6 @@ export function useDirectorVideosMutation() {
 
     const threadId = store.get(activeThreadIdAtom)
     const controller = directorRunControl.start(threadId)
-    const endJob = beginThreadJob(threadId)
 
     const startedAt = Date.now()
     const isFirstRun = store.get(directorChatAtom).length === 0
@@ -186,8 +185,9 @@ export function useDirectorVideosMutation() {
 
     store.set(requestCanvasFocusAtom, { reason: "auto", stepId: "director" })
 
-    try {
-      await streamDirectorVideos(
+    await withThreadJob(threadId, async () => {
+      try {
+        await streamDirectorVideos(
         {
           ...inputs,
           characterSheets: withCastVoices(
@@ -301,9 +301,8 @@ export function useDirectorVideosMutation() {
         status: "error",
         videos: failPendingItems(prev?.videos ?? [], message),
       }))
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   /** Finds a draft of the original run (`takeId` is `null`) or of a chat take. */
@@ -378,7 +377,6 @@ export function useDirectorVideosMutation() {
     const threadId = store.get(activeThreadIdAtom)
     const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
-    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     patchDraft(threadId, takeId, variationNumber, (item) => ({
       ...markGenerating(clearDraftUpscale(item), startedAt),
@@ -386,8 +384,9 @@ export function useDirectorVideosMutation() {
       videoModel,
     }))
 
-    try {
-      const refreshed = await regenerateDirectorVideo({
+    await withThreadJob(threadId, async () => {
+      try {
+        const refreshed = await regenerateDirectorVideo({
         characterSheets: withCastVoices(
           inputs.characterSheets,
           store.get(characterVoicesAtom),
@@ -417,9 +416,8 @@ export function useDirectorVideosMutation() {
       patchDraft(threadId, takeId, variationNumber, (item) =>
         resolveAttempt(item, startedAt, () => markError(item, message))
       )
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   /**
@@ -434,7 +432,6 @@ export function useDirectorVideosMutation() {
     if (!canUpscaleDraftAsset(target)) return
 
     const threadId = store.get(activeThreadIdAtom)
-    const endJob = beginThreadJob(threadId)
     const { draftId, draftModelId } = target
     const startedAt = Date.now()
 
@@ -445,8 +442,9 @@ export function useDirectorVideosMutation() {
     const isStillSameDraft = (item: DirectorVideoResultItem) =>
       item.draftId === draftId && item.upscaleStartedAt === startedAt
 
-    try {
-      const { videoUrl } = await fetchDirectorVideoUpscale({
+    await withThreadJob(threadId, async () => {
+      try {
+        const { videoUrl } = await fetchDirectorVideoUpscale({
         draftId,
         draftModelId: draftModelId as DirectorDraftModelId,
         threadId,
@@ -462,9 +460,8 @@ export function useDirectorVideosMutation() {
       patchDraft(threadId, takeId, variationNumber, (item) =>
         isStillSameDraft(item) ? markUpscaleError(item, message) : item
       )
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   function toggleDirectorFrame(imageUrl: string): void {

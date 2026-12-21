@@ -43,7 +43,6 @@ import type {
   VoiceOptionId,
 } from "@/lib/pipeline/types"
 import {
-  beginThreadJob,
   failPendingItems,
   isRunInFlight,
   markError,
@@ -53,6 +52,7 @@ import {
   UNFINISHED_ITEM_MESSAGE,
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
+  withThreadJob,
   writeThreadField,
 } from "@/lib/runs"
 import { getErrorMessage } from "@/lib/utils"
@@ -324,7 +324,6 @@ export function useVideoSheets() {
     const threadId = store.get(activeThreadIdAtom)
     const key = `${threadId}:${slot}`
     const controller = startSlotController(voiceControllers, key)
-    const endJob = beginThreadJob(threadId)
 
     const note =
       directionNote?.trim() ||
@@ -358,8 +357,11 @@ export function useVideoSheets() {
       deleteMediaFiles(replaceableAudioUrls)
     }
 
-    try {
-      await streamVoiceDesign(
+    await withThreadJob(
+      threadId,
+      async () => {
+        try {
+          await streamVoiceDesign(
         {
           directionNote: note,
           label: context.label,
@@ -494,12 +496,14 @@ export function useVideoSheets() {
           },
         }
       })
-    } finally {
-      if (voiceControllers.get(key) === controller) {
-        voiceControllers.delete(key)
+        }
+      },
+      () => {
+        if (voiceControllers.get(key) === controller) {
+          voiceControllers.delete(key)
+        }
       }
-      endJob()
-    }
+    )
   }
 
   /** Re-synthesizes a single failed Seed Audio 1.5 audition option without re-running the Voice Designer agent. */
@@ -514,7 +518,6 @@ export function useVideoSheets() {
     if (!audition || !target || target.status === "generating") return
 
     const threadId = store.get(activeThreadIdAtom)
-    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
 
     writeThreadField(threadId, "voiceAuditions", (prev) => {
@@ -534,8 +537,9 @@ export function useVideoSheets() {
       }
     })
 
-    try {
-      const refreshed = await retryVoiceOptionApi({
+    await withThreadJob(threadId, async () => {
+      try {
+        const refreshed = await retryVoiceOptionApi({
         option: {
           optionId: target.optionId,
           personaDescription: target.personaDescription,
@@ -582,9 +586,8 @@ export function useVideoSheets() {
           },
         }
       })
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   /** Binds a ready Seed Audio 1.5 audition option directly into `characterVoicesAtom[slot]`. */
@@ -676,7 +679,6 @@ export function useVideoSheets() {
     const threadId = store.get(activeThreadIdAtom)
     const key = `${threadId}:${slot}`
     const controller = startSlotController(videoControllers, key)
-    const endJob = beginThreadJob(threadId)
 
     const videoModel = store.get(effectiveVideoModelAtom)
     const modelOption = resolveVideoModelOption(videoModel)
@@ -719,8 +721,11 @@ export function useVideoSheets() {
       },
     }))
 
-    try {
-      await streamVideoSheet(
+    await withThreadJob(
+      threadId,
+      async () => {
+        try {
+          await streamVideoSheet(
         {
           label: context.label,
           resolution,
@@ -875,12 +880,14 @@ export function useVideoSheets() {
           },
         }
       })
-    } finally {
-      if (videoControllers.get(key) === controller) {
-        videoControllers.delete(key)
+        }
+      },
+      () => {
+        if (videoControllers.get(key) === controller) {
+          videoControllers.delete(key)
+        }
       }
-      endJob()
-    }
+    )
   }
 
   /** Generates Video Sheets in parallel for every cast slot with a ready image sheet + voice that lacks a fresh sheet. */
@@ -916,7 +923,6 @@ export function useVideoSheets() {
     if (!canUpscaleVideoSheet(target)) return
 
     const threadId = store.get(activeThreadIdAtom)
-    const endJob = beginThreadJob(threadId)
     const { draftId, draftModelId } = target
     const startedAt = Date.now()
 
@@ -932,8 +938,9 @@ export function useVideoSheets() {
     const isStillSameDraft = (sheet: CharacterVideoSheet) =>
       sheet.draftId === draftId && sheet.upscaleStartedAt === startedAt
 
-    try {
-      const { videoUrl } = await fetchVideoSheetUpscale({
+    await withThreadJob(threadId, async () => {
+      try {
+        const { videoUrl } = await fetchVideoSheetUpscale({
         draftId,
         draftModelId: draftModelId as DirectorDraftModelId,
         slot,
@@ -961,9 +968,8 @@ export function useVideoSheets() {
           [slot]: markVideoSheetUpscaleError(current, message),
         }
       })
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   return {

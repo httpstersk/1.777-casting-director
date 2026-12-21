@@ -7,10 +7,10 @@ import {
   isThreadsHydratedAtom,
   propSheetsAtom,
 } from "@/lib/atoms"
-import { MAX_PROP_SHEETS } from "@/lib/pipeline/constants"
+import { MAX_PROP_SHEETS, PROP_LABEL_MAX_LENGTH } from "@/lib/pipeline/constants"
 import type { PropSheet } from "@/lib/pipeline/types"
 import { persistDataUriAndApply } from "@/lib/runs"
-import { readFileAsDataUri } from "@/lib/utils"
+import { deriveLabelFromFileName, readFileAsDataUri } from "@/lib/utils"
 
 /**
  * Manages Step 02 · Props: uploading one or many labeled character/scene prop
@@ -58,7 +58,8 @@ export function usePropSheets() {
           fileName: file.name,
           id: crypto.randomUUID(),
           isIncluded: true,
-          label: deriveLabelFromFileName(file.name),
+          label:
+            deriveLabelFromFileName(file.name, PROP_LABEL_MAX_LENGTH) || "Prop",
         },
       }))
     )
@@ -115,12 +116,4 @@ export function usePropSheets() {
     replacePropSheet,
     togglePropSheetIncluded,
   }
-}
-
-function deriveLabelFromFileName(fileName: string): string {
-  const baseName = fileName
-    .replace(/\.[^.]+$/, "")
-    .replace(/[-_]+/g, " ")
-    .trim()
-  return baseName.slice(0, 60) || "Prop"
 }

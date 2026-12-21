@@ -62,3 +62,16 @@ export function truncateText(text: string, maxLength: number): string {
   if (cleaned.length <= maxLength) return cleaned
   return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`
 }
+
+/** Derives a human-readable label from an uploaded image file name. */
+export function deriveLabelFromFileName(
+  fileName: string,
+  maxLength: number
+): string {
+  const stem = fileName
+    .replace(/\.[^.]+$/, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+  return stem.slice(0, maxLength)
+}

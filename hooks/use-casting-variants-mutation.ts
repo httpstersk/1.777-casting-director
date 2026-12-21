@@ -36,7 +36,6 @@ import {
 } from "@/lib/pipeline/constants"
 import type { CharacterSheetResult, PropSheetRef } from "@/lib/pipeline/types"
 import {
-  beginThreadJob,
   failPendingItems,
   isRunInFlight,
   markError,
@@ -51,6 +50,7 @@ import {
   UNFINISHED_RUN_MESSAGE,
   updateItemBy,
   useThreadedRuns,
+  withThreadJob,
   writeThreadField,
 } from "@/lib/runs"
 import {
@@ -290,7 +290,6 @@ export function useCastingVariantsMutation({
 
     const threadId = store.get(activeThreadIdAtom)
     const controller = castingDirectorRun.start(threadId)
-    const endJob = beginThreadJob(threadId)
 
     clearMainCastSheets(queryClient, threadId)
     store.set(selectedVariantNumbersAtom, [])
@@ -334,8 +333,9 @@ export function useCastingVariantsMutation({
 
     store.set(requestCanvasFocusAtom, { reason: "auto", stepId: "casting" })
 
-    try {
-      await streamCastingVariants(
+    await withThreadJob(threadId, async () => {
+      try {
+        await streamCastingVariants(
         {
           propSheets: runPropSheets,
           selfieDataUri: primarySelfie,
@@ -447,9 +447,8 @@ export function useCastingVariantsMutation({
         wardrobeImages: prev?.wardrobeImages ?? runWardrobeImages,
         wardrobeNotes: prev?.wardrobeNotes ?? trimmedWardrobeNotes,
       }))
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   /**
@@ -522,7 +521,6 @@ export function useCastingVariantsMutation({
     if (!target || target.status === "generating") return
 
     const threadId = store.get(activeThreadIdAtom)
-    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     store.set(castingRunAtom, (prev) =>
       prev
@@ -538,8 +536,9 @@ export function useCastingVariantsMutation({
         : prev
     )
 
-    try {
-      const refreshed = await regenerateCastingVariant({
+    await withThreadJob(threadId, async () => {
+      try {
+        const refreshed = await regenerateCastingVariant({
         propSheets: castingRun.propSheets,
         selfieDataUri: primarySelfie,
         selfieDataUris: runReferenceImages,
@@ -586,9 +585,8 @@ export function useCastingVariantsMutation({
             }
           : prev
       )
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   return {

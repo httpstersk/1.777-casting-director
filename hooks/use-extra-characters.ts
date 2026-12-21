@@ -25,7 +25,7 @@ import {
   readWardrobeImageFiles,
   replaceFirstMediaMatch,
 } from "@/lib/runs"
-import { readFileAsDataUri } from "@/lib/utils"
+import { deriveLabelFromFileName, readFileAsDataUri } from "@/lib/utils"
 
 import { discardCharacterVoices } from "./use-character-voices"
 import { discardCharacterVideoSheets } from "./use-video-sheets"
@@ -142,7 +142,10 @@ export function useExtraCharacters({
           fileName: item.fileName,
           id: item.id,
           imageUrl: item.dataUri,
-          label: deriveLabelFromFileName(item.fileName),
+          label: deriveLabelFromFileName(
+            item.fileName,
+            EXTRA_CHARACTER_LABEL_MAX_LENGTH
+          ),
           slot: freeSlots[index]!,
         }))
 
@@ -187,15 +190,13 @@ export function useExtraCharacters({
     if (!target) return
 
     wardrobeAnalysis.cancelWardrobeAnalysis(id)
-    await cancelSheet(threadId, target.slot)
-    if (store.get(activeThreadIdAtom) !== threadId) return
-
     discardSheet(threadId, target.slot)
     discardCharacterVoices((slot) => slot === target.slot)
     discardCharacterVideoSheets((slot) => slot === target.slot)
     store.set(extraCharactersAtom, (prev) =>
       prev.filter((character) => character.id !== id)
     )
+    void cancelSheet(threadId, target.slot)
   }
 
   /** Renames a character. Its existing sheet is kept, since the name is not drawn on it. */
@@ -289,9 +290,6 @@ export function useExtraCharacters({
     if (!target) return
 
     wardrobeAnalysis.cancelWardrobeAnalysis(id)
-    await cancelSheet(threadId, target.slot)
-    if (store.get(activeThreadIdAtom) !== threadId) return
-
     discardSheet(threadId, target.slot)
     store.set(extraCharactersAtom, (prev) =>
       prev.map((character) => {
@@ -305,6 +303,7 @@ export function useExtraCharacters({
         }
       })
     )
+    void cancelSheet(threadId, target.slot)
   }
 
   /** Updates an additional character's wardrobe text note without regenerating on each keystroke. */
@@ -340,13 +339,4 @@ export function useExtraCharacters({
     replaceExtraCharacter,
     setExtraCharacterWardrobeNotes,
   }
-}
-
-function deriveLabelFromFileName(fileName: string): string {
-  return fileName
-    .replace(/\.[^.]+$/, "")
-    .replace(/[-_]+/g, " ")
-    .trim()
-    .slice(0, EXTRA_CHARACTER_LABEL_MAX_LENGTH)
-    .trim()
 }

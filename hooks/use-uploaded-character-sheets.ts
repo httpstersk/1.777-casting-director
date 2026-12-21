@@ -18,7 +18,7 @@ import {
 } from "@/lib/pipeline/constants"
 import type { UploadedCharacterSheet } from "@/lib/pipeline/types"
 import { writeThreadField } from "@/lib/runs"
-import { readFileAsDataUri } from "@/lib/utils"
+import { deriveLabelFromFileName, readFileAsDataUri } from "@/lib/utils"
 
 import { discardCharacterVoices } from "./use-character-voices"
 import { discardCharacterVideoSheets } from "./use-video-sheets"
@@ -123,7 +123,10 @@ export function useUploadedCharacterSheets() {
         .map((item, index): UploadedCharacterSheet => ({
           fileName: item.fileName,
           id: item.id,
-          label: deriveLabelFromFileName(item.fileName),
+          label: deriveLabelFromFileName(
+            item.fileName,
+            EXTRA_CHARACTER_LABEL_MAX_LENGTH
+          ),
           sheetImageUrl: item.dataUri,
           slot: freeSlots[index]!,
         }))
@@ -205,13 +208,4 @@ export function useUploadedCharacterSheets() {
     renameUploadedCharacterSheet,
     replaceUploadedCharacterSheet,
   }
-}
-
-function deriveLabelFromFileName(fileName: string): string {
-  return fileName
-    .replace(/\.[^.]+$/, "")
-    .replace(/[-_]+/g, " ")
-    .trim()
-    .slice(0, EXTRA_CHARACTER_LABEL_MAX_LENGTH)
-    .trim()
 }

@@ -46,7 +46,6 @@ import type {
 import { isPrevizSnapshotCurrent } from "@/lib/previz/machine"
 import { getPrevizSnapshotKey } from "@/lib/previz/snapshot"
 import {
-  beginThreadJob,
   canUpscaleDraftAsset,
   clearDraftUpscale,
   failPendingItems,
@@ -65,6 +64,7 @@ import {
   updateItemBy,
   useMediaUploadPersistence,
   useThreadedRuns,
+  withThreadJob,
   writeThreadField,
 } from "@/lib/runs"
 import { createConcurrencyLimiter, getErrorMessage } from "@/lib/utils"
@@ -108,7 +108,6 @@ export function useBurstVideosMutation({
     const { burstId } = burst
     const videoUrl = getBurstPlaybackUrl(burst)
     if (!isBurstReady(burst) || !videoUrl) return
-    const endJob = beginThreadJob(threadId)
 
     writeThreadField(threadId, "burstRun", (prev) => {
       if (!prev) return prev
@@ -122,7 +121,7 @@ export function useBurstVideosMutation({
       })
     })
 
-    try {
+    await withThreadJob(threadId, async () => {
       const result = await runSelectsRef
         .current(() =>
           selectBurstFrames({
@@ -151,9 +150,7 @@ export function useBurstVideosMutation({
         if (getBurstPlaybackUrl(current) !== videoUrl) return prev
         return withBurstSelects(prev, result)
       })
-    } finally {
-      endJob()
-    }
+    })
   }
 
   /** Re-runs the Frame Selects Editor for a single ready burst clip. */
@@ -203,7 +200,6 @@ export function useBurstVideosMutation({
 
     const threadId = store.get(activeThreadIdAtom)
     const controller = burstShootingRun.start(threadId)
-    const endJob = beginThreadJob(threadId)
 
     const includedPropSheets = store
       .get(propSheetsAtom)
@@ -252,8 +248,9 @@ export function useBurstVideosMutation({
 
     store.set(requestCanvasFocusAtom, { reason: "auto", stepId: "bursts" })
 
-    try {
-      const resolvedSheets = await ensureAllSelectedSheetsReady()
+    await withThreadJob(threadId, async () => {
+      try {
+        const resolvedSheets = await ensureAllSelectedSheetsReady()
       if (controller.signal.aborted) return
 
       assertAllSheetsResolved(resolvedSheets.length, selectedCastCount)
@@ -382,9 +379,8 @@ export function useBurstVideosMutation({
         inputs: prev?.inputs,
         status: "error",
       }))
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   /**
@@ -409,7 +405,6 @@ export function useBurstVideosMutation({
       store.get(burstResolutionAtom),
       videoModel
     )
-    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     store.set(burstRunAtom, (prev) => {
       if (!prev) return prev
@@ -428,8 +423,9 @@ export function useBurstVideosMutation({
       }
     })
 
-    try {
-      const refreshed = await regenerateBurstVideo({
+    await withThreadJob(threadId, async () => {
+      try {
+        const refreshed = await regenerateBurstVideo({
         burst: {
           burstId: target.burstId,
           grammar: target.grammar,
@@ -474,9 +470,8 @@ export function useBurstVideosMutation({
           ),
         }
       })
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   /**
@@ -488,7 +483,6 @@ export function useBurstVideosMutation({
     if (!canUpscaleDraftAsset(target)) return
 
     const threadId = store.get(activeThreadIdAtom)
-    const endJob = beginThreadJob(threadId)
     const { draftId, draftModelId } = target
     const startedAt = Date.now()
 
@@ -508,8 +502,9 @@ export function useBurstVideosMutation({
     const isStillSameDraft = (item: BurstVideoResultItem) =>
       item.draftId === draftId && item.upscaleStartedAt === startedAt
 
-    try {
-      const { videoUrl } = await fetchBurstVideoUpscale({
+    await withThreadJob(threadId, async () => {
+      try {
+        const { videoUrl } = await fetchBurstVideoUpscale({
         burstId,
         draftId,
         draftModelId: draftModelId as DirectorDraftModelId,
@@ -545,9 +540,8 @@ export function useBurstVideosMutation({
           ),
         }
       })
-    } finally {
-      endJob()
-    }
+      }
+    })
   }
 
   return {

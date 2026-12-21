@@ -4,6 +4,7 @@ export {
   buildExtraCharacterVariant,
   cn,
   createConcurrencyLimiter,
+  deriveLabelFromFileName,
   type FormatVideoPromptOptions,
   formatPromptForVideoModel,
   getCodeShimmerDelayMs,

@@ -44,9 +44,9 @@ import {
   startProposalRender,
 } from "@/lib/director/proposal-machine"
 import {
-  beginThreadJob,
   markError,
   useAbortableRun,
+  withThreadJob,
   writeIfActiveThread,
   writeThreadField,
 } from "@/lib/runs"
@@ -354,7 +354,6 @@ export function useDirectorChat() {
     const threadId = store.get(activeThreadIdAtom)
     const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
-    const endJob = beginThreadJob(threadId)
     const startedAt = Date.now()
     const videos = [...(editedVideos ?? proposal.videos)]
     const take: DirectorTake = {
@@ -386,7 +385,7 @@ export function useDirectorChat() {
       stepId: "director",
     })
 
-    try {
+    await withThreadJob(threadId, async () => {
       await Promise.all(
         videos.map(async (video) => {
           const { variationNumber } = video
@@ -451,9 +450,7 @@ export function useDirectorChat() {
             : message
         )
       )
-    } finally {
-      endJob()
-    }
+    })
   }
 
   /** Dismisses a proposal the user does not want to render. */
