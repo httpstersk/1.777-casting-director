@@ -107,16 +107,24 @@ export const SheetUploadNode = memo(function SheetUploadNode() {
         aria-label="Upload character sheet images"
         className="sr-only"
         disabled={isLocked}
+        hidden
         multiple
         onChange={handleFileChange}
         ref={fileInputRef}
+        tabIndex={-1}
         type="file"
       />
       <TileNode.Slot
         buttonProps={{
           disabled: isLocked,
           onClick: () => fileInputRef.current?.click(),
-          onDragLeave: () => setIsDragActive(false),
+          onDragLeave: (event) => {
+            if (
+              event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              return
+            setIsDragActive(false)
+          },
           onDragOver: (event) => {
             event.preventDefault()
             setIsDragActive(true)
@@ -221,8 +229,10 @@ export const SheetTileNode = memo(function SheetTileNode({ data }: NodeProps) {
           aria-label={`Replace character sheet image for ${displayLabel}`}
           className="sr-only"
           disabled={isLocked}
+          hidden
           onChange={handleReplace}
           ref={fileInputRef}
+          tabIndex={-1}
           type="file"
         />
 

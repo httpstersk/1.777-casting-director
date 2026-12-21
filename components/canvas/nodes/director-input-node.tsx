@@ -99,11 +99,11 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   ]
 
   const hint = isStoryboardDisabled
-    ? "A brief is written, so 09 · Shot List is skipped."
+    ? "A brief is written, so 10 · Shot List is skipped."
     : sheetCount === 0
-      ? "Run 07 · Bursts to unlock character sheets."
+      ? "Run 08 · Bursts to unlock character sheets."
       : frames.length === 0
-        ? "Pick stills in 08 · Selects. They show in 09 · Shot List."
+        ? "Pick stills in 09 · Selects. They show in 10 · Shot List."
         : videoModelOption.inputMode === "image-to-video"
           ? `${videoModelOption.longLabel} animates from the first selected still (@image_1); voices are omitted.`
           : `References map to @Image 1–${sheetCount + frames.length}.`

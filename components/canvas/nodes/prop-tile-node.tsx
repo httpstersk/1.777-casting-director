@@ -95,8 +95,10 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
         aria-label={`Replace prop sheet image for ${displayLabel}`}
         className="sr-only"
         disabled={isLocked}
+        hidden
         onChange={handleReplace}
         ref={fileInputRef}
+        tabIndex={-1}
         type="file"
       />
 
@@ -201,16 +203,24 @@ export const PropAddNode = memo(function PropAddNode() {
         aria-label="Upload prop sheet images"
         className="sr-only"
         disabled={isLocked}
+        hidden
         multiple
         onChange={handleFileChange}
         ref={fileInputRef}
+        tabIndex={-1}
         type="file"
       />
       <TileNode.Slot
         buttonProps={{
           disabled: isLocked,
           onClick: () => fileInputRef.current?.click(),
-          onDragLeave: () => setIsDragActive(false),
+          onDragLeave: (event) => {
+            if (
+              event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              return
+            setIsDragActive(false)
+          },
           onDragOver: (event) => {
             event.preventDefault()
             setIsDragActive(true)

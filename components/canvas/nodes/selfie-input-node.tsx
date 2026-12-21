@@ -169,8 +169,10 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
         aria-label={`Replace reference portrait ${activeIndex + 1}`}
         className="sr-only"
         disabled={isLoading}
+        hidden
         onChange={handleReplaceChange}
         ref={replaceFileInputRef}
+        tabIndex={-1}
         type="file"
       />
 
@@ -221,7 +223,7 @@ export const SelfieInputNode = memo(function SelfieInputNode() {
                   return (
                     <div
                       className="group/thumb relative size-7 shrink-0"
-                      key={`${imageUrl}-${index}`}
+                      key={`${imageUrl.slice(0, 64)}-${imageUrl.length}-${index}`}
                     >
                       <button
                         aria-label={`View reference portrait ${index + 1}${index === 0 ? " (primary)" : ""}`}

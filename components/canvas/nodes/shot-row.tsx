@@ -1,6 +1,6 @@
 "use client"
 
-import { memo } from "react"
+import { memo, useId, useState } from "react"
 
 import { ProgressiveImage } from "@/components/canvas/media/progressive-image"
 import { Badge } from "@/components/ui/badge"
@@ -65,6 +65,8 @@ export const ShotRow = memo(function ShotRow({
   shot,
   start,
 }: ShotRowProps) {
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false)
+  const detailsId = useId()
   const label = `Shot ${index + 1}`
   const stillIndex = frames.findIndex(
     (frame) => frame.imageUrl === shot.frameUrl
@@ -188,7 +190,7 @@ export const ShotRow = memo(function ShotRow({
           </div>
         </div>
 
-        <details className="group/disclosure space-y-2">
+        <div className="space-y-2">
           <div className="flex gap-2.5">
             <div
               className="shrink-0 space-y-1.5"
@@ -279,10 +281,19 @@ export const ShotRow = memo(function ShotRow({
                 value={shot.action}
               />
 
-              <summary className="flex w-full cursor-pointer list-none items-center gap-1.5 text-left text-xs text-muted-foreground focus-ring transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+              <button
+                aria-controls={detailsId}
+                aria-expanded={isDetailsOpen}
+                className="flex w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground focus-ring transition-colors hover:text-foreground"
+                onClick={() => setIsDetailsOpen((open) => !open)}
+                type="button"
+              >
                 <ExpandIcon
                   aria-hidden="true"
-                  className="size-3 shrink-0 transition-transform group-open/disclosure:rotate-180"
+                  className={cn(
+                    "size-3 shrink-0 transition-transform motion-reduce:transition-none",
+                    isDetailsOpen && "rotate-180"
+                  )}
                 />
                 <span className="min-w-0 truncate">
                   {dialogue || camera
@@ -291,33 +302,35 @@ export const ShotRow = memo(function ShotRow({
                         .join(" · ")
                     : "Dialogue and camera"}
                 </span>
-              </summary>
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            <Textarea
-              aria-label={`${label} dialogue`}
-              className="nowheel h-14"
-              maxLength={SHOT_DIALOGUE_MAX_LENGTH}
-              onChange={(event) =>
-                onChange(shot.id, { dialogue: event.target.value })
-              }
-              placeholder="Dialogue: Name: line"
-              value={shot.dialogue}
-            />
-            <Textarea
-              aria-label={`${label} camera and framing`}
-              className="nowheel h-14"
-              maxLength={SHOT_CAMERA_MAX_LENGTH}
-              onChange={(event) =>
-                onChange(shot.id, { camera: event.target.value })
-              }
-              placeholder="Camera: size, angle, placement, move"
-              value={shot.camera}
-            />
-          </div>
-        </details>
+          {isDetailsOpen && (
+            <div className="grid grid-cols-2 gap-1.5" id={detailsId}>
+              <Textarea
+                aria-label={`${label} dialogue`}
+                className="nowheel h-14"
+                maxLength={SHOT_DIALOGUE_MAX_LENGTH}
+                onChange={(event) =>
+                  onChange(shot.id, { dialogue: event.target.value })
+                }
+                placeholder="Dialogue: Name: line"
+                value={shot.dialogue}
+              />
+              <Textarea
+                aria-label={`${label} camera and framing`}
+                className="nowheel h-14"
+                maxLength={SHOT_CAMERA_MAX_LENGTH}
+                onChange={(event) =>
+                  onChange(shot.id, { camera: event.target.value })
+                }
+                placeholder="Camera: size, angle, placement, move"
+                value={shot.camera}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </li>
   )

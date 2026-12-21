@@ -65,7 +65,7 @@ export interface TileNodeActionsProps {
  */
 function TileNodeActions({ children }: TileNodeActionsProps) {
   return (
-    <div className="canvas-detail nodrag nopan absolute top-2.5 right-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+    <div className="canvas-detail nodrag nopan absolute top-2.5 right-2.5 z-20 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
       {children}
     </div>
   )

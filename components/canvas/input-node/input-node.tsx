@@ -108,9 +108,11 @@ function InputNodeDropzone({
         aria-label={ariaLabel}
         className="sr-only"
         disabled={disabled}
+        hidden
         multiple={multiple}
         onChange={handleChange}
         ref={fileInputRef}
+        tabIndex={-1}
         type="file"
       />
       {children}

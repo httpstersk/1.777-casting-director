@@ -129,7 +129,11 @@ export const WardrobeField = memo(function WardrobeField({
         isAnalyzing && "generating-border [--border-beam-width:1px]",
         disabled && "opacity-40"
       )}
-      onDragLeave={() => setIsDragActive(false)}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null))
+          return
+        setIsDragActive(false)
+      }}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
@@ -138,9 +142,11 @@ export const WardrobeField = memo(function WardrobeField({
         aria-label={`Upload wardrobe reference photos for ${ariaLabelPrefix}`}
         className="sr-only"
         disabled={disabled || remaining <= 0}
+        hidden
         multiple
         onChange={handleFileChange}
         ref={fileInputRef}
+        tabIndex={-1}
         type="file"
       />
 
@@ -181,7 +187,7 @@ export const WardrobeField = memo(function WardrobeField({
               "group/thumb relative shrink-0 overflow-hidden rounded-full bg-secondary",
               discSizeClass
             )}
-            key={`${imageUrl}-${index}`}
+            key={`${imageUrl.slice(0, 64)}-${imageUrl.length}-${index}`}
           >
             <ProgressiveImage
               alt={`${ariaLabelPrefix} wardrobe reference ${index + 1}`}
@@ -192,7 +198,7 @@ export const WardrobeField = memo(function WardrobeField({
             />
             <button
               aria-label={`Remove wardrobe reference ${index + 1} for ${ariaLabelPrefix}`}
-              className="absolute inset-0 flex items-center justify-center rounded-full bg-scrim/60 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-ring disabled:pointer-events-none"
+              className="absolute inset-0 flex items-center justify-center rounded-full bg-scrim/60 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 focus-visible:opacity-100 focus-ring pointer-coarse:opacity-100 disabled:pointer-events-none"
               disabled={disabled}
               onClick={() => void onRemoveImage(index)}
               title="Remove wardrobe photo"

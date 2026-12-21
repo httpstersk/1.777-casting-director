@@ -226,30 +226,25 @@ export const VariantTileNode = memo(function VariantTileNode({
 
   return (
     <TileNode.Root
-      aria-label={
-        !isDirectCast && variant
-          ? `${variant.label}${isSelected ? " (Selected)" : ""}`
-          : `Slot ${paddedNumber}`
-      }
-      aria-pressed={isReady ? isSelected : undefined}
       className={cn(
-        "transition-transform duration-150",
-        isReady && "nodrag nopan cursor-pointer active:scale-[0.985]",
+        "transition-transform duration-150 motion-reduce:transition-none",
+        isReady && "has-[button[data-card-select]:active]:scale-[0.985]",
         !isDirectCast && isSelected && "halo-selected"
       )}
       isGenerating={isGenerating}
-      onClick={handleCardClick}
-      onKeyDown={(event) => {
-        if (!isReady) return
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault()
-          handleCardClick()
-        }
-      }}
-      role={isReady ? "button" : undefined}
       shimmerDelayMs={(variantNumber - 1) * -280}
-      tabIndex={isReady ? 0 : -1}
     >
+      {isReady && variant && (
+        <button
+          aria-label={`${variant.label}${isSelected ? " (Selected)" : ""}`}
+          aria-pressed={isSelected}
+          className="nodrag nopan absolute inset-0 z-10 cursor-pointer rounded-[inherit] focus-ring"
+          data-card-select=""
+          onClick={handleCardClick}
+          type="button"
+        />
+      )}
+
       <TileNode.Handle
         position={Position.Right}
         style={{ opacity: isSelected ? 1 : 0, top: "50%" }}

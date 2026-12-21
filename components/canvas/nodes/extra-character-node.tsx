@@ -165,8 +165,10 @@ export const ExtraCharacterNode = memo(function ExtraCharacterNode({
         aria-label={`Replace portrait for ${displayName}`}
         className="sr-only"
         disabled={isLocked}
+        hidden
         onChange={handleReplace}
         ref={fileInputRef}
+        tabIndex={-1}
         type="file"
       />
 
@@ -287,9 +289,11 @@ export const ExtraCharacterAddNode = memo(function ExtraCharacterAddNode() {
         aria-label="Upload additional character portraits"
         className="sr-only"
         disabled={isLocked}
+        hidden
         multiple
         onChange={handleFileChange}
         ref={fileInputRef}
+        tabIndex={-1}
         type="file"
       />
       <button
@@ -299,7 +303,11 @@ export const ExtraCharacterAddNode = memo(function ExtraCharacterAddNode() {
         )}
         disabled={isLocked}
         onClick={() => fileInputRef.current?.click()}
-        onDragLeave={() => setIsDragActive(false)}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node | null))
+            return
+          setIsDragActive(false)
+        }}
         onDragOver={(event) => {
           event.preventDefault()
           setIsDragActive(true)
