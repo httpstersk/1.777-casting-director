@@ -127,6 +127,7 @@ export async function stageImagesAndTextForCodex(
 
   try {
     const input: CodexUserInput[] = []
+    const pendingWrites: Promise<void>[] = []
     let imageIndex = 0
 
     for (const part of parts) {
@@ -150,7 +151,9 @@ export async function stageImagesAndTextForCodex(
             tempDir,
             `img-${String(imageIndex).padStart(2, "0")}.${decoded.extension}`
           )
-          await fs.writeFile(filePath, decoded.bytes, { mode: 0o600 })
+          pendingWrites.push(
+            fs.writeFile(filePath, decoded.bytes, { mode: 0o600 })
+          )
           input.push({ path: filePath, type: "localImage" })
           continue
         }
@@ -168,9 +171,13 @@ export async function stageImagesAndTextForCodex(
           tempDir,
           `img-${String(imageIndex).padStart(2, "0")}.${ext}`
         )
-        await fs.writeFile(filePath, rawBytes, { mode: 0o600 })
+        pendingWrites.push(fs.writeFile(filePath, rawBytes, { mode: 0o600 }))
         input.push({ path: filePath, type: "localImage" })
       }
+    }
+
+    if (pendingWrites.length > 0) {
+      await Promise.all(pendingWrites)
     }
 
     return { cleanup, input }

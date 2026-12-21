@@ -66,7 +66,7 @@ async function renderCharacterFrontImage(options: {
   })
 
   const mediaType = image.mediaType || "image/png"
-  const frontUrl = await persistGeneratedMedia({
+  await persistGeneratedMedia({
     bytes: image.uint8Array,
     category: MediaCategory.Previz,
     extension: mediaType.includes("jpeg") ? "jpg" : "png",
@@ -75,7 +75,7 @@ async function renderCharacterFrontImage(options: {
     prefix: `previz-front-${label}`,
     threadId,
   })
-  return resolveMediaToDataUri(frontUrl)
+  return `data:${mediaType};base64,${Buffer.from(image.uint8Array).toString("base64")}`
 }
 
 function readGlbUrl(result: FalImageTo3dResultPayload): string | undefined {

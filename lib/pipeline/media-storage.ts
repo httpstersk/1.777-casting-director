@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs"
 import {
   mkdir,
   readFile,
+  realpath,
   rename,
   rmdir,
   stat,
@@ -153,11 +154,42 @@ export function resolveSafeGeneratedFilePath(publicUrl: string): string {
   return resolvedPath
 }
 
+let cachedRealGeneratedRoot: string | null = null
+
 function getRealPath(filePath: string): string | null {
   try {
     return realpathSync(filePath)
   } catch {
     return null
+  }
+}
+
+function getRealGeneratedRootSync(): string | null {
+  if (cachedRealGeneratedRoot !== null) return cachedRealGeneratedRoot
+  const resolved = getRealPath(PUBLIC_GENERATED_ROOT)
+  if (resolved !== null) cachedRealGeneratedRoot = resolved
+  return resolved
+}
+
+async function getRealGeneratedRootAsync(): Promise<string | null> {
+  if (cachedRealGeneratedRoot !== null) return cachedRealGeneratedRoot
+  try {
+    const resolved = await realpath(PUBLIC_GENERATED_ROOT)
+    cachedRealGeneratedRoot = resolved
+    return resolved
+  } catch {
+    return null
+  }
+}
+
+function assertRealPathInsideRoot(realPath: string, realRoot: string): void {
+  const relative = path.relative(realRoot, realPath)
+  if (
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    throw new Error("Invalid generated media path traversal attempt.")
   }
 }
 
@@ -168,17 +200,30 @@ function getRealPath(filePath: string): string | null {
 function assertRealPathInsideGeneratedRoot(resolvedPath: string): void {
   const realPath = getRealPath(resolvedPath)
   if (realPath === null) return
-  const realRoot = getRealPath(PUBLIC_GENERATED_ROOT)
+  const realRoot = getRealGeneratedRootSync()
   if (realRoot === null) return
+  assertRealPathInsideRoot(realPath, realRoot)
+}
 
-  const relative = path.relative(realRoot, realPath)
-  if (
-    relative === ".." ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  ) {
-    throw new Error("Invalid generated media path traversal attempt.")
+/** Async version of {@link resolveSafeGeneratedFilePath} for non-blocking media serving. */
+export async function resolveSafeGeneratedFilePathAsync(
+  publicUrl: string
+): Promise<string> {
+  if (!publicUrl.startsWith("/generated/")) {
+    throw new Error(`Expected a /generated/... URL, received "${publicUrl}".`)
   }
+  const relativePath = publicUrl.replace(/^\/generated\//, "")
+  const resolvedPath = path.resolve(
+    /* turbopackIgnore: true */ PUBLIC_GENERATED_ROOT,
+    relativePath
+  )
+  assertInsideGeneratedRoot(resolvedPath, false)
+  const realPath = await realpath(resolvedPath).catch(() => null)
+  if (realPath !== null) {
+    const realRoot = await getRealGeneratedRootAsync()
+    if (realRoot !== null) assertRealPathInsideRoot(realPath, realRoot)
+  }
+  return resolvedPath
 }
 
 /**

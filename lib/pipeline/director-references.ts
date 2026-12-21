@@ -43,6 +43,11 @@ export interface ResolveDirectorReferencesOptions {
    * shot-list planning, prompts-only runs, and models without `video_urls`).
    */
   skipVideoUpload?: boolean
+  /**
+   * Skip decoding and base64-encoding voice MP3 files when the caller only
+   * needs voice labels and accent overrides (e.g. Director Chat).
+   */
+  skipVoiceDataUri?: boolean
 }
 
 /** A character's voice, ready to send beside their sheet. */
@@ -77,7 +82,8 @@ export interface DirectorReferenceSet {
  * remaining seconds.
  */
 async function resolveDirectorVoices(
-  characterSheets: ResolveDirectorReferencesOptions["characterSheets"]
+  characterSheets: ResolveDirectorReferencesOptions["characterSheets"],
+  skipVoiceDataUri = false
 ): Promise<DirectorVoiceReference[]> {
   const voiced = characterSheets.flatMap((sheet, index) =>
     sheet.voiceAudioUrl
@@ -93,6 +99,16 @@ async function resolveDirectorVoices(
   )
   if (voiced.length === 0) return []
 
+  if (skipVoiceDataUri) {
+    return voiced.map((voice, index) => ({
+      audioDataUri: "",
+      audioNumber: index + 1,
+      imageNumber: voice.imageNumber,
+      label: voice.label,
+      ...(voice.voiceAccent ? { voiceAccent: voice.voiceAccent } : {}),
+    }))
+  }
+
   const durations = await Promise.all(
     voiced.map((voice) => readStoredVoiceDuration(voice.audioUrl))
   )
@@ -100,7 +116,11 @@ async function resolveDirectorVoices(
 
   return Promise.all(
     voiced.map(async (voice, index) => ({
-      audioDataUri: await readVoiceDataUri(voice.audioUrl, seconds[index]),
+      audioDataUri: await readVoiceDataUri(
+        voice.audioUrl,
+        seconds[index],
+        durations[index]
+      ),
       audioNumber: index + 1,
       imageNumber: voice.imageNumber,
       label: voice.label,
@@ -119,6 +139,11 @@ async function resolveDirectorVideoSheets(options: {
   characterSheets: ResolveDirectorReferencesOptions["characterSheets"]
   maxCombinedVideoSeconds?: number
   skipVideoUpload?: boolean
+  /**
+   * Skip decoding and base64-encoding voice MP3 files when the caller only
+   * needs voice labels and accent overrides (e.g. Director Chat).
+   */
+  skipVoiceDataUri?: boolean
 }): Promise<DirectorVideoSheetReference[]> {
   const {
     abortSignal,
@@ -183,7 +208,8 @@ async function resolveDirectorVideoSheets(options: {
       const bytes = await readTrimmedVideoBytes(
         entry.videoSheetUrl,
         allocatedSeconds[index],
-        abortSignal
+        abortSignal,
+        durations[index]
       )
       const uploadOptions = {
         abortSignal,
@@ -227,6 +253,7 @@ export async function resolveDirectorReferences(
     frames,
     maxCombinedVideoSeconds,
     skipVideoUpload,
+    skipVoiceDataUri,
   } = options
 
   const [sheetDataUris, frameDataUris, voices, videoSheets] = await Promise.all(
@@ -237,7 +264,7 @@ export async function resolveDirectorReferences(
         )
       ),
       Promise.all(frames.map((frame) => resolveMediaToDataUri(frame.imageUrl))),
-      resolveDirectorVoices(characterSheets),
+      resolveDirectorVoices(characterSheets, skipVoiceDataUri),
       resolveDirectorVideoSheets({
         abortSignal,
         characterSheets,

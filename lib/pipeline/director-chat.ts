@@ -201,6 +201,7 @@ export async function runDirectorChat(
       characterSheets,
       frames,
       skipVideoUpload: true,
+      skipVoiceDataUri: true,
     })
 
   const supportsVideoReferences =

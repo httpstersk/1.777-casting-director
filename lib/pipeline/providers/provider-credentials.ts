@@ -174,11 +174,13 @@ export function requireProviderApiKey(provider: MediaProviderId): string {
   return key
 }
 
-export function getProviderKeyStatus(
+function buildProviderKeyStatus(
   provider: MediaProviderId,
-  filePath?: string
+  stored: StoredCredentialsFile
 ): ProviderKeyStatus {
-  const uiKey = readSavedProviderApiKey(provider, filePath)
+  const uiKey = normalizeProviderApiKey(
+    stored[MEDIA_PROVIDERS[provider].storedKeyField]
+  )
   const envKey = readEnvProviderApiKey(provider)
   const activeKey = uiKey ?? envKey
 
@@ -191,12 +193,21 @@ export function getProviderKeyStatus(
   }
 }
 
-/** Safe status for every provider, for the top-bar switch. */
+export function getProviderKeyStatus(
+  provider: MediaProviderId,
+  filePath?: string
+): ProviderKeyStatus {
+  const stored = readCredentialsObjectSync(resolveCredentialsFilePath(filePath))
+  return buildProviderKeyStatus(provider, stored)
+}
+
+/** Safe status for every provider, for the top-bar switch (reads credentials once). */
 export function getAllProviderKeyStatuses(
   filePath?: string
 ): Record<MediaProviderId, ProviderKeyStatus> {
+  const stored = readCredentialsObjectSync(resolveCredentialsFilePath(filePath))
   return Object.fromEntries(
-    MEDIA_PROVIDER_IDS.map((id) => [id, getProviderKeyStatus(id, filePath)])
+    MEDIA_PROVIDER_IDS.map((id) => [id, buildProviderKeyStatus(id, stored)])
   ) as Record<MediaProviderId, ProviderKeyStatus>
 }
 

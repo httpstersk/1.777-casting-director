@@ -265,10 +265,11 @@ export async function persistCharacterVoice(
  */
 export async function readVoiceDataUri(
   audioUrl: string,
-  maxSeconds: number
+  maxSeconds: number,
+  knownDurationSeconds?: number
 ): Promise<string> {
   const source = resolveSafeGeneratedFilePath(audioUrl)
-  const duration = await readMp3Duration(source)
+  const duration = knownDurationSeconds ?? (await readMp3Duration(source))
   if (maxSeconds >= duration - 0.05) return resolveMediaToDataUri(audioUrl)
 
   const workDir = await mkdtemp(path.join(os.tmpdir(), "character-voice-cut-"))
@@ -328,20 +329,26 @@ export function readStoredVoiceDuration(audioUrl: string): Promise<number> {
   return readMp3Duration(resolveSafeGeneratedFilePath(audioUrl))
 }
 
-async function readMp4Duration(filePath: string): Promise<number> {
-  const stderr = await runFfmpeg([
-    "-hide_banner",
-    "-nostats",
-    "-protocol_whitelist",
-    FFMPEG_LOCAL_PROTOCOLS,
-    "-f",
-    "mp4",
-    "-i",
-    filePath,
-    "-f",
-    "null",
-    "-",
-  ])
+async function readMp4Duration(
+  filePath: string,
+  abortSignal?: AbortSignal
+): Promise<number> {
+  const stderr = await runFfmpeg(
+    [
+      "-hide_banner",
+      "-nostats",
+      "-protocol_whitelist",
+      FFMPEG_LOCAL_PROTOCOLS,
+      "-f",
+      "mp4",
+      "-i",
+      filePath,
+      "-f",
+      "null",
+      "-",
+    ],
+    abortSignal
+  )
   const duration = parseFfmpegDuration(stderr)
   if (duration === null) {
     throw new Error("Could not read the video sheet's length.")
@@ -365,10 +372,12 @@ export function readStoredVideoDuration(videoUrl: string): Promise<number> {
 export async function readTrimmedVideoBytes(
   videoUrl: string,
   maxSeconds: number,
-  abortSignal?: AbortSignal
+  abortSignal?: AbortSignal,
+  knownDurationSeconds?: number
 ): Promise<Uint8Array> {
   const source = resolveSafeGeneratedFilePath(videoUrl)
-  const duration = await readMp4Duration(source)
+  const duration =
+    knownDurationSeconds ?? (await readMp4Duration(source, abortSignal))
   if (maxSeconds >= duration - 0.05) {
     return new Uint8Array(await readFile(source))
   }

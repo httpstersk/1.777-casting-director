@@ -3,7 +3,7 @@ import { extname } from "node:path"
 import { Readable } from "node:stream"
 
 import { MEDIA_MIME_BY_EXTENSION } from "@/lib/pipeline/constants"
-import { resolveSafeGeneratedFilePath } from "@/lib/pipeline/media-storage"
+import { resolveSafeGeneratedFilePathAsync } from "@/lib/pipeline/media-storage"
 
 export const runtime = "nodejs"
 
@@ -37,7 +37,7 @@ async function serveMedia(
 
   let file
   try {
-    file = await open(resolveSafeGeneratedFilePath(url), "r")
+    file = await open(await resolveSafeGeneratedFilePathAsync(url), "r")
   } catch {
     return new Response(null, { status: 404 })
   }

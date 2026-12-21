@@ -33,6 +33,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ headers: [...SECURITY_HEADERS], source: "/:path*" }]
   },
+  experimental: {
+    optimizePackageImports: ["@phosphor-icons/react"],
+  },
   reactCompiler: true,
   serverExternalPackages: ["ffmpeg-static"],
 }
