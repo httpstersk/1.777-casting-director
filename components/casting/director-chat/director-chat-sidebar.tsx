@@ -13,6 +13,7 @@ import {
   directorChatReplyAtom,
   directorChatStatusAtom,
   directorRunAtom,
+  hasDirectorConversationAtom,
   activeThreadIdAtom,
   toggleDirectorChatAtom,
 } from "@/lib/atoms"
@@ -155,13 +156,11 @@ function DirectorChatPanel({
   onStopReply,
 }: DirectorChatSidebarProps & { onClose: () => void }) {
   const activeThreadId = useAtomValue(activeThreadIdAtom)
-  const chat = useAtomValue(directorChatAtom)
   const attachments = useAtomValue(directorChatAttachmentsAtom)
   const status = useAtomValue(directorChatStatusAtom)
   const hasDrafts = useAtomValue(hasDirectorDraftsAtom)
   const isStreaming = status === "streaming"
-  const hasConversation =
-    isStreaming || chat.some((message) => message.role !== "note")
+  const hasConversation = useAtomValue(hasDirectorConversationAtom)
 
   return (
     <div className="flex size-full min-h-0 flex-col text-xs">

@@ -7,7 +7,11 @@ import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { directorTakesAtom, requestCanvasFocusAtom } from "@/lib/atoms"
+import {
+  getDirectorTakeLookupAtom,
+  nextDirectorTakeNumberAtom,
+  requestCanvasFocusAtom,
+} from "@/lib/atoms"
 import { isProposalTakeGone } from "@/lib/director/proposal-machine"
 import { ExpandIcon } from "@/lib/icons"
 import type {
@@ -64,18 +68,16 @@ export function ProposalCard({
   onRender,
   proposal,
 }: ProposalCardProps) {
-  const takes = useAtomValue(directorTakesAtom)
+  const { take, takeRow } = useAtomValue(
+    getDirectorTakeLookupAtom(proposal.takeId)
+  )
+  const nextTakeNumber = useAtomValue(nextDirectorTakeNumberAtom)
   const requestCanvasFocus = useSetAtom(requestCanvasFocusAtom)
   const [editedPrompts, setEditedPrompts] = useState<
     Partial<Record<DirectorVariationNumber, string>>
   >({})
 
-  const takeRow = proposal.takeId
-    ? takes.findIndex((take) => take.id === proposal.takeId)
-    : -1
-  const take = takeRow >= 0 ? takes[takeRow] : undefined
-  const takeNumber =
-    take?.takeNumber ?? Math.max(1, ...takes.map((item) => item.takeNumber)) + 1
+  const takeNumber = take?.takeNumber ?? nextTakeNumber
   const isPending = proposal.state === "pending"
   const isGone = isProposalTakeGone(proposal, Boolean(take))
 

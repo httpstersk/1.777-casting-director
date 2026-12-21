@@ -306,19 +306,43 @@ export const directorChatStatusAtom = atom<DirectorChatStatus>((get) =>
   get(directorChatReplyAtom) ? "streaming" : "idle"
 )
 
+/** True when the director chat has at least one non-note message or an active reply. */
+export const hasDirectorConversationAtom = atom<boolean>(
+  (get) =>
+    Boolean(get(directorChatReplyAtom)) ||
+    get(directorChatAtom).some((message) => message.role !== "note")
+)
+
+/** Next take number to display on an unrendered revision proposal card. */
+export const nextDirectorTakeNumberAtom = atom<number>((get) => {
+  const takes = get(directorTakesAtom)
+  return takes.length === 0
+    ? 2
+    : Math.max(1, ...takes.map((item) => item.takeNumber)) + 1
+})
+
 function createValidatedStorage<T>(isValid: (value: unknown) => value is T) {
-  return {
-    getItem: (key: string, initialValue: T): T => {
-      try {
-        const stored = globalThis.localStorage?.getItem(key)
-        if (typeof stored === "string") {
-          const parsed: unknown = JSON.parse(stored)
-          if (isValid(parsed)) return parsed
-        }
-      } catch {
-        // Unavailable storage or malformed JSON: use the default.
+  const getItem = (key: string, initialValue: T): T => {
+    try {
+      const stored = globalThis.localStorage?.getItem(key)
+      if (typeof stored === "string") {
+        const parsed: unknown = JSON.parse(stored)
+        if (isValid(parsed)) return parsed
       }
-      return initialValue
+    } catch {
+      // Unavailable storage or malformed JSON: use the default.
+    }
+    return initialValue
+  }
+
+  return {
+    getItem,
+    removeItem: (key: string): void => {
+      try {
+        globalThis.localStorage?.removeItem(key)
+      } catch {
+        // Ignore unavailable storage.
+      }
     },
     setItem: (key: string, value: T): void => {
       try {
@@ -327,12 +351,20 @@ function createValidatedStorage<T>(isValid: (value: unknown) => value is T) {
         // Ignore unavailable storage.
       }
     },
-    removeItem: (key: string): void => {
-      try {
-        globalThis.localStorage?.removeItem(key)
-      } catch {
-        // Ignore unavailable storage.
+    subscribe: (
+      key: string,
+      callback: (value: T) => void,
+      initialValue: T
+    ): (() => void) => {
+      if (typeof window === "undefined") return () => {}
+      const listener = (event: StorageEvent) => {
+        if (event.storageArea !== window.localStorage || event.key !== key) {
+          return
+        }
+        callback(getItem(key, initialValue))
       }
+      window.addEventListener("storage", listener)
+      return () => window.removeEventListener("storage", listener)
     },
   }
 }
@@ -351,7 +383,8 @@ export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
   createValidatedStorage(
     (value): value is AgentProviderId | null =>
       value === null || isAgentProviderId(value)
-  )
+  ),
+  { getOnInit: true }
 )
 
 /**
@@ -363,7 +396,8 @@ export const agentProviderAtom = atomWithStorage<AgentProviderId | null>(
 export const imageModelAtom = atomWithStorage<ImageModelId>(
   "casting-director:image-model",
   DEFAULT_IMAGE_MODEL,
-  createValidatedStorage(isImageModelId)
+  createValidatedStorage(isImageModelId),
+  { getOnInit: true }
 )
 
 /**
@@ -375,7 +409,8 @@ export const imageModelAtom = atomWithStorage<ImageModelId>(
 export const videoModelAtom = atomWithStorage<VideoModelId>(
   "casting-director:video-model",
   DEFAULT_VIDEO_MODEL,
-  createValidatedStorage(isVideoModelId)
+  createValidatedStorage(isVideoModelId),
+  { getOnInit: true }
 )
 
 /**
@@ -386,7 +421,8 @@ export const videoModelAtom = atomWithStorage<VideoModelId>(
 export const facialWireframeAtom = atomWithStorage<boolean>(
   "casting-director:facial-wireframe",
   true,
-  createValidatedStorage(isBoolean)
+  createValidatedStorage(isBoolean),
+  { getOnInit: true }
 )
 
 /**
@@ -404,7 +440,8 @@ export const sheetInheritSceneLightingAtom = atom<boolean>(false)
 export const canvasHintsVisibleAtom = atomWithStorage<boolean>(
   "casting-director:canvas-hints",
   true,
-  createValidatedStorage(isBoolean)
+  createValidatedStorage(isBoolean),
+  { getOnInit: true }
 )
 
 /** Whether the top-bar provider API key settings popover is currently open. */
@@ -417,7 +454,8 @@ export const providerKeyPopoverOpenAtom = atom<boolean>(false)
 export const mediaProviderAtom = atomWithStorage<MediaProviderId>(
   "casting-director:media-provider",
   DEFAULT_MEDIA_PROVIDER,
-  createValidatedStorage(isMediaProviderId)
+  createValidatedStorage(isMediaProviderId),
+  { getOnInit: true }
 )
 
 /**
@@ -591,7 +629,24 @@ export interface PrevizSubjectsSnapshot {
   subjects: PrevizSubject[]
 }
 
-export const previzSubjectsAtom = atom((get): PrevizSubjectsSnapshot => {
+function isSamePrevizSubjects(
+  a: PrevizSubjectsSnapshot,
+  b: PrevizSubjectsSnapshot
+): boolean {
+  return (
+    a.missingSheets === b.missingSheets &&
+    a.subjects.length === b.subjects.length &&
+    a.subjects.every(
+      (item, index) =>
+        item.id === b.subjects[index]?.id &&
+        item.kind === b.subjects[index]?.kind &&
+        item.label === b.subjects[index]?.label &&
+        item.sourceImageUrl === b.subjects[index]?.sourceImageUrl
+    )
+  )
+}
+
+const rawPrevizSubjectsAtom = atom((get): PrevizSubjectsSnapshot => {
   const sheets = get(characterSheetsStateMapAtom)
   const cast = get(castVariantNumbersAtom)
   const characters = cast.flatMap((variantNumber): PrevizSubject[] => {
@@ -624,6 +679,12 @@ export const previzSubjectsAtom = atom((get): PrevizSubjectsSnapshot => {
     subjects: [...characters, ...props],
   }
 })
+
+export const previzSubjectsAtom = selectAtom(
+  rawPrevizSubjectsAtom,
+  (snapshot) => snapshot,
+  isSamePrevizSubjects
+)
 
 /** Optional user-provided scene description / dramatic brief for Step 4. */
 export const sceneBriefAtom = atom<string>("")
@@ -1066,8 +1127,46 @@ export function getDirectorTakeItemAtom(
  */
 export function getDirectorFrameOrderAtom(imageUrl: string): Atom<number> {
   return getOrCreateAtom(directorFrameOrderAtoms, imageUrl, () =>
-    selectAtom(directorFramesAtom, (frames) =>
-      frames.findIndex((frame) => frame.imageUrl === imageUrl)
+    atom((get) =>
+      get(directorFramesAtom).findIndex((frame) => frame.imageUrl === imageUrl)
+    )
+  )
+}
+
+const propIncludedIndexAtoms = new Map<string, Atom<number>>()
+
+/** Narrow cached selector for a prop's 0-based index among included props (or `-1` if excluded). */
+export function getPropIncludedIndexAtom(propId: string): Atom<number> {
+  return getOrCreateAtom(propIncludedIndexAtoms, propId, () =>
+    atom((get) =>
+      get(propSheetsAtom)
+        .filter((sheet) => sheet.isIncluded)
+        .findIndex((sheet) => sheet.id === propId)
+    )
+  )
+}
+
+export interface DirectorTakeLookup {
+  take: DirectorTake | undefined
+  takeRow: number
+}
+
+const directorTakeLookupAtoms = new Map<string, Atom<DirectorTakeLookup>>()
+
+/** Narrow cached selector returning a single director take and its 0-based row index. */
+export function getDirectorTakeLookupAtom(
+  takeId: string | undefined
+): Atom<DirectorTakeLookup> {
+  const key = takeId ?? ""
+  return getOrCreateAtom(directorTakeLookupAtoms, key, () =>
+    selectAtom(
+      directorTakesAtom,
+      (takes): DirectorTakeLookup => {
+        if (!takeId) return { take: undefined, takeRow: -1 }
+        const takeRow = takes.findIndex((item) => item.id === takeId)
+        return { take: takeRow >= 0 ? takes[takeRow] : undefined, takeRow }
+      },
+      (a, b) => a.take === b.take && a.takeRow === b.takeRow
     )
   )
 }

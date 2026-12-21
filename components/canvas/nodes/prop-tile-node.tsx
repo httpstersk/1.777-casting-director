@@ -2,13 +2,11 @@
 
 import type { NodeProps } from "@xyflow/react"
 import { useAtomValue } from "jotai"
-import { selectAtom } from "jotai/utils"
 import {
   type ChangeEvent,
   type DragEvent,
   memo,
   useId,
-  useMemo,
   useRef,
   useState,
 } from "react"
@@ -20,11 +18,11 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import {
   castVariantNumbersAtom,
+  getPropIncludedIndexAtom,
   getPropSheetAtom,
   isBurstRunActiveAtom,
   isCastingRunActiveAtom,
   propSheetIdsAtom,
-  propSheetsAtom,
 } from "@/lib/atoms"
 import type { PropTileNodeData } from "@/lib/canvas/build-graph"
 import { AddIcon, DeleteIcon, SwapIcon } from "@/lib/icons"
@@ -49,16 +47,7 @@ export const PropTileNode = memo(function PropTileNode({ data }: NodeProps) {
   } = useCanvasActions()
 
   const prop = useAtomValue(getPropSheetAtom(propId))
-  const includedIndexAtom = useMemo(
-    () =>
-      selectAtom(propSheetsAtom, (sheets) =>
-        sheets
-          .filter((sheet) => sheet.isIncluded)
-          .findIndex((sheet) => sheet.id === propId)
-      ),
-    [propId]
-  )
-  const includedIndex = useAtomValue(includedIndexAtom)
+  const includedIndex = useAtomValue(getPropIncludedIndexAtom(propId))
   const castCount = useAtomValue(castVariantNumbersAtom).length
   const isLocked = useIsPropEditLocked()
 

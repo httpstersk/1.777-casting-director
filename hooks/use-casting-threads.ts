@@ -1,7 +1,7 @@
 "use client"
 
 import { useQueryClient } from "@tanstack/react-query"
-import { atom, getDefaultStore, useAtomValue } from "jotai"
+import { atom, getDefaultStore } from "jotai"
 import { useEffect, useEffectEvent, useRef } from "react"
 
 import {
@@ -260,7 +260,7 @@ function queueActiveThreadSave(thread: CastingThread): void {
  * Persists any pending edits to the active thread immediately and cancels the
  * debounce timer. Safe to call on thread switches, `pagehide`, and tab hide.
  */
-export function flushPendingThreadSave(): void {
+function flushPendingThreadSave(): void {
   cancelPendingThreadSave()
   const store = getDefaultStore()
   if (!store.get(isThreadsHydratedAtom)) return
@@ -297,34 +297,40 @@ export function flushPendingThreadSave(): void {
 }
 
 /**
- * Childless bridge that owns the 37+ active-thread auto-save subscriptions so
- * typing or streaming never re-renders `CastingStudioRoot` or the canvas.
+ * Childless bridge that owns the 37+ active-thread auto-save subscriptions via
+ * `store.sub` so typing or streaming never triggers a React re-render to reset
+ * the debounce timer.
  */
 export function ThreadPersistenceBridge() {
-  const isThreadsHydrated = useAtomValue(isThreadsHydratedAtom)
-  const activeThreadContent = useAtomValue(activeThreadContentAtom)
-
-  useEffect(() => {
-    if (!isThreadsHydrated) return
-    if (isSameThreadContent(lastSyncedThread, activeThreadContent)) {
-      cancelPendingThreadSave()
-      return
-    }
-
-    cancelPendingThreadSave()
-    pendingSaveTimer = setTimeout(flushPendingThreadSave, AUTO_SAVE_DEBOUNCE_MS)
-    return () => {
-      cancelPendingThreadSave()
-    }
-  }, [activeThreadContent, isThreadsHydrated])
-
   useMountEffect(() => {
+    const store = getDefaultStore()
+
+    function scheduleAutoSave() {
+      if (!store.get(isThreadsHydratedAtom)) return
+      const activeThreadContent = store.get(activeThreadContentAtom)
+      if (isSameThreadContent(lastSyncedThread, activeThreadContent)) {
+        cancelPendingThreadSave()
+        return
+      }
+      cancelPendingThreadSave()
+      pendingSaveTimer = setTimeout(
+        flushPendingThreadSave,
+        AUTO_SAVE_DEBOUNCE_MS
+      )
+    }
+
+    const unsubHydrated = store.sub(isThreadsHydratedAtom, scheduleAutoSave)
+    const unsubContent = store.sub(activeThreadContentAtom, scheduleAutoSave)
+
     function onVisibilityChange() {
       if (document.visibilityState === "hidden") flushPendingThreadSave()
     }
     window.addEventListener("pagehide", flushPendingThreadSave)
     document.addEventListener("visibilitychange", onVisibilityChange)
     return () => {
+      unsubHydrated()
+      unsubContent()
+      cancelPendingThreadSave()
       window.removeEventListener("pagehide", flushPendingThreadSave)
       document.removeEventListener("visibilitychange", onVisibilityChange)
     }

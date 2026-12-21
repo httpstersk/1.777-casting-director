@@ -1,6 +1,6 @@
 "use client"
 
-import { atom, useAtomValue } from "jotai"
+import { type Atom, atom, useAtomValue } from "jotai"
 import { selectAtom } from "jotai/utils"
 
 import {
@@ -359,27 +359,21 @@ export function getStepCanvasHintStateAtom(stepId: CanvasStepId) {
 }
 
 /** Active pipeline step highlighted in the bottom dock. */
-export const activeCanvasStepIdAtom = atom<CanvasStepId>((get) =>
+const activeCanvasStepIdAtom = atom<CanvasStepId>((get) =>
   resolveActiveStepId(
     get(pipelineCountsAtom),
     get(canvasFocusRequestAtom)?.stepId
   )
 )
 
-const activeDockStepAtoms = new Map<
-  CanvasStepId,
-  ReturnType<typeof selectAtom<CanvasStepId, boolean>>
->()
+const activeDockStepAtoms = new Map<CanvasStepId, Atom<boolean>>()
 
 /** Narrow cached selector telling one dock pill whether it is the active step. */
-export function getIsDockStepActiveAtom(stepId: CanvasStepId) {
+export function getIsDockStepActiveAtom(stepId: CanvasStepId): Atom<boolean> {
   const cached = activeDockStepAtoms.get(stepId)
   if (cached) return cached
 
-  const next = selectAtom(
-    activeCanvasStepIdAtom,
-    (activeStepId) => activeStepId === stepId
-  )
+  const next = atom((get) => get(activeCanvasStepIdAtom) === stepId)
   activeDockStepAtoms.set(stepId, next)
   return next
 }

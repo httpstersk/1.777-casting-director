@@ -1,16 +1,13 @@
 "use client"
 
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useAtom } from "jotai"
-import { memo, useRef } from "react"
-
-import { useMountEffect } from "@/hooks/use-mount-effect"
+import { memo } from "react"
 
 import {
   providerBalancesQueryOptions,
   providerKeysQueryOptions,
 } from "@/lib/api/casting-api"
-import { castingQueryKeys } from "@/lib/api/query-keys"
 import { mediaProviderAtom } from "@/lib/atoms"
 import { ProceedIcon } from "@/lib/icons"
 import {
@@ -24,13 +21,9 @@ import {
   describeProviderBalance,
   isBillingForbidden,
 } from "@/lib/provider-balance"
-import { onThreadJobSettled } from "@/lib/runs/live-runs"
 
 import { HudPickerPopover, type HudPickerOption } from "./hud-picker-popover"
 import { MediaProviderLogo } from "./provider-logos"
-
-/** Providers take a moment to record a charge, so refetch a little after a job ends. */
-const BALANCE_REFRESH_DELAY_MS = 2_000
 
 /**
  * Top-bar HUD picker for the provider that runs every generation step.
@@ -39,28 +32,9 @@ const BALANCE_REFRESH_DELAY_MS = 2_000
 export const MediaProviderSwitch = memo(function MediaProviderSwitch() {
   const [provider, setProvider] = useAtom(mediaProviderAtom)
   const { data: statuses } = useQuery(providerKeysQueryOptions())
-  const queryClient = useQueryClient()
   const { data: balances } = useQuery(providerBalancesQueryOptions())
   const info = MEDIA_PROVIDERS[provider]
   const activeBalance = describeActiveProviderBalance(balances?.[provider])
-  const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  )
-
-  useMountEffect(() => {
-    const stop = onThreadJobSettled(() => {
-      clearTimeout(refreshTimer.current)
-      refreshTimer.current = setTimeout(() => {
-        void queryClient.invalidateQueries({
-          queryKey: castingQueryKeys.providerBalances,
-        })
-      }, BALANCE_REFRESH_DELAY_MS)
-    })
-    return () => {
-      stop()
-      clearTimeout(refreshTimer.current)
-    }
-  })
 
   const options: readonly HudPickerOption<MediaProviderId>[] =
     MEDIA_PROVIDER_IDS.map((id) => {
