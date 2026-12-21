@@ -562,4 +562,55 @@ describe("migrateThreadRecord multi-reference selfieImages", () => {
     expect(fallback.directorTechnique).toBe("auto")
     expect(fallback.directorRun?.inputs?.directorTechnique).toBeUndefined()
   })
+
+  test("preserves Burst G (Scene Digest) 30s duration, selects, and enabledBurstIds on restore", () => {
+    const migrated = migrateThreadRecord({
+      burstRun: {
+        bursts: [
+          {
+            burstId: "G",
+            durationSeconds: undefined as unknown as number,
+            grammar: "Scene Digest",
+            prompt: "EDITING RULE: Create a rapid-fire 30-second visual scene digest.",
+            resolution: "1080p",
+            status: "ready",
+            title: "Burst G — Scene Digest",
+            videoUrl: "/generated/t-digest/04-bursts/burst-g.mp4",
+          },
+        ],
+        inputs: {
+          burstIds: ["G"],
+          characterSheets: [],
+          sceneStillImage: "/generated/t-digest/01-uploads/scene.jpg",
+        },
+        selects: {
+          G: {
+            burstId: "G",
+            frames: [
+              {
+                caption: "Wide architectural exterior master",
+                imageUrl: "/generated/t-digest/05-selects/select-g-01.jpg",
+                timestampSeconds: 0.25,
+              },
+              {
+                caption: "Close-up recurring prop insert",
+                imageUrl: "/generated/t-digest/05-selects/select-g-60.jpg",
+                timestampSeconds: 29.75,
+              },
+            ],
+            sourceVideoUrl: "/generated/t-digest/04-bursts/burst-g.mp4",
+            status: "ready",
+          },
+        },
+        status: "done",
+      },
+      enabledBurstIds: ["G"],
+      id: "t-digest",
+    })
+
+    expect(migrated.enabledBurstIds).toEqual(["G"])
+    expect(migrated.burstRun?.bursts[0]?.burstId).toBe("G")
+    expect(migrated.burstRun?.bursts[0]?.durationSeconds).toBe(30)
+    expect(migrated.burstRun?.selects?.G?.frames).toHaveLength(2)
+  })
 })

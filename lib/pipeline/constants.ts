@@ -117,46 +117,69 @@ export function resolveCodexReasoningEffort(): string | undefined {
 export const ALLOWED_REMOTE_MEDIA_HOST_SUFFIXES: readonly string[] =
   MEDIA_PROVIDER_IDS.flatMap((id) => MEDIA_PROVIDERS[id].mediaHosts)
 
-/** Canonical metadata for the six 5-second camera grammar bursts, ordered alphabetically by title. */
+/** Default clip duration in seconds for the six frozen-instant camera grammar bursts (`A`–`F`). */
+export const BURST_VIDEO_DURATION_SECONDS = 5
+
+/** Burst identifier for the 30-second visual Scene Digest method (`60+` rapid-fire hard cuts). */
+export const SCENE_DIGEST_BURST_ID = "G" as const
+
+/** Clip duration in seconds for the Scene Digest burst method (`G`). */
+export const SCENE_DIGEST_BURST_DURATION_SECONDS = 30
+
+/** Canonical metadata for all burst methods (`A`–`F` are 5-second camera grammars; `G` is the 30-second Scene Digest). */
 export const BURST_DEFINITIONS = [
   {
     burstId: "A",
+    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
     grammar: "3D Orbit",
     subtitle: "Locked-off positions on a 3D sphere",
     title: "3D Orbit",
   },
   {
     burstId: "B",
+    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
     grammar: "Camera",
     subtitle: "Super 8, 16mm, 35mm, IMAX & digital",
     title: "Camera",
   },
   {
     burstId: "C",
+    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
     grammar: "Angle",
     subtitle: "Low, eye-level, and overhead",
     title: "Elevation",
   },
   {
     burstId: "D",
+    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
     grammar: "Focal length",
     subtitle: "24mm to 135mm optical punch",
     title: "Focal Length",
   },
   {
     burstId: "E",
+    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
     grammar: "Framing",
     subtitle: "Wide to extreme close-up",
     title: "Framing",
   },
   {
     burstId: "F",
+    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
     grammar: "Occlusion",
     subtitle: "Foreground reveal into hold",
     title: "Occlusion",
   },
+  {
+    burstId: SCENE_DIGEST_BURST_ID,
+    durationSeconds: SCENE_DIGEST_BURST_DURATION_SECONDS,
+    grammar: "Scene Digest",
+    subtitle: "30s storyline digest · 60+ cuts",
+    title: "Scene Digest",
+  },
 ] as const satisfies ReadonlyArray<{
   burstId: BurstId
+  durationSeconds: number
   grammar: string
   subtitle: string
   title: string
@@ -168,26 +191,39 @@ export const BURST_IDS = BURST_DEFINITIONS.map((burst) => burst.burstId) as [
   ...BurstId[],
 ]
 
+/** Returns `true` when `burstId` is the 30-second Scene Digest method (`G`). */
+export function isSceneDigestBurst(burstId: BurstId): boolean {
+  return burstId === SCENE_DIGEST_BURST_ID
+}
+
+/** Returns the target clip duration in seconds for a burst method (`5` for `A`–`F`, `30` for `G`). */
+export function getBurstDurationSeconds(burstId: BurstId): number {
+  return (
+    BURST_DEFINITIONS.find((def) => def.burstId === burstId)?.durationSeconds ??
+    BURST_VIDEO_DURATION_SECONDS
+  )
+}
+
 /** Burst methods enabled by default for new threads (only Framing is active). */
 export const DEFAULT_ENABLED_BURST_IDS: readonly BurstId[] = ["E"]
 
-/** Deduplicates and orders burst IDs in canonical alphabetical `A`–`F` order (may be empty). */
+/** Deduplicates and orders burst IDs in canonical `A`–`G` order (may be empty). */
 export function sortBurstIds(ids: readonly BurstId[]): BurstId[] {
   const allowed = new Set<string>(ids)
   return BURST_IDS.filter((burstId) => allowed.has(burstId))
 }
 
-/** Deduplicates and orders burst IDs in canonical `A`–`F` order, falling back to {@link DEFAULT_ENABLED_BURST_IDS} when empty. */
+/** Deduplicates and orders burst IDs in canonical `A`–`G` order, falling back to {@link DEFAULT_ENABLED_BURST_IDS} when empty. */
 export function normalizeBurstIds(ids?: readonly BurstId[]): BurstId[] {
   const sorted = ids ? sortBurstIds(ids) : []
   return sorted.length > 0 ? sorted : [...DEFAULT_ENABLED_BURST_IDS]
 }
 
 /** Maximum character length permitted for a burst prompt passed as read-only editor context. */
-export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 8_000
+export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 12_000
 
 /** Maximum character length permitted for a single burst video prompt. */
-export const BURST_PROMPT_MAX_LENGTH = 8_000
+export const BURST_PROMPT_MAX_LENGTH = 12_000
 
 /** Minimum character length required for a single burst video prompt. */
 export const BURST_PROMPT_MIN_LENGTH = 20
@@ -198,11 +234,8 @@ export const BURST_VIDEO_ASPECT_RATIO = "16:9" as const
 /** Maximum concurrent burst video jobs dispatched in parallel. */
 export const BURST_VIDEO_CONCURRENCY = 3
 
-/** Total number of available 5-second burst methods in {@link BURST_DEFINITIONS}. */
+/** Total number of available burst methods in {@link BURST_DEFINITIONS}. */
 export const BURST_VIDEO_COUNT = BURST_DEFINITIONS.length
-
-/** Fixed clip duration in seconds for every burst video. */
-export const BURST_VIDEO_DURATION_SECONDS = 5
 
 /** Ordered fal.ai video model identifiers to try for Seedance 2.6 burst generation. */
 export const BURST_VIDEO_FALLBACK_MODEL_IDS = [
@@ -214,8 +247,11 @@ export const BURST_VIDEO_FALLBACK_MODEL_IDS = [
 /** Polling interval in milliseconds while awaiting fal.ai video queue completion. */
 export const BURST_VIDEO_POLL_INTERVAL_MS = 5_000
 
-/** Maximum polling timeout in milliseconds for a single burst video. */
+/** Maximum polling timeout in milliseconds for a single 5-second burst video. */
 export const BURST_VIDEO_POLL_TIMEOUT_MS = 300_000
+
+/** Maximum polling timeout in milliseconds for a single 30-second Scene Digest burst video. */
+export const SCENE_DIGEST_BURST_POLL_TIMEOUT_MS = 480_000
 
 /** Output resolution produced when a 480p burst draft is completed. */
 export const BURST_UPSCALE_RESOLUTION = "1080p" as const
@@ -644,13 +680,25 @@ export function resolveCharacterLabel(
 }
 
 /**
- * Number of evenly spaced candidate frames extracted from a burst clip when no
- * cuts can be detected in it.
+ * Number of evenly spaced candidate frames extracted from a 5-second burst clip
+ * when no cuts can be detected in it.
  */
 export const FRAME_CANDIDATE_COUNT = 20
 
-/** Upper bound on candidate frames (one per detected cut) extracted from a burst clip. */
+/** Upper bound on candidate frames (one per detected cut) extracted from a 5-second burst clip. */
 export const FRAME_CANDIDATE_MAX = 30
+
+/**
+ * Number of evenly spaced candidate frames extracted from a 30-second Scene
+ * Digest burst clip when fewer than two cuts can be detected (1 every 0.5s).
+ */
+export const SCENE_DIGEST_FRAME_FALLBACK_COUNT = 60
+
+/** Upper bound on candidate frames (one per detected cut) extracted from a 30-second Scene Digest clip. */
+export const SCENE_DIGEST_FRAME_CANDIDATE_MAX = 80
+
+/** Maximum number of candidate frames reviewed in a single Frame Selects Editor vision call. */
+export const FRAME_SELECTS_BATCH_SIZE = 25
 
 /** Maximum character length permitted for a frame-select caption. */
 export const FRAME_CAPTION_MAX_LENGTH = 160
@@ -918,8 +966,8 @@ export const PREVIZ_FRONT_IMAGE_HEIGHT = 1024
 /** Maximum character length permitted for a prop sheet label. */
 export const PROP_LABEL_MAX_LENGTH = 80
 
-/** Maximum character length permitted for the optional scene brief. */
-export const SCENE_BRIEF_MAX_LENGTH = 1_000
+/** Maximum character length permitted for the optional scene brief / full scene storyline. */
+export const SCENE_BRIEF_MAX_LENGTH = 6_000
 
 /** Maximum character length of one shot's action. */
 export const SHOT_ACTION_MAX_LENGTH = 300

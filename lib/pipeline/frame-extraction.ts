@@ -70,10 +70,12 @@ export interface ExtractedFrame {
 export interface ExtractCandidateFramesOptions {
   /** Optional abort signal that kills the ffmpeg process. */
   abortSignal?: AbortSignal
-  /** Number of evenly spaced frames sampled when no cuts can be detected. */
-  fallbackCount?: number
   /** Clip duration in seconds, used when the container does not report one. */
   durationSeconds?: number
+  /** Number of evenly spaced frames sampled when no cuts can be detected. */
+  fallbackCount?: number
+  /** Upper bound on candidate frames extracted from detected cuts. */
+  maxCandidates?: number
   /** Public `/generated/...` path or remote `http(s)` URL of the MP4. */
   videoUrl: string
 }
@@ -129,7 +131,11 @@ async function detectCuts(
  * real crop are dropped, and if there are more than the candidate cap the
  * longest (most settled) shots win.
  */
-function buildSegments(cutTimes: number[], durationSeconds: number): Segment[] {
+function buildSegments(
+  cutTimes: number[],
+  durationSeconds: number,
+  maxCandidates: number = FRAME_CANDIDATE_MAX
+): Segment[] {
   const boundaries = [0, ...cutTimes, durationSeconds]
   const segments = boundaries.slice(1).flatMap((endSeconds, index) => {
     const startSeconds = boundaries[index]
@@ -138,13 +144,13 @@ function buildSegments(cutTimes: number[], durationSeconds: number): Segment[] {
       : []
   })
 
-  if (segments.length <= FRAME_CANDIDATE_MAX) return segments
+  if (segments.length <= maxCandidates) return segments
 
   return segments
     .toSorted(
       (a, b) => b.endSeconds - b.startSeconds - (a.endSeconds - a.startSeconds)
     )
-    .slice(0, FRAME_CANDIDATE_MAX)
+    .slice(0, maxCandidates)
     .toSorted((a, b) => a.startSeconds - b.startSeconds)
 }
 
@@ -243,6 +249,7 @@ export async function extractCandidateFrames(
     abortSignal,
     durationSeconds: fallbackDurationSeconds = BURST_VIDEO_DURATION_SECONDS,
     fallbackCount = FRAME_CANDIDATE_COUNT,
+    maxCandidates = FRAME_CANDIDATE_MAX,
     videoUrl,
   } = options
 
@@ -268,7 +275,8 @@ export async function extractCandidateFrames(
 
     const segments = buildSegments(
       cutTimes.filter((time) => time < durationSeconds),
-      durationSeconds
+      durationSeconds,
+      maxCandidates
     )
 
     return await runWithConcurrency(

@@ -5,8 +5,8 @@ import { runFrameSelectsAgent } from "@/lib/pipeline/agents"
 import { burstFramesRequestSchema } from "@/lib/pipeline/schemas"
 import type { BurstFrameSet } from "@/lib/pipeline/types"
 
-/** Allow up to 2 minutes for frame extraction + the Frame Selects Editor agent. */
-export const maxDuration = 120
+/** Allow up to 5 minutes for 60+ cut extraction + batched Frame Selects Editor on 30s Scene Digest clips. */
+export const maxDuration = 300
 
 /** Run in the full Node.js runtime for ffmpeg, filesystem skill loading, and image persistence. */
 export const runtime = "nodejs"
@@ -14,7 +14,7 @@ export const runtime = "nodejs"
 /**
  * `POST /api/burst-frames`
  *
- * Extracts one candidate frame per detected cut from one 5-second burst clip and
+ * Extracts one candidate frame per detected cut from a burst clip (5s or 30s) and
  * runs the Frame Selects Editor agent to pick and persist every distinct select.
  */
 export async function POST(request: Request): Promise<Response> {

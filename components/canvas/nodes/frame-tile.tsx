@@ -19,6 +19,7 @@ import type { BurstFrameSelect, BurstId } from "@/lib/pipeline/types"
 import { cn } from "@/lib/utils"
 
 const FRAME_ENTER_STAGGER_MS = 60
+const FRAME_ENTER_STAGGER_MAX_INDEX = 12
 
 /** Props for {@link FrameTile}. */
 interface FrameTileProps {
@@ -60,7 +61,7 @@ export const FrameTile = memo(function FrameTile({
         isDirectorSelected && "halo-selected"
       )}
       style={{
-        "--enter-delay": `${frameIndex * FRAME_ENTER_STAGGER_MS}ms`,
+        "--enter-delay": `${Math.min(frameIndex, FRAME_ENTER_STAGGER_MAX_INDEX) * FRAME_ENTER_STAGGER_MS}ms`,
       }}
     >
       <div className="flex h-full w-full flex-col overflow-hidden text-left">

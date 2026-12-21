@@ -19,9 +19,21 @@ import {
   toggleBurstMethodAtom,
 } from "@/lib/atoms"
 import { ProceedIcon, SwapIcon, UploadIcon } from "@/lib/icons"
-import { BURST_DEFINITIONS } from "@/lib/pipeline/constants"
+import {
+  BURST_DEFINITIONS,
+  isSceneDigestBurst,
+  SCENE_BRIEF_MAX_LENGTH,
+  SCENE_DIGEST_BURST_ID,
+} from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
+
+const CAMERA_GRAMMAR_BURSTS = BURST_DEFINITIONS.filter(
+  (def) => !isSceneDigestBurst(def.burstId)
+)
+const SCENE_DIGEST_BURST = BURST_DEFINITIONS.find((def) =>
+  isSceneDigestBurst(def.burstId)
+)
 
 const selectBurstInputState = selectAtom(
   burstRunAtom,
@@ -60,6 +72,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
   const castCount = castVariantNumbers.length
   const enabledCount = enabledBurstIds.length
+  const isSceneDigestEnabled = enabledBurstIds.includes(SCENE_DIGEST_BURST_ID)
   const submitLabel =
     enabledCount === 0
       ? "Select a burst method"
@@ -111,23 +124,29 @@ export const SceneInputNode = memo(function SceneInputNode() {
         )}
       </InputNode.Dropzone>
 
-      {/* Dramatic Brief Textarea */}
+      {/* Dramatic Brief / Storyline Textarea */}
       <div className="flex min-h-0 flex-1 flex-col">
         <label className="sr-only" htmlFor="canvas-scene-brief">
-          Action, wardrobe or look changes, blocking, or other brief (optional)
+          {isSceneDigestEnabled
+            ? "Entire scene or storyline: every location, threshold, vehicle, prop, and key story beat"
+            : "Action, wardrobe or look changes, blocking, or other brief (optional)"}
         </label>
         <Textarea
           className="nowheel min-h-0 flex-1"
           disabled={isLoading}
           id="canvas-scene-brief"
-          maxLength={1000}
+          maxLength={SCENE_BRIEF_MAX_LENGTH}
           onChange={(event) => setSceneBrief(event.target.value)}
-          placeholder="Action, wardrobe/look changes, blocking, or other notes (optional)…"
+          placeholder={
+            isSceneDigestEnabled
+              ? "Describe the entire scene or storyline: every location, threshold, vehicle, prop, and key story beat…"
+              : "Action, wardrobe/look changes, blocking, or other notes (optional)…"
+          }
           value={sceneBrief}
         />
       </div>
 
-      {/* Burst Method Selection Switches (alphabetical, Framing active by default) */}
+      {/* Burst Method Selection Switches (A–F 5s grammars + G 30s Scene Digest) */}
       <div
         aria-labelledby={methodsLabelId}
         className="studio-tile shrink-0 space-y-1.5 p-2"
@@ -146,7 +165,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
         </div>
 
         <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-1.5">
-          {BURST_DEFINITIONS.map((def) => {
+          {CAMERA_GRAMMAR_BURSTS.map((def) => {
             const isEnabled = enabledBurstIds.includes(def.burstId)
             return (
               <label
@@ -177,6 +196,45 @@ export const SceneInputNode = memo(function SceneInputNode() {
             )
           })}
         </div>
+
+        {SCENE_DIGEST_BURST && (
+          <div className="border-t border-border/50 px-1.5 pt-1.5">
+            <label
+              className={cn(
+                "flex h-7 min-w-0 items-center justify-between gap-2 text-xs",
+                !isLoading && "cursor-pointer"
+              )}
+              title={`${SCENE_DIGEST_BURST.title} — ${SCENE_DIGEST_BURST.subtitle}`}
+            >
+              <span className="flex min-w-0 items-baseline gap-1.5">
+                <span
+                  className={cn(
+                    "truncate font-medium transition-colors",
+                    isSceneDigestEnabled
+                      ? "text-foreground"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {SCENE_DIGEST_BURST.title}
+                </span>
+                <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                  30s · 60+ cuts
+                </span>
+              </span>
+              <Switch
+                aria-label={`Include ${SCENE_DIGEST_BURST.title} burst method`}
+                checked={isSceneDigestEnabled}
+                disabled={isLoading}
+                onCheckedChange={(checked) =>
+                  toggleBurstMethod({
+                    burstId: SCENE_DIGEST_BURST.burstId,
+                    checked,
+                  })
+                }
+              />
+            </label>
+          </div>
+        )}
       </div>
 
       {/* Error + Submit Bar */}

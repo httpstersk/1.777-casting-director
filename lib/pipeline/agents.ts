@@ -1,5 +1,5 @@
 import { sanitizePrevizLayout } from "@/lib/previz/layout"
-import { padTwoDigits } from "@/lib/utils"
+import { padTwoDigits, runWithConcurrency } from "@/lib/utils"
 
 import {
   loadAgentSkills,
@@ -15,10 +15,17 @@ import {
   CHARACTER_VOICE_MAX_SECONDS,
   DEFAULT_CASTING_VIVIDNESS,
   type DirectorTechniqueId,
+  FRAME_CANDIDATE_COUNT,
+  FRAME_CANDIDATE_MAX,
+  FRAME_SELECTS_BATCH_SIZE,
+  getBurstDurationSeconds,
   type ImageModelId,
+  isSceneDigestBurst,
   normalizeBurstIds,
   resolveCharacterLabel,
   resolveVideoModelOption,
+  SCENE_DIGEST_FRAME_CANDIDATE_MAX,
+  SCENE_DIGEST_FRAME_FALLBACK_COUNT,
   SkillName,
   ToolName,
   VIDEO_SHEET_DURATION_SECONDS,
@@ -309,8 +316,14 @@ export async function runBurstShootingDirectorAgent(
   })
 
   const requestedBurstLabel = requestedBurstDefs
-    .map((def) => `${def.burstId} (${def.title})`)
+    .map((def) => `${def.burstId} (${def.title}, ${def.durationSeconds}s)`)
     .join(", ")
+  const hasSceneDigest = requestedBurstDefs.some((def) =>
+    isSceneDigestBurst(def.burstId)
+  )
+  const hasFreezeBursts = requestedBurstDefs.some(
+    (def) => !isSceneDigestBurst(def.burstId)
+  )
 
   const userContent = [
     ...toImageParts([
@@ -333,12 +346,20 @@ export async function runBurstShootingDirectorAgent(
             : []),
         ].join(
           ", "
-        )}, and then call generateBurstVideos with ONLY these ${burstCount} 5-second Seedance 2.6 ${burstNoun} in order: ${requestedBurstLabel}.`,
+        )}, and then call generateBurstVideos with ONLY these ${burstCount} ${burstNoun} in order: ${requestedBurstLabel}.`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         "If @Image 1 contains one or more people, replace the matching person(s) completely and naturally with the attached character sheet(s) (@Image 2+) and refer to them by their exact bound labels throughout every prompt.",
         sceneBrief?.trim()
-          ? `Scene Brief: ${sceneBrief.trim()}\nIf the Scene Brief specifies any wardrobe change or other visual alteration to a subject on @Image 2+, honor it across every requested burst by narrowing that character's @Image Asset Map binding to facial identity and unaltered traits, excluding the overridden sheet trait, and locking the altered look in Maintain Consistency.`
-          : "No written brief provided — derive the dramatic beat directly from the visual still and character sheets.",
+          ? `Scene Brief: ${sceneBrief.trim()}\n${
+              hasSceneDigest && !hasFreezeBursts
+                ? "For Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat from this Scene Brief across 30 seconds (60+ crisp 0.5s hard cuts) opening verbatim with the EDITING RULE. "
+                : hasSceneDigest
+                  ? "For Bursts A–F, compress to one frozen peak instant; for Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat across 30 seconds (60+ crisp 0.5s hard cuts) opening verbatim with the EDITING RULE. "
+                  : ""
+            }If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on @Image 2+, honor it across every requested burst by narrowing that character's @Image Asset Map binding to facial identity and unaltered traits, excluding the overridden sheet trait, and locking the altered look in Maintain Consistency.`
+          : hasSceneDigest
+            ? "No written brief provided — expand the visual still, character sheets, and attached props into a rich 30-second chronological visual scene digest (60+ crisp 0.5s hard cuts) for Burst G."
+            : "No written brief provided — derive the dramatic beat directly from the visual still and character sheets.",
       ].join("\n"),
       type: "text" as const,
     },
@@ -697,10 +718,22 @@ export async function runFrameSelectsAgent(
   options: RunFrameSelectsAgentOptions
 ): Promise<BurstFrameSelect[]> {
   const { abortSignal, burst, characterSheets, threadId, videoUrl } = options
+  const isSceneDigest = isSceneDigestBurst(burst.burstId)
+  const durationSeconds = getBurstDurationSeconds(burst.burstId)
 
   const [candidates, sheetDataUris, instructions] =
     await Promise.all([
-      extractCandidateFrames({ abortSignal, videoUrl }),
+      extractCandidateFrames({
+        abortSignal,
+        durationSeconds,
+        fallbackCount: isSceneDigest
+          ? SCENE_DIGEST_FRAME_FALLBACK_COUNT
+          : FRAME_CANDIDATE_COUNT,
+        maxCandidates: isSceneDigest
+          ? SCENE_DIGEST_FRAME_CANDIDATE_MAX
+          : FRAME_CANDIDATE_MAX,
+        videoUrl,
+      }),
       Promise.all(
         characterSheets.map((sheet) =>
           resolveMediaToDataUri(sheet.sheetImageUrl)
@@ -713,49 +746,83 @@ export async function runFrameSelectsAgent(
     throw new Error(`No frames could be extracted from Burst ${burst.burstId}.`)
   }
 
-  const systemPrompt = buildFrameSelectsSystemPrompt({
-    candidateCount: candidates.length,
-    characterLabels: characterSheets.map((sheet) =>
-      resolveCharacterLabel(sheet.variantNumber, sheet.label)
-    ),
-    skillInstructions: instructions,
-  })
+  const characterLabels = characterSheets.map((sheet) =>
+    resolveCharacterLabel(sheet.variantNumber, sheet.label)
+  )
 
-  const selectBurstFrames = createSelectBurstFramesTool({
-    burstId: burst.burstId,
-    candidates,
-    threadId,
-  })
+  const batches: (typeof candidates)[] = []
+  if (candidates.length <= FRAME_CANDIDATE_MAX) {
+    batches.push(candidates)
+  } else {
+    for (
+      let offset = 0;
+      offset < candidates.length;
+      offset += FRAME_SELECTS_BATCH_SIZE
+    ) {
+      batches.push(candidates.slice(offset, offset + FRAME_SELECTS_BATCH_SIZE))
+    }
+  }
 
-  const userContent = [
-    ...toImageParts(sheetDataUris),
-    ...candidates.flatMap((candidate) => [
-      {
-        text: `Frame ${padTwoDigits(candidate.frameIndex + 1)} @ ${candidate.timestampSeconds.toFixed(2)}s`,
-        type: "text" as const,
-      },
-      ...toImageParts([
-        `data:image/jpeg;base64,${Buffer.from(candidate.bytes).toString("base64")}`,
-      ]),
-    ]),
-    {
-      text: [
-        `Following the "${SkillName.FrameSelectsEditor}" instructions in your system prompt, review all ${candidates.length} candidate frames from Burst ${burst.burstId} — ${burst.title} (${burst.grammar}), and call selectBurstFrames with every distinct, sharp, on-model frame (no upper limit; skip only duplicates and flawed frames).`,
-        `Burst prompt for context:\n${burst.prompt}`,
-      ].join("\n"),
-      type: "text" as const,
-    },
-  ]
+  const batchResults = await runWithConcurrency(
+    batches,
+    2,
+    async (batch, batchIndex) => {
+      const startFrameNumber = batch[0]!.frameIndex + 1
+      const endFrameNumber = batch[batch.length - 1]!.frameIndex + 1
+      const batchNote =
+        batches.length > 1
+          ? ` (segment ${batchIndex + 1} of ${batches.length}, Frame ${padTwoDigits(startFrameNumber)}–Frame ${padTwoDigits(endFrameNumber)})`
+          : ""
 
-  return runToolAgent<BurstFrameSelect[]>({
-    abortSignal,
-    agentLabel: "Frame Selects Editor",
-    agentProvider: options.agentProvider,
-    instructions: systemPrompt,
-    messages: [{ content: userContent, role: "user" }],
-    toolName: ToolName.SelectBurstFrames,
-    tools: { selectBurstFrames },
-  })
+      const systemPrompt = buildFrameSelectsSystemPrompt({
+        candidateCount: batch.length,
+        characterLabels,
+        endFrameNumber,
+        skillInstructions: instructions,
+        startFrameNumber,
+      })
+
+      const selectBurstFrames = createSelectBurstFramesTool({
+        burstId: burst.burstId,
+        candidates,
+        maxFrameNumber: endFrameNumber,
+        minFrameNumber: startFrameNumber,
+        threadId,
+      })
+
+      const userContent = [
+        ...toImageParts(sheetDataUris),
+        ...batch.flatMap((candidate) => [
+          {
+            text: `Frame ${padTwoDigits(candidate.frameIndex + 1)} @ ${candidate.timestampSeconds.toFixed(2)}s`,
+            type: "text" as const,
+          },
+          ...toImageParts([
+            `data:image/jpeg;base64,${Buffer.from(candidate.bytes).toString("base64")}`,
+          ]),
+        ]),
+        {
+          text: [
+            `Following the "${SkillName.FrameSelectsEditor}" instructions in your system prompt, review all ${batch.length} candidate frames${batchNote} from Burst ${burst.burstId} — ${burst.title} (${burst.grammar}), and call selectBurstFrames with every distinct, sharp, on-model frame using their exact global Frame NN numbers (no upper limit; skip only duplicates and flawed frames).`,
+            `Burst prompt for context:\n${burst.prompt}`,
+          ].join("\n"),
+          type: "text" as const,
+        },
+      ]
+
+      return runToolAgent<BurstFrameSelect[]>({
+        abortSignal,
+        agentLabel: "Frame Selects Editor",
+        agentProvider: options.agentProvider,
+        instructions: systemPrompt,
+        messages: [{ content: userContent, role: "user" }],
+        toolName: ToolName.SelectBurstFrames,
+        tools: { selectBurstFrames },
+      })
+    }
+  )
+
+  return batchResults.flat()
 }
 
 /**

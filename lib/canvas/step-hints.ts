@@ -127,7 +127,7 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
       "Sets the location, mood, and lighting with a 16:9 visual still (@Image 1). Add an optional dramatic brief and choose which camera bursts to shoot.",
     tips: [
       "Uploading a still automatically reads its camera, lens, and stock look for 11—Director.",
-      "Framing is enabled by default for fast coverage; toggle extra burst methods (3D Orbit, Elevation, Focal Length, etc.) for more angles.",
+      "Framing is enabled by default for fast 5s coverage; toggle extra camera grammars or enable Scene Digest (30s · 60+ cuts) and describe the entire storyline for full multi-location coverage.",
       "You can shoot bursts right after dropping a still, or visit 07—Previz first to block the room in 3D.",
     ],
     title: "Scene",
@@ -148,13 +148,13 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     title: "Previz",
   },
   bursts: {
-    canvasCaption: "5-second multi-camera coverage clips · preview or reshoot",
+    canvasCaption: "5s camera bursts & 30s Scene Digest (60+ cuts) · preview or reshoot",
     code: "08",
     requirement: "Auto",
     shortcut: "8",
     stepId: "bursts",
     summary:
-      "Shoots 5-second reference-to-video clips for each burst method you enabled in 06—Scene to explore angles, focal lengths, and framing.",
+      "Shoots 5-second camera-grammar bursts (A–F) and/or a 30-second Scene Digest (G, 60+ rapid-fire hard cuts across your full storyline) for every method enabled in 06—Scene.",
     tips: [
       "Switch between 480p Draft, 720p, 1080p, and 4K in the header before shooting or regenerating a clip.",
       "Clips shot in 480p Draft mode show an Upscale 1080p button over the video once finished.",
@@ -384,7 +384,7 @@ export function resolveStepLiveHint(
       if (isBusy) {
         return counts.readyBurstsCount > 0
           ? `${counts.readyBurstsCount} of ${counts.plannedBurstsCount} bursts ready — cuts are already extracting in 09—Selects.`
-          : "Staging and rendering your 5-second camera bursts…"
+          : "Staging and rendering your camera bursts…"
       }
       if (counts.readyBurstsCount === 0) {
         return "Drop a scene still and click Shoot bursts in 06—Scene to generate coverage clips."

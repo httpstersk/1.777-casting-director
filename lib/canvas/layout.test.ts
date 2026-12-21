@@ -4,7 +4,9 @@ import { buildCanvasGraph } from "./build-graph"
 import {
   computeStepGroupHeight,
   computeVideoSheetsGroupHeight,
+  FRAME_TILE_HEIGHT,
   getCanvasFitPadding,
+  SELECT_ROW_HEIGHT,
   STEP_GROUP_SPECS,
   VIDEO_SHEET_TILE_HEIGHT,
 } from "./layout"
@@ -228,6 +230,28 @@ describe("buildCanvasGraph", () => {
     expect(populated.edges.find((e) => e.id === "edge-scene-to-previz")).toBe(
       empty.edges.find((e) => e.id === "edge-scene-to-previz")
     )
+  })
+
+  test("includes Burst G (Scene Digest) tile and selects row while keeping SELECT_ROW_HEIGHT anchored to the 6-row baseline", () => {
+    const { nodes } = buildCanvasGraph({
+      directorTakes: [],
+      extraCharacters: [],
+      isDirectCast: false,
+      propSheetIds: [],
+      selectBurstIds: ["E", "G"],
+      selectedVariantNumbers: [1],
+      uploadedCharacterSheets: [],
+    })
+
+    const burstG = nodes.find((node) => node.id === "node-burst-G")
+    expect(burstG).toBeDefined()
+    expect(burstG?.type).toBe("burstTile")
+
+    const selectRowG = nodes.find((node) => node.id === "node-select-row-G")
+    expect(selectRowG).toBeDefined()
+    expect(selectRowG?.type).toBe("selectRow")
+    expect(SELECT_ROW_HEIGHT).toBeGreaterThan(180)
+    expect(FRAME_TILE_HEIGHT).toBeGreaterThan(160)
   })
 })
 

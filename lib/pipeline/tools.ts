@@ -40,11 +40,13 @@ import {
   type FalVideoProviderOptions,
   formatCharacterLabel,
   type GeneratedMediaCategory,
+  getBurstDurationSeconds,
   type ImageAspectRatio,
   type ImageModelId,
   type ImageOutputFormat,
   type ImageResolutionTier,
   isBurstVideoDraftResolutionForModel,
+  isSceneDigestBurst,
   MAX_REFERENCE_IMAGES,
   MediaCategory,
   normalizeBurstIds,
@@ -53,6 +55,7 @@ import {
   resolveImageModelOption,
   resolveVideoModelId,
   resolveVideoModelOption,
+  SCENE_DIGEST_BURST_POLL_TIMEOUT_MS,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
   SHOT_MIN_DURATION_SECONDS,
@@ -90,16 +93,17 @@ import type {
 import {
   applyFaceVariantLightingGuardrail,
   applyFaceVariantReferenceBindings,
+  applySceneDigestEditingRuleGuardrail,
   buildThreePanelCharacterSheetPrompt,
 } from "./prompts"
 import {
   createGenerateBurstVideosInputSchema,
+  createSelectBurstFramesInputSchema,
   generateDirectorVideosInputSchema,
   generateFaceVariantsInputSchema,
   generateVideoSheetInputSchema,
   generateVoiceOptionsInputSchema,
   proposeRevisionInputSchema,
-  selectBurstFramesInputSchema,
   submitCameraReportInputSchema,
   submitPrevizLayoutInputSchema,
   submitShotListInputSchema,
@@ -412,11 +416,14 @@ async function renderFalVideo(
  *   integer `duration`.
  */
 export function buildBurstVideoRequest(options: {
+  durationSeconds?: number
   orderedReferenceImageCount: number
   orderedReferenceImages?: readonly string[]
   resolution?: BurstVideoResolution
   videoModel?: VideoModelId
 }) {
+  const durationSeconds =
+    options.durationSeconds ?? BURST_VIDEO_DURATION_SECONDS
   const videoModel = resolveVideoModelId(options.videoModel)
   const modelOption = resolveVideoModelOption(videoModel)
   const resolution = resolveBurstVideoResolutionForModel(
@@ -428,11 +435,12 @@ export function buildBurstVideoRequest(options: {
   if (videoModel === "seedance-2.6") {
     const canFallbackToSeedance20 =
       !draft &&
+      durationSeconds <= BURST_VIDEO_DURATION_SECONDS &&
       options.orderedReferenceImageCount <= SEEDANCE_2_0_MAX_REFERENCE_IMAGES &&
       resolution === "720p"
 
     const baseFalOptions: FalVideoProviderOptions = {
-      duration: String(BURST_VIDEO_DURATION_SECONDS),
+      duration: String(durationSeconds),
       generate_audio: false,
       resolution,
     }
@@ -441,7 +449,7 @@ export function buildBurstVideoRequest(options: {
       ? buildFalVideoProviderOptions({
           aspectRatio: BURST_VIDEO_ASPECT_RATIO,
           draft,
-          durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+          durationSeconds,
           generateAudio: false,
           orderedReferenceImages: options.orderedReferenceImages,
           resolution,
@@ -466,7 +474,7 @@ export function buildBurstVideoRequest(options: {
   const providerOptions = buildFalVideoProviderOptions({
     aspectRatio: BURST_VIDEO_ASPECT_RATIO,
     draft,
-    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+    durationSeconds,
     generateAudio: false,
     orderedReferenceImages: options.orderedReferenceImages ?? [],
     resolution,
@@ -485,8 +493,8 @@ export function buildBurstVideoRequest(options: {
 }
 
 /**
- * Generates a single 5-second burst clip on the selected fal.ai video model
- * (`experimental_generateVideo`).
+ * Generates a single burst clip (`5s` for `A`–`F`, `30s` for `G` Scene Digest)
+ * on the selected fal.ai video model (`experimental_generateVideo`).
  *
  * Never throws for generation failures (returns `status: "error"`), but
  * re-throws when `abortSignal` is aborted.
@@ -499,15 +507,22 @@ export async function generateBurstClip(
 ): Promise<BurstVideoResultItem> {
   const { abortSignal, burst, characterSheetCount = 0, orderedReferenceImages } =
     options
+  const durationSeconds = getBurstDurationSeconds(burst.burstId)
   const videoModel = resolveVideoModelId(options.videoModel)
   const effectiveReferenceImages = capReferenceImagesForVideoModel(
     orderedReferenceImages,
     videoModel
   )
-  const normalizedPrompt = normalizeSeedanceReferences(
+  const normalizedBasePrompt = normalizeSeedanceReferences(
     burst.prompt,
     effectiveReferenceImages.length
   )
+  const normalizedPrompt = isSceneDigestBurst(burst.burstId)
+    ? applySceneDigestEditingRuleGuardrail(
+        normalizedBasePrompt,
+        durationSeconds
+      )
+    : normalizedBasePrompt
   const characterImageIndices = Array.from(
     { length: characterSheetCount },
     (_, idx) => idx + 2
@@ -519,6 +534,7 @@ export async function generateBurstClip(
   })
   const { aspectRatio, candidateModelIds, captureDraftId, falOptions, resolution } =
     buildBurstVideoRequest({
+      durationSeconds,
       orderedReferenceImageCount: effectiveReferenceImages.length,
       orderedReferenceImages: effectiveReferenceImages,
       resolution: options.resolution,
@@ -532,7 +548,10 @@ export async function generateBurstClip(
     captureDraftId,
     category: MediaCategory.Bursts,
     falOptions,
-    pollTimeoutMs: BURST_VIDEO_POLL_TIMEOUT_MS,
+    pollTimeoutMs:
+      durationSeconds > BURST_VIDEO_DURATION_SECONDS
+        ? SCENE_DIGEST_BURST_POLL_TIMEOUT_MS
+        : BURST_VIDEO_POLL_TIMEOUT_MS,
     prefix: `burst-${burst.burstId.toLowerCase()}`,
     prompt: dispatchedPrompt,
     threadId: options.threadId,
@@ -545,7 +564,7 @@ export async function generateBurstClip(
       ...(captureDraftId
         ? { draftId: result.draftId, draftModelId: result.modelId }
         : {}),
-      durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+      durationSeconds,
       prompt: normalizedPrompt,
       resolution,
       status: "ready",
@@ -556,7 +575,7 @@ export async function generateBurstClip(
 
   return {
     ...burst,
-    durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+    durationSeconds,
     error: getErrorMessage(result.error, "Burst video generation failed."),
     prompt: normalizedPrompt,
     resolution,
@@ -1079,11 +1098,13 @@ export function createGenerateBurstVideosTool(
     ...propSheetDataUris,
     ...(previzImageDataUri ? [previzImageDataUri] : []),
   ]
-  const idList = requestedBurstIds.join(", ")
+  const idList = requestedBurstIds
+    .map((id) => `${id} (${getBurstDurationSeconds(id)}s)`)
+    .join(", ")
   const count = requestedBurstIds.length
 
   return tool({
-    description: `Generate ${count} 5-second ${modelOption.longLabel} burst ${count === 1 ? "video" : "videos"} (${idList}) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.`,
+    description: `Generate ${count} ${modelOption.longLabel} burst ${count === 1 ? "video" : "videos"} (${idList}) anchored to @Image 1 (Scene Visual Still), the character sheets, and any prop sheets that follow them. Call this tool exactly once.`,
     execute: async (
       { bursts },
       { abortSignal }
@@ -1177,6 +1198,10 @@ export interface CreateSelectBurstFramesToolOptions {
   burstId: BurstId
   /** Ordered candidate frames extracted from the burst clip. */
   candidates: readonly ExtractedFrame[]
+  /** Inclusive 1-based upper bound for frame numbers in this batch. */
+  maxFrameNumber?: number
+  /** Inclusive 1-based lower bound for frame numbers in this batch. */
+  minFrameNumber?: number
   /** Optional thread identifier for folder scoping. */
   threadId?: string
 }
@@ -1193,7 +1218,13 @@ export interface CreateSelectBurstFramesToolOptions {
 export function createSelectBurstFramesTool(
   options: CreateSelectBurstFramesToolOptions
 ) {
-  const { burstId, candidates, threadId } = options
+  const {
+    burstId,
+    candidates,
+    maxFrameNumber = candidates.length,
+    minFrameNumber = 1,
+    threadId,
+  } = options
 
   return tool({
     description:
@@ -1227,7 +1258,10 @@ export function createSelectBurstFramesTool(
         }))
       )
     },
-    inputSchema: selectBurstFramesInputSchema,
+    inputSchema: createSelectBurstFramesInputSchema(
+      minFrameNumber,
+      Math.max(minFrameNumber, maxFrameNumber)
+    ),
   })
 }
 

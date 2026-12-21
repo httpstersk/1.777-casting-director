@@ -1,6 +1,5 @@
 import {
   BURST_DEFINITIONS,
-  BURST_VIDEO_DURATION_SECONDS,
   type BurstVideoResolution,
   type CastingVividness,
   DEFAULT_ENABLED_BURST_IDS,
@@ -11,6 +10,7 @@ import {
   FIRST_EXTRA_CHARACTER_SLOT,
   FIRST_UPLOADED_SHEET_SLOT,
   formatCharacterLabel,
+  getBurstDurationSeconds,
   isBurstVideoResolution,
   isCastingVividness,
   isDirectorTechniqueId,
@@ -479,6 +479,7 @@ function sanitizeRestoredUpscale(
 
 function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   const burstId = resolveCanonicalBurstId(item.burstId, item.grammar)
+  const fallbackDuration = getBurstDurationSeconds(burstId)
   const resolution = isBurstVideoResolution(item.resolution)
     ? item.resolution
     : undefined
@@ -493,7 +494,7 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
       burstId,
       ...(item.draftId ? { draftId: item.draftId } : {}),
       ...(item.draftModelId ? { draftModelId: item.draftModelId } : {}),
-      durationSeconds: item.durationSeconds ?? BURST_VIDEO_DURATION_SECONDS,
+      durationSeconds: item.durationSeconds ?? fallbackDuration,
       grammar: item.grammar,
       prompt: item.prompt,
       ...(resolution ? { resolution } : {}),
@@ -507,7 +508,7 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
 
   return {
     burstId,
-    durationSeconds: item.durationSeconds ?? BURST_VIDEO_DURATION_SECONDS,
+    durationSeconds: item.durationSeconds ?? fallbackDuration,
     error:
       item.error ??
       (item.status === "generating"

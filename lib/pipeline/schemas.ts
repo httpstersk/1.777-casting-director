@@ -32,9 +32,9 @@ import {
   IMAGE_MODEL_IDS,
   FACE_VARIANT_COUNT,
   FACE_VARIANT_PROMPT_MIN_LENGTH,
-  FRAME_CANDIDATE_MAX,
   FRAME_CAPTION_MAX_LENGTH,
   GENERATED_MEDIA_CATEGORIES,
+  getBurstDurationSeconds,
   IDENTITY_ANCHOR_MIN_LENGTH,
   LIGHT_LOCK_MIN_LENGTH,
   MAX_CAST_SIZE,
@@ -53,6 +53,7 @@ import {
   MEDIA_PREFIX_MAX_LENGTH,
   PROP_LABEL_MAX_LENGTH,
   SCENE_BRIEF_MAX_LENGTH,
+  SCENE_DIGEST_FRAME_CANDIDATE_MAX,
   SHOT_ACTION_MAX_LENGTH,
   SHOT_CAMERA_MAX_LENGTH,
   SHOT_DIALOGUE_MAX_LENGTH,
@@ -256,24 +257,24 @@ const burstResolutionFieldSchema = z
 
 /** Schema for a single burst video item produced by the Burst Shooting Director agent tool. */
 export const burstVideoItemSchema = z.object({
-  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
+  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through G."),
   grammar: z
     .string()
     .min(1)
     .describe(
-      "Camera grammar axis (3D Orbit, Camera, Angle, Focal length, Framing, or Occlusion)."
+      "Camera grammar axis (3D Orbit, Camera, Angle, Focal length, Framing, Occlusion) or Scene Digest for G."
     ),
   prompt: z
     .string()
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete 5-second Seedance 2.6 prompt opening with the locked-off motor-drive Camera Block (never handheld) and 'DO NOT DEVIATE:' Look Block (visible optical effects, real-camera imperfections with zero motion blur, 4-part Independent Color System, aerial perspective, real subsurface-scattering skin), followed by @Image 1+ role-separated references, brief with subject light landing, 5 timed stages (0–1s through 4–5s) pairing focal length with camera distance and spatial relationship, and consistency/Audio tail."
+      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant motor-drive prompt opening with the locked-off Camera Block and 'DO NOT DEVIATE:' Look Block; for G (Scene Digest), a 30-second rapid-fire visual scene digest opening verbatim with the EDITING RULE (crisp hard cut every 0.5s, 60+ distinct full-frame shots) followed by the 'DO NOT DEVIATE:' Look Block, @Image 1+ role-separated Asset Map, 0–30s beat-by-beat shot digest, and hard-cut-only consistency tail."
     ),
   title: z
     .string()
     .min(1)
-    .describe("Display title for the burst (e.g. 'Burst E — Framing')."),
+    .describe("Display title for the burst (e.g. 'Burst E — Framing' or 'Burst G — Scene Digest')."),
 })
 
 /** Schema for `POST /api/burst-frames` request body. */
@@ -312,7 +313,7 @@ export const burstVideosRequestSchema = z.object({
     })
     .optional()
     .describe(
-      "Selected burst method identifiers (A through F) to shoot. Defaults to Framing (E)."
+      "Selected burst method identifiers (A through G) to shoot. Defaults to Framing (E)."
     ),
   characterSheets: characterSheetsFieldSchema,
   previzImage: previzImageFieldSchema,
@@ -690,7 +691,7 @@ export const generateBurstVideosInputSchema = z.object({
       { message: "Each requested burstId must appear at most once." }
     )
     .describe(
-      "Ordered 5-second burst video specifications (1 to 6, A through F)."
+      "Ordered burst video specifications (1 to 7, A through G: 5s for A–F, 30s for G Scene Digest)."
     ),
 })
 
@@ -703,7 +704,9 @@ export function createGenerateBurstVideosInputSchema(
 ) {
   const allowedIds = new Set<BurstId>(requestedBurstIds)
   const expectedCount = allowedIds.size
-  const idList = [...allowedIds].join(", ")
+  const idList = [...allowedIds]
+    .map((id) => `${id} (${getBurstDurationSeconds(id)}s)`)
+    .join(", ")
 
   return z.object({
     bursts: z
@@ -719,11 +722,11 @@ export function createGenerateBurstVideosInputSchema(
         (bursts) =>
           new Set(bursts.map((burst) => burst.burstId)).size === expectedCount,
         {
-          message: `Submit each requested burstId (${idList}) exactly once.`,
+          message: `Submit each requested burstId (${[...allowedIds].join(", ")}) exactly once.`,
         }
       )
       .describe(
-        `Exactly ${expectedCount} 5-second burst video ${expectedCount === 1 ? "specification" : "specifications"} in order (${idList}).`
+        `Exactly ${expectedCount} burst video ${expectedCount === 1 ? "specification" : "specifications"} in order (${idList}).`
       ),
   })
 }
@@ -1125,31 +1128,42 @@ export const shotListRequestSchema = z.object({
   frames: directorFramesFieldSchema,
 })
 
+/** Builds a `selectBurstFrames` input schema bounded to a specific candidate frame range. */
+export function createSelectBurstFramesInputSchema(
+  minFrameNumber = 1,
+  maxFrameNumber = SCENE_DIGEST_FRAME_CANDIDATE_MAX
+) {
+  return z.object({
+    selects: z
+      .array(
+        z.object({
+          caption: z
+            .string()
+            .min(1)
+            .max(FRAME_CAPTION_MAX_LENGTH)
+            .describe(
+              "Short slate line: shot size, lens/angle, subject, and why it is useful."
+            ),
+          frameNumber: z
+            .number()
+            .int()
+            .min(minFrameNumber)
+            .max(maxFrameNumber)
+            .describe("1-based candidate frame number (the NN in 'Frame NN')."),
+        })
+      )
+      .min(1)
+      .describe(
+        "Every distinct, sharp, on-model frame (one per distinct cut) in chronological order."
+      ),
+  })
+}
+
 /** Schema for the `selectBurstFrames` tool input called by the Frame Selects Editor agent. */
-export const selectBurstFramesInputSchema = z.object({
-  selects: z
-    .array(
-      z.object({
-        caption: z
-          .string()
-          .min(1)
-          .max(FRAME_CAPTION_MAX_LENGTH)
-          .describe(
-            "Short slate line: shot size, lens/angle, subject, and why it is useful."
-          ),
-        frameNumber: z
-          .number()
-          .int()
-          .min(1)
-          .max(FRAME_CANDIDATE_MAX)
-          .describe("1-based candidate frame number (the NN in 'Frame NN')."),
-      })
-    )
-    .min(1)
-    .describe(
-      "Every distinct, sharp, on-model frame (one per distinct cut) in chronological order."
-    ),
-})
+export const selectBurstFramesInputSchema = createSelectBurstFramesInputSchema(
+  1,
+  SCENE_DIGEST_FRAME_CANDIDATE_MAX
+)
 
 /** Inferred TypeScript type for `selectBurstFramesInputSchema`. */
 export type SelectBurstFramesInput = z.infer<
@@ -1241,7 +1255,7 @@ export const clearProviderKeyRequestSchema = z
 
 /** Schema for completing one 480p burst draft at 1080p (`POST /api/burst-videos/upscale`). */
 export const upscaleBurstVideoRequestSchema = z.object({
-  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through F."),
+  burstId: z.enum(BURST_IDS).describe("Burst identifier from A through G."),
   draftId: z
     .string()
     .min(1)

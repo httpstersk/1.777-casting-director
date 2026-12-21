@@ -26,10 +26,10 @@ import {
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import {
-  BURST_VIDEO_DURATION_SECONDS,
   type DirectorDraftModelId,
   formatBurstVideoResolutionForModel,
   FRAME_SELECTS_CONCURRENCY,
+  getBurstDurationSeconds,
   resolveBurstVideoResolutionForModel,
   resolveImageModelOption,
   resolveVideoModelOption,
@@ -302,6 +302,15 @@ export function useBurstVideosMutation({
           if (event.type === "burst.plan") {
             const clipStart = Date.now()
             const plannedCount = event.bursts.length
+            const durations = Array.from(
+              new Set(
+                event.bursts.map((spec) =>
+                  getBurstDurationSeconds(spec.burstId)
+                )
+              )
+            )
+            const durationLabel =
+              durations.length === 1 ? `${durations[0]}s` : `${durations.join("s/")}s`
             const resolutionLabel = formatBurstVideoResolutionForModel(
               resolution,
               videoModel
@@ -309,14 +318,14 @@ export function useBurstVideosMutation({
             writeThreadField(threadId, "burstRun", (prev) => ({
               bursts: event.bursts.map((spec) => ({
                 ...spec,
-                durationSeconds: BURST_VIDEO_DURATION_SECONDS,
+                durationSeconds: getBurstDurationSeconds(spec.burstId),
                 resolution,
                 startedAt: clipStart,
                 status: "generating",
                 videoModel,
               })),
               inputs: prev?.inputs ?? inputs,
-              message: `Rendering ${plannedCount} × ${BURST_VIDEO_DURATION_SECONDS}s ${videoModelOption.longLabel} ${resolutionLabel} ${plannedCount === 1 ? "burst" : "bursts in parallel"}…`,
+              message: `Rendering ${plannedCount} × ${durationLabel} ${videoModelOption.longLabel} ${resolutionLabel} ${plannedCount === 1 ? "burst" : "bursts in parallel"}…`,
               startedAt: prev?.startedAt ?? startedAt,
               status: "generating",
             }))

@@ -5,7 +5,10 @@ import {
   DIRECTOR_PROMPT_ARCHITECTURE_MAX_LENGTH,
   DIRECTOR_PROMPT_MAX_LENGTH,
   type DirectorTechniqueId,
+  getBurstDurationSeconds,
+  isSceneDigestBurst,
   normalizeBurstIds,
+  SCENE_DIGEST_BURST_DURATION_SECONDS,
   SkillName,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
@@ -21,7 +24,7 @@ import type { VideoSheetBinding } from "./voice-binding"
 
 /** Options for building the Burst Shooting Director system prompt. */
 export interface BuildBurstShootingSystemPromptOptions {
-  /** Ordered burst method IDs requested for this run (`A`–`F`). Defaults to Framing (`E`). */
+  /** Ordered burst method IDs requested for this run (`A`–`G`). Defaults to Framing (`E`). */
   burstIds?: readonly BurstId[]
   /** Ordered list of selected character labels corresponding to `@Image 2..N`. */
   characterLabels: readonly string[]
@@ -126,8 +129,12 @@ export interface BuildFrameSelectsSystemPromptOptions {
   candidateCount: number
   /** Ordered character labels for the attached character sheets. */
   characterLabels: readonly string[]
+  /** Inclusive 1-based last frame number in this review batch (defaults to `candidateCount`). */
+  endFrameNumber?: number
   /** Skill markdown instructions inlined below (or available via the `skill` tool in chat). */
   skillInstructions: string
+  /** Inclusive 1-based first frame number in this review batch (defaults to `1`). */
+  startFrameNumber?: number
 }
 
 /** Options for building the Scene Camera Analyst system prompt. */
@@ -183,6 +190,34 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
 }
 
 /**
+ * Builds the exact rapid-fire visual Scene Digest `EDITING RULE` for a burst
+ * of `durationSeconds` seconds (default 30s → ~60 distinct full-frame hard cuts,
+ * one every 0.5 seconds).
+ */
+export function buildSceneDigestEditingRule(
+  durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
+): string {
+  const shotCount = durationSeconds * 2
+  return `EDITING RULE: Create a rapid-fire ${durationSeconds}-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly ${shotCount} distinct full-frame shots in ${durationSeconds} seconds). Never linger on any shot longer than a second — cut relentlessly to fresh camera angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with steady readable framing and minimal motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions.`
+}
+
+/**
+ * Ensures a Scene Digest (`Burst G`) prompt always opens with the exact
+ * interpolated `EDITING RULE` block, prepending it deterministically if the
+ * agent paraphrased or omitted it.
+ */
+export function applySceneDigestEditingRuleGuardrail(
+  prompt: string,
+  durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
+): string {
+  const trimmed = prompt.trim()
+  const rule = buildSceneDigestEditingRule(durationSeconds)
+  if (trimmed.startsWith(rule)) return trimmed
+  if (trimmed.includes(rule)) return trimmed
+  return `${rule}\n\n${trimmed}`
+}
+
+/**
  * Builds the system instructions for the Burst Shooting Director agent.
  *
  * @param options - Character labels, optional scene brief, and skill discovery instructions.
@@ -203,8 +238,18 @@ export function buildBurstShootingSystemPrompt(
   const requestedBurstDefs = requestedBurstIds.map(
     (id) => BURST_DEFINITIONS.find((def) => def.burstId === id)!
   )
+  const freezeBurstDefs = requestedBurstDefs.filter(
+    (def) => !isSceneDigestBurst(def.burstId)
+  )
+  const hasFreezeBursts = freezeBurstDefs.length > 0
+  const hasSceneDigest = requestedBurstDefs.some((def) =>
+    isSceneDigestBurst(def.burstId)
+  )
   const requestedBurstSummary = requestedBurstDefs
-    .map((def) => `\`${def.burstId}\` (${def.title} / grammar: "${def.grammar}")`)
+    .map(
+      (def) =>
+        `\`${def.burstId}\` (${def.title} / grammar: "${def.grammar}" / duration: ${def.durationSeconds}s)`
+    )
     .join(", ")
   const burstNoun = requestedBurstDefs.length === 1 ? "burst" : "bursts"
 
@@ -238,8 +283,39 @@ export function buildBurstShootingSystemPrompt(
     : ""
 
   const briefSection = sceneBrief?.trim()
-    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\nIncorporate this dramatic action, staging, and any requested wardrobe change or visual alteration to the cast into every requested burst. Whenever the brief alters a character's wardrobe, hair, accessories, makeup, weathering, or other appearance traits shown on their character sheet, follow "Subject Visual Alterations & Wardrobe Overrides" in the skill so the brief takes precedence over those altered traits while the sheet stays anchored for facial identity and unaltered features.`
-    : "\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from `@Image 1` and the cast in `@Image 2+`."
+    ? `\nUSER SCENE BRIEF:\n"${sceneBrief.trim()}"\n${
+        hasSceneDigest && hasFreezeBursts
+          ? 'For Bursts A–F, compress this to one frozen peak dramatic instant and apply any requested wardrobe change or visual alteration. For Burst G (Scene Digest), DO NOT compress to a single instant — cover the ENTIRE scene or storyline chronologically across 30 seconds (60+ crisp 0.5s hard cuts), hitting every location, threshold, vehicle, prop, and key story beat while honoring every requested wardrobe or visual alteration.'
+          : hasSceneDigest
+            ? 'This is the full scene or storyline for Burst G (Scene Digest). DO NOT compress it into a single frozen instant — cover EVERY location, threshold, vehicle, prop, and key story beat chronologically across 30 seconds with at least 60 crisp 0.5-second hard cuts. Whenever the brief alters a character\'s wardrobe, hair, accessories, makeup, weathering, or other appearance traits shown on their character sheet, follow "Subject Visual Alterations & Wardrobe Overrides" in the skill so the brief takes precedence over those altered traits while the sheet stays anchored for facial identity and unaltered features.'
+            : 'Incorporate this dramatic action, staging, and any requested wardrobe change or visual alteration to the cast into every requested burst. Whenever the brief alters a character\'s wardrobe, hair, accessories, makeup, weathering, or other appearance traits shown on their character sheet, follow "Subject Visual Alterations & Wardrobe Overrides" in the skill so the brief takes precedence over those altered traits while the sheet stays anchored for facial identity and unaltered features.'
+      }`
+    : hasSceneDigest
+      ? "\nUSER SCENE BRIEF:\nNo explicit text brief provided — for Burst G (Scene Digest), expand `@Image 1`, the cast in `@Image 2+`, and any attached props into a rich 30-second chronological visual scene digest (60+ crisp 0.5s hard cuts across exterior/interior thresholds, architectural masters, two-shots, close-ups, OTS reverses, and prop inserts)."
+      : "\nUSER SCENE BRIEF:\nNo explicit text brief provided — infer the dramatic action, tension, and atmosphere directly from `@Image 1` and the cast in `@Image 2+`."
+
+  const sceneDigestEditingRule = buildSceneDigestEditingRule(
+    SCENE_DIGEST_BURST_DURATION_SECONDS
+  )
+
+  const openingBlockRule =
+    hasSceneDigest && hasFreezeBursts
+      ? `   - OPENING CAMERA BLOCK & LOOK BLOCK (BURSTS A–F): Open every 5-second burst prompt (A–F) with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER weightless floating camera drift, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block (zero motion blur, crisp optical focus).
+   - OPENING EDITING RULE & LOOK BLOCK (BURST G — SCENE DIGEST, 30s, 60+ CUTS): Open Burst \`G\` VERBATIM with:
+     \`${sceneDigestEditingRule}\`
+     Follow immediately with the \`DO NOT DEVIATE:\` Look Block (steady readable framing, minimal motion blur, cinema optical character and locked 4-part Independent Color System anchored to \`@Image 1\`), Asset Map, full storyline overview, six rapid-fire 5-second blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, ~10 distinct 0.5s hard-cut shots per block = 60+ shots total covering every location, threshold, vehicle, prop, and story beat), and the hard-cut-only Maintain Consistency tail.`
+      : hasSceneDigest
+        ? `   - OPENING EDITING RULE & LOOK BLOCK (BURST G — SCENE DIGEST, 30s, 60+ CUTS): Open Burst \`G\` VERBATIM with:
+     \`${sceneDigestEditingRule}\`
+     Follow immediately with the \`DO NOT DEVIATE:\` Look Block. Never write empty buzzwords (\`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`). Translate \`@Image 1\`'s camera/lens/diffusion/stock character into visible optical effects and real-camera imperfections compatible with rapid-fire readable stills (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, restrained digital sharpness, localized natural overexposure on bright sources — while keeping steady readable framing and minimal motion blur so every 0.5s hard cut yields a clean still for Step 09 Frame Selects), physically plausible motivated lighting with no automatic face brightening or unmotivated beauty lighting, aerial perspective (distant buildings and background planes lose contrast and saturation with distance), real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic), garment weight, and the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight colors extracted from \`@Image 1\` and held across every location in the storyline). Follow with the Asset Map, full storyline overview, six rapid-fire 5-second blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, ~10 distinct 0.5s hard-cut shots per block = 60+ shots total covering every location, threshold, vehicle, prop, and story beat), and the hard-cut-only Maintain Consistency tail.`
+        : `   - OPENING CAMERA BLOCK & LOOK BLOCK: Open every burst prompt with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER weightless floating camera drift, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block. Never write empty buzzwords (\`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`). Translate \`@Image 1\`'s camera/lens/diffusion/stock character into visible optical effects and real-camera imperfections compatible with frozen still coverage (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, restrained digital sharpness, localized natural overexposure on bright sources — while keeping crisp optical focus and zero motion blur so every frame stays clean for Step 08 Frame Selects), physically plausible motivated lighting with no automatic face brightening or unmotivated beauty lighting, aerial perspective (distant buildings and background planes lose contrast and saturation with distance), real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic), garment weight, and the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight colors extracted from \`@Image 1\` and held identical across every burst; in Burst B note that only taking-system optical texture varies per cut).`
+
+  const toolCallRequirement =
+    hasSceneDigest && hasFreezeBursts
+      ? `- \`bursts\`: Exactly ${requestedBurstDefs.length} ${burstNoun} in canonical order (${requestedBurstIds.map((id) => `\`${id}\` (${getBurstDurationSeconds(id)}s)`).join(", ")}). Each 5-second burst (\`A\`–\`F\`) uses \`0–1s\` through \`4–5s\` frozen-instant stages; Burst \`G\` (30s Scene Digest) opens verbatim with the \`EDITING RULE\` and uses six 5-second rapid-fire blocks (\`0–5s\` through \`25–30s\`, 60+ distinct 0.5s hard cuts) and an \`Audio:\` line.`
+      : hasSceneDigest
+        ? `- \`bursts\`: Exactly 1 30-second Scene Digest burst (\`G\`), opening verbatim with the \`EDITING RULE\`, followed by the \`DO NOT DEVIATE:\` Look Block, Asset Map, storyline overview, six 5-second rapid-fire blocks (\`0–5s\`, \`5–10s\`, \`10–15s\`, \`15–20s\`, \`20–25s\`, \`25–30s\`, totaling at least 60 distinct 0.5-second hard cuts), Maintain Consistency, and an \`Audio:\` line.`
+        : `- \`bursts\`: Exactly ${requestedBurstDefs.length} 5-second Seedance 2.6 ${burstNoun} in order (${requestedBurstIds.map((id) => `\`${id}\``).join(", ")}), each with \`0–1s\`, \`1–2s\`, \`2–3s\`, \`3–4s\`, \`4–5s\` stages and an \`Audio:\` line.`
 
   return `You are the 1.777 Studio Burst Shooting Director agent.
 
@@ -250,16 +326,16 @@ ${imageMappingLines}
 ${briefSection}
 3. BLOCKING MODE IS OFF:
    - NEVER use \`C1\`-\`C12\` camera codes anywhere. Every camera position must be self-describing in plain cinematic English.
-   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting/staging and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and default wardrobe/appearance. If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on \`@Image 2+\`, narrow that character's \`@Image\` Asset Map binding to facial identity and unaltered traits, state the alteration explicitly while excluding the overridden trait on \`@Image 2+\`, reflect the altered look in the brief and visual treatment, and lock it in Maintain Consistency so Seedance does not revert to the sheet. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
+   - Anchor every burst prompt to \`@Image 1\` for the environment/lighting/staging${hasSceneDigest ? " (or visual world, optical look, and 4-part color system across locations in Burst G)" : ""} and \`@Image 2\`${characterLabels.length > 1 ? `..@Image ${characterLabels.length + 1}` : ""} for character identity and default wardrobe/appearance. If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on \`@Image 2+\`, narrow that character's \`@Image\` Asset Map binding to facial identity and unaltered traits, state the alteration explicitly while excluding the overridden trait on \`@Image 2+\`, reflect the altered look in the brief and visual treatment, and lock it in Maintain Consistency so Seedance does not revert to the sheet. Read each sheet. A lime-green facial topology wireframe appears on the Portrait only when the Facial Wireframe switch was on, and then it is a guide. Every burst prompt's asset map and constraint tail must say faces are clean photographic skin, with no green lines, wireframe, green mask, or body cage.${propsRule}${previzRule}
    - CHARACTER SWAP: Inspect \`@Image 1\` for existing people and follow "Character Swap & Natural Replacement" in the skill. Whenever \`@Image 1\` shows one or more people, match each character sheet (${characterLabels.map((label) => `"${label}"`).join(", ")}) one-to-one to the person it replaces (guided by the brief first, otherwise the closest visual or role counterpart; leave unreplaced co-stars naturally in the scene unless the brief removes them). State the full-person replacement explicitly in each prompt's Asset Map (face, hairstyle, build, and full wardrobe from \`@Image 2+\` by default — or, when the Scene Brief specifies a wardrobe change, visual alteration, or keeping \`@Image 1\`'s outfit, narrow \`@Image 2+\` to facial identity and unaltered traits and state the override explicitly — adapted naturally to the scene's ground plane, scale, stance, fabric drape, weather, and eyeline), mention the replaced \`@Image 1\` person only once there, use the exact bound character label(s) everywhere else, and forbid reverting to or duplicating the replaced person from \`@Image 1\`.
-   - OPENING CAMERA BLOCK & LOOK BLOCK: Open every burst prompt with the locked-off motor-drive Camera Block (dead-still shutter exposures on hard smash cuts, NEVER handheld movement, NEVER weightless floating camera drift, gimbal move, pan/dolly/zoom inside a cut, or dissolve/morph between cuts) followed immediately by the \`DO NOT DEVIATE:\` Look Block. Never write empty buzzwords (\`Cinematic\`, \`8K\`, \`Ultra realistic\`, \`HDR\`). Translate \`@Image 1\`'s camera/lens/diffusion/stock character into visible optical effects and real-camera imperfections compatible with frozen still coverage (soft highlight roll-off, natural highlight diffusion, fine organic film grain, slight optical aberrations, restrained digital sharpness, localized natural overexposure on bright sources — while keeping crisp optical focus and zero motion blur so every frame stays clean for Step 08 Frame Selects), physically plausible motivated lighting with no automatic face brightening or unmotivated beauty lighting, aerial perspective (distant buildings and background planes lose contrast and saturation with distance), real human skin (pores, fine hairs, subtle color variations, natural subsurface scattering — never smooth plastic), garment weight, and the verbatim gaffer Light & 4-part Independent Color System Lock (primary, secondary, shadow, highlight colors extracted from \`@Image 1\` and held identical across every burst; in Burst B note that only taking-system optical texture varies per cut).
-   - FOCAL LENGTH & SPATIAL RELATIONSHIPS + ROLE SEPARATION: Never give a bare focal length number — pair every smash cut's \`mm\` with camera distance/position and the spatial relationship it conveys (24mm close-in exaggerating near-far scale and stretching depth, 35mm balancing subject and environment, 50mm natural medium balance, 85mm emphasizing emotion and softening background, 100mm+ distant camera enlarging and compressing background). Let each reference asset do its own job: each character sheet's Portrait panel locks facial identity and its full-body panels lock build/proportions, \`@Image 1\` locks spatial structure and light, and the extracted 4-part color palette unifies visual style across every cut.
-   - Light every character and prop from the motivated sources in \`@Image 1\` only: the same key direction and quality, key-to-fill ratio, colour temperature, and 4-part color palette as the set, with contact shadows, matching cast shadows, and aerial perspective. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock & Independent Color System)" in the skill, landing it on each bound character before the timed stages.
+${openingBlockRule}
+   - FOCAL LENGTH & SPATIAL RELATIONSHIPS + ROLE SEPARATION: Never give a bare focal length number — pair every cut's \`mm\` with camera distance/position and the spatial relationship it conveys (24mm close-in exaggerating near-far scale and stretching depth, 35mm balancing subject and environment, 50mm natural medium balance, 85mm emphasizing emotion and softening background, 100mm+ distant camera enlarging and compressing background). Let each reference asset do its own job: each character sheet's Portrait panel locks facial identity and its full-body panels lock build/proportions, \`@Image 1\` locks spatial structure/optical look and light, and the extracted 4-part color palette unifies visual style across every cut.
+   - Light every character and prop from motivated scene sources matching \`@Image 1\`'s lighting character and 4-part color palette, with contact shadows, matching cast shadows, and aerial perspective. The sheets' studio lighting never reaches the video. Write the light in the gaffer's terms set out in "Scene Integration (Light Lock & Independent Color System)" in the skill.
    - Lock subject, action, environment, and lighting inside every burst prompt. Do not return a separate scene note, blocking diagram, or run order.
 4. REQUESTED BURSTS ONLY (${requestedBurstDefs.length}):
    - Generate ONLY these ${requestedBurstDefs.length} ${burstNoun} in order: ${requestedBurstSummary}. Do not include any unselected burst.
 5. Call the \`generateBurstVideos\` tool EXACTLY ONCE with:
-   - \`bursts\`: Exactly ${requestedBurstDefs.length} 5-second Seedance 2.6 ${burstNoun} in order (${requestedBurstIds.map((id) => `\`${id}\``).join(", ")}), each with \`0–1s\`, \`1–2s\`, \`2–3s\`, \`3–4s\`, \`4–5s\` stages and an \`Audio:\` line.
+   ${toolCallRequirement}
 
 ${skillInstructions}`
 }
@@ -643,7 +719,13 @@ ${skillInstructions}`
 export function buildFrameSelectsSystemPrompt(
   options: BuildFrameSelectsSystemPromptOptions
 ): string {
-  const { candidateCount, characterLabels, skillInstructions } = options
+  const {
+    candidateCount,
+    characterLabels,
+    endFrameNumber = candidateCount,
+    skillInstructions,
+    startFrameNumber = 1,
+  } = options
 
   const sheetLines =
     characterLabels.length > 0
@@ -661,7 +743,7 @@ MANDATORY EXECUTION PROTOCOL:
 1. Follow the full \`${SkillName.FrameSelectsEditor}\` instructions included below.
 2. Read the visual inputs provided in the user message:
 ${sheetLines}
-- Then ${candidateCount} candidate frames, each preceded by a "Frame NN @ T.TTs" label (Frame 01 through Frame ${String(candidateCount).padStart(2, "0")}). Each candidate is the middle of one detected cut in the clip.
+- Then ${candidateCount} candidate frames, each preceded by a "Frame NN @ T.TTs" label (Frame ${String(startFrameNumber).padStart(2, "0")} through Frame ${String(endFrameNumber).padStart(2, "0")}). Each candidate is the middle of one detected cut in the clip.
 3. Pick EVERY frame that is sharp, on-model, well-composed, and visually different from all the others. There is no upper limit on how many you return. Drop only duplicates (the same crop shown twice) and flawed frames. When the burst prompt explicitly specifies a wardrobe change or other visual alteration from a character sheet, judge facial identity and unaltered traits against the sheet and judge the altered traits against the burst prompt.
 4. Call the \`selectBurstFrames\` tool EXACTLY ONCE with your selects in chronological order.
 

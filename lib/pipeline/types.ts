@@ -7,8 +7,8 @@ import type {
   VideoModelId,
 } from "./constants"
 
-/** Identifier for one of the six 5-second bursts (A through F, alphabetical). */
-export type BurstId = "A" | "B" | "C" | "D" | "E" | "F"
+/** Identifier for one of the burst methods (`A`–`F` are 5-second camera grammars; `G` is the 30-second Scene Digest). */
+export type BurstId = "A" | "B" | "C" | "D" | "E" | "F" | "G"
 
 /** Lifecycle status of a single generated asset (portrait, sheet, or video). */
 export type AssetStatus = "error" | "generating" | "ready"
@@ -22,25 +22,25 @@ export type AssetStatus = "error" | "generating" | "ready"
 export type RunStatus =
   "directing" | "done" | "error" | "generating" | "waiting"
 
-/** Input item describing one of the 5-second burst videos requested by the agent. */
+/** Input item describing one of the burst videos requested by the agent. */
 export interface BurstVideoInputItem {
-  /** Burst letter (`A` through `F`). */
+  /** Burst letter (`A` through `G`). */
   burstId: BurstId
-  /** Primary camera grammar axis explored in this burst. */
+  /** Primary camera grammar axis explored in this burst (or `"Scene Digest"` for `G`). */
   grammar: string
-  /** Full Seedance 2.6 multi-cut or continuous prompt with `@Image 1+` anchors. */
+  /** Full video prompt with `@Image 1+` anchors. */
   prompt: string
   /** Display title for the burst monitor card. */
   title: string
 }
 
-/** Output item returned for one of the 5-second burst videos. */
+/** Output item returned for one of the burst videos. */
 export interface BurstVideoResultItem extends BurstVideoInputItem {
   /** fal.ai `draft_id` used to complete a 480p draft clip at 1080p. Present only on 480p draft clips. */
   draftId?: string
   /** fal.ai endpoint that rendered the 480p draft; its region decides which completion endpoint accepts `draftId`. */
   draftModelId?: string
-  /** Clip duration in seconds (always 5). */
+  /** Clip duration in seconds (`5` for `A`–`F`, `30` for `G` Scene Digest). */
   durationSeconds: number
   /** Error message if generation failed for this burst. */
   error?: string
@@ -70,13 +70,13 @@ export interface BurstFrameSelect {
   caption: string
   /** Public `/generated/...` URL of the persisted JPEG still. */
   imageUrl: string
-  /** Approximate source timestamp in seconds within the 5-second clip. */
+  /** Approximate source timestamp in seconds within the burst clip. */
   timestampSeconds: number
 }
 
 /** Frame Selects Editor result (or in-flight state) for one burst clip. */
 export interface BurstFrameSet {
-  /** Burst letter (`A` through `F`). */
+  /** Burst letter (`A` through `G`). */
   burstId: BurstId
   /** Error message if selection failed. */
   error?: string
@@ -90,7 +90,7 @@ export interface BurstFrameSet {
 
 /** Complete output returned by the Burst Shooting Director agent. */
 export interface BurstVideosBatchOutput {
-  /** Ordered array of requested 5-second burst video results (`A` through `F`). */
+  /** Ordered array of requested burst video results (`A` through `G`). */
   bursts: BurstVideoResultItem[]
 }
 
@@ -486,7 +486,7 @@ export type BurstPropSheetRef = PropSheetRef
 
 /** Exact inputs used for a burst run, retained so single bursts can be regenerated. */
 export interface BurstRunInputs {
-  /** Ordered burst methods requested for this run (`A`–`F`). */
+  /** Ordered burst methods requested for this run (`A`–`G`). */
   burstIds?: BurstId[]
   /** Ordered character sheets (`@Image 2..N`). */
   characterSheets: BurstCharacterSheetRef[]
@@ -533,7 +533,7 @@ export interface DirectorFrameRef {
   caption: string
   /** Public `/generated/...` URL of the persisted JPEG still. */
   imageUrl: string
-  /** Approximate source timestamp in seconds within the 5-second burst clip. */
+  /** Approximate source timestamp in seconds within the burst clip. */
   timestampSeconds: number
 }
 

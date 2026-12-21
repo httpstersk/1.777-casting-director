@@ -22,6 +22,7 @@ import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
 import { UpscaleIcon } from "@/lib/icons"
 import {
   BURST_UPSCALE_RESOLUTION,
+  BURST_VIDEO_DURATION_SECONDS,
   formatBurstVideoResolutionForModel,
 } from "@/lib/pipeline/constants"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
@@ -206,6 +207,12 @@ function BurstTileReadyBody({
             <span>{burstId}</span>
             <span className="opacity-45">·</span>
             <span>{grammar}</span>
+            {burst.durationSeconds !== BURST_VIDEO_DURATION_SECONDS && (
+              <>
+                <span className="opacity-45">·</span>
+                <span className="tabular-nums">{burst.durationSeconds}s</span>
+              </>
+            )}
             {isUpscaling ? (
               <>
                 <span className="opacity-45">·</span>

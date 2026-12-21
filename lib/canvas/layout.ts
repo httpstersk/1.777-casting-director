@@ -135,10 +135,11 @@ export const SELECT_ROW_LABEL_WIDTH = HALF_MODULE_WIDTH
 export const SELECT_ROW_PADDING = TILE_GAP
 /** Frames a selects row shows at once. Rows with more frames scroll horizontally. */
 export const SELECT_ROW_VISIBLE_FRAMES = 6
-/** The six burst rows together span two tall modules, so Selects ends on the shared grid line. */
+/** Fixed 6-row baseline for Selects row height so adding burst methods never shrinks FrameTile thumbnails. */
+const SELECT_ROW_GRID_DIVISOR = 6
 export const SELECT_ROW_HEIGHT =
-  (span(2, TALL_MODULE_HEIGHT) - (BURST_VIDEO_COUNT - 1) * TILE_GAP) /
-  BURST_VIDEO_COUNT
+  (span(2, TALL_MODULE_HEIGHT) - (SELECT_ROW_GRID_DIVISOR - 1) * TILE_GAP) /
+  SELECT_ROW_GRID_DIVISOR
 export const FRAME_TILE_HEIGHT = SELECT_ROW_HEIGHT - SELECT_ROW_PADDING * 2
 export const SELECT_ROW_WIDTH =
   SELECT_ROW_LABEL_WIDTH +

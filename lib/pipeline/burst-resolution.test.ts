@@ -5,14 +5,21 @@ import {
   BURST_VIDEO_RESOLUTIONS,
   DEFAULT_BURST_VIDEO_RESOLUTION,
   formatBurstVideoResolution,
+  getBurstDurationSeconds,
   isBurstVideoDraftResolution,
   isBurstVideoResolution,
+  isSceneDigestBurst,
   resolveBurstVideoResolution,
+  SCENE_DIGEST_BURST_DURATION_SECONDS,
+  SCENE_DIGEST_BURST_ID,
+  SCENE_DIGEST_FRAME_CANDIDATE_MAX,
   SEEDANCE_2_0_MAX_REFERENCE_IMAGES,
   SEEDANCE_2_0_MODEL_ID_PREFIX,
+  sortBurstIds,
 } from "./constants"
 import {
   burstVideosRequestSchema,
+  createSelectBurstFramesInputSchema,
   regenerateBurstVideoRequestSchema,
   upscaleBurstVideoRequestSchema,
 } from "./schemas"
@@ -272,5 +279,85 @@ describe("burst draft upscale state helpers", () => {
     expect(cleared.upscaledVideoUrl).toBeUndefined()
     expect(cleared.upscaleStatus).toBeUndefined()
     expect(canUpscaleDraftAsset(cleared)).toBe(false)
+  })
+})
+
+describe("Scene Digest burst method (G, 30s, 60+ cuts)", () => {
+  test("resolves 30s duration for G and 5s for A–F while preserving canonical A–G sort order", () => {
+    expect(isSceneDigestBurst(SCENE_DIGEST_BURST_ID)).toBe(true)
+    expect(isSceneDigestBurst("E")).toBe(false)
+    expect(getBurstDurationSeconds("G")).toBe(SCENE_DIGEST_BURST_DURATION_SECONDS)
+    expect(getBurstDurationSeconds("E")).toBe(5)
+    expect(sortBurstIds(["G", "A", "E", "G"])).toEqual(["A", "E", "G"])
+  })
+
+  test("builds 30-second video requests across models and excludes Seedance 2.0 fallback at 30s", () => {
+    const seedance30 = buildBurstVideoRequest({
+      durationSeconds: 30,
+      orderedReferenceImageCount: 2,
+      resolution: "720p",
+      videoModel: "seedance-2.6",
+    })
+    expect(seedance30.falOptions.duration).toBe("30")
+    expect(
+      seedance30.candidateModelIds.some((id) =>
+        id.startsWith(SEEDANCE_2_0_MODEL_ID_PREFIX)
+      )
+    ).toBe(false)
+
+    const happyWan30 = buildBurstVideoRequest({
+      durationSeconds: 30,
+      orderedReferenceImageCount: 2,
+      resolution: "1080p",
+      videoModel: "happy-wan",
+    })
+    expect(happyWan30.falOptions.duration).toBe(30)
+
+    const kling30 = buildBurstVideoRequest({
+      durationSeconds: 30,
+      orderedReferenceImageCount: 2,
+      resolution: "480p",
+      videoModel: "kling-4.5",
+    })
+    expect(kling30.falOptions.duration).toBe(30)
+  })
+
+  test("schemas accept Burst G and frame numbers up to SCENE_DIGEST_FRAME_CANDIDATE_MAX", () => {
+    const postResult = burstVideosRequestSchema.safeParse({
+      burstIds: ["E", "G"],
+      characterSheets: [VALID_CHARACTER_SHEET],
+      sceneBrief: "A".repeat(4_000),
+      sceneStillDataUri: VALID_SCENE_STILL,
+    })
+    expect(postResult.success).toBe(true)
+
+    const putResult = regenerateBurstVideoRequestSchema.safeParse({
+      burst: {
+        burstId: "G",
+        grammar: "Scene Digest",
+        prompt: "EDITING RULE: Create a rapid-fire 30-second visual scene digest.",
+        title: "Burst G — Scene Digest",
+      },
+      characterSheets: [VALID_CHARACTER_SHEET],
+      sceneStillDataUri: VALID_SCENE_STILL,
+    })
+    expect(putResult.success).toBe(true)
+
+    const selectsSchema = createSelectBurstFramesInputSchema(26, 68)
+    expect(
+      selectsSchema.safeParse({
+        selects: [{ caption: "Wide exterior threshold", frameNumber: 62 }],
+      }).success
+    ).toBe(true)
+    expect(
+      selectsSchema.safeParse({
+        selects: [{ caption: "Out of batch", frameNumber: 12 }],
+      }).success
+    ).toBe(false)
+    expect(
+      createSelectBurstFramesInputSchema(1, SCENE_DIGEST_FRAME_CANDIDATE_MAX).safeParse({
+        selects: [{ caption: "Last cut", frameNumber: SCENE_DIGEST_FRAME_CANDIDATE_MAX }],
+      }).success
+    ).toBe(true)
   })
 })
