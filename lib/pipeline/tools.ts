@@ -15,6 +15,7 @@ import {
 
 import {
   buildFalVideoProviderOptions,
+  BURST_IDS,
   BURST_VIDEO_ASPECT_RATIO,
   BURST_VIDEO_CONCURRENCY,
   BURST_VIDEO_DURATION_SECONDS,
@@ -139,6 +140,18 @@ import type { SubmitPrevizLayoutInput } from "./schemas"
 import { synthesizeSeedAudioVoice } from "./seed-audio"
 import { applyVideoSheetBindings, applyVoiceBindings } from "./voice-binding"
 
+/** Pre-built deterministic Scene Digest (`Burst G`) payload merged into `generateBurstVideos`. */
+export interface PreparedSceneDigestBurst {
+  /** Deterministic Burst G specification. */
+  burst: BurstVideoInputItem
+  /** 1-based `@Image` indices corresponding to character sheets. */
+  characterImageIndices: readonly number[]
+  /** Role-ordered reference image data URIs (`@Image1..@Image8`). */
+  orderedReferenceImages: readonly string[]
+  /** 1-based `@Image` index of the primary scene still when present, otherwise `1`. */
+  startImageIndex: number
+}
+
 /** Options for creating the `generateBurstVideos` agent tool. */
 export interface CreateGenerateBurstVideosToolOptions {
   /** Ordered burst method IDs requested for this run (`A`–`F`). Defaults to Framing (`E`). */
@@ -153,8 +166,10 @@ export interface CreateGenerateBurstVideosToolOptions {
   previzImageDataUri?: string
   /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). Defaults to `1080p`. */
   resolution?: BurstVideoResolution
-  /** Data URI for `@Image 1` (the primary uploaded 16:9 Scene Visual Still). */
-  sceneStillDataUri: string
+  /** Optional deterministic Burst G (Scene Digest) merged into the run's plan and execution. */
+  sceneDigestBurst?: PreparedSceneDigestBurst
+  /** Data URI for `@Image 1` (the primary uploaded 16:9 Scene Visual Still), when present. */
+  sceneStillDataUri?: string
   /** Optional ordered data URIs for all scene references (`@Image 1..M`). */
   sceneStillDataUris?: readonly string[]
   /** Optional thread identifier for folder scoping. */
@@ -211,14 +226,18 @@ export interface GenerateBurstClipOptions {
   abortSignal?: AbortSignal
   /** Burst specification (id, grammar, title, prompt). */
   burst: BurstVideoInputItem
-  /** Number of character sheets following the scene image(s) (used to label character tags on single-frame models). */
+  /** Optional explicit 1-based `@Image` indices for character sheets (e.g. character-first order in Burst G). */
+  characterImageIndices?: readonly number[]
+  /** Number of character sheets following the scene image(s) (used when `characterImageIndices` is omitted). */
   characterSheetCount?: number
-  /** Ordered reference images: `@Image 1..M` scene image(s), then character sheets, then prop sheets. */
+  /** Ordered reference images in exact `@Image1..@ImageN` order for this burst. */
   orderedReferenceImages: readonly string[]
   /** Output resolution for this burst clip (`480p`, `720p`, `1080p`, or `4k`). Defaults to `1080p`. */
   resolution?: BurstVideoResolution
-  /** Number of leading scene reference images (`1` for a single still, `2`–`6` for a mood board). Defaults to `1`. */
+  /** Number of leading scene reference images (`0` when Burst G runs without a still, `1` for a still, `2`–`6` for a mood board). Defaults to `1`. */
   sceneImageCount?: number
+  /** 1-based `@Image` index mapped to `start_image_url` on single-frame I2V models (defaults to `1`). */
+  startImageIndex?: number
   /** Optional thread identifier for folder scoping. */
   threadId?: string
   /** Video model for rendering this clip. Defaults to Seedance 2.6. */
@@ -427,6 +446,7 @@ export function buildBurstVideoRequest(options: {
   orderedReferenceImageCount: number
   orderedReferenceImages?: readonly string[]
   resolution?: BurstVideoResolution
+  startImageUrl?: string
   videoModel?: VideoModelId
 }) {
   const durationSeconds =
@@ -485,7 +505,7 @@ export function buildBurstVideoRequest(options: {
     generateAudio: false,
     orderedReferenceImages: options.orderedReferenceImages ?? [],
     resolution,
-    startImageUrl: options.orderedReferenceImages?.[0],
+    startImageUrl: options.startImageUrl ?? options.orderedReferenceImages?.[0],
     videoModel,
   })
 
@@ -519,7 +539,7 @@ export async function generateBurstClip(
     orderedReferenceImages,
     sceneImageCount = 1,
   } = options
-  const effectiveSceneImageCount = Math.max(1, sceneImageCount)
+  const effectiveSceneImageCount = Math.max(0, sceneImageCount)
   const durationSeconds = getBurstDurationSeconds(burst.burstId)
   const videoModel = resolveVideoModelId(options.videoModel)
   const effectiveReferenceImages = capReferenceImagesForVideoModel(
@@ -536,13 +556,18 @@ export async function generateBurstClip(
         durationSeconds
       )
     : applyBurstLookFirstGuardrail(normalizedBasePrompt)
-  const characterImageIndices = Array.from(
-    { length: characterSheetCount },
-    (_, idx) => idx + effectiveSceneImageCount + 1
-  )
+  const characterImageIndices =
+    options.characterImageIndices ??
+    Array.from(
+      { length: characterSheetCount },
+      (_, idx) => idx + Math.max(1, effectiveSceneImageCount) + 1
+    )
+  const startImageIndex = options.startImageIndex ?? 1
+  const startImageUrl =
+    effectiveReferenceImages[startImageIndex - 1] ?? effectiveReferenceImages[0]
   const dispatchedPrompt = formatPromptForVideoModel(normalizedPrompt, {
     characterImageIndices,
-    startImageIndex: 1,
+    startImageIndex,
     videoModel,
   })
   const { aspectRatio, candidateModelIds, captureDraftId, falOptions, resolution } =
@@ -551,6 +576,7 @@ export async function generateBurstClip(
       orderedReferenceImageCount: effectiveReferenceImages.length,
       orderedReferenceImages: effectiveReferenceImages,
       resolution: options.resolution,
+      startImageUrl,
       videoModel,
     })
 
@@ -1097,6 +1123,7 @@ export function createGenerateBurstVideosTool(
     previzImageDataUri,
     propSheetDataUris = [],
     resolution,
+    sceneDigestBurst,
     sceneStillDataUri,
     sceneStillDataUris,
     videoModel,
@@ -1109,7 +1136,9 @@ export function createGenerateBurstVideosTool(
   const resolvedSceneImages =
     sceneStillDataUris && sceneStillDataUris.length > 0
       ? [...sceneStillDataUris]
-      : [sceneStillDataUri]
+      : sceneStillDataUri
+        ? [sceneStillDataUri]
+        : []
   const orderedReferenceImages = [
     ...resolvedSceneImages,
     ...characterSheetDataUris,
@@ -1131,22 +1160,42 @@ export function createGenerateBurstVideosTool(
       { bursts },
       { abortSignal }
     ): Promise<BurstVideosBatchOutput> => {
+      const mergedBursts = sceneDigestBurst
+        ? [
+            ...bursts.filter((item) => !isSceneDigestBurst(item.burstId)),
+            sceneDigestBurst.burst,
+          ].toSorted(
+            (a, b) => BURST_IDS.indexOf(a.burstId) - BURST_IDS.indexOf(b.burstId)
+          )
+        : bursts
+
       emit?.({
-        bursts,
+        bursts: mergedBursts,
         type: "burst.plan",
       })
 
       const results = await runWithConcurrency(
-        bursts,
+        mergedBursts,
         BURST_VIDEO_CONCURRENCY,
         async (burst) => {
+          const isDigest = isSceneDigestBurst(burst.burstId) && sceneDigestBurst
           const result = await generateBurstClip({
             abortSignal,
             burst,
-            characterSheetCount: characterSheetDataUris.length,
-            orderedReferenceImages,
+            ...(isDigest
+              ? {
+                  characterImageIndices: sceneDigestBurst.characterImageIndices,
+                  orderedReferenceImages:
+                    sceneDigestBurst.orderedReferenceImages,
+                  sceneImageCount: resolvedSceneImages.length,
+                  startImageIndex: sceneDigestBurst.startImageIndex,
+                }
+              : {
+                  characterSheetCount: characterSheetDataUris.length,
+                  orderedReferenceImages,
+                  sceneImageCount: resolvedSceneImages.length,
+                }),
             resolution,
-            sceneImageCount: resolvedSceneImages.length,
             threadId: options.threadId,
             videoModel,
           })

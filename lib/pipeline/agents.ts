@@ -61,6 +61,10 @@ import {
   resolveDirectorSkillName,
 } from "./prompts"
 import {
+  buildSceneDigestBurstSpec,
+  selectSceneDigestReferences,
+} from "./scene-digest"
+import {
   createGenerateBurstVideosTool,
   createGenerateDirectorVideosTool,
   createGenerateFaceVariantsTool,
@@ -71,6 +75,7 @@ import {
   createSubmitMoodBoardReportTool,
   createSubmitPrevizLayoutTool,
   createSubmitShotListTool,
+  generateBurstClip,
   normalizeSelfieInputs,
 } from "./tools"
 import type { SubmitPrevizLayoutInput } from "./schemas"
@@ -104,8 +109,10 @@ export interface RunBurstShootingDirectorAgentOptions {
   abortSignal?: AbortSignal
   /** Optional backend provider override (`"openai"` or `"codex"`). */
   agentProvider?: AgentProviderId
-  /** Ordered burst method IDs requested for this run (`A`–`F`). Defaults to Framing (`E`). */
+  /** Ordered burst method IDs requested for this run (`A`–`G`). Defaults to Framing (`E`). */
   burstIds?: readonly BurstId[]
+  /** Optional Camera Report look line used for Burst G VISUAL STYLE & FINISH when no mood board style blend is set. */
+  cameraLookLine?: string
   /** Selected characters' generated 16:9 Three-Panel Body Composite sheets. */
   characterSheets: readonly {
     label: string
@@ -114,16 +121,18 @@ export interface RunBurstShootingDirectorAgentOptions {
   }[]
   /** Optional stream event emitter for progressive NDJSON updates. */
   emit?: EmitEvent<BurstStreamEvent>
-  /** Previz blocking frame, referenced after the prop sheets. */
+  /** Previz blocking frame, referenced after the prop sheets (Bursts A–F). */
   previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly BurstPropSheetRef[]
   /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
-  /** Optional scene description or dramatic action brief. */
+  /** Optional scene description, dramatic action brief, or full verbatim screenplay scene for Burst G. */
   sceneBrief?: string
-  /** Data URI or public URL of the primary uploaded 16:9 Scene Visual Still (`@Image 1`). */
-  sceneStillDataUri: string
+  /** Optional user look note (up to 600 chars) injected as DIRECTOR NOTES in Burst G Scene Digest. */
+  sceneDirectorNotes?: string
+  /** Optional data URI or public URL of the primary uploaded 16:9 Scene Visual Still (`@Image 1`). Required for A–F; optional for G only. */
+  sceneStillDataUri?: string
   /** Optional ordered data URIs or URLs of all scene images (`@Image 1..M`; length > 1 = mood board mode). */
   sceneStillDataUris?: readonly string[]
   /** Optional blended visual style description synthesized from a multi-image mood board. */
@@ -263,22 +272,29 @@ export async function runBurstShootingDirectorAgent(
   const {
     abortSignal,
     burstIds,
+    cameraLookLine,
     characterSheets,
     emit,
     previzImage,
     propSheets = [],
     sceneBrief,
+    sceneDirectorNotes,
     sceneStillDataUri,
     sceneStillDataUris,
     sceneStyleBlend,
   } = options
 
   const requestedBurstIds = normalizeBurstIds(burstIds)
-  const requestedBurstDefs = requestedBurstIds.map((id) =>
-    BURST_DEFINITIONS.find((def) => def.burstId === id)!
+  const freezeBurstIds = requestedBurstIds.filter(
+    (id) => !isSceneDigestBurst(id)
   )
-  const burstCount = requestedBurstDefs.length
-  const burstNoun = burstCount === 1 ? "burst" : "bursts"
+  const hasSceneDigest = requestedBurstIds.some((id) => isSceneDigestBurst(id))
+  const hasFreezeBursts = freezeBurstIds.length > 0
+  const freezeBurstDefs = freezeBurstIds.map(
+    (id) => BURST_DEFINITIONS.find((def) => def.burstId === id)!
+  )
+  const freezeBurstCount = freezeBurstDefs.length
+  const freezeBurstNoun = freezeBurstCount === 1 ? "burst" : "bursts"
 
   const normalizedSceneCount = normalizeSceneInputs(
     sceneStillDataUri,
@@ -287,13 +303,15 @@ export async function runBurstShootingDirectorAgent(
   const isMoodBoard = normalizedSceneCount > 1
 
   emit?.({
-    message: isMoodBoard
-      ? propSheets.length > 0
-        ? `Burst Shooting Director is blending ${normalizedSceneCount} mood board refs with character sheets & props…`
-        : `Burst Shooting Director is blending ${normalizedSceneCount} mood board refs with character sheets…`
-      : propSheets.length > 0
-        ? "Burst Shooting Director is reading scene still, character sheets & props…"
-        : "Burst Shooting Director is reading scene still & character sheets…",
+    message: !hasFreezeBursts
+      ? "Preparing 30s Scene Digest prompt and references…"
+      : isMoodBoard
+        ? propSheets.length > 0
+          ? `Burst Shooting Director is blending ${normalizedSceneCount} mood board refs with character sheets & props…`
+          : `Burst Shooting Director is blending ${normalizedSceneCount} mood board refs with character sheets…`
+        : propSheets.length > 0
+          ? "Burst Shooting Director is reading scene still, character sheets & props…"
+          : "Burst Shooting Director is reading scene still & character sheets…",
     type: "status",
   })
 
@@ -314,24 +332,79 @@ export async function runBurstShootingDirectorAgent(
       sceneStillDataUri,
       sceneStillDataUris,
     }),
-    loadAgentSkills(SkillName.BurstShootingDirector),
+    hasFreezeBursts
+      ? loadAgentSkills(SkillName.BurstShootingDirector)
+      : Promise.resolve(""),
   ])
-
-  const sceneImageCount = resolvedSceneStillDataUris.length
-  const firstCharacterImageIndex = sceneImageCount + 1
 
   const characterLabels = characterSheets.map((sheet) =>
     resolveCharacterLabel(sheet.variantNumber, sheet.label)
   )
-
   const propLabels = propSheets.map((prop) => prop.label)
+
+  const preparedSceneDigest = hasSceneDigest
+    ? (() => {
+        const digestRefs = selectSceneDigestReferences({
+          characterSheets: characterLabels.map((label, index) => ({
+            dataUri: resolvedSheetDataUris[index]!,
+            label,
+          })),
+          propSheets: propLabels.map((label, index) => ({
+            dataUri: resolvedPropDataUris[index]!,
+            label,
+          })),
+          sceneImages: resolvedSceneStillDataUris.map((dataUri) => ({
+            dataUri,
+          })),
+        })
+        const burst = buildSceneDigestBurstSpec({
+          cameraLookLine,
+          directorNotes: sceneDirectorNotes,
+          referenceBindings: digestRefs.bindings,
+          sceneText: sceneBrief,
+          visualStyle: sceneStyleBlend,
+        })
+        return {
+          burst,
+          characterImageIndices: digestRefs.characterImageIndices,
+          orderedReferenceImages: digestRefs.orderedReferenceImages,
+          startImageIndex: digestRefs.startImageIndex,
+        }
+      })()
+    : undefined
+
+  // Burst G (30s Scene Digest) is deterministically assembled from the verbatim
+  // screenplay template, so when no A–F camera bursts are selected we bypass
+  // the LLM agent completely.
+  if (!hasFreezeBursts && preparedSceneDigest) {
+    emit?.({
+      bursts: [preparedSceneDigest.burst],
+      type: "burst.plan",
+    })
+
+    const result = await generateBurstClip({
+      abortSignal,
+      burst: preparedSceneDigest.burst,
+      characterImageIndices: preparedSceneDigest.characterImageIndices,
+      orderedReferenceImages: preparedSceneDigest.orderedReferenceImages,
+      resolution: options.resolution,
+      sceneImageCount: resolvedSceneStillDataUris.length,
+      startImageIndex: preparedSceneDigest.startImageIndex,
+      threadId: options.threadId,
+      videoModel: options.videoModel,
+    })
+    emit?.({ burst: result, type: "burst.video" })
+    return { bursts: [result] }
+  }
+
+  const sceneImageCount = resolvedSceneStillDataUris.length
+  const firstCharacterImageIndex = sceneImageCount + 1
   const firstPropImageIndex =
     firstCharacterImageIndex + resolvedSheetDataUris.length
-
   const previzImageIndex = firstPropImageIndex + propLabels.length
 
   const systemPrompt = buildBurstShootingSystemPrompt({
-    burstIds: requestedBurstIds,
+    burstIds: freezeBurstIds,
     characterLabels,
     hasPreviz: Boolean(resolvedPrevizDataUri),
     propLabels,
@@ -342,12 +415,13 @@ export async function runBurstShootingDirectorAgent(
   })
 
   const generateBurstVideos = createGenerateBurstVideosTool({
-    burstIds: requestedBurstIds,
+    burstIds: freezeBurstIds,
     characterSheetDataUris: resolvedSheetDataUris,
     emit,
     previzImageDataUri: resolvedPrevizDataUri,
     propSheetDataUris: resolvedPropDataUris,
     resolution: options.resolution,
+    sceneDigestBurst: preparedSceneDigest,
     sceneStillDataUri: resolvedSceneStillDataUri,
     sceneStillDataUris: resolvedSceneStillDataUris,
     threadId: options.threadId,
@@ -355,19 +429,13 @@ export async function runBurstShootingDirectorAgent(
   })
 
   emit?.({
-    message: `Staging ${burstCount} camera grammar ${burstNoun} (${requestedBurstDefs.map((def) => def.title).join(", ")})…`,
+    message: `Staging ${freezeBurstCount} camera grammar ${freezeBurstNoun} (${freezeBurstDefs.map((def) => def.title).join(", ")})${hasSceneDigest ? " + 30s Scene Digest" : ""}…`,
     type: "status",
   })
 
-  const requestedBurstLabel = requestedBurstDefs
+  const requestedBurstLabel = freezeBurstDefs
     .map((def) => `${def.burstId} (${def.title}, ${def.durationSeconds}s)`)
     .join(", ")
-  const hasSceneDigest = requestedBurstDefs.some((def) =>
-    isSceneDigestBurst(def.burstId)
-  )
-  const hasFreezeBursts = requestedBurstDefs.some(
-    (def) => !isSceneDigestBurst(def.burstId)
-  )
 
   const sceneImageDescriptors =
     sceneImageCount > 1
@@ -403,7 +471,7 @@ export async function runBurstShootingDirectorAgent(
             : []),
         ].join(
           ", "
-        )}, and then call generateBurstVideos with ONLY these ${burstCount} ${burstNoun} in order: ${requestedBurstLabel}.`,
+        )}, and then call generateBurstVideos with ONLY these ${freezeBurstCount} ${freezeBurstNoun} in order: ${requestedBurstLabel}.`,
         "Blocking is off. Never use C1-C12 codes, and do not return a scene note or run order.",
         sceneImageCount > 1
           ? `Treat @Image 1..@Image ${sceneImageCount} as a visual mood board and synthesize ONE cohesive blended-style world (never a collage or split-screen). Insert the cast from ${characterRangeCue} natively into that blended visual world using their exact bound labels throughout every prompt, ignoring any unrelated people in the mood board images unless the Scene Brief explicitly borrows their staging.`
@@ -412,16 +480,8 @@ export async function runBurstShootingDirectorAgent(
           ? [`Mood Board Style Blend: ${sceneStyleBlend.trim()}`]
           : []),
         sceneBrief?.trim()
-          ? `Scene Brief: ${sceneBrief.trim()}\n${
-              hasSceneDigest && !hasFreezeBursts
-                ? "For Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat from this Scene Brief across 30 seconds (60+ crisp 0.5s hard cuts) opening with the photographic look paragraph, then the verbatim EDITING RULE, and giving every cut its own lens, exposure and off-center composition within one coherent palette. "
-                : hasSceneDigest
-                  ? "For Bursts A–F, compress to one frozen peak instant; for Burst G (Scene Digest), cover EVERY location, threshold, vehicle, prop, and key story beat across 30 seconds (60+ crisp 0.5s hard cuts) opening with the photographic look paragraph, then the verbatim EDITING RULE, and giving every cut its own lens, exposure and off-center composition within one coherent palette. "
-                  : ""
-            }If the Scene Brief specifies any wardrobe change or other visual alteration to a subject on ${characterRangeCue}, honor it across every requested burst by narrowing that character's @Image Asset Map binding to facial identity and unaltered traits, excluding the overridden sheet trait, and locking the altered look in Maintain Consistency.`
-          : hasSceneDigest
-            ? `No written brief provided — expand the ${sceneImageCount > 1 ? "blended mood board world" : "visual still"}, character sheets, and attached props into a rich 30-second chronological visual scene digest (60+ crisp 0.5s hard cuts) for Burst G.`
-            : `No written brief provided — derive the dramatic beat directly from the ${sceneImageCount > 1 ? "blended mood board world" : "visual still"} and character sheets.`,
+          ? `Scene Brief: ${sceneBrief.trim()}\nIf the Scene Brief specifies any wardrobe change or other visual alteration to a subject on ${characterRangeCue}, honor it across every requested burst by narrowing that character's @Image Asset Map binding to facial identity and unaltered traits, excluding the overridden sheet trait, and locking the altered look in Maintain Consistency.`
+          : `No written brief provided — derive the dramatic beat directly from the ${sceneImageCount > 1 ? "blended mood board world" : "visual still"} and character sheets.`,
       ].join("\n"),
       type: "text" as const,
     },

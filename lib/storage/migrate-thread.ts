@@ -26,6 +26,7 @@ import {
   resolveCastingVividness,
   resolveCharacterLabel,
   resolveDirectorTechniqueSelection,
+  SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH,
   SCENE_STYLE_BLEND_MAX_LENGTH,
   sortBurstIds,
   VOICE_ACCENT_MAX_LENGTH,
@@ -112,6 +113,7 @@ export interface LegacyOrV2ThreadRecord {
   previzHighFidelity?: boolean
   propSheets?: PropSheet[]
   sceneBrief?: string
+  sceneDirectorNotes?: string
   sceneImages?: string[]
   sceneStillFileName?: string | null
   sceneStillImage?: string | null
@@ -159,6 +161,12 @@ function sanitizeReferenceImages(
     return [fallbackSingle]
   }
   return unique
+}
+
+function sanitizeSceneDirectorNotes(value: unknown): string {
+  return typeof value === "string"
+    ? value.slice(0, SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH)
+    : ""
 }
 
 function sanitizeSceneStyleBlend(value: unknown): string {
@@ -961,6 +969,7 @@ export function migrateThreadRecord(
       Boolean(raw.previz?.assets?.some((asset) => asset.modelUrl)),
     propSheets: raw.propSheets ?? [],
     sceneBrief: raw.sceneBrief ?? "",
+    sceneDirectorNotes: sanitizeSceneDirectorNotes(raw.sceneDirectorNotes),
     sceneImages,
     sceneStillFileName: raw.sceneStillFileName ?? null,
     sceneStillImage: sceneImages[0] ?? null,

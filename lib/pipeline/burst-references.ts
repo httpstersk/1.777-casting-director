@@ -8,15 +8,17 @@ import type { BurstCharacterSheetRef, BurstPropSheetRef } from "./types"
  * primary scene image first when not already present in `all`.
  */
 export function normalizeSceneInputs(
-  primary: string,
+  primary?: string,
   all?: readonly string[]
 ): string[] {
   const candidates =
     all && all.length > 0
-      ? all.includes(primary)
-        ? all
-        : [primary, ...all]
-      : [primary]
+      ? primary && !all.includes(primary)
+        ? [primary, ...all]
+        : all
+      : primary
+        ? [primary]
+        : []
 
   const seen = new Set<string>()
   const unique: string[] = []
@@ -37,8 +39,8 @@ export interface ResolveBurstReferenceImagesOptions {
   previzImage?: string
   /** Optional included prop sheets, referenced after the character sheets. */
   propSheets?: readonly Pick<BurstPropSheetRef, "imageUrl">[]
-  /** Public path, data URI, or allowlisted remote URL of the primary 16:9 scene visual still. */
-  sceneStillDataUri: string
+  /** Optional public path, data URI, or allowlisted remote URL of the primary 16:9 scene visual still. */
+  sceneStillDataUri?: string
   /** Optional ordered scene references (1 still or 2–6 mood board refs; index 0 is primary). */
   sceneStillDataUris?: readonly string[]
 }
@@ -51,8 +53,8 @@ export interface ResolvedBurstReferenceImages {
   previzDataUri?: string
   /** Resolved data URIs for the included prop sheets, in order. */
   propDataUris: string[]
-  /** Resolved data URI for the primary scene visual still (`@Image 1`). */
-  sceneStillDataUri: string
+  /** Resolved data URI for the primary scene visual still (`@Image 1`), when present. */
+  sceneStillDataUri?: string
   /** Resolved data URIs for all scene references (`@Image 1..M`). */
   sceneStillDataUris: string[]
   /** Resolved data URIs for the character sheets (`@Image (M+1)..N`), in order. */
@@ -110,7 +112,7 @@ export async function resolveBurstReferenceImages(
     ],
     previzDataUri,
     propDataUris,
-    sceneStillDataUri: resolvedSceneDataUris[0]!,
+    sceneStillDataUri: resolvedSceneDataUris[0],
     sceneStillDataUris: resolvedSceneDataUris,
     sheetDataUris,
   }

@@ -488,18 +488,22 @@ export type BurstPropSheetRef = PropSheetRef
 export interface BurstRunInputs {
   /** Ordered burst methods requested for this run (`A`–`G`). */
   burstIds?: BurstId[]
-  /** Ordered character sheets (`@Image 2..N`). */
+  /** Optional Camera Report look line used for Scene Digest visual style when no moodboard style blend is set. */
+  cameraLookLine?: string
+  /** Ordered character sheets (`@Image 2..N`, or `@Image1..` in Burst G Scene Digest). */
   characterSheets: BurstCharacterSheetRef[]
-  /** Ordered included prop sheets (`@Image N+1..`), appended after the character sheets. */
+  /** Ordered included prop sheets, appended after the character/scene references. */
   propSheets?: BurstPropSheetRef[]
   /** Previz blocking frame, appended after the prop sheets when the user turned it on. */
   previzImage?: string
   /** Output resolution requested for this run (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
-  /** Optional scene brief. */
+  /** Optional scene brief or full verbatim screenplay scene for Burst G. */
   sceneBrief?: string
-  /** Primary Scene Visual Still (`@Image 1`, mirrors `sceneStillImages[0]`). */
-  sceneStillImage: string
+  /** Optional user look note (up to 600 chars) injected as `DIRECTOR NOTES:` in Burst G Scene Digest. */
+  sceneDirectorNotes?: string
+  /** Primary Scene Visual Still (`@Image 1`, mirrors `sceneStillImages[0]`). Optional when shooting Burst G only. */
+  sceneStillImage?: string
   /** Ordered scene reference images (`@Image 1..M`); length > 1 indicates mood board mode. */
   sceneStillImages?: string[]
   /** Optional blended visual style description synthesized from a multi-image mood board. */

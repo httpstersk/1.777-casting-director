@@ -713,8 +713,11 @@ export const previzSubjectsAtom = selectAtom(
   isSamePrevizSubjects
 )
 
-/** Optional user-provided scene description / dramatic brief for Step 6. */
+/** Optional user-provided scene description, dramatic brief, or full verbatim screenplay scene for Step 6. */
 export const sceneBriefAtom = atom<string>("")
+
+/** Optional user look note (up to 600 chars) injected as `DIRECTOR NOTES:` in Burst G Scene Digest. */
+export const sceneDirectorNotesAtom = atom<string>("")
 
 /** Ordered scene reference image URLs or data URIs (`1` location still or `2`–`6` mood board refs; index `0` is primary). */
 export const sceneImagesAtom = atom<string[]>([])

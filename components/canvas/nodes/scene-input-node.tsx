@@ -25,6 +25,7 @@ import {
   enabledBurstIdsAtom,
   sceneBriefAtom,
   sceneCameraReportStatusAtom,
+  sceneDirectorNotesAtom,
   sceneImagesAtom,
   sceneStyleBlendAtom,
   sceneStyleRolesAtom,
@@ -49,6 +50,7 @@ import {
   SCENE_BRIEF_MAX_LENGTH,
   SCENE_DIGEST_BURST_DEFINITION,
   SCENE_DIGEST_BURST_ID,
+  SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH,
   SCENE_DIGEST_META_LABEL,
   SCENE_STYLE_BLEND_MAX_LENGTH,
 } from "@/lib/pipeline/constants"
@@ -92,6 +94,9 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
   const sceneImages = useAtomValue(sceneImagesAtom)
   const [sceneBrief, setSceneBrief] = useAtom(sceneBriefAtom)
+  const [sceneDirectorNotes, setSceneDirectorNotes] = useAtom(
+    sceneDirectorNotesAtom
+  )
   const sceneStyleBlend = useAtomValue(sceneStyleBlendAtom)
   const sceneStyleRoles = useAtomValue(sceneStyleRolesAtom)
   const analysisStatus = useAtomValue(sceneCameraReportStatusAtom)
@@ -103,11 +108,13 @@ export const SceneInputNode = memo(function SceneInputNode() {
   const toggleBurstMethod = useSetAtom(toggleBurstMethodAtom)
 
   const [styleOpen, setStyleOpen] = useState(false)
+  const [directorNotesOpen, setDirectorNotesOpen] = useState(false)
   const replaceIndexRef = useRef<number>(0)
   const addFileInputRef = useRef<HTMLInputElement | null>(null)
   const replaceFileInputRef = useRef<HTMLInputElement | null>(null)
   const methodsLabelId = useId()
   const styleFieldId = useId()
+  const directorNotesFieldId = useId()
 
   const primarySceneImage = sceneImages[0] ?? null
   const isMoodBoard = sceneImages.length > 1
@@ -124,6 +131,10 @@ export const SceneInputNode = memo(function SceneInputNode() {
     (id) => id !== SCENE_DIGEST_BURST_ID
   ).length
   const isSceneDigestEnabled = enabledBurstIds.includes(SCENE_DIGEST_BURST_ID)
+  const isSceneDigestOnly = isSceneDigestEnabled && enabledCameraCount === 0
+  const hasSceneInput = isSceneDigestOnly
+    ? Boolean(primarySceneImage) || sceneBrief.trim().length > 0
+    : Boolean(primarySceneImage)
   const submitLabel =
     enabledCount === 0
       ? "Select a burst method"
@@ -326,7 +337,11 @@ export const SceneInputNode = memo(function SceneInputNode() {
         ) : (
           <InputNode.DropzoneEmpty
             disabled={isLoading}
-            hint={`1 location still or up to ${MAX_SCENE_IMAGES} mood board refs · click to browse`}
+            hint={
+              isSceneDigestOnly
+                ? `Optional for Scene Digest · 1 still or up to ${MAX_SCENE_IMAGES} mood board refs`
+                : `1 location still or up to ${MAX_SCENE_IMAGES} mood board refs · click to browse`
+            }
             icon={<UploadIcon aria-hidden="true" className="size-5" />}
             onClick={() => addFileInputRef.current?.click()}
             title="Drop scene still or mood board"
@@ -441,11 +456,11 @@ export const SceneInputNode = memo(function SceneInputNode() {
         </section>
       )}
 
-      {/* Dramatic Brief / Storyline Textarea */}
+      {/* Dramatic Brief / Verbatim Screenplay Textarea */}
       <div className="flex min-h-0 flex-1 flex-col">
         <label className="sr-only" htmlFor="canvas-scene-brief">
           {isSceneDigestEnabled
-            ? "Entire scene or storyline: every location, threshold, vehicle, prop, and key story beat"
+            ? "Full screenplay scene to summarize visually (sluglines, action, dialogue)"
             : isMoodBoard
               ? "Scene setting, character action, wardrobe changes, or how to blend the mood board (optional)"
               : "Action, wardrobe or look changes, blocking, or other brief (optional)"}
@@ -458,7 +473,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
           onChange={(event) => setSceneBrief(event.target.value)}
           placeholder={
             isSceneDigestEnabled
-              ? "Describe the entire scene or storyline: every location, threshold, vehicle, prop, and key story beat…"
+              ? "Paste the full screenplay scene (sluglines, action, dialogue) to summarize visually…"
               : isMoodBoard
                 ? "Action, setting details, wardrobe overrides, or mood board notes (optional)…"
                 : "Action, wardrobe/look changes, blocking, or other notes (optional)…"
@@ -466,6 +481,64 @@ export const SceneInputNode = memo(function SceneInputNode() {
           value={sceneBrief}
         />
       </div>
+
+      {/* Optional Director Notes (look note, up to 600 chars) for Burst G Scene Digest */}
+      {isSceneDigestEnabled && (
+        <section className="studio-tile shrink-0">
+          <div className="flex h-9 items-center gap-2 pr-2.5 pl-3">
+            <button
+              aria-controls={directorNotesOpen ? directorNotesFieldId : undefined}
+              aria-expanded={directorNotesOpen}
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full text-left focus-ring"
+              onClick={() => setDirectorNotesOpen((open) => !open)}
+              type="button"
+            >
+              <SceneDigestIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+              <span className="shrink-0 text-xs font-medium text-foreground">
+                Director notes
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                {sceneDirectorNotes.trim() || "Optional look note"}
+              </span>
+              <ExpandIcon
+                aria-hidden="true"
+                className={cn(
+                  "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+                  directorNotesOpen && "rotate-180"
+                )}
+              />
+            </button>
+          </div>
+
+          {directorNotesOpen && (
+            <div className="px-1.5 pb-1.5">
+              <label className="sr-only" htmlFor={directorNotesFieldId}>
+                Director notes (optional look note, up to {SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH} characters)
+              </label>
+              <Textarea
+                className="nowheel max-h-20 min-h-12"
+                disabled={isLoading}
+                id={directorNotesFieldId}
+                maxLength={SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH}
+                onChange={(event) =>
+                  setSceneDirectorNotes(
+                    event.target.value.slice(
+                      0,
+                      SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH
+                    )
+                  )
+                }
+                placeholder="Optional look note, lens feel, color or lighting emphasis (max 600 chars)…"
+                rows={2}
+                value={sceneDirectorNotes}
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Burst Method Selection Switches (A–F 5s grammars + G 30s Scene Digest) */}
       <div
@@ -574,7 +647,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
         <StepAction
           disabled={
-            !primarySceneImage ||
+            !hasSceneInput ||
             castCount === 0 ||
             enabledCount === 0 ||
             isLoading

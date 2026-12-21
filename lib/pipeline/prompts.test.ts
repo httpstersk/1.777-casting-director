@@ -467,47 +467,21 @@ describe("cinema-realism prompt directives", () => {
     expect(prompt).toContain("leading lines")
     expect(prompt).toContain("4-part Independent Color System")
     expect(prompt).toContain("FOCAL LENGTH & SPATIAL RELATIONSHIPS")
-    expect(skill).toContain("change camera or format between adjacent shots")
+    expect(skill).toContain("Burst G — Scene Digest")
   })
 
-  test("Burst G varies lens, framing and exposure per cut within one palette", () => {
-    const prompt = buildBurstShootingSystemPrompt({
-      burstIds: ["G"],
-      characterLabels: ["Character 01"],
-      skillInstructions: "SKILLS",
-    })
-    expect(prompt).toContain("Change lens, framing and exposure between adjacent cuts")
-    expect(prompt).toContain("keep white balance, palette and film response consistent")
-    expect(prompt).toContain("never repeat a complete setup")
-    expect(prompt).toContain("sensitivity")
-  })
-
-  test("Burst G Scene Digest prompt builder and guardrail inject the exact 30s / 60-cut EDITING RULE", () => {
+  test("Burst G Scene Digest prompt builder and guardrail inject the exact 30s / 60-cut EDITING RULE and preserve structured prompts", () => {
     const exactRule = buildSceneDigestEditingRule(30)
     expect(exactRule).toBe(
-      "EDITING RULE: Create a rapid-fire 30-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly 60 distinct full-frame shots in 30 seconds). Every cut may use its own lens, aperture, and exposure while holding the palette and tonal response of the opening look, and every cut places its subject off-center in a deliberate composition (rule of thirds, leading lines, foreground layers, negative space). Never linger on any shot longer than a second; cut to fresh angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with readable framing and restrained motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions."
+      "EDITING RULE: Create a rapid-fire 30-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly 60 distinct full-frame shots in 30 seconds). Never linger on any shot longer than a second — cut relentlessly to fresh camera angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with steady readable framing and minimal motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions."
     )
 
-    const digestOnly = buildBurstShootingSystemPrompt({
-      burstIds: ["G"],
-      characterLabels: ["Character 01"],
-      sceneBrief: "Arrival in a black sedan, crossing the lobby threshold, rooftop confrontation.",
-      skillInstructions: "SKILLS",
-    })
-    expect(digestOnly).toContain(exactRule)
-    expect(digestOnly).toContain("DO NOT compress it into a single frozen instant")
-    expect(digestOnly).toContain("0–5s")
-    expect(digestOnly).toContain("25–30s")
-
-    const mixed = buildBurstShootingSystemPrompt({
-      burstIds: ["E", "G"],
-      characterLabels: ["Character 01"],
-      sceneBrief: "Full storyline across alley, garage, and diner.",
-      skillInstructions: "SKILLS",
-    })
-    expect(mixed).toContain(exactRule)
-    expect(mixed).toContain("`E` (5s)")
-    expect(mixed).toContain("`G` (30s)")
+    const structured = [
+      "VISUAL STYLE & FINISH: Natural 35mm live action.",
+      exactRule,
+      "FULL SCENE TO SUMMARIZE VISUALLY:\nEXT. STREET - NIGHT\nRain falls.",
+    ].join("\n\n")
+    expect(applySceneDigestEditingRuleGuardrail(structured, 30)).toBe(structured)
 
     const guarded = applySceneDigestEditingRuleGuardrail(
       "35mm cinema optics.",

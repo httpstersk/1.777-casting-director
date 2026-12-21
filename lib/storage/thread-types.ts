@@ -77,8 +77,10 @@ export interface CastingThread {
   propSheets: PropSheet[]
   /** Schema version (`2` for canvas-based normalized run records). */
   schemaVersion: 2
-  /** Optional user-provided scene brief for Step 4. */
+  /** Optional user-provided scene brief or full verbatim screenplay scene for Step 6. */
   sceneBrief: string
+  /** Optional user look note (up to 600 chars) injected as `DIRECTOR NOTES:` in Burst G Scene Digest. */
+  sceneDirectorNotes?: string
   /** Ordered scene reference image URLs or data URIs (`1` location still or `2`–`6` mood board refs; index `0` is primary). */
   sceneImages?: string[]
   /** Filename of the primary uploaded 16:9 Scene Visual Still. */

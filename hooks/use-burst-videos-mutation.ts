@@ -13,6 +13,7 @@ import {
   activeThreadIdAtom,
   burstResolutionAtom,
   burstRunAtom,
+  cameraLookLineAtom,
   castVariantNumbersAtom,
   effectiveImageModelAtom,
   effectivePrevizHighFidelityAtom,
@@ -23,6 +24,7 @@ import {
   propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
+  sceneDirectorNotesAtom,
   sceneImagesAtom,
   sceneStillFileNameAtom,
   sceneStillImageAtom,
@@ -34,10 +36,12 @@ import {
   formatBurstVideoResolutionForModel,
   FRAME_SELECTS_CONCURRENCY,
   getBurstDurationSeconds,
+  isSceneDigestBurst,
   MAX_SCENE_IMAGES,
   resolveBurstVideoResolutionForModel,
   resolveImageModelOption,
   resolveVideoModelOption,
+  SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH,
   SCENE_STYLE_BLEND_MAX_LENGTH,
   sortBurstIds,
 } from "@/lib/pipeline/constants"
@@ -315,8 +319,13 @@ export function useBurstVideosMutation({
     const sceneStillImage = sceneImages[0] ?? null
     const selectedCastCount = store.get(castVariantNumbersAtom).length
     const requestedBurstIds = sortBurstIds(store.get(enabledBurstIdsAtom))
+    const trimmedBrief = store.get(sceneBriefAtom).trim() || undefined
+    const requiresSceneStill = requestedBurstIds.some(
+      (id) => !isSceneDigestBurst(id)
+    )
     if (
-      !sceneStillImage ||
+      (requiresSceneStill && !sceneStillImage) ||
+      (!sceneStillImage && !trimmedBrief) ||
       selectedCastCount === 0 ||
       isRunInFlight(store.get(burstRunAtom)) ||
       requestedBurstIds.length === 0
@@ -334,12 +343,19 @@ export function useBurstVideosMutation({
         imageUrl: prop.imageUrl,
         label: prop.label.trim() || "Prop",
       }))
-    const trimmedBrief = store.get(sceneBriefAtom).trim() || undefined
     const runSceneImages = [...sceneImages]
     const trimmedStyleBlend =
       runSceneImages.length > 1
         ? store.get(sceneStyleBlendAtom).trim() || undefined
         : undefined
+    const trimmedCameraLookLine =
+      store.get(cameraLookLineAtom).trim() || undefined
+    const trimmedDirectorNotes =
+      store
+        .get(sceneDirectorNotesAtom)
+        .trim()
+        .slice(0, SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH)
+        .trim() || undefined
     const videoModel = store.get(effectiveVideoModelAtom)
     const videoModelOption = resolveVideoModelOption(videoModel)
     const resolution = resolveBurstVideoResolutionForModel(
@@ -357,12 +373,14 @@ export function useBurstVideosMutation({
         : undefined
     const baseInputs = {
       burstIds: requestedBurstIds,
+      cameraLookLine: trimmedCameraLookLine,
       previzImage,
       propSheets: includedPropSheets,
       resolution,
       sceneBrief: trimmedBrief,
-      sceneStillImage,
-      sceneStillImages: runSceneImages,
+      sceneDirectorNotes: trimmedDirectorNotes,
+      sceneStillImage: sceneStillImage ?? undefined,
+      sceneStillImages: runSceneImages.length > 0 ? runSceneImages : undefined,
       sceneStyleBlend: trimmedStyleBlend,
       videoModel,
     }
@@ -402,8 +420,9 @@ export function useBurstVideosMutation({
       writeThreadField(threadId, "burstRun", () => ({
         bursts: [],
         inputs,
-        message:
-          runSceneImages.length > 1
+        message: !requiresSceneStill
+          ? "Preparing 30s Scene Digest prompt and references…"
+          : runSceneImages.length > 1
             ? includedPropSheets.length > 0
               ? `Burst Shooting Director is blending ${runSceneImages.length} mood board refs with character sheets & props…`
               : `Burst Shooting Director is blending ${runSceneImages.length} mood board refs with character sheets…`
@@ -417,13 +436,16 @@ export function useBurstVideosMutation({
       await streamBurstVideos(
         {
           burstIds: requestedBurstIds,
+          cameraLookLine: trimmedCameraLookLine,
           characterSheets,
           previzImage,
           propSheets: includedPropSheets,
           resolution,
           sceneBrief: trimmedBrief,
-          sceneStillDataUri: sceneStillImage,
-          sceneStillDataUris: runSceneImages,
+          sceneDirectorNotes: trimmedDirectorNotes,
+          sceneStillDataUri: sceneStillImage ?? undefined,
+          sceneStillDataUris:
+            runSceneImages.length > 0 ? runSceneImages : undefined,
           sceneStyleBlend: trimmedStyleBlend,
           threadId,
           videoModel,
@@ -546,13 +568,17 @@ export function useBurstVideosMutation({
         ? burstRun.inputs.sceneStillImages
         : burstRun.inputs?.sceneStillImage
           ? [burstRun.inputs.sceneStillImage]
-          : store.get(sceneImagesAtom)
-    const resolvedSceneStill =
-      resolvedSceneImages[0] ?? store.get(sceneStillImageAtom)
+          : isSceneDigestBurst(burstId)
+            ? []
+            : store.get(sceneImagesAtom)
+    const resolvedSceneStill = resolvedSceneImages[0] ?? null
     const resolvedSheets = burstRun.inputs?.characterSheets ?? []
     const resolvedPropSheets = burstRun.inputs?.propSheets ?? []
+    const requiresSceneStill = !isSceneDigestBurst(burstId)
 
-    if (!resolvedSceneStill || resolvedSheets.length === 0) return
+    if ((requiresSceneStill && !resolvedSceneStill) || resolvedSheets.length === 0) {
+      return
+    }
 
     const threadId = store.get(activeThreadIdAtom)
     const videoModel = store.get(effectiveVideoModelAtom)
@@ -591,11 +617,9 @@ export function useBurstVideosMutation({
         previzImage: burstRun.inputs?.previzImage,
         propSheets: resolvedPropSheets,
         resolution,
-        sceneStillDataUri: resolvedSceneStill,
+        sceneStillDataUri: resolvedSceneStill ?? undefined,
         sceneStillDataUris:
-          resolvedSceneImages.length > 0
-            ? resolvedSceneImages
-            : [resolvedSceneStill],
+          resolvedSceneImages.length > 0 ? resolvedSceneImages : undefined,
         threadId,
         videoModel,
       })

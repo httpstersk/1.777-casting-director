@@ -12,6 +12,7 @@ import {
   SkillName,
   WARDROBE_NOTES_MAX_LENGTH,
 } from "./constants"
+import { buildSceneDigestEditingRule } from "./scene-digest"
 import { resolveVideoModelOption, type VideoModelId } from "./video-models"
 import type {
   BurstId,
@@ -203,19 +204,10 @@ export interface BuildThreePanelCharacterSheetPromptOptions {
   wardrobeImageCount?: number
 }
 
-/**
- * Builds the exact rapid-fire visual Scene Digest `EDITING RULE` for a burst
- * of `durationSeconds` seconds (default 30s → ~60 distinct full-frame hard cuts,
- * one every 0.5 seconds).
- */
-export function buildSceneDigestEditingRule(
-  durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
-): string {
-  const shotCount = durationSeconds * 2
-  return `EDITING RULE: Create a rapid-fire ${durationSeconds}-second visual scene digest covering every location, threshold, vehicle, prop, and key story beat of the scene below with a CRISP HARD CUT EVERY 0.5 SECONDS (roughly ${shotCount} distinct full-frame shots in ${durationSeconds} seconds). Every cut may use its own lens, aperture, and exposure while holding the palette and tonal response of the opening look, and every cut places its subject off-center in a deliberate composition (rule of thirds, leading lines, foreground layers, negative space). Never linger on any shot longer than a second; cut to fresh angles, distances, and story beats (wide architectural masters, exterior-to-interior thresholds, medium two-shots, close-ups, OTS reverses, and recurring prop inserts) with readable framing and restrained motion blur. Clean full-frame hard cuts ONLY — NO dissolves, NO crossfades, NO split screens, NO text overlays, NO title cards, NO captions.`
-}
+export { buildSceneDigestEditingRule } from "./scene-digest"
 
 const LOOK_LINE_PATTERN = /^\s*(?:LOOK:|Simulated footage)/i
+const STRUCTURED_SCENE_DIGEST_PATTERN = /^\s*VISUAL STYLE & FINISH:/i
 
 /**
  * Moves the opening photographic look line (`LOOK:` or `Simulated footage…`)
@@ -232,15 +224,21 @@ export function applyBurstLookFirstGuardrail(prompt: string): string {
 
 /**
  * Ensures a Scene Digest (`Burst G`) prompt carries the exact interpolated
- * `EDITING RULE` block directly after its opening look paragraph (or first
- * when the prompt has no look line), and never more than once. Idempotent.
+ * `EDITING RULE` block. Prompts already built with the deterministic
+ * `VISUAL STYLE & FINISH:` structure are returned unchanged; legacy or raw
+ * prompts receive the rule directly after any opening `LOOK:` paragraph.
+ * Idempotent.
  */
 export function applySceneDigestEditingRuleGuardrail(
   prompt: string,
   durationSeconds: number = SCENE_DIGEST_BURST_DURATION_SECONDS
 ): string {
+  const trimmed = prompt.trim()
+  if (STRUCTURED_SCENE_DIGEST_PATTERN.test(trimmed)) {
+    return trimmed
+  }
   const rule = buildSceneDigestEditingRule(durationSeconds)
-  const withoutRule = prompt
+  const withoutRule = trimmed
     .split(rule)
     .join("")
     .replace(/\n{3,}/g, "\n\n")

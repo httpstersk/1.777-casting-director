@@ -236,10 +236,10 @@ export function normalizeBurstIds(ids?: readonly BurstId[]): BurstId[] {
 }
 
 /** Maximum character length permitted for a burst prompt passed as read-only editor context. */
-export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 12_000
+export const BURST_PROMPT_CONTEXT_MAX_LENGTH = 14_000
 
 /** Maximum character length permitted for a single burst video prompt. */
-export const BURST_PROMPT_MAX_LENGTH = 12_000
+export const BURST_PROMPT_MAX_LENGTH = 14_000
 
 /** Minimum character length required for a single burst video prompt. */
 export const BURST_PROMPT_MIN_LENGTH = 20
@@ -985,8 +985,14 @@ export const PREVIZ_FRONT_IMAGE_HEIGHT = 1024
 /** Maximum character length permitted for a prop sheet label. */
 export const PROP_LABEL_MAX_LENGTH = 80
 
-/** Maximum character length permitted for the optional scene brief / full scene storyline. */
-export const SCENE_BRIEF_MAX_LENGTH = 6_000
+/** Maximum character length permitted for the optional scene brief / full verbatim screenplay scene. */
+export const SCENE_BRIEF_MAX_LENGTH = 8_000
+
+/** Maximum character length permitted for optional Director Notes (look note) in Burst G Scene Digest. */
+export const SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH = 600
+
+/** Maximum number of role-aware reference image bindings (`@Image1..@Image8`) in Burst G Scene Digest. */
+export const SCENE_DIGEST_MAX_REFERENCE_IMAGES = 8
 
 /** Maximum character length permitted for the AI-synthesized or user-edited mood board style blend. */
 export const SCENE_STYLE_BLEND_MAX_LENGTH = 1_500

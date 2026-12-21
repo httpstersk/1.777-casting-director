@@ -40,6 +40,7 @@ import {
   propSheetsAtom,
   requestCanvasFocusAtom,
   sceneBriefAtom,
+  sceneDirectorNotesAtom,
   sceneImagesAtom,
   sceneStillFileNameAtom,
   sceneStyleBlendAtom,
@@ -129,6 +130,7 @@ type ThreadContentSignature = Pick<
   | "previzHighFidelity"
   | "propSheets"
   | "sceneBrief"
+  | "sceneDirectorNotes"
   | "sceneImages"
   | "sceneStillFileName"
   | "sceneStillImage"
@@ -176,6 +178,7 @@ const activeThreadContentAtom = atom<ThreadContentSignature>((get) => {
     previzHighFidelity: get(previzHighFidelityAtom),
     propSheets: get(propSheetsAtom),
     sceneBrief: get(sceneBriefAtom),
+    sceneDirectorNotes: get(sceneDirectorNotesAtom),
     sceneImages,
     sceneStillFileName: get(sceneStillFileNameAtom),
     sceneStillImage: sceneImages[0] ?? null,
@@ -544,6 +547,7 @@ export function useCastingThreads({
     )
     store.set(sceneStillFileNameAtom, thread.sceneStillFileName)
     store.set(sceneBriefAtom, thread.sceneBrief)
+    store.set(sceneDirectorNotesAtom, thread.sceneDirectorNotes ?? "")
     store.set(sceneStyleBlendAtom, thread.sceneStyleBlend ?? "")
     store.set(sceneStyleRolesAtom, thread.sceneStyleRoles ?? [])
     store.set(propSheetsAtom, thread.propSheets)

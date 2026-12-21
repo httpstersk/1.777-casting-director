@@ -6,7 +6,12 @@ import {
 } from "@/lib/api/route-helpers"
 import { runBurstShootingDirectorAgent } from "@/lib/pipeline/agents"
 import { resolveBurstReferenceImages } from "@/lib/pipeline/burst-references"
+import {
+  isSceneDigestBurst,
+  resolveCharacterLabel,
+} from "@/lib/pipeline/constants"
 import type { BurstStreamEvent } from "@/lib/pipeline/events"
+import { selectSceneDigestReferences } from "@/lib/pipeline/scene-digest"
 import { burstVideosRequestSchema, regenerateBurstVideoRequestSchema } from "@/lib/pipeline/schemas"
 import { createNdjsonResponse } from "@/lib/pipeline/stream"
 import { generateBurstClip } from "@/lib/pipeline/tools"
@@ -43,12 +48,14 @@ export async function POST(request: Request): Promise<Response> {
         abortSignal: signal,
         agentProvider: parsed.data.agentProvider,
         burstIds: parsed.data.burstIds,
+        cameraLookLine: parsed.data.cameraLookLine,
         characterSheets: parsed.data.characterSheets,
         emit,
         previzImage: parsed.data.previzImage,
         propSheets: parsed.data.propSheets ?? [],
         resolution: parsed.data.resolution,
         sceneBrief: parsed.data.sceneBrief,
+        sceneDirectorNotes: parsed.data.sceneDirectorNotes,
         sceneStillDataUri: parsed.data.sceneStillDataUri,
         sceneStillDataUris: parsed.data.sceneStillDataUris,
         sceneStyleBlend: parsed.data.sceneStyleBlend,
@@ -79,22 +86,47 @@ export async function PUT(request: Request): Promise<Response> {
   media.enter()
 
   try {
-    const { orderedReferenceImages, sceneStillDataUris } =
-      await resolveBurstReferenceImages({
-        characterSheets: parsed.data.characterSheets,
-        previzImage: parsed.data.previzImage,
-        propSheets: parsed.data.propSheets,
-        sceneStillDataUri: parsed.data.sceneStillDataUri,
-        sceneStillDataUris: parsed.data.sceneStillDataUris,
-      })
+    const resolved = await resolveBurstReferenceImages({
+      characterSheets: parsed.data.characterSheets,
+      previzImage: parsed.data.previzImage,
+      propSheets: parsed.data.propSheets,
+      sceneStillDataUri: parsed.data.sceneStillDataUri,
+      sceneStillDataUris: parsed.data.sceneStillDataUris,
+    })
+
+    const isDigest = isSceneDigestBurst(parsed.data.burst.burstId)
+    const digestRefs = isDigest
+      ? selectSceneDigestReferences({
+          characterSheets: parsed.data.characterSheets.map((sheet, index) => ({
+            dataUri: resolved.sheetDataUris[index]!,
+            label: resolveCharacterLabel(sheet.variantNumber, sheet.label),
+          })),
+          propSheets: (parsed.data.propSheets ?? []).map((prop, index) => ({
+            dataUri: resolved.propDataUris[index]!,
+            label: prop.label,
+          })),
+          sceneImages: resolved.sceneStillDataUris.map((dataUri) => ({
+            dataUri,
+          })),
+        })
+      : null
 
     const result = await generateBurstClip({
       abortSignal: request.signal,
       burst: parsed.data.burst,
-      characterSheetCount: parsed.data.characterSheets.length,
-      orderedReferenceImages,
+      ...(digestRefs
+        ? {
+            characterImageIndices: digestRefs.characterImageIndices,
+            orderedReferenceImages: digestRefs.orderedReferenceImages,
+            sceneImageCount: resolved.sceneStillDataUris.length,
+            startImageIndex: digestRefs.startImageIndex,
+          }
+        : {
+            characterSheetCount: parsed.data.characterSheets.length,
+            orderedReferenceImages: resolved.orderedReferenceImages,
+            sceneImageCount: resolved.sceneStillDataUris.length,
+          }),
       resolution: parsed.data.resolution,
-      sceneImageCount: sceneStillDataUris.length,
       threadId: parsed.data.threadId,
       videoModel: parsed.data.videoModel,
     })

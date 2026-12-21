@@ -332,23 +332,51 @@ describe("Scene Digest burst method (G, 30s, 60+ cuts)", () => {
   test("schemas accept Burst G and frame numbers up to SCENE_DIGEST_FRAME_CANDIDATE_MAX", () => {
     const postResult = burstVideosRequestSchema.safeParse({
       burstIds: ["E", "G"],
+      cameraLookLine: "Shot on ARRI Alexa 35.",
       characterSheets: [VALID_CHARACTER_SHEET],
       sceneBrief: "A".repeat(4_000),
+      sceneDirectorNotes: "Keep wet neon reflections crisp.",
       sceneStillDataUri: VALID_SCENE_STILL,
     })
     expect(postResult.success).toBe(true)
+
+    // Burst G only can run without a scene still.
+    const digestWithoutStill = burstVideosRequestSchema.safeParse({
+      burstIds: ["G"],
+      characterSheets: [VALID_CHARACTER_SHEET],
+      sceneBrief: "EXT. ALLEY - NIGHT\nRain streaks across the pavement.",
+    })
+    expect(digestWithoutStill.success).toBe(true)
+
+    // Camera bursts A–F still require a scene still.
+    const freezeWithoutStill = burstVideosRequestSchema.safeParse({
+      burstIds: ["E"],
+      characterSheets: [VALID_CHARACTER_SHEET],
+      sceneBrief: "Rain streaks across the pavement.",
+    })
+    expect(freezeWithoutStill.success).toBe(false)
 
     const putResult = regenerateBurstVideoRequestSchema.safeParse({
       burst: {
         burstId: "G",
         grammar: "Scene Digest",
-        prompt: "EDITING RULE: Create a rapid-fire 30-second visual scene digest.",
+        prompt: "VISUAL STYLE & FINISH: Natural live-action 35mm.",
         title: "Burst G — Scene Digest",
       },
       characterSheets: [VALID_CHARACTER_SHEET],
-      sceneStillDataUri: VALID_SCENE_STILL,
     })
     expect(putResult.success).toBe(true)
+
+    const putFreezeWithoutStill = regenerateBurstVideoRequestSchema.safeParse({
+      burst: {
+        burstId: "E",
+        grammar: "Framing",
+        prompt: "LOOK: Shot on 35mm cinema optics.",
+        title: "Burst E — Framing",
+      },
+      characterSheets: [VALID_CHARACTER_SHEET],
+    })
+    expect(putFreezeWithoutStill.success).toBe(false)
 
     const selectsSchema = createSelectBurstFramesInputSchema(26, 68)
     expect(

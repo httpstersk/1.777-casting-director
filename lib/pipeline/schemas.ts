@@ -36,6 +36,7 @@ import {
   GENERATED_MEDIA_CATEGORIES,
   getBurstDurationSeconds,
   IDENTITY_ANCHOR_MIN_LENGTH,
+  isSceneDigestBurst,
   LIGHT_LOCK_MIN_LENGTH,
   MAX_CAST_SIZE,
   MAX_CHARACTER_VOICES,
@@ -46,6 +47,7 @@ import {
   MAX_SCENE_IMAGES,
   MAX_WARDROBE_IMAGES,
   MEDIA_PREFIX_DEFAULT,
+  normalizeBurstIds,
   PERFORMANCE_NOTES_MAX_LENGTH,
   PREVIZ_MAX_EXTRAS,
   PREVIZ_MAX_SET_PIECES,
@@ -54,6 +56,7 @@ import {
   MEDIA_PREFIX_MAX_LENGTH,
   PROP_LABEL_MAX_LENGTH,
   SCENE_BRIEF_MAX_LENGTH,
+  SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH,
   SCENE_DIGEST_FRAME_CANDIDATE_MAX,
   SCENE_STYLE_BLEND_MAX_LENGTH,
   SHOT_ACTION_MAX_LENGTH,
@@ -290,7 +293,7 @@ export const burstVideoItemSchema = z.object({
     .min(BURST_PROMPT_MIN_LENGTH)
     .max(BURST_PROMPT_MAX_LENGTH)
     .describe(
-      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant motor-drive prompt opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look) followed by the locked-off Camera Block, with every cut composed off-center; for G (Scene Digest), a 30-second rapid-fire visual scene digest opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look), then the verbatim EDITING RULE (crisp hard cut every 0.5s, 60+ distinct full-frame shots), @Image 1+ role-separated Asset Map, 0–30s beat-by-beat digest where every cut is a compact line naming its own lens, exposure and off-center composition within one coherent palette, and a hard-cut-only consistency tail."
+      "Complete video prompt for this burst: for A–F, a 5-second frozen-instant motor-drive prompt opening with a LOOK paragraph (Simulated footage shot on ... describing the still's cinematic look) followed by the locked-off Camera Block, with every cut composed off-center; for G (Scene Digest), a 30-second screenplay-digest prompt structured with VISUAL STYLE & FINISH, optional TIME OF DAY & LIGHTING LOCK, EDITING RULE (0.5s hard cuts), role-aware CAST & DESIGN LOCK (@Image1..@Image8), optional DIRECTOR NOTES, and FULL SCENE TO SUMMARIZE VISUALLY."
     ),
   title: z
     .string()
@@ -323,37 +326,72 @@ export const burstFramesRequestSchema = z.object({
 })
 
 /** Schema for `POST /api/burst-videos` request body. */
-export const burstVideosRequestSchema = z.object({
-  agentProvider: agentProviderFieldSchema,
-  burstIds: z
-    .array(z.enum(BURST_IDS))
-    .min(1)
-    .max(BURST_VIDEO_COUNT)
-    .refine((ids) => new Set(ids).size === ids.length, {
-      message: "Burst IDs must be unique.",
-    })
-    .optional()
-    .describe(
-      "Selected burst method identifiers (A through G) to shoot. Defaults to Framing (E)."
-    ),
-  characterSheets: characterSheetsFieldSchema,
-  previzImage: previzImageFieldSchema,
-  propSheets: propSheetsFieldSchema,
-  resolution: burstResolutionFieldSchema,
-  sceneBrief: z
-    .string()
-    .max(SCENE_BRIEF_MAX_LENGTH)
-    .optional()
-    .describe("Optional scene description or dramatic action brief."),
-  sceneStillDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the primary uploaded 16:9 scene visual still."
-  ),
-  sceneStillDataUris: sceneStillDataUrisFieldSchema,
-  sceneStyleBlend: sceneStyleBlendFieldSchema,
-  threadId: threadIdFieldSchema,
-  videoModel: videoModelFieldSchema,
-  mediaProvider: mediaProviderFieldSchema,
-})
+export const burstVideosRequestSchema = z
+  .object({
+    agentProvider: agentProviderFieldSchema,
+    burstIds: z
+      .array(z.enum(BURST_IDS))
+      .min(1)
+      .max(BURST_VIDEO_COUNT)
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: "Burst IDs must be unique.",
+      })
+      .optional()
+      .describe(
+        "Selected burst method identifiers (A through G) to shoot. Defaults to Framing (E)."
+      ),
+    cameraLookLine: z
+      .string()
+      .max(CAMERA_LOOK_LINE_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Optional Camera Report look line used for Burst G VISUAL STYLE & FINISH when no mood board style blend is set."
+      ),
+    characterSheets: characterSheetsFieldSchema,
+    previzImage: previzImageFieldSchema,
+    propSheets: propSheetsFieldSchema,
+    resolution: burstResolutionFieldSchema,
+    sceneBrief: z
+      .string()
+      .max(SCENE_BRIEF_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Optional scene description, dramatic action brief, or full verbatim screenplay scene for Burst G."
+      ),
+    sceneDirectorNotes: z
+      .string()
+      .max(SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH)
+      .optional()
+      .describe(
+        "Optional user look note (up to 600 chars) injected as DIRECTOR NOTES in Burst G Scene Digest."
+      ),
+    sceneStillDataUri: mediaRefFieldSchema
+      .optional()
+      .describe(
+        "Base64 data URI or local /generated/ URL of the primary uploaded 16:9 scene visual still. Required for bursts A–F; optional when shooting Burst G only."
+      ),
+    sceneStillDataUris: sceneStillDataUrisFieldSchema,
+    sceneStyleBlend: sceneStyleBlendFieldSchema,
+    threadId: threadIdFieldSchema,
+    videoModel: videoModelFieldSchema,
+    mediaProvider: mediaProviderFieldSchema,
+  })
+  .superRefine((data, ctx) => {
+    const effectiveBurstIds = normalizeBurstIds(data.burstIds)
+    const requiresSceneStill = effectiveBurstIds.some(
+      (id) => !isSceneDigestBurst(id)
+    )
+    const hasSceneStill =
+      Boolean(data.sceneStillDataUri) ||
+      (data.sceneStillDataUris?.length ?? 0) > 0
+    if (requiresSceneStill && !hasSceneStill) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A scene visual still is required for camera bursts A–F.",
+        path: ["sceneStillDataUri"],
+      })
+    }
+  })
 
 /** Schema for `POST /api/casting-variants` request body. */
 export const castingVariantsRequestSchema = z.object({
@@ -857,21 +895,36 @@ export const enhanceCharacterVoiceRequestSchema = z.object({
   threadId: threadIdFieldSchema,
 })
 
-/** Schema for regenerating a single 5-second burst video clip from its stored specification. */
-export const regenerateBurstVideoRequestSchema = z.object({
-  burst: burstVideoItemSchema,
-  characterSheets: characterSheetsFieldSchema,
-  previzImage: previzImageFieldSchema,
-  propSheets: propSheetsFieldSchema,
-  resolution: burstResolutionFieldSchema,
-  sceneStillDataUri: mediaRefFieldSchema.describe(
-    "Base64 data URI or local /generated/ URL of the primary uploaded 16:9 scene visual still."
-  ),
-  sceneStillDataUris: sceneStillDataUrisFieldSchema,
-  threadId: threadIdFieldSchema,
-  videoModel: videoModelFieldSchema,
-  mediaProvider: mediaProviderFieldSchema,
-})
+/** Schema for regenerating a single burst video clip from its stored specification. */
+export const regenerateBurstVideoRequestSchema = z
+  .object({
+    burst: burstVideoItemSchema,
+    characterSheets: characterSheetsFieldSchema,
+    previzImage: previzImageFieldSchema,
+    propSheets: propSheetsFieldSchema,
+    resolution: burstResolutionFieldSchema,
+    sceneStillDataUri: mediaRefFieldSchema
+      .optional()
+      .describe(
+        "Base64 data URI or local /generated/ URL of the primary uploaded 16:9 scene visual still. Required for bursts A–F; optional for Burst G."
+      ),
+    sceneStillDataUris: sceneStillDataUrisFieldSchema,
+    threadId: threadIdFieldSchema,
+    videoModel: videoModelFieldSchema,
+    mediaProvider: mediaProviderFieldSchema,
+  })
+  .superRefine((data, ctx) => {
+    const hasSceneStill =
+      Boolean(data.sceneStillDataUri) ||
+      (data.sceneStillDataUris?.length ?? 0) > 0
+    if (!isSceneDigestBurst(data.burst.burstId) && !hasSceneStill) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A scene visual still is required for camera bursts A–F.",
+        path: ["sceneStillDataUri"],
+      })
+    }
+  })
 
 /** Schema for regenerating a single Epic Director draft from its stored specification. */
 export const regenerateDirectorVideoRequestSchema = z.object({

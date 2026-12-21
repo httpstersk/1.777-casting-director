@@ -93,9 +93,11 @@ export type DirectorCastRequestRef = BurstCharacterSheetRef & {
 export interface FetchBurstVideosInput {
   /** Studio agent backend provider override (`openai` or `codex`). */
   agentProvider?: AgentProviderId
-  /** Selected burst method identifiers (`A`–`F`) to shoot. */
+  /** Selected burst method identifiers (`A`–`G`) to shoot. */
   burstIds?: readonly BurstId[]
-  /** Ordered character sheets (`@Image 2`, `@Image 3`, ...) for the selected cast. */
+  /** Optional Camera Report look line used for Burst G VISUAL STYLE & FINISH when no mood board style blend is set. */
+  cameraLookLine?: string
+  /** Ordered character sheets (`@Image 2`, `@Image 3`, ... or `@Image1..` in Burst G) for the selected cast. */
   characterSheets: readonly BurstCharacterSheetRef[]
   /** Previz blocking frame, referenced after the prop sheets. */
   previzImage?: string
@@ -103,10 +105,12 @@ export interface FetchBurstVideosInput {
   propSheets?: readonly BurstPropSheetRef[]
   /** Output resolution for generated burst clips (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
-  /** Optional dramatic brief or dialogue direction for the scene. */
+  /** Optional dramatic brief, storyline, or full verbatim screenplay scene for Burst G. */
   sceneBrief?: string
-  /** Base64 data URI or local `/generated/...` path of the primary 16:9 Scene Visual Still (`@Image 1`). */
-  sceneStillDataUri: string
+  /** Optional user look note (up to 600 chars) injected as DIRECTOR NOTES in Burst G Scene Digest. */
+  sceneDirectorNotes?: string
+  /** Optional base64 data URI or local `/generated/...` path of the primary 16:9 Scene Visual Still. Required for A–F; optional for G only. */
+  sceneStillDataUri?: string
   /** Optional ordered scene references (`1` still or `2`–`6` mood board refs; index `0` is primary). */
   sceneStillDataUris?: readonly string[]
   /** Optional AI-synthesized or user-edited blended visual style brief for Mood Board mode. */
@@ -557,8 +561,8 @@ export interface RegenerateBurstVideoInput {
   propSheets?: readonly BurstPropSheetRef[]
   /** Output resolution for the regenerated clip (`480p`, `720p`, `1080p`, or `4k`). */
   resolution?: BurstVideoResolution
-  /** Base64 data URI or local `/generated/...` path of the primary 16:9 Scene Visual Still (`@Image 1`). */
-  sceneStillDataUri: string
+  /** Optional base64 data URI or local `/generated/...` path of the primary 16:9 Scene Visual Still. Required for A–F; optional for G. */
+  sceneStillDataUri?: string
   /** Optional ordered scene references used by the original run (`@Image 1..M`). */
   sceneStillDataUris?: readonly string[]
   /** Optional thread identifier for folder scoping. */
