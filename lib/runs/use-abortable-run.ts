@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo, useRef } from "react"
+import { useRef } from "react"
 
 /** Imperative handle returned by {@link useAbortableRun}. */
 export interface AbortableRun {
@@ -15,27 +15,23 @@ export interface AbortableRun {
  * streaming agent run (Step 2 Casting Director, Step 5 Burst Shooting Director):
  * starting a new run aborts the previous one, and `reset` aborts on thread
  * switch or unmount without starting a replacement.
- *
- * @returns `{ start, reset }` bound to a single ref-held controller.
  */
 export function useAbortableRun(): AbortableRun {
   const controllerRef = useRef<AbortController | null>(null)
 
-  const reset = useCallback(() => {
+  function reset() {
     controllerRef.current?.abort()
     controllerRef.current = null
-  }, [])
+  }
 
-  const start = useCallback((): AbortController => {
+  function start(): AbortController {
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
     return controller
-  }, [])
+  }
 
-  // Memoized so callers can depend on the returned object in their own
-  // `useCallback`/`useMemo` dependency arrays without invalidating on every render.
-  return useMemo(() => ({ reset, start }), [reset, start])
+  return { reset, start }
 }
 
 /** Imperative handle returned by {@link useThreadedRuns}. */
@@ -54,23 +50,30 @@ export interface ThreadedRuns {
  * `reset(threadId)`.
  */
 export function useThreadedRuns(): ThreadedRuns {
-  const controllersRef = useRef(new Map<string, AbortController>())
+  const controllersRef = useRef<Map<string, AbortController> | null>(null)
 
-  const reset = useCallback((threadId: string) => {
-    const controller = controllersRef.current.get(threadId)
+  function getControllers(): Map<string, AbortController> {
+    if (!controllersRef.current) {
+      controllersRef.current = new Map()
+    }
+    return controllersRef.current
+  }
+
+  function reset(threadId: string) {
+    const controllers = controllersRef.current
+    const controller = controllers?.get(threadId)
     if (!controller) return
     controller.abort()
-    controllersRef.current.delete(threadId)
-  }, [])
+    controllers?.delete(threadId)
+  }
 
-  const start = useCallback((threadId: string): AbortController => {
-    controllersRef.current.get(threadId)?.abort()
+  function start(threadId: string): AbortController {
+    const controllers = getControllers()
+    controllers.get(threadId)?.abort()
     const controller = new AbortController()
-    controllersRef.current.set(threadId, controller)
+    controllers.set(threadId, controller)
     return controller
-  }, [])
+  }
 
-  // Memoized so callers can depend on the returned object in their own
-  // `useCallback`/`useMemo` dependency arrays without invalidating on every render.
-  return useMemo(() => ({ reset, start }), [reset, start])
+  return { reset, start }
 }

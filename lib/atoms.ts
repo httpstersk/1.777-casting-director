@@ -70,7 +70,7 @@ import type {
   ShotListItem,
   UploadedCharacterSheet,
 } from "@/lib/pipeline/types"
-import { isRunInFlight } from "@/lib/runs/run-status"
+import { isRunInFlight } from "@/lib/runs/run-machine"
 import type { StudioGuideMode } from "@/lib/studio-guide"
 import { DEFAULT_THREAD_TITLE } from "@/lib/storage/thread-types"
 import type { CastingThread } from "@/lib/storage"

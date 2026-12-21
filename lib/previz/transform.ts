@@ -20,14 +20,6 @@ export function vec3(x: number, y: number, z: number): PrevizVec3 {
   return { x, y, z }
 }
 
-export function identityTransform(): PrevizTransform {
-  return {
-    position: vec3(0, 0, 0),
-    rotation: vec3(0, 0, 0),
-    scale: vec3(1, 1, 1),
-  }
-}
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Number.isFinite(value) ? value : min))
 }

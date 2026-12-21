@@ -6,9 +6,9 @@ import {
   MAX_UPLOAD_BYTES,
   MAX_VIDEO_DOWNLOAD_BYTES,
 } from "./constants"
-import { FalApiKeyMissingError, resolveFalApiKey } from "./fal-credentials"
 import { assertAllowedRemoteMediaUrl } from "./media-security"
 import { pollJob } from "./providers/job"
+import { requireProviderApiKey } from "./providers/provider-credentials"
 import { VIDEO_MODEL_PARTNER_QUEUE_PREFIXES } from "./video-models"
 
 const FAL_QUEUE_ORIGIN = "https://queue.fal.run"
@@ -429,10 +429,7 @@ export function createRecordingFalClient(): RecordingFalClient {
  * @throws {@link FalApiKeyMissingError} When no fal.ai API key is configured.
  */
 export function getFalApiKey(): string {
-  const apiKey = resolveFalApiKey()
-  if (!apiKey) {
-    throw new FalApiKeyMissingError()
-  }
+  const apiKey = requireProviderApiKey("fal")
   return apiKey
 }
 

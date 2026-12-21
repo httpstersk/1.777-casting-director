@@ -6,7 +6,6 @@ import {
   type ComponentProps,
   type KeyboardEvent,
   type RefObject,
-  useMemo,
   useRef,
   useState,
 } from "react"
@@ -99,7 +98,7 @@ export function PrevizEditor({
     return element
   })
 
-  const objects = useMemo(() => listPrevizObjects(previz), [previz])
+  const objects = listPrevizObjects(previz)
   const selected = objects.find((object) => object.id === selectedId) ?? null
   const activeTool: PrevizTool =
     tool === "scale" && selected?.scaleMode === "none" ? "move" : tool
