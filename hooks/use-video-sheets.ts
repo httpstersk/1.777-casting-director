@@ -1,7 +1,7 @@
 "use client"
 
 import { getDefaultStore } from "jotai"
-import { useCallback, useRef } from "react"
+import { useCallback } from "react"
 
 import {
   deleteUploadedAndGeneratedMedia,
@@ -79,6 +79,24 @@ function deleteMediaFiles(urls: readonly string[]): void {
   void deleteUploadedAndGeneratedMedia(localUrls).catch(() => undefined)
 }
 
+const voiceControllers = new Map<string, AbortController>()
+const videoControllers = new Map<string, AbortController>()
+
+function abortSlotControllers(
+  map: Map<string, AbortController>,
+  threadId: string,
+  shouldAbort: (slot: number) => boolean
+): void {
+  const prefix = `${threadId}:`
+  for (const [key, controller] of map.entries()) {
+    if (!key.startsWith(prefix)) continue
+    const slot = Number(key.slice(prefix.length))
+    if (!shouldAbort(slot)) continue
+    controller.abort()
+    map.delete(key)
+  }
+}
+
 /**
  * Drops voice auditions, video sheets, and performance notes for every cast
  * slot `shouldDiscard` accepts, cleaning up any orphaned audio/video files
@@ -88,6 +106,9 @@ export function discardCharacterVideoSheets(
   shouldDiscard: (slot: number) => boolean
 ): void {
   const store = getDefaultStore()
+  const activeThreadId = store.get(activeThreadIdAtom)
+  abortSlotControllers(voiceControllers, activeThreadId, shouldDiscard)
+  abortSlotControllers(videoControllers, activeThreadId, shouldDiscard)
   const activeVoiceUrls = new Set(
     Object.values(store.get(characterVoicesAtom)).map((voice) => voice.audioUrl)
   )
@@ -232,12 +253,9 @@ function abortThreadControllers(
  *   1080p (`POST /api/video-sheets/upscale`).
  */
 export function useVideoSheets() {
-  const voiceControllersRef = useRef(new Map<string, AbortController>())
-  const videoControllersRef = useRef(new Map<string, AbortController>())
-
   const abortVideoSheetRuns = useCallback((threadId: string) => {
-    abortThreadControllers(voiceControllersRef.current, threadId)
-    abortThreadControllers(videoControllersRef.current, threadId)
+    abortThreadControllers(voiceControllers, threadId)
+    abortThreadControllers(videoControllers, threadId)
   }, [])
 
   /** Saves per-character signature moves & demeanor notes (used for both Voice Design and Video Sheet). */
@@ -305,7 +323,7 @@ export function useVideoSheets() {
 
     const threadId = store.get(activeThreadIdAtom)
     const key = `${threadId}:${slot}`
-    const controller = startSlotController(voiceControllersRef.current, key)
+    const controller = startSlotController(voiceControllers, key)
     const endJob = beginThreadJob(threadId)
 
     const note =
@@ -477,8 +495,8 @@ export function useVideoSheets() {
         }
       })
     } finally {
-      if (voiceControllersRef.current.get(key) === controller) {
-        voiceControllersRef.current.delete(key)
+      if (voiceControllers.get(key) === controller) {
+        voiceControllers.delete(key)
       }
       endJob()
     }
@@ -657,7 +675,7 @@ export function useVideoSheets() {
 
     const threadId = store.get(activeThreadIdAtom)
     const key = `${threadId}:${slot}`
-    const controller = startSlotController(videoControllersRef.current, key)
+    const controller = startSlotController(videoControllers, key)
     const endJob = beginThreadJob(threadId)
 
     const videoModel = store.get(effectiveVideoModelAtom)
@@ -858,8 +876,8 @@ export function useVideoSheets() {
         }
       })
     } finally {
-      if (videoControllersRef.current.get(key) === controller) {
-        videoControllersRef.current.delete(key)
+      if (videoControllers.get(key) === controller) {
+        videoControllers.delete(key)
       }
       endJob()
     }

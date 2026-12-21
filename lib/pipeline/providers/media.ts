@@ -15,6 +15,7 @@ import {
   type RemoteProviderId,
 } from "./provider-ids"
 import { getProviderAdapter } from "./registry"
+import { resolveProviderApiKey } from "./provider-credentials"
 import {
   mapMediaInputs,
   type ProviderImageRequest,
@@ -39,21 +40,54 @@ function pruneUploadCache(now: number): void {
   }
 }
 
+function raceAbort<T>(
+  promise: Promise<T>,
+  abortSignal?: AbortSignal
+): Promise<T> {
+  if (!abortSignal) return promise
+  if (abortSignal.aborted) return Promise.reject(abortSignal.reason)
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(abortSignal.reason)
+    abortSignal.addEventListener("abort", onAbort, { once: true })
+    promise.then(
+      (value) => {
+        abortSignal.removeEventListener("abort", onAbort)
+        resolve(value)
+      },
+      (error) => {
+        abortSignal.removeEventListener("abort", onAbort)
+        reject(error)
+      }
+    )
+  })
+}
+
 function hostInput(
   provider: RemoteProviderId,
   value: string,
   abortSignal?: AbortSignal
 ): Promise<string> {
-  const key = `${provider}:${createHash("sha256").update(value).digest("hex")}`
+  const keyFingerprint = createHash("sha256")
+    .update(resolveProviderApiKey(provider) ?? "")
+    .digest("hex")
+    .slice(0, 12)
+  const key = `${provider}:${keyFingerprint}:${createHash("sha256").update(value).digest("hex")}`
   const now = Date.now()
   const cached = uploadCache.get(key)
-  if (cached && cached.expires > now) return cached.url
+  if (cached && cached.expires > now) return raceAbort(cached.url, abortSignal)
 
   pruneUploadCache(now)
-  const url = getProviderAdapter(provider).prepareInput(value, abortSignal)
+  // Do not bind the shared cached upload to a single caller's AbortSignal,
+  // or aborting one job would poison concurrent jobs sharing the same asset.
+  const url = getProviderAdapter(provider).prepareInput(
+    value,
+    AbortSignal.timeout(IMAGE_TIMEOUT_MS)
+  )
   uploadCache.set(key, { expires: now + UPLOAD_CACHE_TTL_MS, url })
-  url.catch(() => uploadCache.delete(key))
-  return url
+  url.catch(() => {
+    if (uploadCache.get(key)?.url === url) uploadCache.delete(key)
+  })
+  return raceAbort(url, abortSignal)
 }
 
 /** A finished image or video, in the shape the callers persist. */

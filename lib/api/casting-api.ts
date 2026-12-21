@@ -607,11 +607,18 @@ export function characterSheetQueryOptions(
           referenceMode: referenceImages.mode,
         }
       : undefined
+  const sceneLightingImageUrl = currentSceneLightingImageUrl(threadId)
+  const includedPropSheets = currentIncludedPropSheets(threadId)
   const queryKey = castingQueryKeys.characterSheet(
     threadId,
     variant.variantNumber,
     `${characterSheetInputKey({
+      facialWireframe: currentFacialWireframe(),
+      imageModel: currentImageModel(),
+      mediaProvider: currentMediaProvider(),
+      propSheets: includedPropSheets.length > 0 ? includedPropSheets : undefined,
       referenceImages: normalizedReferenceImages,
+      sceneLightingImageUrl,
       variant: {
         imageUrl: variant.imageUrl,
         transformation: variant.transformation,

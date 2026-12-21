@@ -30,10 +30,10 @@ export function beginThreadJob(threadId: string): () => void {
   return () => {
     if (released) return
     released = true
-    for (const listener of settledListeners) listener()
     const remaining = (jobCounts.get(threadId) ?? 1) - 1
     if (remaining <= 0) jobCounts.delete(threadId)
     else jobCounts.set(threadId, remaining)
+    for (const listener of settledListeners) listener()
   }
 }
 

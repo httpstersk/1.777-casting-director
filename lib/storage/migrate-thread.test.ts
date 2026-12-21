@@ -481,4 +481,46 @@ describe("migrateThreadRecord multi-reference selfieImages", () => {
       1: "Scottish",
     })
   })
+
+  test("preserves videoModel on restored bursts and videoModel + resolution on restored director videos", () => {
+    const migrated = migrateThreadRecord({
+      burstRun: {
+        bursts: [
+          {
+            burstId: "E",
+            durationSeconds: 5,
+            grammar: "framing",
+            prompt: "Wide framing test",
+            resolution: "720p",
+            status: "ready",
+            title: "Framing",
+            videoModel: "kling-4.5",
+            videoUrl: "/generated/t-models/04-bursts/e.mp4",
+          },
+        ],
+        status: "done",
+      },
+      directorRun: {
+        status: "done",
+        videos: [
+          {
+            durationSeconds: 10,
+            prompt: "Directed clip",
+            resolution: "1080p",
+            stageArchitecture: "3 stages",
+            status: "ready",
+            styleLabel: "Noir",
+            variationNumber: 1,
+            videoModel: "muse-video-2",
+            videoUrl: "/generated/t-models/06-director/v1.mp4",
+          },
+        ],
+      },
+      id: "t-models",
+    })
+
+    expect(migrated.burstRun?.bursts[0]?.videoModel).toBe("kling-4.5")
+    expect(migrated.directorRun?.videos[0]?.videoModel).toBe("muse-video-2")
+    expect(migrated.directorRun?.videos[0]?.resolution).toBe("1080p")
+  })
 })

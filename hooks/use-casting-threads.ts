@@ -667,6 +667,8 @@ export function useCastingThreads({
     } else {
       flushPendingThreadSave()
     }
+    pendingThreadSaves.delete(threadId)
+    clearThreadSaveRetry(threadId)
 
     abortThreadRuns(threadId)
     const threadsList = store.get(threadsListAtom)
@@ -710,6 +712,8 @@ export function useCastingThreads({
     cancelPendingThreadSave()
     const store = getDefaultStore()
     const activeThreadId = store.get(activeThreadIdAtom)
+    pendingThreadSaves.delete(activeThreadId)
+    clearThreadSaveRetry(activeThreadId)
     abortThreadRuns(activeThreadId)
     const threadsList = store.get(threadsListAtom)
     const current = threadsList.find((item) => item.id === activeThreadId)

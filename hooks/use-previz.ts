@@ -129,14 +129,9 @@ export function usePreviz() {
 
   async function buildAsset(
     threadId: string,
-    assetId: string,
+    asset: Pick<PrevizAsset, "id" | "kind" | "label" | "sourceImageUrl">,
     signal: AbortSignal
   ): Promise<void> {
-    const asset = getDefaultStore()
-      .get(previzAtom)
-      ?.assets.find((item) => item.id === assetId)
-    if (!asset) return
-
     try {
       const modelUrl = await fetchPrevizModel(
         {
@@ -148,14 +143,14 @@ export function usePreviz() {
         signal
       )
       if (signal.aborted) return
-      patchAsset(threadId, assetId, {
+      patchAsset(threadId, asset.id, {
         error: undefined,
         modelUrl,
         status: "ready",
       })
     } catch (error) {
       if (signal.aborted) return
-      patchAsset(threadId, assetId, {
+      patchAsset(threadId, asset.id, {
         error: getErrorMessage(error, "3D model build failed."),
         status: "error",
       })
@@ -190,7 +185,9 @@ export function usePreviz() {
         ...UNEDITED_WORLD,
         layout,
       }))
-      getDefaultStore().set(previzHistoryAtom, emptyHistory(threadId))
+      if (store.get(activeThreadIdAtom) === threadId) {
+        store.set(previzHistoryAtom, emptyHistory(threadId))
+      }
       return null
     } catch (error) {
       if (signal.aborted) return null
@@ -241,9 +238,12 @@ export function usePreviz() {
         needsLayout
           ? requestLayout(threadId, controller.signal)
           : Promise.resolve(null),
-        runWithConcurrency(toBuild, PREVIZ_MODEL_CONCURRENCY, (assetId) =>
-          buildAsset(threadId, assetId, controller.signal)
-        ),
+        runWithConcurrency(toBuild, PREVIZ_MODEL_CONCURRENCY, (assetId) => {
+          const asset = assets.find((item) => item.id === assetId)
+          return asset
+            ? buildAsset(threadId, asset, controller.signal)
+            : Promise.resolve()
+        }),
       ])
       if (controller.signal.aborted) return
 
@@ -296,7 +296,7 @@ export function usePreviz() {
     patchPreviz(threadId, (current) => ({ ...current, status: "generating" }))
 
     try {
-      await buildAsset(threadId, assetId, controller.signal)
+      await buildAsset(threadId, asset, controller.signal)
       if (controller.signal.aborted) return
       patchPreviz(threadId, (current) => finishPrevizLayoutOnly(current, null))
     } finally {

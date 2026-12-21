@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { createDownload } from "ai"
 
 import { MAX_VIDEO_DOWNLOAD_BYTES } from "../constants"
+import { assertAllowedRemoteMediaUrl } from "../media-security"
 
 /** Resolves after `ms`, or rejects with the abort reason as soon as `signal` aborts. */
 export async function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -34,10 +35,8 @@ export async function downloadOutput(
   url: string,
   abortSignal?: AbortSignal
 ): Promise<DownloadedMedia> {
+  assertAllowedRemoteMediaUrl(url)
   const parsed = new URL(url)
-  if (parsed.protocol !== "https:") {
-    throw new Error("The provider returned a non-HTTPS output URL.")
-  }
   const { data, mediaType } = await downloadProviderMedia({
     abortSignal,
     url: parsed,

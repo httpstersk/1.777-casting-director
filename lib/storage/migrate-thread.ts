@@ -12,6 +12,7 @@ import {
   formatCharacterLabel,
   isBurstVideoResolution,
   isCastingVividness,
+  isVideoModelId,
   MAX_CAST_SIZE,
   MAX_PROP_SHEETS,
   MAX_REFERENCE_IMAGES,
@@ -477,6 +478,9 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
   const resolution = isBurstVideoResolution(item.resolution)
     ? item.resolution
     : undefined
+  const videoModel = isVideoModelId(item.videoModel)
+    ? item.videoModel
+    : undefined
   const isReady =
     (item.status === "ready" || item.success === true) && Boolean(item.videoUrl)
 
@@ -492,6 +496,7 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
       ...sanitizeRestoredUpscale(item, "Burst 1080p upscale failed."),
       status: "ready",
       title: item.title,
+      ...(videoModel ? { videoModel } : {}),
       videoUrl: item.videoUrl,
     }
   }
@@ -509,6 +514,7 @@ function sanitizeRestoredBurst(item: LegacyV1Burst): BurstVideoResultItem {
     ...(resolution ? { resolution } : {}),
     status: "error",
     title: item.title,
+    ...(videoModel ? { videoModel } : {}),
   }
 }
 
@@ -516,12 +522,20 @@ function sanitizeRestoredDirectorVideo(
   item: DirectorVideoResultItem,
   fallbackDurationSeconds: number
 ): DirectorVideoResultItem {
+  const resolution = isBurstVideoResolution(item.resolution)
+    ? item.resolution
+    : undefined
+  const videoModel = isVideoModelId(item.videoModel)
+    ? item.videoModel
+    : undefined
   const base = {
     durationSeconds: item.durationSeconds ?? fallbackDurationSeconds,
     prompt: item.prompt,
+    ...(resolution ? { resolution } : {}),
     stageArchitecture: item.stageArchitecture,
     styleLabel: item.styleLabel,
     variationNumber: item.variationNumber,
+    ...(videoModel ? { videoModel } : {}),
   }
 
   if (item.status === "ready" && (item.videoUrl || item.promptJsonUrl)) {
