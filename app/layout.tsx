@@ -55,6 +55,8 @@ export const metadata: Metadata = {
   },
 }
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("theme");var d=t==="light"||t==="dark"?t:"dark";var r=document.documentElement;r.classList.remove("light","dark");r.classList.add(d);r.style.colorScheme=d;}catch(e){}})();`
+
 /**
  * Root HTML layout with the dark-first studio theme (toggle with "D"). Geist
  * carries text; Geist Mono carries prompts. Phosphor icons default to the
@@ -68,7 +70,7 @@ export default function RootLayout({
   return (
     <html
       className={cn(
-        "antialiased",
+        "dark antialiased",
         fontMono.variable,
         "font-sans",
         geist.variable
@@ -76,6 +78,9 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <a
           className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:top-4 focus-visible:left-4 focus-visible:z-50 focus-visible:rounded-full focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-xs focus-visible:font-medium focus-visible:text-primary-foreground"
@@ -83,7 +88,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <ThemeProvider defaultTheme="dark">
+        <ThemeProvider>
           <QueryProvider>
             <TooltipProvider delay={280}>
               <IconProvider>{children}</IconProvider>
