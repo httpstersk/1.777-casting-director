@@ -11,11 +11,12 @@ import { Badge } from "@/components/ui/badge"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import {
-  previzAtom,
+  activeThreadIdAtom,
   effectivePrevizHighFidelityAtom,
   mediaProviderAtom,
-  providerCapabilitiesAtom,
+  previzAtom,
   previzSubjectsAtom,
+  providerCapabilitiesAtom,
   sceneStillImageAtom,
 } from "@/lib/atoms"
 import { PREVIZ_VIEWPORT_HEIGHT } from "@/lib/canvas/layout"
@@ -25,8 +26,12 @@ import { unavailableReason } from "@/lib/pipeline/providers/availability"
 import { planPrevizAssets } from "@/lib/previz/layout"
 import { hasWorldChanges } from "@/lib/previz/objects"
 import { getPrevizSnapshotKey } from "@/lib/previz/snapshot"
-import { isPrevizSnapshotCurrent } from "@/lib/previz/machine"
-import { cn } from "@/lib/utils"
+import {
+  isPrevizBuilding,
+  isPrevizDone,
+  isPrevizSnapshotCurrent,
+} from "@/lib/previz/machine"
+import { cn, isSafeMediaSrc } from "@/lib/utils"
 
 const PrevizEditor = dynamic(
   () =>
@@ -64,6 +69,28 @@ function scheduleSnapshotAttempt(
   signal.addEventListener("abort", cancel, { once: true })
 }
 
+async function captureAndSaveSnapshot(
+  viewport: PrevizViewportHandle,
+  blockingCamera: NonNullable<
+    Parameters<PrevizViewportHandle["snapshot"]>[0]
+  >,
+  snapshotKey: string,
+  signal: AbortSignal,
+  pendingKeyRef: { current: string | null },
+  savePrevizSnapshot: (dataUri: string, key: string) => Promise<void>
+): Promise<void> {
+  pendingKeyRef.current = snapshotKey
+  try {
+    const image = await viewport.snapshot(blockingCamera)
+    if (!image || signal.aborted) return
+    await savePrevizSnapshot(image, snapshotKey)
+  } finally {
+    if (pendingKeyRef.current === snapshotKey) {
+      pendingKeyRef.current = null
+    }
+  }
+}
+
 /** Plural-aware "3 meshes". */
 function countLabel(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -88,6 +115,7 @@ export const PrevizNode = memo(function PrevizNode() {
     showAllPrevizObjects,
   } = useCanvasActions()
 
+  const activeThreadId = useAtomValue(activeThreadIdAtom)
   const previz = useAtomValue(previzAtom)
   const highFidelity = useAtomValue(effectivePrevizHighFidelityAtom)
   const provider = useAtomValue(mediaProviderAtom)
@@ -98,8 +126,11 @@ export const PrevizNode = memo(function PrevizNode() {
   const viewportRef = useRef<PrevizViewportHandle>(null)
   const pendingSnapshotKeyRef = useRef<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [activatedThreadId, setActivatedThreadId] = useState<string | null>(
+    null
+  )
 
-  const isBuilding = previz?.status === "generating"
+  const isBuilding = isPrevizBuilding(previz)
   const layout = previz?.layout ?? null
   const assets = previz?.assets ?? EMPTY_ASSETS
 
@@ -124,7 +155,14 @@ export const PrevizNode = memo(function PrevizNode() {
     [highFidelity, previz]
   )
   const isSnapshotCurrent = isPrevizSnapshotCurrent(previz, snapshotKey)
-  const isDone = previz?.status === "done"
+  const isDone = isPrevizDone(previz)
+  const showStaticPreview = Boolean(
+    layout &&
+      previz?.snapshotUrl &&
+      isSafeMediaSrc(previz.snapshotUrl) &&
+      isSnapshotCurrent &&
+      activatedThreadId !== activeThreadId
+  )
 
   // Renders the blocking frame once the world has settled, then uploads it.
   useEffect(() => {
@@ -141,32 +179,41 @@ export const PrevizNode = memo(function PrevizNode() {
 
     const currentSnapshotKey = snapshotKey
     const schedule = new AbortController()
-    async function attempt(retries: number) {
+    function attempt(retries: number) {
       const viewport = viewportRef.current
-      if (!viewport || !blockingCamera) return
-      if (viewport.isLoading() && retries < SNAPSHOT_MAX_RETRIES) {
-        scheduleSnapshotAttempt(
-          schedule.signal,
-          SNAPSHOT_RETRY_MS,
-          () => void attempt(retries + 1)
-        )
+      if (!viewport || !blockingCamera) {
+        if (retries < SNAPSHOT_MAX_RETRIES) {
+          scheduleSnapshotAttempt(
+            schedule.signal,
+            SNAPSHOT_RETRY_MS,
+            () => attempt(retries + 1)
+          )
+        }
         return
       }
-      pendingSnapshotKeyRef.current = currentSnapshotKey
-      try {
-        const image = await viewport.snapshot(blockingCamera)
-        if (!image || schedule.signal.aborted) return
-        await savePrevizSnapshot(image, currentSnapshotKey)
-      } finally {
-        if (pendingSnapshotKeyRef.current === currentSnapshotKey) {
-          pendingSnapshotKeyRef.current = null
+      if (viewport.isLoading()) {
+        if (retries < SNAPSHOT_MAX_RETRIES) {
+          scheduleSnapshotAttempt(
+            schedule.signal,
+            SNAPSHOT_RETRY_MS,
+            () => attempt(retries + 1)
+          )
         }
+        return
       }
+      void captureAndSaveSnapshot(
+        viewport,
+        blockingCamera,
+        currentSnapshotKey,
+        schedule.signal,
+        pendingSnapshotKeyRef,
+        savePrevizSnapshot
+      )
     }
     scheduleSnapshotAttempt(
       schedule.signal,
       SNAPSHOT_DEBOUNCE_MS,
-      () => void attempt(0)
+      () => attempt(0)
     )
     return () => schedule.abort()
   }, [
@@ -211,13 +258,34 @@ export const PrevizNode = memo(function PrevizNode() {
         style={{ height: PREVIZ_VIEWPORT_HEIGHT }}
       >
         {layout && previz ? (
-          <PrevizEditor
-            highFidelity={highFidelity}
-            layout={layout}
-            onDragChange={setIsDragging}
-            previz={previz}
-            viewportRef={viewportRef}
-          />
+          showStaticPreview && previz.snapshotUrl ? (
+            <div className="group/preview relative h-full w-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                alt="Saved 3D previz blocking frame"
+                className="h-full w-full object-cover"
+                src={previz.snapshotUrl}
+              />
+              <button
+                className="absolute inset-0 flex items-center justify-center bg-scrim/0 transition-colors hover:bg-scrim/35 focus-visible:bg-scrim/35 focus-ring"
+                onClick={() => setActivatedThreadId(activeThreadId)}
+                type="button"
+              >
+                <span className="rounded-full bg-hud px-3 py-1.5 text-xs font-medium text-hud-foreground">
+                  Edit 3D scene
+                </span>
+              </button>
+            </div>
+          ) : (
+            <PrevizEditor
+              highFidelity={highFidelity}
+              key={activeThreadId}
+              layout={layout}
+              onDragChange={setIsDragging}
+              previz={previz}
+              viewportRef={viewportRef}
+            />
+          )
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center">
             {isBuilding ? (

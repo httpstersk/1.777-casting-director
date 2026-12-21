@@ -1,8 +1,15 @@
 "use client"
 
 import { type ThreeEvent, useThree } from "@react-three/fiber"
-import { type ReactNode, useEffect, useRef, useState } from "react"
-import { BoxGeometry, EdgesGeometry, type Group, Plane, Vector3 } from "three"
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react"
+import {
+  BoxGeometry,
+  EdgesGeometry,
+  type Group,
+  Plane,
+  Vector3,
+  type WebGLRenderer,
+} from "three"
 
 import type { PrevizTransform, PrevizVec3 } from "@/lib/pipeline/types"
 import type { PrevizObject } from "@/lib/previz/objects"
@@ -43,6 +50,17 @@ const UNIT_BOX_EDGES = (() => {
   box.dispose()
   return edges
 })()
+
+function setCanvasCursor(gl: WebGLRenderer, cursor: string): void {
+  gl.domElement.style.cursor = cursor
+}
+
+function setControlsEnabled(
+  controls: { enabled: boolean } | null,
+  enabled: boolean
+): void {
+  if (controls) controls.enabled = enabled
+}
 
 interface DragState {
   active: boolean
@@ -129,29 +147,22 @@ export function PrevizObjectView({
   const invalidate = useThree((state) => state.invalidate)
 
   const { id, kind, label, pivot, size, transform } = object
-  const cleanupRef = useRef({ controls, id, onDragChange, onLiveTransform })
-  cleanupRef.current = { controls, id, onDragChange, onLiveTransform }
 
-  useEffect(() => {
-    return () => {
-      const drag = dragRef.current
-      if (!drag) return
-      dragRef.current = null
-      window.removeEventListener("keydown", drag.onKey)
-      drag.release()
-      const {
-        controls: currentControls,
-        id: currentId,
-        onDragChange: currentOnDragChange,
-        onLiveTransform: currentOnLiveTransform,
-      } = cleanupRef.current
-      if (currentControls) currentControls.enabled = true
-      if (drag.active) {
-        currentOnDragChange(false)
-        currentOnLiveTransform(currentId, null)
-      }
+  const cleanupOnUnmount = useEffectEvent(() => {
+    setCanvasCursor(gl, "")
+    const drag = dragRef.current
+    if (!drag) return
+    dragRef.current = null
+    window.removeEventListener("keydown", drag.onKey)
+    drag.release()
+    setControlsEnabled(controls, true)
+    if (drag.active) {
+      onDragChange(false)
+      onLiveTransform(id, null)
     }
-  }, [])
+  })
+
+  useEffect(() => () => cleanupOnUnmount(), [])
   const { position, rotation, scale } = transform
   const slidesWhenUnselected =
     kind === "character" || kind === "extra" || kind === "prop"
@@ -160,7 +171,7 @@ export function PrevizObjectView({
   const labelHeight = size.y * scale.y
 
   function setCursor(cursor: string) {
-    gl.domElement.style.cursor = cursor
+    setCanvasCursor(gl, cursor)
   }
 
   function isGizmoActive(): boolean {
@@ -175,7 +186,7 @@ export function PrevizObjectView({
     dragRef.current = null
     window.removeEventListener("keydown", drag.onKey)
     drag.release()
-    if (controls) controls.enabled = true
+    setControlsEnabled(controls, true)
     if (!drag.active || !group) return
 
     setIsMoving(false)
@@ -236,7 +247,7 @@ export function PrevizObjectView({
     }
     dragRef.current = drag
     window.addEventListener("keydown", drag.onKey)
-    if (controls) controls.enabled = false
+    setControlsEnabled(controls, false)
   }
 
   function handlePointerMove(event: ThreeEvent<PointerEvent>) {
@@ -284,6 +295,8 @@ export function PrevizObjectView({
     <>
       <group
         onClick={handleClick}
+        onLostPointerCapture={() => finishDrag(false)}
+        onPointerCancel={() => finishDrag(false)}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerOut={() => {
@@ -334,18 +347,17 @@ export function PrevizObjectView({
         />
       )}
 
-      {!isMoving && (
-        <group
-          position={[position.x, position.y + topOffset + 0.25, position.z]}
-        >
-          <PrevizLabel
-            hideInSnapshot={kind !== "set"}
-            size={Math.max(0.18, Math.min(0.5, labelHeight * 0.11))}
-            text={label}
-            y={0}
-          />
-        </group>
-      )}
+      <group
+        position={[position.x, position.y + topOffset + 0.25, position.z]}
+        visible={!isMoving}
+      >
+        <PrevizLabel
+          hideInSnapshot={kind !== "set"}
+          size={Math.max(0.18, Math.min(0.5, labelHeight * 0.11))}
+          text={label}
+          y={0}
+        />
+      </group>
     </>
   )
 }

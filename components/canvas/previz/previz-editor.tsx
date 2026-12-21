@@ -88,6 +88,7 @@ export function PrevizEditor({
   const [isSnapOn, setIsSnapOn] = useState(false)
   const [isShiftHeld, setIsShiftHeld] = useState(false)
   const [isFocus, setIsFocus] = useState(false)
+  const [isFocusMounted, setIsFocusMounted] = useState(false)
   const [isZoomActive, setIsZoomActive] = useState(false)
 
   const surfaceRef = useRef<HTMLDivElement>(null)
@@ -109,8 +110,13 @@ export function PrevizEditor({
     if (slot && host.parentElement !== slot) slot.appendChild(host)
   }
 
+  function setFocusOpen(next: boolean) {
+    if (next) setIsFocusMounted(true)
+    setIsFocus(next)
+  }
+
   function toggleFocus() {
-    setIsFocus((current) => !current)
+    setFocusOpen(!isFocus)
     requestAnimationFrame(() =>
       surfaceRef.current?.focus({ preventScroll: true })
     )
@@ -310,6 +316,7 @@ export function PrevizEditor({
         <PrevizInspector
           blockingFrameUrl={previz.snapshotUrl}
           fov={(previz.blockingCamera ?? layout.camera).fov}
+          key={selected.id}
           object={selected}
           onDelete={deleteSelected}
           onDropToFloor={() =>
@@ -345,7 +352,7 @@ export function PrevizEditor({
     <>
       <div
         className="absolute inset-0"
-        ref={isFocus ? undefined : attachHost}
+        ref={isFocusMounted ? undefined : attachHost}
       />
       {createPortal(surface, host)}
 
@@ -355,7 +362,16 @@ export function PrevizEditor({
         isOpen={isFocus}
         objects={objects}
         onHiddenChange={actions.setPrevizObjectHidden}
-        onOpenChange={setIsFocus}
+        onOpenChange={(open, details) => {
+          if (!open && details?.reason === "escape-key" && selectedId) {
+            setSelectedId(null)
+            return
+          }
+          setFocusOpen(open)
+        }}
+        onOpenChangeComplete={(open) => {
+          if (!open) setIsFocusMounted(false)
+        }}
         onSelect={setSelectedId}
         selectedId={selectedId}
       />
@@ -367,7 +383,8 @@ type PrevizFocusDialogProps = ComponentProps<typeof PrevizOutliner> & {
   attachHost: (slot: HTMLDivElement | null) => void
   initialFocus: RefObject<HTMLDivElement | null>
   isOpen: boolean
-  onOpenChange: (open: boolean) => void
+  onOpenChange: (open: boolean, details?: { reason?: string }) => void
+  onOpenChangeComplete: (open: boolean) => void
 }
 
 /** The focus view hosts the same live viewport next to the object list. */
@@ -378,15 +395,20 @@ function PrevizFocusDialog({
   objects,
   onHiddenChange,
   onOpenChange,
+  onOpenChangeComplete,
   onSelect,
   selectedId,
 }: PrevizFocusDialogProps) {
   return (
-    <Dialog.Root onOpenChange={onOpenChange} open={isOpen}>
+    <Dialog.Root
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+      open={isOpen}
+    >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-scrim transition-opacity duration-150 motion-reduce:transition-none data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
-          className="fixed inset-4 z-50 flex gap-2 rounded-group bg-card p-2 transition-opacity duration-150 outline-none data-ending-style:opacity-0 data-starting-style:opacity-0"
+          className="fixed inset-4 z-50 flex gap-2 rounded-group bg-card p-2 transition-opacity duration-150 outline-none motion-reduce:transition-none data-ending-style:opacity-0 data-starting-style:opacity-0"
           initialFocus={initialFocus}
         >
           <Dialog.Title className="sr-only">Previz focus mode</Dialog.Title>

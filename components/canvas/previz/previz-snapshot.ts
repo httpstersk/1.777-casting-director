@@ -1,7 +1,6 @@
 import {
   PerspectiveCamera,
   type Scene,
-  SRGBColorSpace,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from "three"
@@ -14,25 +13,17 @@ import type { PrevizCamera } from "@/lib/pipeline/types"
 
 const JPEG_QUALITY = 0.88
 
-function canvasToDataUri(canvas: HTMLCanvasElement): Promise<string | null> {
-  return new Promise((resolve) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          resolve(null)
-          return
-        }
-        const reader = new FileReader()
-        reader.onload = () =>
-          resolve(typeof reader.result === "string" ? reader.result : null)
-        reader.onerror = () => resolve(null)
-        reader.readAsDataURL(blob)
-      },
-      "image/jpeg",
-      JPEG_QUALITY
-    )
-  })
-}
+/**
+ * Three.js ignores `target.texture.colorSpace` on non-XR `WebGLRenderTarget`s
+ * and renders linear RGB. Convert linear bytes to sRGB during the row flip so
+ * blocking frames match the viewport instead of darkening midtones.
+ */
+const LINEAR_TO_SRGB_LUT = Uint8Array.from({ length: 256 }, (_, value) => {
+  const c = value / 255
+  const srgb =
+    c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055
+  return Math.max(0, Math.min(255, Math.round(srgb * 255)))
+})
 
 /**
  * Renders `scene` from `camera` into an offscreen target and returns a JPEG
@@ -62,7 +53,6 @@ export function renderPrevizSnapshot(
   snapshotCamera.updateMatrixWorld()
 
   const target = new WebGLRenderTarget(width, height, { samples: 4 })
-  target.texture.colorSpace = SRGBColorSpace
 
   const hidden: { visible: boolean; object: { visible: boolean } }[] = []
   scene.traverse((object) => {
@@ -89,20 +79,22 @@ export function renderPrevizSnapshot(
     const context = canvas.getContext("2d")
     if (!context) return Promise.resolve(null)
 
-    // Pixels come back bottom row first.
+    // Pixels come back bottom row first in linear RGB; flip vertically and encode to sRGB.
     const image = context.createImageData(width, height)
+    const dst = image.data
     const rowBytes = width * 4
     for (let row = 0; row < height; row += 1) {
-      image.data.set(
-        pixels.subarray(
-          (height - 1 - row) * rowBytes,
-          (height - row) * rowBytes
-        ),
-        row * rowBytes
-      )
+      const srcOffset = (height - 1 - row) * rowBytes
+      const dstOffset = row * rowBytes
+      for (let i = 0; i < rowBytes; i += 4) {
+        dst[dstOffset + i] = LINEAR_TO_SRGB_LUT[pixels[srcOffset + i]!]!
+        dst[dstOffset + i + 1] = LINEAR_TO_SRGB_LUT[pixels[srcOffset + i + 1]!]!
+        dst[dstOffset + i + 2] = LINEAR_TO_SRGB_LUT[pixels[srcOffset + i + 2]!]!
+        dst[dstOffset + i + 3] = pixels[srcOffset + i + 3]!
+      }
     }
     context.putImageData(image, 0, 0)
-    return canvasToDataUri(canvas)
+    return Promise.resolve(canvas.toDataURL("image/jpeg", JPEG_QUALITY))
   } finally {
     gl.setRenderTarget(previousTarget)
     for (const { object, visible } of hidden) object.visible = visible

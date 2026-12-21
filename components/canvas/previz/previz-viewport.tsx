@@ -55,6 +55,19 @@ function createGizmoStatus(): PrevizGizmoStatusRef {
   }
 }
 
+async function runSnapshot(
+  gl: Parameters<typeof renderPrevizSnapshot>[0],
+  scene: Parameters<typeof renderPrevizSnapshot>[1],
+  view: Parameters<typeof renderPrevizSnapshot>[2],
+  invalidate: () => void
+): Promise<string | null> {
+  try {
+    return await renderPrevizSnapshot(gl, scene, view)
+  } finally {
+    invalidate()
+  }
+}
+
 /** Exposes the orbit camera and the snapshot renderer, and snaps to the layout's camera when it changes. */
 function ViewBridge({
   handleRef,
@@ -71,52 +84,55 @@ function ViewBridge({
     (state) => state.controls
   ) as OrbitControlsLike | null
 
-  function setView(view: PrevizCamera) {
-    setOrbitView(camera, controls, view)
-    invalidate()
-  }
-
-  /** Keeps the view direction and moves the orbit target onto `center`, backing off until the sphere fits. */
-  function frame(center: PrevizVec3, radius: number) {
-    const fov =
-      "fov" in camera ? (camera as { fov: number }).fov : layoutCamera.fov
-    const distance = Math.max(
-      1.2,
-      (radius / Math.tan((fov * Math.PI) / 360)) * 1.25
-    )
-    const target = controls?.target ?? { x: 0, y: 0, z: 0 }
-    const dx = camera.position.x - target.x
-    const dy = camera.position.y - target.y
-    const dz = camera.position.z - target.z
-    const length = Math.hypot(dx, dy, dz) || 1
-    setView({
-      fov,
-      position: {
-        x: center.x + (dx / length) * distance,
-        y: center.y + (dy / length) * distance,
-        z: center.z + (dz / length) * distance,
-      },
-      target: center,
-    })
-  }
-
-  useImperativeHandle(handleRef, () => ({
-    frame,
-    getView: () => ({
-      fov: "fov" in camera ? (camera as { fov: number }).fov : layoutCamera.fov,
-      position: toVec3(camera.position),
-      target: controls ? toVec3(controls.target) : layoutCamera.target,
-    }),
-    isLoading: () => useProgress.getState().active,
-    setView,
-    snapshot: async (view) => {
-      try {
-        return await renderPrevizSnapshot(gl, scene, view)
-      } finally {
+  useImperativeHandle(
+    handleRef,
+    () => {
+      function setView(view: PrevizCamera) {
+        setOrbitView(camera, controls, view)
         invalidate()
       }
+
+      /** Keeps the view direction and moves the orbit target onto `center`, backing off until the sphere fits. */
+      function frame(center: PrevizVec3, radius: number) {
+        const fov =
+          "fov" in camera ? (camera as { fov: number }).fov : layoutCamera.fov
+        const distance = Math.max(
+          1.2,
+          (radius / Math.tan((fov * Math.PI) / 360)) * 1.25
+        )
+        const target = controls?.target ?? { x: 0, y: 0, z: 0 }
+        const dx = camera.position.x - target.x
+        const dy = camera.position.y - target.y
+        const dz = camera.position.z - target.z
+        const length = Math.hypot(dx, dy, dz) || 1
+        setView({
+          fov,
+          position: {
+            x: center.x + (dx / length) * distance,
+            y: center.y + (dy / length) * distance,
+            z: center.z + (dz / length) * distance,
+          },
+          target: center,
+        })
+      }
+
+      return {
+        frame,
+        getView: () => ({
+          fov:
+            "fov" in camera
+              ? (camera as { fov: number }).fov
+              : layoutCamera.fov,
+          position: toVec3(camera.position),
+          target: controls ? toVec3(controls.target) : layoutCamera.target,
+        }),
+        isLoading: () => useProgress.getState().active,
+        setView,
+        snapshot: (view) => runSnapshot(gl, scene, view, invalidate),
+      }
     },
-  }))
+    [camera, controls, gl, invalidate, layoutCamera, scene]
+  )
 
   // Controls mount after the first render, so the first fit waits for them.
   useEffect(() => {

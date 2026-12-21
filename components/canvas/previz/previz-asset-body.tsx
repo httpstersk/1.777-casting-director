@@ -6,19 +6,35 @@ import {
   type ErrorInfo,
   type ReactNode,
   Suspense,
+  useEffect,
   useMemo,
 } from "react"
-import { Box3, Vector3 } from "three"
+import { Box3, type Material, type Mesh, type Object3D, Vector3 } from "three"
 
 import type { PrevizAsset } from "@/lib/pipeline/types"
 
 import { PrevizMannequin } from "./previz-mannequin"
 
-/**
- * Turns generated meshes to face the viewer at `yaw: 0`. Hunyuan3D's GLBs are
- * assumed to face +z already.
- */
-const MODEL_YAW_OFFSET = 0
+function disposeMaterial(material: Material): void {
+  for (const value of Object.values(material)) {
+    if (value && typeof value === "object" && "isTexture" in value) {
+      ;(value as { dispose: () => void }).dispose()
+    }
+  }
+  material.dispose()
+}
+
+function disposeObject3D(root: Object3D): void {
+  root.traverse((child) => {
+    const mesh = child as Mesh
+    mesh.geometry?.dispose()
+    if (Array.isArray(mesh.material)) {
+      for (const material of mesh.material) disposeMaterial(material)
+    } else if (mesh.material) {
+      disposeMaterial(mesh.material)
+    }
+  })
+}
 
 interface ModelBoundaryProps {
   children: ReactNode
@@ -82,22 +98,34 @@ function Model({
 }) {
   const { scene } = useGLTF(url)
 
-  const { object, offset, scale } = useMemo(() => {
+  const { center, minY, object, reference } = useMemo(() => {
     const clone = scene.clone(true)
     const box = new Box3().setFromObject(clone)
     const size = box.getSize(new Vector3())
-    const reference = kind === "character" ? size.y : Math.max(size.x, size.y, size.z)
-    const fit = reference > 0 ? height / reference : 1
-    const center = box.getCenter(new Vector3())
+    const refSize =
+      kind === "character" ? size.y : Math.max(size.x, size.y, size.z)
     return {
+      center: box.getCenter(new Vector3()),
+      minY: box.min.y,
       object: clone,
-      offset: new Vector3(-center.x * fit, -box.min.y * fit, -center.z * fit),
-      scale: fit,
+      reference: refSize,
     }
-  }, [height, kind, scene])
+  }, [kind, scene])
+
+  useEffect(() => {
+    return () => {
+      disposeObject3D(object)
+      useGLTF.clear(url)
+    }
+  }, [object, url])
+
+  const scale = reference > 0 ? height / reference : 1
 
   return (
-    <group position={offset} rotation={[0, MODEL_YAW_OFFSET, 0]} scale={scale}>
+    <group
+      position={[-center.x * scale, -minY * scale, -center.z * scale]}
+      scale={scale}
+    >
       <primitive object={object} />
     </group>
   )
@@ -136,7 +164,7 @@ export function PrevizAssetBody({
   const placeholder = <Placeholder height={height} kind={asset.kind} />
   if (!asset.modelUrl) return placeholder
   return (
-    <ModelBoundary fallback={placeholder}>
+    <ModelBoundary fallback={placeholder} key={asset.modelUrl}>
       <Suspense fallback={placeholder}>
         <Model height={height} kind={asset.kind} url={asset.modelUrl} />
       </Suspense>

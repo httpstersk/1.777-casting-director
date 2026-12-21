@@ -26,6 +26,11 @@ export function isPrevizBuilding(
   return previz?.status === "generating"
 }
 
+/** True when previz finished building a layout. */
+export function isPrevizDone(previz: PrevizState | null | undefined): boolean {
+  return previz?.status === "done"
+}
+
 /** True when the saved blocking frame was rendered from the current world revision. */
 export function isPrevizSnapshotCurrent(
   previz: PrevizState | null | undefined,
