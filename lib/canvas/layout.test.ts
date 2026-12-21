@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test"
 
 import { buildCanvasGraph } from "./build-graph"
 import {
+  BURST_FEATURE_TILE_HEIGHT,
+  BURST_FEATURE_TILE_WIDTH,
+  BURST_TILE_HEIGHT,
+  BURST_TILE_WIDTH,
   computeStepGroupHeight,
   computeVideoSheetsGroupHeight,
   FRAME_TILE_HEIGHT,
@@ -250,6 +254,22 @@ describe("buildCanvasGraph", () => {
     const selectRowG = nodes.find((node) => node.id === "node-select-row-G")
     expect(selectRowG).toBeDefined()
     expect(selectRowG?.type).toBe("selectRow")
+    expect(burstG?.width).toBe(BURST_FEATURE_TILE_WIDTH)
+    expect(burstG?.height).toBe(BURST_FEATURE_TILE_HEIGHT)
+
+    const burstA = nodes.find((node) => node.id === "node-burst-A")
+    const burstF = nodes.find((node) => node.id === "node-burst-F")
+    expect(burstA?.width).toBe(BURST_TILE_WIDTH)
+    expect(burstF?.position.y).toBeGreaterThan(burstA?.position.y ?? 0)
+    expect(burstG?.position.y).toBeGreaterThan(
+      (burstF?.position.y ?? 0) + BURST_TILE_HEIGHT
+    )
+    expect(
+      nodes.filter((node) => node.type === "sectionLabel").map((n) => n.id)
+    ).toEqual(["node-burst-label-camera", "node-burst-label-digest"])
+    expect(computeStepGroupHeight("bursts")).toBeGreaterThanOrEqual(
+      (burstG?.position.y ?? 0) + BURST_FEATURE_TILE_HEIGHT
+    )
     expect(SELECT_ROW_HEIGHT).toBeGreaterThan(180)
     expect(FRAME_TILE_HEIGHT).toBeGreaterThan(160)
   })

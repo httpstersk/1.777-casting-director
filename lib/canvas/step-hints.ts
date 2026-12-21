@@ -127,7 +127,7 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
       "Sets the location, mood, and lighting with a 16:9 visual still (@Image 1). Add an optional dramatic brief and choose which camera bursts to shoot.",
     tips: [
       "Uploading a still automatically reads its camera, lens, and stock look for 11—Director.",
-      "Framing is enabled by default for fast 5s coverage; toggle extra camera grammars or enable Scene Digest (30s · 60+ cuts) and describe the entire storyline for full multi-location coverage.",
+      "Framing is enabled by default for fast 5s coverage; toggle extra camera grammars or enable the separate Scene Digest row (30s · 60+ cuts) and describe the entire storyline for full multi-location coverage.",
       "You can shoot bursts right after dropping a still, or visit 07—Previz first to block the room in 3D.",
     ],
     title: "Scene",

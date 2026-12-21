@@ -18,22 +18,20 @@ import {
   sceneStillImageAtom,
   toggleBurstMethodAtom,
 } from "@/lib/atoms"
-import { ProceedIcon, SwapIcon, UploadIcon } from "@/lib/icons"
+import { ProceedIcon, SceneDigestIcon, SwapIcon, UploadIcon } from "@/lib/icons"
 import {
   BURST_DEFINITIONS,
-  isSceneDigestBurst,
+  CAMERA_BURST_DEFINITIONS,
+  CAMERA_BURSTS_META_LABEL,
   SCENE_BRIEF_MAX_LENGTH,
+  SCENE_DIGEST_BURST_DEFINITION,
   SCENE_DIGEST_BURST_ID,
+  SCENE_DIGEST_META_LABEL,
 } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
 import { cn } from "@/lib/utils"
 
-const CAMERA_GRAMMAR_BURSTS = BURST_DEFINITIONS.filter(
-  (def) => !isSceneDigestBurst(def.burstId)
-)
-const SCENE_DIGEST_BURST = BURST_DEFINITIONS.find((def) =>
-  isSceneDigestBurst(def.burstId)
-)
+const SCENE_DIGEST_BURST = SCENE_DIGEST_BURST_DEFINITION
 
 const selectBurstInputState = selectAtom(
   burstRunAtom,
@@ -72,6 +70,9 @@ export const SceneInputNode = memo(function SceneInputNode() {
 
   const castCount = castVariantNumbers.length
   const enabledCount = enabledBurstIds.length
+  const enabledCameraCount = enabledBurstIds.filter(
+    (id) => id !== SCENE_DIGEST_BURST_ID
+  ).length
   const isSceneDigestEnabled = enabledBurstIds.includes(SCENE_DIGEST_BURST_ID)
   const submitLabel =
     enabledCount === 0
@@ -157,15 +158,15 @@ export const SceneInputNode = memo(function SceneInputNode() {
             className="text-xs font-medium text-muted-foreground"
             id={methodsLabelId}
           >
-            Burst methods
+            Camera bursts · {CAMERA_BURSTS_META_LABEL}
           </span>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {enabledCount}/{BURST_DEFINITIONS.length}
+            {enabledCameraCount}/{CAMERA_BURST_DEFINITIONS.length}
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-1.5">
-          {CAMERA_GRAMMAR_BURSTS.map((def) => {
+          {CAMERA_BURST_DEFINITIONS.map((def) => {
             const isEnabled = enabledBurstIds.includes(def.burstId)
             return (
               <label
@@ -198,15 +199,25 @@ export const SceneInputNode = memo(function SceneInputNode() {
         </div>
 
         {SCENE_DIGEST_BURST && (
-          <div className="border-t border-border/50 px-1.5 pt-1.5">
+          <div className="pt-0.5">
             <label
               className={cn(
-                "flex h-7 min-w-0 items-center justify-between gap-2 text-xs",
+                "flex h-9 min-w-0 items-center justify-between gap-2 rounded-field px-2.5 text-xs transition-colors",
+                isSceneDigestEnabled ? "bg-raised" : "bg-card",
                 !isLoading && "cursor-pointer"
               )}
               title={`${SCENE_DIGEST_BURST.title} — ${SCENE_DIGEST_BURST.subtitle}`}
             >
-              <span className="flex min-w-0 items-baseline gap-1.5">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <SceneDigestIcon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 shrink-0 transition-colors",
+                    isSceneDigestEnabled
+                      ? "text-foreground"
+                      : "text-muted-foreground"
+                  )}
+                />
                 <span
                   className={cn(
                     "truncate font-medium transition-colors",
@@ -218,7 +229,7 @@ export const SceneInputNode = memo(function SceneInputNode() {
                   {SCENE_DIGEST_BURST.title}
                 </span>
                 <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
-                  30s · 60+ cuts
+                  {SCENE_DIGEST_META_LABEL}
                 </span>
               </span>
               <Switch

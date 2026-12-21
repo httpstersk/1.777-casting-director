@@ -191,6 +191,22 @@ export const BURST_IDS = BURST_DEFINITIONS.map((burst) => burst.burstId) as [
   ...BurstId[],
 ]
 
+/** Burst methods `A`–`F`: 5-second frozen-instant camera grammars. */
+export const CAMERA_BURST_DEFINITIONS = BURST_DEFINITIONS.filter(
+  (def) => def.burstId !== SCENE_DIGEST_BURST_ID
+)
+
+/** The Scene Digest burst definition (`G`). */
+export const SCENE_DIGEST_BURST_DEFINITION = BURST_DEFINITIONS.find(
+  (def) => def.burstId === SCENE_DIGEST_BURST_ID
+)!
+
+/** Short facts line for the Scene Digest, shared by the Scene and Bursts steps. */
+export const SCENE_DIGEST_META_LABEL = `${SCENE_DIGEST_BURST_DURATION_SECONDS}s · 60+ cuts`
+
+/** Short facts line for the camera bursts, shared by the Scene and Bursts steps. */
+export const CAMERA_BURSTS_META_LABEL = `${BURST_VIDEO_DURATION_SECONDS}s each`
+
 /** Returns `true` when `burstId` is the 30-second Scene Digest method (`G`). */
 export function isSceneDigestBurst(burstId: BurstId): boolean {
   return burstId === SCENE_DIGEST_BURST_ID

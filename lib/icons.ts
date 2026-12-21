@@ -37,6 +37,7 @@ export {
   CheckIcon as CheckIcon,
   CoatHangerIcon as WardrobeIcon,
   FastForwardIcon as SkipIcon,
+  FilmReelIcon as SceneDigestIcon,
   FilmSlateIcon as VideoSheetIcon,
   FilmStripIcon as VideoModelIcon,
   GlobeHemisphereWestIcon as AccentIcon,

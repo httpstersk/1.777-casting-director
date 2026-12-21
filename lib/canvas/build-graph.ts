@@ -8,14 +8,20 @@ import type {
 } from "@/lib/atoms"
 import {
   BURST_DEFINITIONS,
+  CAMERA_BURSTS_META_LABEL,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
   MAX_PROP_SHEETS,
+  isSceneDigestBurst,
   MAX_UPLOADED_SHEETS,
+  SCENE_DIGEST_META_LABEL,
 } from "@/lib/pipeline/constants"
 import type { BurstId, DirectorVariationNumber } from "@/lib/pipeline/types"
 
 import {
+  BURST_FEATURE_TILE_HEIGHT,
+  BURST_FEATURE_TILE_WIDTH,
+  BURST_SECTION_LABEL_HEIGHT,
   BURST_TILE_HEIGHT,
   BURST_TILE_WIDTH,
   computeStepGroupHeight,
@@ -25,7 +31,9 @@ import {
   DIRECTOR_TILE_WIDTH,
   EXTRA_CHARACTER_HEIGHT,
   EXTRA_CHARACTER_WIDTH,
+  getBurstSectionLabelPosition,
   getBurstTilePosition,
+  getSceneDigestTilePosition,
   getDirectorTakeTilePosition,
   getDirectorTilePosition,
   getExtraCharacterPosition,
@@ -97,6 +105,12 @@ export interface BurstTileNodeData extends Record<string, unknown> {
   defaultGrammar: string
   defaultSubtitle: string
   defaultTitle: string
+}
+
+/** Data payload for a `sectionLabel` node inside `08 · Bursts`. */
+export interface SectionLabelNodeData extends Record<string, unknown> {
+  meta: string
+  title: string
 }
 
 /** Data payload for a `selectRow` node (one per burst in `08 · Selects`). */
@@ -263,23 +277,51 @@ const STATIC_PREVIZ_NODE: Node = childNode({
   width: PREVIZ_NODE_WIDTH,
 })
 
-const STATIC_BURST_NODES: readonly Node[] = BURST_DEFINITIONS.map(
-  (def, index): Node =>
-    childNode({
+const STATIC_BURST_NODES: readonly Node[] = [
+  ...BURST_DEFINITIONS.map((def, index): Node => {
+    const isDigest = isSceneDigestBurst(def.burstId)
+    return childNode({
       data: {
         burstId: def.burstId,
         defaultGrammar: def.grammar,
         defaultSubtitle: def.subtitle,
         defaultTitle: def.title,
       } satisfies BurstTileNodeData,
-      height: BURST_TILE_HEIGHT,
+      height: isDigest ? BURST_FEATURE_TILE_HEIGHT : BURST_TILE_HEIGHT,
       id: `node-burst-${def.burstId}`,
       parentId: "group-bursts",
-      position: getBurstTilePosition(index),
+      position: isDigest
+        ? getSceneDigestTilePosition()
+        : getBurstTilePosition(index),
       type: "burstTile",
-      width: BURST_TILE_WIDTH,
+      width: isDigest ? BURST_FEATURE_TILE_WIDTH : BURST_TILE_WIDTH,
     })
-)
+  }),
+  childNode({
+    data: {
+      meta: CAMERA_BURSTS_META_LABEL,
+      title: "Camera bursts",
+    } satisfies SectionLabelNodeData,
+    height: BURST_SECTION_LABEL_HEIGHT,
+    id: "node-burst-label-camera",
+    parentId: "group-bursts",
+    position: getBurstSectionLabelPosition("camera"),
+    type: "sectionLabel",
+    width: BURST_FEATURE_TILE_WIDTH,
+  }),
+  childNode({
+    data: {
+      meta: SCENE_DIGEST_META_LABEL,
+      title: "Scene Digest",
+    } satisfies SectionLabelNodeData,
+    height: BURST_SECTION_LABEL_HEIGHT,
+    id: "node-burst-label-digest",
+    parentId: "group-bursts",
+    position: getBurstSectionLabelPosition("digest"),
+    type: "sectionLabel",
+    width: BURST_FEATURE_TILE_WIDTH,
+  }),
+]
 
 const STATIC_SHOT_LIST_NODE: Node = childNode({
   height: SHOT_LIST_HEIGHT,

@@ -7,8 +7,12 @@ import { memo } from "react"
 
 import { useCanvasActions } from "@/components/canvas/canvas-actions-context"
 import { CanvasVideo } from "@/components/canvas/media/canvas-video"
-import { ElapsedTimer } from "@/components/canvas/media/generating-placeholder"
+import {
+  ElapsedTimer,
+  GeneratingPlaceholder,
+} from "@/components/canvas/media/generating-placeholder"
 import { TileNode } from "@/components/canvas/tile/tile-node"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -19,11 +23,14 @@ import {
 } from "@/lib/atoms"
 import type { BurstTileNodeData } from "@/lib/canvas/build-graph"
 import { resolveTileStatus, type TileStatus } from "@/lib/canvas/tile-status"
-import { UpscaleIcon } from "@/lib/icons"
+import { SceneDigestIcon, UpscaleIcon } from "@/lib/icons"
+import { BURST_FEATURE_MEDIA_WIDTH } from "@/lib/canvas/layout"
 import {
   BURST_UPSCALE_RESOLUTION,
   BURST_VIDEO_DURATION_SECONDS,
   formatBurstVideoResolutionForModel,
+  isSceneDigestBurst,
+  SCENE_DIGEST_META_LABEL,
 } from "@/lib/pipeline/constants"
 import type { BurstVideoResultItem } from "@/lib/pipeline/types"
 import {
@@ -288,6 +295,165 @@ function BurstTileReadyBody({
   )
 }
 
+/** Props for {@link SceneDigestFeatureBody}. */
+interface SceneDigestFeatureBodyProps {
+  burst: BurstVideoResultItem | null
+  burstId: string
+  defaultSubtitle: string
+  defaultTitle: string
+  onRetry: () => void
+  onUpscale: () => void
+  prePlanMessage: string | undefined
+  prePlanStartedAt: number | undefined
+  sceneStillImage: string | null
+  status: BurstTileStatus
+}
+
+/**
+ * Horizontal feature layout for the 30-second Scene Digest: a wide monitor on
+ * the left and a side panel with its identity and live facts on the right.
+ */
+function SceneDigestFeatureBody({
+  burst,
+  burstId,
+  defaultSubtitle,
+  defaultTitle,
+  onRetry,
+  onUpscale,
+  prePlanMessage,
+  prePlanStartedAt,
+  sceneStillImage,
+  status,
+}: SceneDigestFeatureBodyProps) {
+  const isUpscaling = isAssetUpscaling(burst)
+  const isUpscaled = isAssetUpscaleReady(burst)
+  const hasUpscaleError = hasAssetUpscaleError(burst)
+  const canUpscale = canUpscaleDraftAsset(burst)
+  const isBusy = status === "directing" || status === "generating"
+  const resolutionLabel = isUpscaled
+    ? BURST_UPSCALE_RESOLUTION
+    : burst?.resolution
+      ? formatBurstVideoResolutionForModel(burst.resolution, burst.videoModel)
+      : null
+  const title = burst?.title ?? defaultTitle
+
+  return (
+    <>
+      <div className="shrink-0" style={{ width: BURST_FEATURE_MEDIA_WIDTH }}>
+        <TileNode.Media>
+          {status === "ready" && burst?.videoUrl ? (
+            <>
+              <CanvasVideo
+                posterUrl={sceneStillImage}
+                src={getBurstPlaybackUrl(burst) ?? ""}
+              />
+              {canUpscale && (
+                <Button
+                  aria-label={`${hasUpscaleError ? "Retry upscaling" : "Upscale"} Burst ${burstId} to ${BURST_UPSCALE_RESOLUTION}`}
+                  className="canvas-detail nodrag nopan absolute bottom-2.5 left-2.5"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onUpscale()
+                  }}
+                  size="xs"
+                  variant="raised"
+                >
+                  <UpscaleIcon aria-hidden="true" />
+                  <span>
+                    {hasUpscaleError
+                      ? `Retry ${BURST_UPSCALE_RESOLUTION}`
+                      : `Upscale ${BURST_UPSCALE_RESOLUTION}`}
+                  </span>
+                </Button>
+              )}
+              <TileNode.Actions>
+                <TileNode.RegenerateAction
+                  label={`Regenerate Burst ${burstId}`}
+                  onClick={onRetry}
+                />
+              </TileNode.Actions>
+            </>
+          ) : (
+            <GeneratingPlaceholder
+              aspectClassName="h-full"
+              backdropImageUrl={sceneStillImage}
+              code={burstId}
+              error={burst?.error}
+              mode={status === "ready" ? "idle" : status}
+              onRetry={onRetry}
+              startedAt={
+                status === "directing" ? prePlanStartedAt : burst?.startedAt
+              }
+              title={title}
+            />
+          )}
+        </TileNode.Media>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 bg-card p-4">
+        <div className="min-w-0 space-y-3">
+          <Badge variant="solid">
+            <SceneDigestIcon aria-hidden="true" />
+            <span>{burstId}</span>
+            <span className="opacity-45">·</span>
+            <span>Scene Digest</span>
+          </Badge>
+          <div className="min-w-0 space-y-1">
+            <TileNode.Title className="text-sm">{title}</TileNode.Title>
+            <p className="canvas-detail text-xs text-muted-foreground">
+              {defaultSubtitle}
+            </p>
+          </div>
+        </div>
+
+        <dl className="canvas-detail space-y-1.5 text-xs">
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Length</dt>
+            <dd className="tabular-nums">{SCENE_DIGEST_META_LABEL}</dd>
+          </div>
+          {resolutionLabel && (
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">Resolution</dt>
+              <dd className="tabular-nums">{resolutionLabel}</dd>
+            </div>
+          )}
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Status</dt>
+            <dd
+              className={cn(
+                "min-w-0 truncate",
+                (isBusy || isUpscaling) && "text-shimmer"
+              )}
+              role={hasUpscaleError ? "alert" : undefined}
+              title={hasUpscaleError ? burst?.upscaleError : undefined}
+            >
+              {isUpscaling ? (
+                <>
+                  Upscaling · <ElapsedTimer startedAt={burst?.upscaleStartedAt} />
+                </>
+              ) : hasUpscaleError ? (
+                `${BURST_UPSCALE_RESOLUTION} upscale failed`
+              ) : status === "directing" ? (
+                (prePlanMessage ?? "Directing")
+              ) : status === "generating" ? (
+                <>
+                  Rendering · <ElapsedTimer startedAt={burst?.startedAt} />
+                </>
+              ) : status === "error" ? (
+                "Failed"
+              ) : status === "ready" ? (
+                "Ready"
+              ) : (
+                "Not shot"
+              )}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </>
+  )
+}
+
 /**
  * Step 08 · Single 16:9 5-second burst monitor tile node (`A` through `F`)
  * inside `group-bursts`.
@@ -327,12 +493,26 @@ export const BurstTileNode = memo(function BurstTileNode({ data }: NodeProps) {
     <TileNode.Root
       className={cn(
         "transition-opacity duration-150",
+        isSceneDigestBurst(burstId) && "flex-row",
         isDimmed && "opacity-45"
       )}
       isGenerating={isGenerating}
       shimmerDelayMs={getCodeShimmerDelayMs(burstId)}
     >
-      {status === "ready" && burst?.videoUrl ? (
+      {isSceneDigestBurst(burstId) ? (
+        <SceneDigestFeatureBody
+          burst={burst}
+          burstId={burstId}
+          defaultSubtitle={defaultSubtitle}
+          defaultTitle={defaultTitle}
+          onRetry={() => void retryBurstVideo(burstId)}
+          onUpscale={() => void upscaleBurstVideo(burstId)}
+          prePlanMessage={prePlanMessage}
+          prePlanStartedAt={prePlanStartedAt}
+          sceneStillImage={sceneStillImage}
+          status={status}
+        />
+      ) : status === "ready" && burst?.videoUrl ? (
         <BurstTileReadyBody
           burst={burst}
           burstId={burstId}

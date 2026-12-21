@@ -2,7 +2,7 @@ import type { Rect } from "@xyflow/react"
 
 import type { CanvasStepId } from "@/lib/atoms"
 import {
-  BURST_VIDEO_COUNT,
+  CAMERA_BURST_DEFINITIONS,
   DEFAULT_ENABLED_BURST_IDS,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
@@ -127,7 +127,19 @@ export const PREVIZ_NODE_HEIGHT = 618
 export const BURST_TILE_WIDTH = MODULE_WIDTH
 export const BURST_TILE_HEIGHT = MODULE_HEIGHT
 export const BURST_GRID_COLS = 3
-const BURST_GRID_ROWS = Math.ceil(BURST_VIDEO_COUNT / BURST_GRID_COLS)
+const BURST_GRID_ROWS = Math.ceil(CAMERA_BURST_DEFINITIONS.length / BURST_GRID_COLS)
+/** Quiet label row above each of the two burst sections. */
+export const BURST_SECTION_LABEL_HEIGHT = 20
+/** The Scene Digest monitor is two modules wide (16:9) beside a one-module side panel. */
+export const BURST_FEATURE_MEDIA_WIDTH = 2 * MODULE_WIDTH + TILE_GAP
+export const BURST_FEATURE_TILE_WIDTH = span(BURST_GRID_COLS, BURST_TILE_WIDTH)
+export const BURST_FEATURE_TILE_HEIGHT = (BURST_FEATURE_MEDIA_WIDTH * 9) / 16
+const BURST_CAMERA_GRID_TOP = BURST_SECTION_LABEL_HEIGHT + TILE_GAP
+const BURST_DIGEST_LABEL_TOP =
+  BURST_CAMERA_GRID_TOP + span(BURST_GRID_ROWS, BURST_TILE_HEIGHT) + TILE_GAP
+const BURST_DIGEST_TILE_TOP =
+  BURST_DIGEST_LABEL_TOP + BURST_SECTION_LABEL_HEIGHT + TILE_GAP
+const BURSTS_CONTENT_HEIGHT = BURST_DIGEST_TILE_TOP + BURST_FEATURE_TILE_HEIGHT
 
 export const FRAME_TILE_WIDTH = HALF_MODULE_WIDTH
 export const SELECT_ROW_LABEL_WIDTH = HALF_MODULE_WIDTH
@@ -293,7 +305,7 @@ function computeStepContentGroupHeight(
     case "previz":
       return groupHeight(PREVIZ_NODE_HEIGHT)
     case "bursts":
-      return groupHeight(span(BURST_GRID_ROWS, BURST_TILE_HEIGHT))
+      return groupHeight(BURSTS_CONTENT_HEIGHT)
     case "selects":
       return computeSelectsGroupHeight(selectRowCount)
     case "shotList":
@@ -587,7 +599,28 @@ export function getBurstTilePosition(burstIndex: number): {
   const row = Math.floor(burstIndex / BURST_GRID_COLS)
   return {
     x: GROUP_PADDING_X + col * (BURST_TILE_WIDTH + TILE_GAP),
-    y: GROUP_HEADER_OFFSET_Y + row * (BURST_TILE_HEIGHT + TILE_GAP),
+    y:
+      GROUP_HEADER_OFFSET_Y +
+      BURST_CAMERA_GRID_TOP +
+      row * (BURST_TILE_HEIGHT + TILE_GAP),
+  }
+}
+
+/** Child position of the Scene Digest feature monitor relative to `group-bursts`. */
+export function getSceneDigestTilePosition(): { x: number; y: number } {
+  return { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y + BURST_DIGEST_TILE_TOP }
+}
+
+/** Child position of a burst section label relative to `group-bursts`. */
+export function getBurstSectionLabelPosition(section: "camera" | "digest"): {
+  x: number
+  y: number
+} {
+  return {
+    x: GROUP_PADDING_X,
+    y:
+      GROUP_HEADER_OFFSET_Y +
+      (section === "camera" ? 0 : BURST_DIGEST_LABEL_TOP),
   }
 }
 

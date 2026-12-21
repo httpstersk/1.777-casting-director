@@ -14,6 +14,7 @@ import {
 } from "@/components/canvas/nodes/prop-tile-node"
 import { PrevizNode } from "@/components/canvas/nodes/previz-node"
 import { SceneInputNode } from "@/components/canvas/nodes/scene-input-node"
+import { SectionLabelNode } from "@/components/canvas/nodes/section-label-node"
 import { SelectRowNode } from "@/components/canvas/nodes/select-row-node"
 import { SelfieInputNode } from "@/components/canvas/nodes/selfie-input-node"
 import {
@@ -42,6 +43,7 @@ export const CANVAS_NODE_TYPES: NodeTypes = {
   propAdd: PropAddNode,
   propTile: PropTileNode,
   sceneInput: SceneInputNode,
+  sectionLabel: SectionLabelNode,
   selectRow: SelectRowNode,
   selfieInput: SelfieInputNode,
   sheetTile: SheetTileNode,
