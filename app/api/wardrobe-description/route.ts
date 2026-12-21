@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server"
 
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  analyzeWardrobeImages,
-  wardrobeDescriptionRequestSchema,
-} from "@/lib/pipeline"
+import { wardrobeDescriptionRequestSchema } from "@/lib/pipeline/schemas"
+import { analyzeWardrobeImages } from "@/lib/pipeline/wardrobe-analysis"
 
 /** Single vision pass with no tool loop. */
 export const maxDuration = 60

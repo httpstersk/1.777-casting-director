@@ -4,15 +4,12 @@ import {
   parseJsonBody,
   settledResultResponse,
 } from "@/lib/api/route-helpers"
-import {
-  type BurstStreamEvent,
-  burstVideosRequestSchema,
-  createNdjsonResponse,
-  generateBurstClip,
-  regenerateBurstVideoRequestSchema,
-  resolveBurstReferenceImages,
-  runBurstShootingDirectorAgent,
-} from "@/lib/pipeline"
+import { runBurstShootingDirectorAgent } from "@/lib/pipeline/agents"
+import { resolveBurstReferenceImages } from "@/lib/pipeline/burst-references"
+import type { BurstStreamEvent } from "@/lib/pipeline/events"
+import { burstVideosRequestSchema, regenerateBurstVideoRequestSchema } from "@/lib/pipeline/schemas"
+import { createNdjsonResponse } from "@/lib/pipeline/stream"
+import { generateBurstClip } from "@/lib/pipeline/tools"
 
 /** Allow up to 10 minutes for the Burst Shooting Director agent + 6 burst videos. */
 export const maxDuration = 600

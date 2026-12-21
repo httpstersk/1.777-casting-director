@@ -6,11 +6,9 @@ import {
   jsonError,
   parseJsonBody,
 } from "@/lib/api/route-helpers"
-import {
-  enhanceCharacterVoice,
-  enhanceCharacterVoiceRequestSchema,
-  VoiceUploadError,
-} from "@/lib/pipeline"
+import { enhanceCharacterVoiceRequestSchema } from "@/lib/pipeline/schemas"
+import { VoiceUploadError } from "@/lib/pipeline/voice-audio"
+import { enhanceCharacterVoice } from "@/lib/pipeline/voice-enhance"
 
 /** Allow up to 3 minutes for fal CDN upload, VEED Clean Audio queue completion, and local ffmpeg polish. */
 export const maxDuration = 180

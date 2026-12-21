@@ -4,15 +4,12 @@ import {
   parseJsonBody,
   settledResultResponse,
 } from "@/lib/api/route-helpers"
-import {
-  createNdjsonResponse,
-  generateVoiceOptionAudio,
-  resolveCharacterLabel,
-  retryVoiceOptionRequestSchema,
-  runVoiceDesignAgent,
-  type VoiceDesignStreamEvent,
-  voiceDesignRequestSchema,
-} from "@/lib/pipeline"
+import { runVoiceDesignAgent } from "@/lib/pipeline/agents"
+import { resolveCharacterLabel } from "@/lib/pipeline/constants"
+import type { VoiceDesignStreamEvent } from "@/lib/pipeline/events"
+import { retryVoiceOptionRequestSchema, voiceDesignRequestSchema } from "@/lib/pipeline/schemas"
+import { createNdjsonResponse } from "@/lib/pipeline/stream"
+import { generateVoiceOptionAudio } from "@/lib/pipeline/tools"
 
 /** Allow up to 5 minutes for the Voice Designer agent + 3 parallel Seed Audio 1.5 clips. */
 export const maxDuration = 300

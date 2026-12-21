@@ -5,11 +5,8 @@ import {
   jsonError,
   parseJsonBody,
 } from "@/lib/api/route-helpers"
-import {
-  persistCharacterVoice,
-  uploadCharacterVoiceRequestSchema,
-  VoiceUploadError,
-} from "@/lib/pipeline"
+import { uploadCharacterVoiceRequestSchema } from "@/lib/pipeline/schemas"
+import { persistCharacterVoice, VoiceUploadError } from "@/lib/pipeline/voice-audio"
 
 /** Run in the full Node.js runtime for ffmpeg and local filesystem media operations. */
 export const runtime = "nodejs"

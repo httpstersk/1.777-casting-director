@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
-import { previzLayoutRequestSchema, runPrevizLayoutAgent } from "@/lib/pipeline"
+import { runPrevizLayoutAgent } from "@/lib/pipeline/agents"
+import { previzLayoutRequestSchema } from "@/lib/pipeline/schemas"
 
 /** One vision pass over the scene still and every subject, plus a single tool call. */
 export const maxDuration = 120

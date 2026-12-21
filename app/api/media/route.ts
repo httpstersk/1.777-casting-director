@@ -1,14 +1,8 @@
 import { NextResponse } from "next/server"
 
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  deleteGeneratedMediaFiles,
-  deleteMediaRequestSchema,
-  persistDataUriMedia,
-  persistMediaRequestSchema,
-  renameThreadMediaFolder,
-  renameThreadMediaRequestSchema,
-} from "@/lib/pipeline"
+import { deleteGeneratedMediaFiles, persistDataUriMedia, renameThreadMediaFolder } from "@/lib/pipeline/media-storage"
+import { deleteMediaRequestSchema, persistMediaRequestSchema, renameThreadMediaRequestSchema } from "@/lib/pipeline/schemas"
 
 /** Run in the full Node.js runtime for local filesystem media operations. */
 export const runtime = "nodejs"

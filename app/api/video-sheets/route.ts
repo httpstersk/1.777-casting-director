@@ -4,18 +4,14 @@ import {
   parseJsonBody,
   settledResultResponse,
 } from "@/lib/api/route-helpers"
-import {
-  CHARACTER_VOICE_MAX_SECONDS,
-  createNdjsonResponse,
-  generateVideoSheetClip,
-  readVoiceDataUri,
-  regenerateVideoSheetRequestSchema,
-  resolveCharacterLabel,
-  resolveMediaToDataUri,
-  runVideoSheetDirectorAgent,
-  videoSheetRequestSchema,
-  type VideoSheetStreamEvent,
-} from "@/lib/pipeline"
+import { runVideoSheetDirectorAgent } from "@/lib/pipeline/agents"
+import { CHARACTER_VOICE_MAX_SECONDS, resolveCharacterLabel } from "@/lib/pipeline/constants"
+import type { VideoSheetStreamEvent } from "@/lib/pipeline/events"
+import { resolveMediaToDataUri } from "@/lib/pipeline/media-storage"
+import { regenerateVideoSheetRequestSchema, videoSheetRequestSchema } from "@/lib/pipeline/schemas"
+import { createNdjsonResponse } from "@/lib/pipeline/stream"
+import { generateVideoSheetClip } from "@/lib/pipeline/tools"
+import { readVoiceDataUri } from "@/lib/pipeline/voice-audio"
 
 /** Allow up to 8 minutes for the Video Sheet Director agent + fal video render. */
 export const maxDuration = 480

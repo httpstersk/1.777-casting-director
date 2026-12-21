@@ -1,8 +1,6 @@
 import { jsonError, parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  completeDirectorDraft,
-  upscaleDirectorVideoRequestSchema,
-} from "@/lib/pipeline"
+import { completeDirectorDraft } from "@/lib/pipeline/draft-completion"
+import { upscaleDirectorVideoRequestSchema } from "@/lib/pipeline/schemas"
 import { getErrorMessage } from "@/lib/utils"
 
 /** Allow up to 10 minutes for fal to render and deliver a 30s clip at 1080p. */

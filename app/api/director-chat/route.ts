@@ -1,11 +1,9 @@
 import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import { parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  createNdjsonResponse,
-  type DirectorChatStreamEvent,
-  directorChatRequestSchema,
-  runDirectorChat,
-} from "@/lib/pipeline"
+import { runDirectorChat } from "@/lib/pipeline/director-chat"
+import type { DirectorChatStreamEvent } from "@/lib/pipeline/events"
+import { directorChatRequestSchema } from "@/lib/pipeline/schemas"
+import { createNdjsonResponse } from "@/lib/pipeline/stream"
 
 /** Allow up to 5 minutes for one director reply, which may read the skill and write two full prompts. */
 export const maxDuration = 300

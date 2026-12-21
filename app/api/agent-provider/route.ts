@@ -1,14 +1,8 @@
 import { NextResponse } from "next/server"
 
 import { rejectUntrustedHostOrOrigin } from "@/lib/api/route-helpers"
-import {
-  type AgentProviderId,
-  type CodexHealthStatus,
-  getCodexAppServerClient,
-  resolveAgentModelId,
-  resolveCodexModelId,
-  resolveDefaultAgentProvider,
-} from "@/lib/pipeline"
+import { type CodexHealthStatus, getCodexAppServerClient } from "@/lib/pipeline/codex-app-server"
+import { type AgentProviderId, resolveAgentModelId, resolveCodexModelId, resolveDefaultAgentProvider } from "@/lib/pipeline/constants"
 
 /** Run in the full Node.js runtime to probe the local `codex app-server` subprocess. */
 export const runtime = "nodejs"

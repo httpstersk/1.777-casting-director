@@ -4,16 +4,13 @@ import {
   parseJsonBody,
   settledResultResponse,
 } from "@/lib/api/route-helpers"
-import {
-  createNdjsonResponse,
-  type DirectorStreamEvent,
-  directorVideosRequestSchema,
-  generateDirectorClip,
-  regenerateDirectorVideoRequestSchema,
-  resolveDirectorReferences,
-  resolveVideoModelOption,
-  runEpicDirectorAgent,
-} from "@/lib/pipeline"
+import { runEpicDirectorAgent } from "@/lib/pipeline/agents"
+import { resolveVideoModelOption } from "@/lib/pipeline/constants"
+import { resolveDirectorReferences } from "@/lib/pipeline/director-references"
+import type { DirectorStreamEvent } from "@/lib/pipeline/events"
+import { directorVideosRequestSchema, regenerateDirectorVideoRequestSchema } from "@/lib/pipeline/schemas"
+import { createNdjsonResponse } from "@/lib/pipeline/stream"
+import { generateDirectorClip } from "@/lib/pipeline/tools"
 
 /** Allow up to 10 minutes for the Epic Director agent + 2 parallel directed videos. */
 export const maxDuration = 600

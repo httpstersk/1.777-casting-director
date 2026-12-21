@@ -2,11 +2,9 @@ import { NextResponse } from "next/server"
 
 import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  characterSheetRequestSchema,
-  generateCharacterSheet,
-  resolveCharacterLabel,
-} from "@/lib/pipeline"
+import { resolveCharacterLabel } from "@/lib/pipeline/constants"
+import { characterSheetRequestSchema } from "@/lib/pipeline/schemas"
+import { generateCharacterSheet } from "@/lib/pipeline/tools"
 
 /** Allow up to 5 minutes for high-res 16:9 composite generation. */
 export const maxDuration = 300

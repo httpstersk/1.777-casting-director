@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server"
 
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  type BurstFrameSet,
-  burstFramesRequestSchema,
-  runFrameSelectsAgent,
-} from "@/lib/pipeline"
+import { runFrameSelectsAgent } from "@/lib/pipeline/agents"
+import { burstFramesRequestSchema } from "@/lib/pipeline/schemas"
+import type { BurstFrameSet } from "@/lib/pipeline/types"
 
 /** Allow up to 2 minutes for frame extraction + the Frame Selects Editor agent. */
 export const maxDuration = 120

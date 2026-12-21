@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
-import { runShotListPlannerAgent, shotListRequestSchema } from "@/lib/pipeline"
+import { runShotListPlannerAgent } from "@/lib/pipeline/agents"
+import { shotListRequestSchema } from "@/lib/pipeline/schemas"
 
 /** One vision pass plus a single tool call, so two minutes is plenty. */
 export const maxDuration = 120

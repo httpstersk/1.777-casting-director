@@ -4,17 +4,13 @@ import {
   parseJsonBody,
   settledResultResponse,
 } from "@/lib/api/route-helpers"
-import {
-  type CastingStreamEvent,
-  castingVariantsRequestSchema,
-  createNdjsonResponse,
-  formatCharacterLabel,
-  generateFaceVariantImage,
-  normalizeSelfieInputs,
-  regenerateVariantRequestSchema,
-  resolveMediaToDataUri,
-  runFaceVariationCastingAgent,
-} from "@/lib/pipeline"
+import { runFaceVariationCastingAgent } from "@/lib/pipeline/agents"
+import { formatCharacterLabel } from "@/lib/pipeline/constants"
+import type { CastingStreamEvent } from "@/lib/pipeline/events"
+import { resolveMediaToDataUri } from "@/lib/pipeline/media-storage"
+import { castingVariantsRequestSchema, regenerateVariantRequestSchema } from "@/lib/pipeline/schemas"
+import { createNdjsonResponse } from "@/lib/pipeline/stream"
+import { generateFaceVariantImage, normalizeSelfieInputs } from "@/lib/pipeline/tools"
 
 /** Allow up to 5 minutes for the Face Variation Casting Director agent + 10 casting portraits. */
 export const maxDuration = 300

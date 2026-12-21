@@ -1,8 +1,6 @@
 import { jsonError, parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  completeVideoSheetDraft,
-  upscaleVideoSheetRequestSchema,
-} from "@/lib/pipeline"
+import { completeVideoSheetDraft } from "@/lib/pipeline/draft-completion"
+import { upscaleVideoSheetRequestSchema } from "@/lib/pipeline/schemas"
 import { getErrorMessage } from "@/lib/utils"
 
 /** Allow up to 10 minutes for fal to complete a 480p video sheet draft at 1080p. */

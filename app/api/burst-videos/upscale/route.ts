@@ -1,8 +1,6 @@
 import { jsonError, parseJsonBody } from "@/lib/api/route-helpers"
-import {
-  completeBurstDraft,
-  upscaleBurstVideoRequestSchema,
-} from "@/lib/pipeline"
+import { completeBurstDraft } from "@/lib/pipeline/draft-completion"
+import { upscaleBurstVideoRequestSchema } from "@/lib/pipeline/schemas"
 import { getErrorMessage } from "@/lib/utils"
 
 /** Allow up to 10 minutes for fal to render and deliver a completed 1080p burst clip. */

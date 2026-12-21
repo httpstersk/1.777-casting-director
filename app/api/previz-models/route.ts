@@ -2,7 +2,8 @@ import { NextResponse } from "next/server"
 
 import { guardMediaRequest } from "@/lib/api/media-provider-guard"
 import { handleRouteError, parseJsonBody } from "@/lib/api/route-helpers"
-import { buildPrevizModel, previzModelRequestSchema } from "@/lib/pipeline"
+import { buildPrevizModel } from "@/lib/pipeline/previz-models"
+import { previzModelRequestSchema } from "@/lib/pipeline/schemas"
 
 /** A character needs an image render and then a queued image-to-3D job. */
 export const maxDuration = 600
