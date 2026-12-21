@@ -217,6 +217,17 @@ describe("buildCanvasGraph", () => {
           edge.target === "group-video-sheets"
       )
     ).toBe(true)
+
+    // Structural sharing: toggling a variant keeps static nodes/edges and unchanged groups ===.
+    expect(populated.nodes.find((n) => n.id === "node-selfie-input")).toBe(
+      empty.nodes.find((n) => n.id === "node-selfie-input")
+    )
+    expect(populated.nodes.find((n) => n.id === "group-casting")).toBe(
+      empty.nodes.find((n) => n.id === "group-casting")
+    )
+    expect(populated.edges.find((e) => e.id === "edge-scene-to-previz")).toBe(
+      empty.edges.find((e) => e.id === "edge-scene-to-previz")
+    )
   })
 })
 

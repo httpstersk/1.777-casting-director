@@ -27,6 +27,7 @@ import {
   resolveVideoModelOption,
 } from "@/lib/pipeline/constants"
 import { isRunInFlight } from "@/lib/runs"
+import { formatStepLabel } from "@/lib/canvas/layout"
 import { cn } from "@/lib/utils"
 
 const selectDirectorInputState = selectAtom(
@@ -99,11 +100,11 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
   ]
 
   const hint = isStoryboardDisabled
-    ? "A brief is written, so 10 · Shot List is skipped."
+    ? `A brief is written, so ${formatStepLabel("shotList")} is skipped.`
     : sheetCount === 0
-      ? "Run 08 · Bursts to unlock character sheets."
+      ? `Run ${formatStepLabel("bursts")} to unlock character sheets.`
       : frames.length === 0
-        ? "Pick stills in 09 · Selects. They show in 10 · Shot List."
+        ? `Pick stills in ${formatStepLabel("selects")}. They show in ${formatStepLabel("shotList")}.`
         : videoModelOption.inputMode === "image-to-video"
           ? `${videoModelOption.longLabel} animates from the first selected still (@image_1); voices are omitted.`
           : `References map to @Image 1–${sheetCount + frames.length}.`

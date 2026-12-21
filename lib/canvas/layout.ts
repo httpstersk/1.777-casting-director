@@ -6,7 +6,6 @@ import {
   DEFAULT_ENABLED_BURST_IDS,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
-  MAX_EXTRA_CHARACTERS,
   MAX_PROP_SHEETS,
   MAX_UPLOADED_SHEETS,
 } from "@/lib/pipeline/constants"
@@ -15,8 +14,6 @@ import {
 export interface StepGroupLayoutSpec {
   /** Two-digit step badge, from "01" to "11". */
   code: string
-  /** Height in canvas pixels with no cast or props yet; Sheets and Props grow past it. */
-  defaultHeight: number
   /** React Flow group node ID. */
   groupId: string
   /** Step identifier. */
@@ -196,22 +193,12 @@ function groupHeight(contentHeight: number): number {
 }
 
 /**
- * Feature toggle for the trailing "Add character" tile in `01 · Reference`.
- * Hidden for now while keeping the extra-character pipeline and node code intact.
- */
-export const SHOW_EXTRA_CHARACTER_ADD_TILE: boolean = false
-
-/**
- * Computes the height of the `01 · Reference` group: the selfie, then one tile
- * per additional character, then the "Add character" tile while enabled and below the cap.
+ * Computes the height of the `01 · Reference` group: the selfie plus one tile
+ * per additional character.
  */
 export function computeReferenceGroupHeight(extraCount: number): number {
-  const hasAddTile =
-    SHOW_EXTRA_CHARACTER_ADD_TILE && extraCount < MAX_EXTRA_CHARACTERS
-  const stackedCount = extraCount + (hasAddTile ? 1 : 0)
-
   return groupHeight(
-    SELFIE_INPUT_HEIGHT + stackedCount * (TILE_GAP + EXTRA_CHARACTER_HEIGHT)
+    SELFIE_INPUT_HEIGHT + extraCount * (TILE_GAP + EXTRA_CHARACTER_HEIGHT)
   )
 }
 
@@ -415,7 +402,6 @@ const STEP_GROUP_SEEDS: readonly StepGroupSeed[] = [
 export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
   STEP_GROUP_SEEDS.map((seed, index) => ({
     ...seed,
-    defaultHeight: computeStepGroupHeight(seed.stepId),
     x: STEP_GROUP_SEEDS.slice(0, index).reduce(
       (x, previous) => x + previous.width + STEP_GROUP_GAP,
       0
@@ -426,6 +412,12 @@ export const STEP_GROUP_SPECS: readonly StepGroupLayoutSpec[] =
 const SPEC_BY_STEP_ID = new Map<CanvasStepId, StepGroupLayoutSpec>(
   STEP_GROUP_SPECS.map((spec) => [spec.stepId, spec])
 )
+
+/** Formats a canonical step label such as `"08 · Bursts"` from {@link STEP_GROUP_SPECS}. */
+export function formatStepLabel(stepId: CanvasStepId): string {
+  const spec = SPEC_BY_STEP_ID.get(stepId)
+  return spec ? `${spec.code} · ${spec.title}` : stepId
+}
 
 /**
  * Computes the child position of an additional character (`0..N-1`) relative to

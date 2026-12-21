@@ -23,6 +23,7 @@ import { useWindowKeydown } from "@/hooks/use-window-keydown"
 import {
   type CanvasStepId,
   canvasFocusRequestAtom,
+  castVariantNumbersAtom,
   directCastModeAtom,
   directorTakeSlotsAtom,
   extraCharacterSlotsAtom,
@@ -80,6 +81,7 @@ const CanvasViewportController = memo(function CanvasViewportController({
   const getFitPadding = useCanvasFitPadding()
 
   const [backgroundVariantId, setBackgroundVariantId] = useState(1)
+  const hasCompletedInitialFocusRef = useRef(false)
 
   useMountEffect(() => {
     const syncDetail = (zoom: number) => {
@@ -98,9 +100,6 @@ const CanvasViewportController = memo(function CanvasViewportController({
   // request fires, without re-running the glide effect on sidebar or count changes.
   const runStepFocus = useEffectEvent(
     (stepId: CanvasStepId, directorTakeRow: number | undefined) => {
-      const selectedVariantsCount = jotaiStore.get(
-        selectedVariantNumbersAtom
-      ).length
       const extraCharactersCount = jotaiStore.get(
         extraCharacterSlotsAtom
       ).length
@@ -110,6 +109,7 @@ const CanvasViewportController = memo(function CanvasViewportController({
       const propSheetsCount = jotaiStore.get(propSheetIdsAtom).length
       const directorTakesCount = jotaiStore.get(directorTakeSlotsAtom).length
       const selectBurstsCount = jotaiStore.get(selectRowBurstIdsAtom).length
+      const castCount = jotaiStore.get(castVariantNumbersAtom).length
 
       const rect =
         stepId === "director" && directorTakeRow !== undefined
@@ -118,16 +118,18 @@ const CanvasViewportController = memo(function CanvasViewportController({
               extraCount: extraCharactersCount,
               propCount: propSheetsCount,
               selectRowCount: selectBurstsCount,
-              selectedCount:
-                selectedVariantsCount +
-                extraCharactersCount +
-                uploadedSheetsCount,
+              selectedCount: castCount,
               takeCount: directorTakesCount,
               uploadedSheetCount: uploadedSheetsCount,
             })
 
+      const duration = hasCompletedInitialFocusRef.current
+        ? getCanvasMotionDuration(550)
+        : 0
+      hasCompletedInitialFocusRef.current = true
+
       void fitBounds(rect, {
-        duration: getCanvasMotionDuration(550),
+        duration,
         padding: getFitPadding("step"),
       })
     }

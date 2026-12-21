@@ -10,7 +10,6 @@ import {
   BURST_DEFINITIONS,
   DIRECTOR_VIDEO_COUNT,
   FACE_VARIANT_COUNT,
-  MAX_EXTRA_CHARACTERS,
   MAX_PROP_SHEETS,
   MAX_UPLOADED_SHEETS,
 } from "@/lib/pipeline/constants"
@@ -24,7 +23,6 @@ import {
   DIRECTOR_INPUT_WIDTH,
   DIRECTOR_TILE_HEIGHT,
   DIRECTOR_TILE_WIDTH,
-  EXTRA_CHARACTER_ADD_HEIGHT,
   EXTRA_CHARACTER_HEIGHT,
   EXTRA_CHARACTER_WIDTH,
   getBurstTilePosition,
@@ -36,7 +34,6 @@ import {
   getSheetTilePosition,
   getVariantTilePosition,
   getVideoSheetTilePosition,
-  SHOW_EXTRA_CHARACTER_ADD_TILE,
   GROUP_HEADER_OFFSET_Y,
   GROUP_PADDING_X,
   PREVIZ_NODE_HEIGHT,
@@ -63,10 +60,8 @@ import {
 /** Data payload for a `stepGroup` container node. */
 export interface StepGroupNodeData extends Record<string, unknown> {
   code: string
-  height: number
   stepId: CanvasStepId
   title: string
-  width: number
 }
 
 /** Data payload for a `variantTile` node (carries only the 1-based variant number). */
@@ -160,12 +155,20 @@ type ChildNodeInput = Pick<Node, "id"> & {
  * events for their interactive controls without allocating a style object per node.
  */
 const NODE_POINTER_STYLE = { pointerEvents: "all" } as const
+const EMPTY_DATA: Record<string, unknown> = Object.freeze({})
+const DEFAULT_CHILD_POSITION = Object.freeze({
+  x: GROUP_PADDING_X,
+  y: GROUP_HEADER_OFFSET_Y,
+})
+const BURST_DEFINITION_BY_ID = new Map(
+  BURST_DEFINITIONS.map((def) => [def.burstId, def])
+)
 
 function childNode({
   className,
-  data = {},
+  data = EMPTY_DATA,
   height,
-  position = { x: GROUP_PADDING_X, y: GROUP_HEADER_OFFSET_Y },
+  position = DEFAULT_CHILD_POSITION,
   width,
   ...identity
 }: ChildNodeInput): Node {
@@ -182,6 +185,234 @@ function childNode({
     width,
     zIndex: 1,
   }
+}
+
+function pipelineEdge(
+  id: string,
+  source: string,
+  target: string,
+  fromStep: CanvasStepId,
+  toStep: CanvasStepId
+): Edge<PipelineEdgeData> {
+  return {
+    data: { fromStep, toStep },
+    id,
+    source,
+    target,
+    type: "pipelineEdge",
+  }
+}
+
+const STATIC_GROUP_DATA = new Map<CanvasStepId, StepGroupNodeData>(
+  STEP_GROUP_SPECS.map((spec) => [
+    spec.stepId,
+    Object.freeze({
+      code: spec.code,
+      stepId: spec.stepId,
+      title: spec.title,
+    }),
+  ])
+)
+
+const STATIC_SELFIE_NODE: Node = childNode({
+  height: SELFIE_INPUT_HEIGHT,
+  id: "node-selfie-input",
+  parentId: "group-reference",
+  type: "selfieInput",
+  width: SELFIE_INPUT_WIDTH,
+})
+
+const STATIC_VARIANT_NODES: readonly Node[] = Array.from(
+  { length: FACE_VARIANT_COUNT },
+  (_, index): Node => {
+    const n = index + 1
+    return childNode({
+      data: { variantNumber: n } satisfies VariantTileNodeData,
+      height: VARIANT_TILE_HEIGHT,
+      id: `node-variant-${n}`,
+      parentId: "group-casting",
+      position: getVariantTilePosition(n),
+      type: "variantTile",
+      width: VARIANT_TILE_WIDTH,
+    })
+  }
+)
+
+const STATIC_VIDEO_SHEET_EMPTY_NODE: Node = childNode({
+  height: VIDEO_SHEET_TILE_HEIGHT,
+  id: "node-video-sheet-empty",
+  parentId: "group-video-sheets",
+  position: getVideoSheetTilePosition(0),
+  type: "videoSheetEmpty",
+  width: VIDEO_SHEET_TILE_WIDTH,
+})
+
+const STATIC_SCENE_NODE: Node = childNode({
+  height: SCENE_INPUT_HEIGHT,
+  id: "node-scene-input",
+  parentId: "group-scene",
+  type: "sceneInput",
+  width: SCENE_INPUT_WIDTH,
+})
+
+const STATIC_PREVIZ_NODE: Node = childNode({
+  height: PREVIZ_NODE_HEIGHT,
+  id: "node-previz",
+  parentId: "group-previz",
+  type: "previzNode",
+  width: PREVIZ_NODE_WIDTH,
+})
+
+const STATIC_BURST_NODES: readonly Node[] = BURST_DEFINITIONS.map(
+  (def, index): Node =>
+    childNode({
+      data: {
+        burstId: def.burstId,
+        defaultGrammar: def.grammar,
+        defaultSubtitle: def.subtitle,
+        defaultTitle: def.title,
+      } satisfies BurstTileNodeData,
+      height: BURST_TILE_HEIGHT,
+      id: `node-burst-${def.burstId}`,
+      parentId: "group-bursts",
+      position: getBurstTilePosition(index),
+      type: "burstTile",
+      width: BURST_TILE_WIDTH,
+    })
+)
+
+const STATIC_SHOT_LIST_NODE: Node = childNode({
+  height: SHOT_LIST_HEIGHT,
+  id: "node-shot-list",
+  parentId: "group-shotlist",
+  type: "shotListEditor",
+  width: SHOT_LIST_WIDTH,
+})
+
+const STATIC_DIRECTOR_INPUT_NODE: Node = childNode({
+  height: DIRECTOR_INPUT_HEIGHT,
+  id: "node-director-input",
+  parentId: "group-director",
+  type: "directorInput",
+  width: DIRECTOR_INPUT_WIDTH,
+})
+
+const STATIC_DRAFT_NODES: readonly Node[] = Array.from(
+  { length: DIRECTOR_VIDEO_COUNT },
+  (_, index): Node => {
+    const variationNumber = (index + 1) as DirectorVariationNumber
+    return childNode({
+      data: { variationNumber } satisfies DirectorTileNodeData,
+      height: DIRECTOR_TILE_HEIGHT,
+      id: `node-director-${variationNumber}`,
+      parentId: "group-director",
+      position: getDirectorTilePosition(index),
+      type: "directorTile",
+      width: DIRECTOR_TILE_WIDTH,
+    })
+  }
+)
+
+const STATIC_EDGE_REF_TO_PROPS = pipelineEdge(
+  "edge-reference-to-props",
+  "group-reference",
+  "group-props",
+  "reference",
+  "props"
+)
+const STATIC_EDGE_PROPS_TO_CASTING = pipelineEdge(
+  "edge-props-to-casting",
+  "group-props",
+  "group-casting",
+  "props",
+  "casting"
+)
+const STATIC_EDGE_CASTING_TO_SHEETS = pipelineEdge(
+  "edge-casting-to-sheets",
+  "group-casting",
+  "group-sheets",
+  "casting",
+  "sheets"
+)
+const STATIC_EDGE_SHEETS_TO_VIDEO_SHEETS = pipelineEdge(
+  "edge-sheets-to-video-sheets",
+  "group-sheets",
+  "group-video-sheets",
+  "sheets",
+  "videoSheets"
+)
+const STATIC_EDGE_VIDEO_SHEETS_TO_SCENE = pipelineEdge(
+  "edge-video-sheets-to-scene",
+  "group-video-sheets",
+  "group-scene",
+  "videoSheets",
+  "scene"
+)
+const STATIC_EDGE_SCENE_TO_PREVIZ = pipelineEdge(
+  "edge-scene-to-previz",
+  "group-scene",
+  "group-previz",
+  "scene",
+  "previz"
+)
+const STATIC_EDGE_PREVIZ_TO_BURSTS = pipelineEdge(
+  "edge-previz-to-bursts",
+  "group-previz",
+  "group-bursts",
+  "previz",
+  "bursts"
+)
+const STATIC_EDGE_BURSTS_TO_SELECTS = pipelineEdge(
+  "edge-bursts-to-selects",
+  "group-bursts",
+  "group-selects",
+  "bursts",
+  "selects"
+)
+const STATIC_EDGE_SELECTS_TO_SHOT_LIST = pipelineEdge(
+  "edge-selects-to-shot-list",
+  "group-selects",
+  "group-shotlist",
+  "selects",
+  "shotList"
+)
+const STATIC_EDGE_SHOT_LIST_TO_DIRECTOR = pipelineEdge(
+  "edge-shot-list-to-director",
+  "group-shotlist",
+  "group-director",
+  "shotList",
+  "director"
+)
+
+const DYNAMIC_CACHE_LIMIT = 512
+const dynamicNodeCache = new Map<string, Node>()
+const dynamicEdgeCache = new Map<string, Edge<PipelineEdgeData>>()
+
+function cachedNode(key: string, create: () => Node): Node {
+  const existing = dynamicNodeCache.get(key)
+  if (existing) return existing
+  if (dynamicNodeCache.size >= DYNAMIC_CACHE_LIMIT) {
+    const oldest = dynamicNodeCache.keys().next()
+    if (!oldest.done) dynamicNodeCache.delete(oldest.value)
+  }
+  const created = create()
+  dynamicNodeCache.set(key, created)
+  return created
+}
+
+function cachedEdge(
+  key: string,
+  create: () => Edge<PipelineEdgeData>
+): Edge<PipelineEdgeData> {
+  const existing = dynamicEdgeCache.get(key)
+  if (existing) return existing
+  if (dynamicEdgeCache.size >= DYNAMIC_CACHE_LIMIT) {
+    const oldest = dynamicEdgeCache.keys().next()
+    if (!oldest.done) dynamicEdgeCache.delete(oldest.value)
+  }
+  const created = create()
+  dynamicEdgeCache.set(key, created)
+  return created
 }
 
 /**
@@ -209,7 +440,7 @@ export function buildCanvasGraph({
     extraCharacters.length +
     uploadedCharacterSheets.length
 
-  // 1. Group container nodes, each as tall as its own content
+  // 1. Group container nodes, structurally shared by (stepId, height)
   const groups = STEP_GROUP_SPECS.map((spec): Node => {
     const height = computeStepGroupHeight(spec.stepId, {
       extraCount: extraCharacters.length,
@@ -220,15 +451,8 @@ export function buildCanvasGraph({
       uploadedSheetCount: uploadedCharacterSheets.length,
     })
 
-    return {
-      className: "canvas-node-glide",
-      data: {
-        code: spec.code,
-        height,
-        stepId: spec.stepId,
-        title: spec.title,
-        width: spec.width,
-      } satisfies StepGroupNodeData,
+    return cachedNode(`group:${spec.stepId}:${height}`, () => ({
+      data: STATIC_GROUP_DATA.get(spec.stepId)!,
       draggable: false,
       height,
       id: spec.groupId,
@@ -238,90 +462,55 @@ export function buildCanvasGraph({
       type: "stepGroup",
       width: spec.width,
       zIndex: 0,
-    }
+    }))
   })
 
-  // 2. Step 01 · Selfie input node inside group-reference
-  const selfie: Node = childNode({
-    id: "node-selfie-input",
-    parentId: "group-reference",
-    height: SELFIE_INPUT_HEIGHT,
-    width: SELFIE_INPUT_WIDTH,
-    type: "selfieInput",
-  })
-
-  // 2b. Step 01 · Additional characters stacked under the selfie, then the add tile
+  // 2b. Step 01 · Additional characters stacked under the selfie
   const extraNodes = extraCharacters.map(({ id }, index): Node =>
-    childNode({
-      data: { characterId: id } satisfies ExtraCharacterNodeData,
-      id: `node-extra-${id}`,
-      parentId: "group-reference",
-      position: getExtraCharacterPosition(index),
-      height: EXTRA_CHARACTER_HEIGHT,
-      width: EXTRA_CHARACTER_WIDTH,
-      type: "extraCharacter",
-    })
+    cachedNode(`extra:${id}:${index}`, () =>
+      childNode({
+        data: { characterId: id } satisfies ExtraCharacterNodeData,
+        height: EXTRA_CHARACTER_HEIGHT,
+        id: `node-extra-${id}`,
+        parentId: "group-reference",
+        position: getExtraCharacterPosition(index),
+        type: "extraCharacter",
+        width: EXTRA_CHARACTER_WIDTH,
+      })
+    )
   )
-
-  const addExtra: Node[] =
-    SHOW_EXTRA_CHARACTER_ADD_TILE &&
-    extraCharacters.length < MAX_EXTRA_CHARACTERS
-      ? [
-          childNode({
-            className: "canvas-node-glide",
-            id: "node-extra-add",
-            parentId: "group-reference",
-            position: getExtraCharacterPosition(extraCharacters.length),
-            height: EXTRA_CHARACTER_ADD_HEIGHT,
-            width: EXTRA_CHARACTER_WIDTH,
-            type: "extraCharacterAdd",
-          }),
-        ]
-      : []
 
   // 2c. Step 02 · Prop sheet nodes + trailing "Add props" tile inside group-props
   const propNodes = propSheetIds.map((propId, index): Node =>
-    childNode({
-      data: { propId } satisfies PropTileNodeData,
-      id: `node-prop-${propId}`,
-      parentId: "group-props",
-      position: getPropTilePosition(index),
-      height: PROP_TILE_HEIGHT,
-      width: PROP_TILE_WIDTH,
-      type: "propTile",
-    })
+    cachedNode(`prop:${propId}:${index}`, () =>
+      childNode({
+        data: { propId } satisfies PropTileNodeData,
+        height: PROP_TILE_HEIGHT,
+        id: `node-prop-${propId}`,
+        parentId: "group-props",
+        position: getPropTilePosition(index),
+        type: "propTile",
+        width: PROP_TILE_WIDTH,
+      })
+    )
   )
 
   const addProp: Node[] =
     propSheetIds.length < MAX_PROP_SHEETS
       ? [
-          childNode({
-            id: "node-prop-add",
-            parentId: "group-props",
-            position: getPropTilePosition(propSheetIds.length),
-            height: PROP_TILE_HEIGHT,
-            width: PROP_TILE_WIDTH,
-            type: "propAdd",
-          }),
+          cachedNode(`add-prop:${propSheetIds.length}`, () =>
+            childNode({
+              className: "canvas-node-glide",
+              height: PROP_TILE_HEIGHT,
+              id: "node-prop-add",
+              parentId: "group-props",
+              position: getPropTilePosition(propSheetIds.length),
+              type: "propAdd",
+              width: PROP_TILE_WIDTH,
+            })
+          ),
         ]
       : []
-
-  // 3. Step 03 · 10 Variant tile nodes (5×2) inside group-casting
-  const variants = Array.from(
-    { length: FACE_VARIANT_COUNT },
-    (_, index): Node => {
-      const n = index + 1
-      return childNode({
-        data: { variantNumber: n } satisfies VariantTileNodeData,
-        id: `node-variant-${n}`,
-        parentId: "group-casting",
-        position: getVariantTilePosition(n),
-        height: VARIANT_TILE_HEIGHT,
-        width: VARIANT_TILE_WIDTH,
-        type: "variantTile",
-      })
-    }
-  )
 
   // 4. Step 04 · Character Sheet tile nodes inside group-sheets + trailing upload slot.
   // Order: main character's selected variants, additional characters, then user-uploaded sheets.
@@ -332,30 +521,35 @@ export function buildCanvasGraph({
   ]
   const sheetTiles: Node[] = castVariantNumbers.map(
     (variantNumber, castIndex) =>
-      childNode({
-        data: {
-          castIndex,
-          variantNumber,
-        } satisfies SheetTileNodeData,
-        id: `node-sheet-${variantNumber}`,
-        parentId: "group-sheets",
-        position: getSheetTilePosition(castIndex),
-        height: SHEET_TILE_HEIGHT,
-        width: SHEET_TILE_WIDTH,
-        type: "sheetTile",
-      })
+      cachedNode(`sheet:${variantNumber}:${castIndex}`, () =>
+        childNode({
+          data: {
+            castIndex,
+            variantNumber,
+          } satisfies SheetTileNodeData,
+          height: SHEET_TILE_HEIGHT,
+          id: `node-sheet-${variantNumber}`,
+          parentId: "group-sheets",
+          position: getSheetTilePosition(castIndex),
+          type: "sheetTile",
+          width: SHEET_TILE_WIDTH,
+        })
+      )
   )
   const addSheet: Node[] =
     uploadedCharacterSheets.length < MAX_UPLOADED_SHEETS
       ? [
-          childNode({
-            id: "node-sheet-upload",
-            parentId: "group-sheets",
-            position: getSheetTilePosition(castVariantNumbers.length),
-            height: SHEET_TILE_HEIGHT,
-            width: SHEET_TILE_WIDTH,
-            type: "sheetUpload",
-          }),
+          cachedNode(`add-sheet:${castVariantNumbers.length}`, () =>
+            childNode({
+              className: "canvas-node-glide",
+              height: SHEET_TILE_HEIGHT,
+              id: "node-sheet-upload",
+              parentId: "group-sheets",
+              position: getSheetTilePosition(castVariantNumbers.length),
+              type: "sheetUpload",
+              width: SHEET_TILE_WIDTH,
+            })
+          ),
         ]
       : []
   const sheets: Node[] = [...sheetTiles, ...addSheet]
@@ -364,270 +558,141 @@ export function buildCanvasGraph({
   const videoSheets: Node[] =
     castVariantNumbers.length > 0
       ? castVariantNumbers.map((variantNumber, castIndex) =>
-          childNode({
-            data: {
-              castIndex,
-              variantNumber,
-            } satisfies VideoSheetTileNodeData,
-            id: `node-video-sheet-${variantNumber}`,
-            parentId: "group-video-sheets",
-            position: getVideoSheetTilePosition(castIndex),
-            height: VIDEO_SHEET_TILE_HEIGHT,
-            width: VIDEO_SHEET_TILE_WIDTH,
-            type: "videoSheetTile",
-          })
+          cachedNode(`video-sheet:${variantNumber}:${castIndex}`, () =>
+            childNode({
+              data: {
+                castIndex,
+                variantNumber,
+              } satisfies VideoSheetTileNodeData,
+              height: VIDEO_SHEET_TILE_HEIGHT,
+              id: `node-video-sheet-${variantNumber}`,
+              parentId: "group-video-sheets",
+              position: getVideoSheetTilePosition(castIndex),
+              type: "videoSheetTile",
+              width: VIDEO_SHEET_TILE_WIDTH,
+            })
+          )
         )
-      : [
-          childNode({
-            id: "node-video-sheet-empty",
-            parentId: "group-video-sheets",
-            position: getVideoSheetTilePosition(0),
-            height: VIDEO_SHEET_TILE_HEIGHT,
-            width: VIDEO_SHEET_TILE_WIDTH,
-            type: "videoSheetEmpty",
-          }),
-        ]
+      : [STATIC_VIDEO_SHEET_EMPTY_NODE]
 
-  // 5. Step 06 · Scene input node inside group-scene
-  const scene: Node = childNode({
-    id: "node-scene-input",
-    parentId: "group-scene",
-    height: SCENE_INPUT_HEIGHT,
-    width: SCENE_INPUT_WIDTH,
-    type: "sceneInput",
-  })
-
-  // 6. Step 07 · Previz world inside group-previz
-  const previz: Node = childNode({
-    id: "node-previz",
-    parentId: "group-previz",
-    height: PREVIZ_NODE_HEIGHT,
-    width: PREVIZ_NODE_WIDTH,
-    type: "previzNode",
-  })
-
-  // 7. Step 07 · 6 Burst video monitor tile nodes (3×2, alphabetical) inside group-bursts
-  const bursts = BURST_DEFINITIONS.map((def, index): Node =>
-    childNode({
-      data: {
-        burstId: def.burstId,
-        defaultGrammar: def.grammar,
-        defaultSubtitle: def.subtitle,
-        defaultTitle: def.title,
-      } satisfies BurstTileNodeData,
-      id: `node-burst-${def.burstId}`,
-      parentId: "group-bursts",
-      position: getBurstTilePosition(index),
-      height: BURST_TILE_HEIGHT,
-      width: BURST_TILE_WIDTH,
-      type: "burstTile",
-    })
-  )
-
-  // 8. Step 08 · One selects row per active or generated burst. Its frames scroll inside the row node.
-  const burstDefinitionById = new Map(
-    BURST_DEFINITIONS.map((def) => [def.burstId, def])
-  )
+  // 8. Step 09 · One selects row per active or generated burst. Its frames scroll inside the row node.
   const selectRows = selectBurstIds.flatMap((burstId, burstIndex): Node[] => {
-    const def = burstDefinitionById.get(burstId)
+    const def = BURST_DEFINITION_BY_ID.get(burstId)
     if (!def) return []
     return [
-      childNode({
-        data: {
-          burstId: def.burstId,
-          defaultGrammar: def.grammar,
-          defaultTitle: def.title,
-        } satisfies SelectRowNodeData,
-        id: `node-select-row-${def.burstId}`,
-        parentId: "group-selects",
-        position: getSelectRowPosition(burstIndex),
-        height: SELECT_ROW_HEIGHT,
-        width: SELECT_ROW_WIDTH,
-        type: "selectRow",
-      }),
+      cachedNode(`select-row:${def.burstId}:${burstIndex}`, () =>
+        childNode({
+          data: {
+            burstId: def.burstId,
+            defaultGrammar: def.grammar,
+            defaultTitle: def.title,
+          } satisfies SelectRowNodeData,
+          height: SELECT_ROW_HEIGHT,
+          id: `node-select-row-${def.burstId}`,
+          parentId: "group-selects",
+          position: getSelectRowPosition(burstIndex),
+          type: "selectRow",
+          width: SELECT_ROW_WIDTH,
+        })
+      ),
     ]
   })
 
-  // 9a. Step 09 · Shot list editor inside group-shotlist
-  const shotList: Node = childNode({
-    id: "node-shot-list",
-    parentId: "group-shotlist",
-    height: SHOT_LIST_HEIGHT,
-    width: SHOT_LIST_WIDTH,
-    type: "shotListEditor",
-  })
-
-  // 9b. Step 10 · Epic Director input node, 2 draft tiles, and one row per chat take inside group-director
-  const directorInput: Node = childNode({
-    id: "node-director-input",
-    parentId: "group-director",
-    height: DIRECTOR_INPUT_HEIGHT,
-    width: DIRECTOR_INPUT_WIDTH,
-    type: "directorInput",
-  })
-
-  const drafts = Array.from(
-    { length: DIRECTOR_VIDEO_COUNT },
-    (_, index): Node => {
-      const variationNumber = (index + 1) as DirectorVariationNumber
-      return childNode({
-        data: { variationNumber } satisfies DirectorTileNodeData,
-        id: `node-director-${variationNumber}`,
-        parentId: "group-director",
-        position: getDirectorTilePosition(index),
-        height: DIRECTOR_TILE_HEIGHT,
-        width: DIRECTOR_TILE_WIDTH,
-        type: "directorTile",
-      })
-    }
-  )
-
   const takes = directorTakes.flatMap((take, takeRow) =>
     take.slots.map((variationNumber): Node =>
-      childNode({
-        data: {
-          takeId: take.id,
-          takeNumber: take.takeNumber,
-          variationNumber,
-        } satisfies DirectorTileNodeData,
-        id: `node-director-take-${take.id}-${variationNumber}`,
-        parentId: "group-director",
-        position: getDirectorTakeTilePosition(takeRow, variationNumber - 1),
-        height: DIRECTOR_TILE_HEIGHT,
-        width: DIRECTOR_TILE_WIDTH,
-        type: "directorTile",
-      })
+      cachedNode(
+        `take:${take.id}:${take.takeNumber}:${takeRow}:${variationNumber}`,
+        () =>
+          childNode({
+            data: {
+              takeId: take.id,
+              takeNumber: take.takeNumber,
+              variationNumber,
+            } satisfies DirectorTileNodeData,
+            height: DIRECTOR_TILE_HEIGHT,
+            id: `node-director-take-${take.id}-${variationNumber}`,
+            parentId: "group-director",
+            position: getDirectorTakeTilePosition(takeRow, variationNumber - 1),
+            type: "directorTile",
+            width: DIRECTOR_TILE_WIDTH,
+          })
+      )
     )
   )
 
   const castEdges: Edge<PipelineEdgeData>[] =
     isDirectCast || selectedVariantNumbers.length === 0
-      ? [
-          {
-            data: { fromStep: "casting", toStep: "sheets" },
-            id: "edge-casting-to-sheets",
-            source: "group-casting",
-            target: "group-sheets",
-            type: "pipelineEdge",
-          },
-        ]
-      : selectedVariantNumbers.map((variantNumber) => ({
-          data: { fromStep: "casting", toStep: "sheets" },
-          id: `edge-variant-${variantNumber}-to-sheet`,
-          source: `node-variant-${variantNumber}`,
-          target: `node-sheet-${variantNumber}`,
-          type: "pipelineEdge",
-        }))
+      ? [STATIC_EDGE_CASTING_TO_SHEETS]
+      : selectedVariantNumbers.map((variantNumber) =>
+          cachedEdge(`edge-variant:${variantNumber}`, () =>
+            pipelineEdge(
+              `edge-variant-${variantNumber}-to-sheet`,
+              `node-variant-${variantNumber}`,
+              `node-sheet-${variantNumber}`,
+              "casting",
+              "sheets"
+            )
+          )
+        )
 
   // Additional characters skip casting, so each feeds its sheet directly.
-  const extraEdges = extraCharacters.map(
-    ({ id, slot }): Edge<PipelineEdgeData> => ({
-      data: { fromStep: "reference", toStep: "sheets" },
-      id: `edge-extra-${id}-to-sheet`,
-      source: `node-extra-${id}`,
-      target: `node-sheet-${slot}`,
-      type: "pipelineEdge",
-    })
+  const extraEdges = extraCharacters.map(({ id, slot }) =>
+    cachedEdge(`edge-extra:${id}:${slot}`, () =>
+      pipelineEdge(
+        `edge-extra-${id}-to-sheet`,
+        `node-extra-${id}`,
+        `node-sheet-${slot}`,
+        "reference",
+        "sheets"
+      )
+    )
   )
 
   const videoSheetEdges: Edge<PipelineEdgeData>[] =
     castVariantNumbers.length > 0
-      ? castVariantNumbers.map((variantNumber) => ({
-          data: { fromStep: "sheets", toStep: "videoSheets" },
-          id: `edge-sheet-${variantNumber}-to-video-sheet`,
-          source: `node-sheet-${variantNumber}`,
-          target: `node-video-sheet-${variantNumber}`,
-          type: "pipelineEdge",
-        }))
-      : [
-          {
-            data: { fromStep: "sheets", toStep: "videoSheets" },
-            id: "edge-sheets-to-video-sheets",
-            source: "group-sheets",
-            target: "group-video-sheets",
-            type: "pipelineEdge",
-          },
-        ]
+      ? castVariantNumbers.map((variantNumber) =>
+          cachedEdge(`edge-video-sheet:${variantNumber}`, () =>
+            pipelineEdge(
+              `edge-sheet-${variantNumber}-to-video-sheet`,
+              `node-sheet-${variantNumber}`,
+              `node-video-sheet-${variantNumber}`,
+              "sheets",
+              "videoSheets"
+            )
+          )
+        )
+      : [STATIC_EDGE_SHEETS_TO_VIDEO_SHEETS]
 
   const edges: Edge<PipelineEdgeData>[] = [
-    {
-      data: { fromStep: "reference", toStep: "props" },
-      id: "edge-reference-to-props",
-      source: "group-reference",
-      target: "group-props",
-      type: "pipelineEdge",
-    },
-    {
-      data: { fromStep: "props", toStep: "casting" },
-      id: "edge-props-to-casting",
-      source: "group-props",
-      target: "group-casting",
-      type: "pipelineEdge",
-    },
+    STATIC_EDGE_REF_TO_PROPS,
+    STATIC_EDGE_PROPS_TO_CASTING,
     ...castEdges,
     ...extraEdges,
     ...videoSheetEdges,
-    {
-      data: { fromStep: "videoSheets", toStep: "scene" },
-      id: "edge-video-sheets-to-scene",
-      source: "group-video-sheets",
-      target: "group-scene",
-      type: "pipelineEdge",
-    },
-    {
-      data: { fromStep: "scene", toStep: "previz" },
-      id: "edge-scene-to-previz",
-      source: "group-scene",
-      target: "group-previz",
-      type: "pipelineEdge",
-    },
-    {
-      data: { fromStep: "previz", toStep: "bursts" },
-      id: "edge-previz-to-bursts",
-      source: "group-previz",
-      target: "group-bursts",
-      type: "pipelineEdge",
-    },
-    {
-      data: { fromStep: "bursts", toStep: "selects" },
-      id: "edge-bursts-to-selects",
-      source: "group-bursts",
-      target: "group-selects",
-      type: "pipelineEdge",
-    },
-    {
-      data: { fromStep: "selects", toStep: "shotList" },
-      id: "edge-selects-to-shot-list",
-      source: "group-selects",
-      target: "group-shotlist",
-      type: "pipelineEdge",
-    },
-    {
-      data: { fromStep: "shotList", toStep: "director" },
-      id: "edge-shot-list-to-director",
-      source: "group-shotlist",
-      target: "group-director",
-      type: "pipelineEdge",
-    },
+    STATIC_EDGE_VIDEO_SHEETS_TO_SCENE,
+    STATIC_EDGE_SCENE_TO_PREVIZ,
+    STATIC_EDGE_PREVIZ_TO_BURSTS,
+    STATIC_EDGE_BURSTS_TO_SELECTS,
+    STATIC_EDGE_SELECTS_TO_SHOT_LIST,
+    STATIC_EDGE_SHOT_LIST_TO_DIRECTOR,
   ]
 
   const nodes = [
     ...groups,
-    selfie,
+    STATIC_SELFIE_NODE,
     ...extraNodes,
-    ...addExtra,
     ...propNodes,
     ...addProp,
-    ...variants,
+    ...STATIC_VARIANT_NODES,
     ...sheets,
     ...videoSheets,
-    scene,
-    previz,
-    ...bursts,
+    STATIC_SCENE_NODE,
+    STATIC_PREVIZ_NODE,
+    ...STATIC_BURST_NODES,
     ...selectRows,
-    shotList,
-    directorInput,
-    ...drafts,
+    STATIC_SHOT_LIST_NODE,
+    STATIC_DIRECTOR_INPUT_NODE,
+    ...STATIC_DRAFT_NODES,
     ...takes,
   ]
   return { edges, nodes }
