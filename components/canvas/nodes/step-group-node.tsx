@@ -11,7 +11,10 @@ import {
 } from "@/components/canvas/step-action/step-action"
 import { StepCanvasHint } from "@/components/canvas/step-hint/step-canvas-hint"
 import { StepHintPopover } from "@/components/canvas/step-hint/step-hint-popover"
-import { getStepGroupViewAtom } from "@/components/canvas/use-pipeline-counts"
+import {
+  getIsDockStepActiveAtom,
+  getStepGroupViewAtom,
+} from "@/components/canvas/use-pipeline-counts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
@@ -260,9 +263,8 @@ function VideoSheetsFooterActions({
 }
 
 /**
- * Container node framing one of the 10 pipeline steps on the React Flow canvas.
- * A medium-weight ink title, prefixed by its muted step number and an em dash,
- * with a status beside it, sits on a tonal surface (never a border).
+ * Container node framing a pipeline step on the React Flow canvas.
+ * The number pill tracks the current step in the dock.
  * A busy step illuminates its status pill with a specular border beam and
  * shimmering text; locked steps dim their title instead of fading the group.
  */
@@ -278,6 +280,7 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
   } = useCanvasActions()
 
   const view = useAtomValue(getStepGroupViewAtom(stepId))
+  const isCurrent = useAtomValue(getIsDockStepActiveAtom(stepId))
   const [isHintOpen, setIsHintOpen] = useState(false)
   const { isBusy, isDimmed, isUnlocked, statusPill } = view
 
@@ -324,14 +327,23 @@ export const StepGroupNode = memo(function StepGroupNode({ data }: NodeProps) {
           focusStep(stepId)
         }}
       >
-        <div className="flex min-w-0 items-baseline gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <h2
             className={cn(
               "truncate text-xs font-medium",
               isActiveSurface ? "text-foreground" : "text-muted-foreground"
             )}
           >
-            <span className="text-muted-foreground">{code}—</span>
+            <span
+              className={cn(
+                "mr-2 inline-flex h-5 min-w-7 items-center justify-center rounded-full tabular-nums",
+                isCurrent
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-muted-foreground"
+              )}
+            >
+              {code}
+            </span>
             {title}
           </h2>
 

@@ -72,7 +72,7 @@ function crosses(
  * stronger line every fifth.
  */
 const CANVAS_BACKGROUND_VARIANTS: readonly CanvasBackgroundVariant[] = [
-  { label: "Grid", layers: [lines(24, 5), lines(120, 9)] },
+  { label: "Grid", layers: [lines(24, 3), lines(120, 6)] },
   { label: "Field", layers: [lines(160, 8)] },
   { label: "Drafting", layers: [lines(40, 4), lines(160, 9)] },
   { label: "Matrix", layers: [dots(22, 1, 10)] },

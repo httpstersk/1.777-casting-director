@@ -220,8 +220,8 @@ export const ProviderApiKeyControl = memo(function ProviderApiKeyControl() {
             />
           }
         >
-          <MediaProviderLogo provider={provider} />
-          <span className="hidden @min-[540px]:inline">{info.label} key</span>
+          <span className="hidden @min-[460px]:inline">{info.keyLabel}</span>
+          <span className="@min-[460px]:hidden">Key</span>
         </PopoverTrigger>
 
         <PopoverContent

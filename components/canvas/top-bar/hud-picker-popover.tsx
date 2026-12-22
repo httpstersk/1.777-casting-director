@@ -115,8 +115,10 @@ export function HudPickerPopover<Value extends string>({
         <PopoverTrigger
           render={
             <Button
-              aria-label={activeDetail ? triggerTitle : ariaLabel}
-              className="group gap-1.5 px-2.5 data-[popup-open]:bg-hud-active data-[popup-open]:text-hud-foreground"
+              aria-label={
+                activeDetail ? triggerTitle : `${ariaLabel}, ${activeLabel}`
+              }
+              className="group gap-1.5 px-1.5 data-[popup-open]:bg-hud-active data-[popup-open]:text-hud-foreground @min-[460px]:px-2.5"
               size="sm"
               title={triggerTitle}
               variant="hud"
@@ -126,18 +128,20 @@ export function HudPickerPopover<Value extends string>({
           <span className="inline-flex shrink-0 items-center text-hud-foreground/60 transition-colors duration-150 group-hover:text-hud-foreground/90 group-data-[popup-open]:text-hud-foreground">
             {icon}
           </span>
-          <span className="hidden font-normal text-hud-foreground/45 @min-[900px]:inline">
+          <span className="hidden font-normal text-hud-foreground/65 @min-[680px]:@max-[960px]:inline @min-[1240px]:inline">
             {categoryLabel}
           </span>
-          <span className="font-medium text-hud-foreground">{activeLabel}</span>
+          <span className="hidden max-w-28 truncate font-medium text-hud-foreground @min-[960px]:inline">
+            {activeLabel}
+          </span>
           {activeDetail && (
-            <span className="text-hud-foreground/60 tabular-nums">
+            <span className="hidden text-hud-foreground/75 tabular-nums @min-[960px]:inline">
               {activeDetail}
             </span>
           )}
           <ExpandIcon
             aria-hidden="true"
-            className="size-3 shrink-0 text-hud-foreground/40 transition-transform duration-150 group-data-[popup-open]:rotate-180 group-data-[popup-open]:text-hud-foreground/75 motion-reduce:transition-none"
+            className="hidden size-3 shrink-0 text-hud-foreground/60 transition-transform duration-150 group-data-[popup-open]:rotate-180 group-data-[popup-open]:text-hud-foreground/75 motion-reduce:transition-none @min-[460px]:block"
           />
         </PopoverTrigger>
 

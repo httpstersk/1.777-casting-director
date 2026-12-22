@@ -1,7 +1,7 @@
 "use client"
 
 import { useAtomValue, useSetAtom } from "jotai"
-import { memo } from "react"
+import { memo, useEffect, useRef } from "react"
 
 import { AgentProviderSwitch } from "@/components/canvas/top-bar/agent-provider-switch"
 import { ImageModelSwitch } from "@/components/canvas/top-bar/image-model-switch"
@@ -13,8 +13,16 @@ import {
   getDockStepViewAtom,
   getIsDockStepActiveAtom,
 } from "@/components/canvas/use-pipeline-counts"
-import { Button } from "@/components/ui/button"
 import { STUDIO_CHROME_MOTION } from "@/components/casting/studio-shell"
+import { Button } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
   Tooltip,
@@ -22,6 +30,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import {
+  activeThreadIdAtom,
   activeThreadTitleAtom,
   type CanvasStepId,
   directorChatOpenAtom,
@@ -59,6 +68,20 @@ const DockStepPill = memo(function DockStepPill({
   )
   const isActive = useAtomValue(getIsDockStepActiveAtom(spec.stepId))
   const stepHint = STEP_HINTS[spec.stepId]
+  const stepRef = useRef<HTMLButtonElement>(null)
+
+  // Keep the focused step visible when shortcuts or side panels change the dock.
+  useEffect(() => {
+    const step = stepRef.current
+    const nav = step?.closest("nav")
+    if (!isActive || !step || !nav) return
+    const observer = new ResizeObserver(() =>
+      step.scrollIntoView({ block: "nearest", inline: "nearest" })
+    )
+    observer.observe(nav)
+    observer.observe(step)
+    return () => observer.disconnect()
+  }, [isActive])
 
   return (
     <Tooltip>
@@ -66,19 +89,25 @@ const DockStepPill = memo(function DockStepPill({
         render={
           <Button
             aria-current={isActive ? "step" : undefined}
-            className={cn("relative px-2.5", isDimmed && "opacity-45")}
+            className={cn(
+              "relative px-2.5 tabular-nums",
+              isActive
+                ? "bg-hud-foreground text-hud"
+                : isDimmed
+                  ? "text-hud-foreground/55"
+                  : "text-hud-foreground/90"
+            )}
             onClick={() => onFocusStep(spec.stepId)}
+            ref={stepRef}
             size="sm"
             variant={isActive ? "hud-active" : "hud"}
           />
         }
       >
-        <span className={cn(!isActive && "opacity-60", isBusy && "text-shimmer")}>
-          {spec.code}
-        </span>
+        <span className={cn(isBusy && "text-shimmer")}>{spec.code}</span>
         <span
           className={cn(
-            isActive ? "inline" : "hidden @min-[1100px]:inline",
+            isActive ? "inline" : "sr-only @min-[1060px]:not-sr-only",
             isBusy && "text-shimmer"
           )}
         >
@@ -97,7 +126,7 @@ const DockStepPill = memo(function DockStepPill({
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-3">
             <span className="font-medium tracking-tight">
-              {spec.code}—{spec.title}
+              {spec.code} · {spec.title}
             </span>
             <kbd className="rounded-sm bg-hud-active px-1.5 py-0.5 font-mono text-[11px] leading-none text-hud-foreground/80">
               {stepHint.shortcut}
@@ -112,17 +141,48 @@ const DockStepPill = memo(function DockStepPill({
   )
 })
 
-/**
- * Floating studio chrome over the React Flow canvas, in two pieces:
- *
- * - A quiet wordmark + thread title drawn directly on the frame, top-left.
- * - One dark pill dock at the bottom center: sidebar toggle, the 10 step
- *   navigation pills (1–9 and 0 hotkeys), and the reset / new-thread actions.
- *
- * The active step is a filled pill; locked steps stay dimmed. A busy step
- * shimmers its label text. Step
- * titles hide below the `xl` breakpoint so the dock stays one row.
- */
+function ResetThreadControl({ onReset }: Pick<CanvasTopBarProps, "onReset">) {
+  const threadId = useAtomValue(activeThreadIdAtom)
+  const title = useAtomValue(activeThreadTitleAtom)
+
+  return (
+    <Popover key={threadId}>
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label="Reset current thread"
+            className="ml-1 hover:text-destructive"
+            size="icon-sm"
+            title="Reset current thread"
+            variant="ghost"
+          />
+        }
+      >
+        <ResetIcon aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent className="space-y-2">
+        <PopoverTitle className="wrap-anywhere">Reset “{title}”?</PopoverTitle>
+        <PopoverDescription>
+          This stops active runs, clears the thread and deletes media used only
+          by this thread. You can’t undo this.
+        </PopoverDescription>
+        <div className="flex justify-end gap-2 pt-1">
+          <PopoverClose render={<Button size="sm" variant="secondary" />}>
+            Cancel
+          </PopoverClose>
+          <PopoverClose
+            onClick={onReset}
+            render={<Button size="sm" variant="destructive" />}
+          >
+            Reset thread
+          </PopoverClose>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Thread and model tools above the canvas, pipeline and assistance below. */
 export const CanvasTopBar = memo(function CanvasTopBar({
   onCreateThread,
   onFocusStep,
@@ -138,24 +198,48 @@ export const CanvasTopBar = memo(function CanvasTopBar({
   const providerInfo = MEDIA_PROVIDERS[provider]
 
   return (
-    <header className="pointer-events-none absolute inset-0 z-20">
-      {/* Top band: wordmark + thread title on the left, unified 36px engine HUD bar on the right */}
-      <div
-        className={cn(
-          "@container absolute inset-x-0 top-4 flex h-9 items-center justify-between gap-3 pr-[calc(var(--chrome-right,0px)+1rem)] pl-[calc(var(--chrome-left,0px)+1rem)]",
-          STUDIO_CHROME_MOTION
-        )}
-      >
-        <div className="hidden min-w-0 items-center gap-2 text-xs sm:flex">
-          <span className="shrink-0 font-medium text-frame-foreground">
+    <header
+      className={cn(
+        "@container pointer-events-none absolute inset-y-0 right-(--chrome-right) left-(--chrome-left) z-20",
+        STUDIO_CHROME_MOTION
+      )}
+    >
+      <div className="@container absolute inset-x-4 top-4 flex gap-2">
+        <div
+          role="group"
+          aria-label="Thread controls"
+          className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full bg-card p-1 text-xs"
+        >
+          <SidebarTrigger
+            className="shrink-0"
+            size="icon-sm"
+            title="Toggle thread history (⌘B)"
+            variant="ghost"
+          />
+          <span className="hidden px-1 font-medium @min-[1150px]:inline">
             Casting Director
           </span>
-          <span className="truncate text-frame-muted">{activeThreadTitle}</span>
+          <span
+            className="hidden max-w-36 truncate px-1 text-muted-foreground @min-[520px]:inline"
+            title={activeThreadTitle}
+          >
+            {activeThreadTitle}
+          </span>
+          <Button
+            aria-label="New thread"
+            onClick={onCreateThread}
+            size="icon-sm"
+            title="New thread"
+            variant="secondary"
+          >
+            <AddIcon aria-hidden="true" />
+          </Button>
+          <ResetThreadControl onReset={onReset} />
         </div>
 
         <div
           aria-label="Studio models and providers"
-          className="no-scrollbar pointer-events-auto ml-auto flex max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-hud p-1"
+          className="pointer-events-auto ml-auto no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-hud p-1"
           role="toolbar"
         >
           <AgentProviderSwitch />
@@ -171,10 +255,7 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       {/* Bottom-left: quiet provider attribution balancing the bottom-right zoom pill */}
       <a
         aria-label={`Powered by ${providerInfo.label}`}
-        className={cn(
-          "focus-ring pointer-events-auto absolute bottom-4 left-[calc(var(--chrome-left,0px)+1rem)] hidden h-9 items-center gap-1.5 rounded-full px-1 text-xs text-frame-muted transition-colors hover:text-frame-foreground md:inline-flex",
-          STUDIO_CHROME_MOTION
-        )}
+        className="pointer-events-auto absolute bottom-4 left-4 hidden h-9 items-center gap-1.5 rounded-full px-1 text-xs text-frame-muted focus-ring transition-colors hover:text-frame-foreground @min-[840px]:inline-flex"
         href={providerInfo.homeUrl}
         rel="noopener noreferrer"
         target="_blank"
@@ -187,60 +268,20 @@ export const CanvasTopBar = memo(function CanvasTopBar({
       </a>
 
       {/* Bottom center: the dock */}
-      <div
-        className={cn(
-          "@container absolute inset-x-0 bottom-4 flex justify-center px-4 md:pr-[calc(var(--chrome-right,0px)+9.5rem)] md:pl-[calc(var(--chrome-left,0px)+9.5rem)]",
-          STUDIO_CHROME_MOTION
-        )}
-      >
-        <div className="pointer-events-auto no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-hud p-1">
-          <SidebarTrigger
-            className="shrink-0"
-            size="icon-sm"
-            title="Toggle thread history (⌘B)"
-            variant="hud-active"
-          />
-
-          <span aria-hidden="true" className="hud-divider" />
-
-          <nav
-            aria-label="Canvas pipeline step groups"
-            className="flex items-center gap-0.5"
-          >
-            {STEP_GROUP_SPECS.map((spec) => (
-              <DockStepPill
-                key={spec.stepId}
-                onFocusStep={onFocusStep}
-                spec={spec}
-              />
-            ))}
-          </nav>
-
-          <span aria-hidden="true" className="hud-divider" />
-
-          <Button
-            aria-label="Reset current thread"
-            className="hover:text-destructive"
-            onClick={onReset}
-            size="icon-sm"
-            title="Reset current thread"
-            variant="hud"
-          >
-            <ResetIcon aria-hidden="true" />
-          </Button>
-
-          <Button
-            aria-label="New thread"
-            onClick={onCreateThread}
-            size="icon-sm"
-            title="New thread"
-            variant="hud"
-          >
-            <AddIcon aria-hidden="true" />
-          </Button>
-
-          <span aria-hidden="true" className="hud-divider" />
-
+      <div className="@container absolute inset-x-4 bottom-4 flex justify-center gap-2 @min-[840px]:px-40">
+        <nav
+          aria-label="Canvas pipeline step groups"
+          className="pointer-events-auto no-scrollbar flex min-w-0 scroll-px-1 items-center gap-0.5 overflow-x-auto rounded-full bg-hud p-1"
+        >
+          {STEP_GROUP_SPECS.map((spec) => (
+            <DockStepPill
+              key={spec.stepId}
+              onFocusStep={onFocusStep}
+              spec={spec}
+            />
+          ))}
+        </nav>
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full bg-hud p-1">
           <Button
             aria-label="Director chat"
             aria-pressed={isChatOpen}

@@ -44,49 +44,53 @@ export const CanvasZoomControls = memo(function CanvasZoomControls() {
   return (
     <div
       className={cn(
-        "pointer-events-auto absolute right-[calc(var(--chrome-right,0px)+1rem)] bottom-16 z-20 flex items-center gap-0.5 rounded-full bg-hud p-1 md:bottom-4",
+        "@container pointer-events-none absolute right-(--chrome-right) bottom-0 left-(--chrome-left) z-20",
         STUDIO_CHROME_MOTION
       )}
     >
-      <Button
-        aria-label="Zoom out"
-        disabled={isAtMinZoom}
-        onClick={() =>
-          void zoomOut({ duration: getCanvasMotionDuration(200) })
-        }
-        size="icon-sm"
-        title="Zoom out (-)"
-        variant="hud"
-      >
-        <ZoomOutIcon aria-hidden="true" />
-      </Button>
+      <div className="pointer-events-auto absolute right-4 bottom-16 flex items-center gap-0.5 rounded-full bg-hud p-1 @min-[840px]:bottom-4">
+        <Button
+          aria-label="Zoom out"
+          disabled={isAtMinZoom}
+          onClick={() =>
+            void zoomOut({ duration: getCanvasMotionDuration(200) })
+          }
+          size="icon-sm"
+          title="Zoom out (-)"
+          variant="hud"
+        >
+          <ZoomOutIcon aria-hidden="true" />
+        </Button>
 
-      <Button
-        aria-label="Fit entire pipeline in view"
-        className="min-w-11 px-2"
-        onClick={() =>
-          void fitView({
-            duration: getCanvasMotionDuration(450),
-            padding: getFitPadding("overview"),
-          })
-        }
-        size="sm"
-        title="Fit entire pipeline (F)"
-        variant="hud"
-      >
-        <span className="text-xs tabular-nums">{zoomPercent}%</span>
-      </Button>
+        <Button
+          aria-label="Fit entire pipeline in view"
+          className="min-w-11 px-2"
+          onClick={() =>
+            void fitView({
+              duration: getCanvasMotionDuration(450),
+              padding: getFitPadding("overview"),
+            })
+          }
+          size="sm"
+          title="Fit entire pipeline (F)"
+          variant="hud"
+        >
+          <span className="text-xs tabular-nums">{zoomPercent}%</span>
+        </Button>
 
-      <Button
-        aria-label="Zoom in"
-        disabled={isAtMaxZoom}
-        onClick={() => void zoomIn({ duration: getCanvasMotionDuration(200) })}
-        size="icon-sm"
-        title="Zoom in (+)"
-        variant="hud"
-      >
-        <ZoomInIcon aria-hidden="true" />
-      </Button>
+        <Button
+          aria-label="Zoom in"
+          disabled={isAtMaxZoom}
+          onClick={() =>
+            void zoomIn({ duration: getCanvasMotionDuration(200) })
+          }
+          size="icon-sm"
+          title="Zoom in (+)"
+          variant="hud"
+        >
+          <ZoomInIcon aria-hidden="true" />
+        </Button>
+      </div>
     </div>
   )
 })

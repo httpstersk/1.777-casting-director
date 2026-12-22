@@ -140,7 +140,7 @@ function InputNodeDropzoneEmpty({
 }: InputNodeDropzoneEmptyProps) {
   return (
     <button
-      className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-secondary p-4 text-center focus-ring transition-colors hover:bg-accent"
+      className="flex h-full w-full flex-col items-center justify-center gap-3 bg-secondary p-4 text-center focus-ring transition-colors hover:bg-accent focus-visible:-outline-offset-4 motion-reduce:transition-none"
       disabled={disabled}
       onClick={onClick}
       type="button"
@@ -148,7 +148,7 @@ function InputNodeDropzoneEmpty({
       <div className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
         {icon}
       </div>
-      <div className="space-y-0.5">
+      <div className="space-y-1">
         <p className="text-xs font-medium text-foreground">{title}</p>
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
