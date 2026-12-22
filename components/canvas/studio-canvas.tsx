@@ -31,6 +31,7 @@ import {
   requestCanvasFocusAtom,
   selectedVariantNumbersAtom,
   selectRowBurstIdsAtom,
+  shotListRowCountAtom,
   uploadedCharacterSheetSlotsAtom,
 } from "@/lib/atoms"
 import { buildCanvasGraph } from "@/lib/canvas/build-graph"
@@ -110,6 +111,7 @@ const CanvasViewportController = memo(function CanvasViewportController({
       const directorTakesCount = jotaiStore.get(directorTakeSlotsAtom).length
       const selectBurstsCount = jotaiStore.get(selectRowBurstIdsAtom).length
       const castCount = jotaiStore.get(castVariantNumbersAtom).length
+      const shotRowCount = jotaiStore.get(shotListRowCountAtom)
 
       const rect =
         stepId === "director" && directorTakeRow !== undefined
@@ -119,6 +121,7 @@ const CanvasViewportController = memo(function CanvasViewportController({
               propCount: propSheetsCount,
               selectRowCount: selectBurstsCount,
               selectedCount: castCount,
+              shotRowCount,
               takeCount: directorTakesCount,
               uploadedSheetCount: uploadedSheetsCount,
             })
@@ -227,6 +230,7 @@ function StudioCanvasInner() {
   const propSheetIds = useAtomValue(propSheetIdsAtom)
   const directorTakes = useAtomValue(directorTakeSlotsAtom)
   const selectBurstIds = useAtomValue(selectRowBurstIdsAtom)
+  const shotRowCount = useAtomValue(shotListRowCountAtom)
 
   const containerRef = useRef<HTMLDivElement>(null)
   const lastUserMoveAtRef = useRef(0)
@@ -238,6 +242,7 @@ function StudioCanvasInner() {
     propSheetIds,
     selectBurstIds,
     selectedVariantNumbers,
+    shotRowCount,
     uploadedCharacterSheets,
   })
 

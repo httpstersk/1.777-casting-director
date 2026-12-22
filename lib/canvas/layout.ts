@@ -8,6 +8,7 @@ import {
   FACE_VARIANT_COUNT,
   MAX_PROP_SHEETS,
   MAX_UPLOADED_SHEETS,
+  SHOT_LIST_GRID_COLS,
 } from "@/lib/pipeline/constants"
 
 /** Metadata and geometry for each of the 11 pipeline step groups on the canvas. */
@@ -44,6 +45,7 @@ export interface StepGroupLayoutCounts {
   propCount?: number
   selectRowCount?: number
   selectedCount?: number
+  shotRowCount?: number
   takeCount?: number
   uploadedSheetCount?: number
 }
@@ -178,12 +180,33 @@ export const DIRECTOR_INPUT_HEIGHT =
   DIRECTOR_TILE_HEIGHT + DIRECTOR_CAMERA_FIELD_HEIGHT + 10
 
 /**
- * The shot list is one editor panel a module and a half wide, as tall as the
- * Director's input panel so the two groups end on the same grid line. Its rows
- * scroll inside it.
+ * The Storyboard is a 3-module-wide (`1220px`, matching Bursts and Director)
+ * 4-column widescreen grid. At 1 row (0–4 shots) it aligns with the Director's
+ * input panel; at 2 rows (5–8 shots) it expands so all 8 panels stay visible on
+ * the canvas without nested scrolling.
  */
-export const SHOT_LIST_WIDTH = 2 * MODULE_WIDTH + TILE_GAP
+export const SHOT_LIST_WIDTH = 3 * MODULE_WIDTH + 2 * TILE_GAP
+/** Height of one Storyboard panel row (slate header + 16:9 frame + Action/Camera/Dialogue). */
+export const SHOT_CARD_ROW_HEIGHT = 336
+/** Vertical chrome inside the Storyboard node above and below the grid (header, runtime bar, filmstrip, footer, gaps). */
+const SHOT_LIST_CHROME_HEIGHT = 200
+/** Minimum content height of the Storyboard node (1 row / empty), aligned with the Director input panel. */
 export const SHOT_LIST_HEIGHT = DIRECTOR_INPUT_HEIGHT
+export { SHOT_LIST_GRID_COLS }
+
+/** Content height of the Storyboard editor node for `shotRowCount` (`1` or `2`) grid rows. */
+export function computeShotListContentHeight(shotRowCount = 1): number {
+  const rows = Math.max(1, shotRowCount)
+  return Math.max(
+    SHOT_LIST_HEIGHT,
+    SHOT_LIST_CHROME_HEIGHT + span(rows, SHOT_CARD_ROW_HEIGHT)
+  )
+}
+
+/** Group height of the `10 · Shot List` Storyboard step for `shotRowCount` grid rows. */
+export function computeShotListGroupHeight(shotRowCount = 1): number {
+  return groupHeight(computeShotListContentHeight(shotRowCount))
+}
 
 /** Top of the Epic Director row `rowIndex` (`0` is the original run, `1..` are chat takes), inside its group. */
 function getDirectorRowTop(rowIndex: number): number {
@@ -285,6 +308,7 @@ function computeStepContentGroupHeight(
     propCount = 0,
     selectRowCount = DEFAULT_ENABLED_BURST_IDS.length,
     selectedCount = 0,
+    shotRowCount = 1,
     takeCount = 0,
     uploadedSheetCount = 0,
   }: StepGroupLayoutCounts = {}
@@ -309,7 +333,7 @@ function computeStepContentGroupHeight(
     case "selects":
       return computeSelectsGroupHeight(selectRowCount)
     case "shotList":
-      return groupHeight(SHOT_LIST_HEIGHT)
+      return computeShotListGroupHeight(shotRowCount)
     case "director":
       return computeDirectorGroupHeight(takeCount)
   }

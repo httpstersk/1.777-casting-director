@@ -6,11 +6,13 @@ import {
   BURST_FEATURE_TILE_WIDTH,
   BURST_TILE_HEIGHT,
   BURST_TILE_WIDTH,
+  computeShotListGroupHeight,
   computeStepGroupHeight,
   computeVideoSheetsGroupHeight,
   FRAME_TILE_HEIGHT,
   getCanvasFitPadding,
   SELECT_ROW_HEIGHT,
+  SHOT_LIST_WIDTH,
   STEP_GROUP_SPECS,
   VIDEO_SHEET_TILE_HEIGHT,
 } from "./layout"
@@ -272,6 +274,47 @@ describe("buildCanvasGraph", () => {
     )
     expect(SELECT_ROW_HEIGHT).toBeGreaterThan(180)
     expect(FRAME_TILE_HEIGHT).toBeGreaterThan(160)
+  })
+
+  test("sizes Step 10 Storyboard to a 3-module grid and expands height cleanly from 1 row to 2 rows", () => {
+    expect(SHOT_LIST_WIDTH).toBe(BURST_FEATURE_TILE_WIDTH)
+    expect(computeShotListGroupHeight(2)).toBeGreaterThan(
+      computeShotListGroupHeight(1)
+    )
+
+    const oneRow = buildCanvasGraph({
+      directorTakes: [],
+      extraCharacters: [],
+      isDirectCast: false,
+      propSheetIds: [],
+      selectBurstIds: ["E"],
+      selectedVariantNumbers: [1],
+      shotRowCount: 1,
+      uploadedCharacterSheets: [],
+    })
+    const twoRows = buildCanvasGraph({
+      directorTakes: [],
+      extraCharacters: [],
+      isDirectCast: false,
+      propSheetIds: [],
+      selectBurstIds: ["E"],
+      selectedVariantNumbers: [1],
+      shotRowCount: 2,
+      uploadedCharacterSheets: [],
+    })
+
+    const groupOne = oneRow.nodes.find((node) => node.id === "group-shotlist")
+    const groupTwo = twoRows.nodes.find((node) => node.id === "group-shotlist")
+    const editorOne = oneRow.nodes.find((node) => node.id === "node-shot-list")
+    const editorTwo = twoRows.nodes.find((node) => node.id === "node-shot-list")
+
+    expect(groupTwo?.height).toBeGreaterThan(groupOne?.height ?? 0)
+    expect(editorTwo?.height).toBeGreaterThan(editorOne?.height ?? 0)
+    expect(editorOne?.width).toBe(SHOT_LIST_WIDTH)
+    // Structural sharing: unrelated step groups stay referentially identical.
+    expect(oneRow.nodes.find((node) => node.id === "group-director")).toBe(
+      twoRows.nodes.find((node) => node.id === "group-director")
+    )
   })
 })
 

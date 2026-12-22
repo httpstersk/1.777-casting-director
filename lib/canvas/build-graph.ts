@@ -24,6 +24,7 @@ import {
   BURST_SECTION_LABEL_HEIGHT,
   BURST_TILE_HEIGHT,
   BURST_TILE_WIDTH,
+  computeShotListContentHeight,
   computeStepGroupHeight,
   DIRECTOR_INPUT_HEIGHT,
   DIRECTOR_INPUT_WIDTH,
@@ -56,7 +57,6 @@ import {
   SELFIE_INPUT_WIDTH,
   SHEET_TILE_HEIGHT,
   SHEET_TILE_WIDTH,
-  SHOT_LIST_HEIGHT,
   SHOT_LIST_WIDTH,
   STEP_GROUP_SPECS,
   VARIANT_TILE_HEIGHT,
@@ -150,6 +150,8 @@ export interface BuildCanvasGraphInput {
   selectBurstIds: readonly BurstId[]
   /** Ordered 1-based variant numbers currently selected by the user. */
   selectedVariantNumbers: readonly number[]
+  /** Structural row count (`1` or `2`) of the Step 10 storyboard grid. */
+  shotRowCount?: number
   /** User-uploaded character sheets added directly in `04 · Sheets`, in slot order. */
   uploadedCharacterSheets: readonly UploadedCharacterSheetSlotRef[]
 }
@@ -323,14 +325,6 @@ const STATIC_BURST_NODES: readonly Node[] = [
   }),
 ]
 
-const STATIC_SHOT_LIST_NODE: Node = childNode({
-  height: SHOT_LIST_HEIGHT,
-  id: "node-shot-list",
-  parentId: "group-shotlist",
-  type: "shotListEditor",
-  width: SHOT_LIST_WIDTH,
-})
-
 const STATIC_DIRECTOR_INPUT_NODE: Node = childNode({
   height: DIRECTOR_INPUT_HEIGHT,
   id: "node-director-input",
@@ -472,6 +466,7 @@ export function buildCanvasGraph({
   propSheetIds,
   selectBurstIds,
   selectedVariantNumbers,
+  shotRowCount = 1,
   uploadedCharacterSheets,
 }: BuildCanvasGraphInput): {
   edges: Edge<PipelineEdgeData>[]
@@ -489,6 +484,7 @@ export function buildCanvasGraph({
       propCount: propSheetIds.length,
       selectRowCount: selectBurstIds.length,
       selectedCount: castCount,
+      shotRowCount,
       takeCount: directorTakes.length,
       uploadedSheetCount: uploadedCharacterSheets.length,
     })
@@ -719,6 +715,17 @@ export function buildCanvasGraph({
     STATIC_EDGE_SHOT_LIST_TO_DIRECTOR,
   ]
 
+  const shotListHeight = computeShotListContentHeight(shotRowCount)
+  const shotListNode = cachedNode(`shot-list:${shotListHeight}`, () =>
+    childNode({
+      height: shotListHeight,
+      id: "node-shot-list",
+      parentId: "group-shotlist",
+      type: "shotListEditor",
+      width: SHOT_LIST_WIDTH,
+    })
+  )
+
   const nodes = [
     ...groups,
     STATIC_SELFIE_NODE,
@@ -732,7 +739,7 @@ export function buildCanvasGraph({
     STATIC_PREVIZ_NODE,
     ...STATIC_BURST_NODES,
     ...selectRows,
-    STATIC_SHOT_LIST_NODE,
+    shotListNode,
     STATIC_DIRECTOR_INPUT_NODE,
     ...STATIC_DRAFT_NODES,
     ...takes,

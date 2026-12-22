@@ -190,6 +190,11 @@
   body {
     overscroll-behavior: none;
   }
+  /* Keep grabbing cursor active across the viewport during storyboard pointer drags. */
+  html[data-storyboard-dragging="true"],
+  html[data-storyboard-dragging="true"] * {
+    cursor: grabbing !important;
+  }
 }
 
 /* --------------------------------------------------------------------------

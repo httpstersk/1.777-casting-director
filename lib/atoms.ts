@@ -30,6 +30,7 @@ import {
   MAX_DIRECTOR_FRAMES,
   resolveCharacterLabel,
   resolveDirectorTechnique,
+  SHOT_LIST_GRID_COLS,
   sortBurstIds,
   type VideoModelId,
 } from "@/lib/pipeline/constants"
@@ -183,8 +184,13 @@ export const sceneCameraReportStatusAtom = atom<SceneCameraReportStatus>("idle")
 /** Ordered shots of the Step 09 shot list, drafted by the Shot List Planner and edited by the user. */
 export const shotListAtom = atom<ShotListItem[]>([])
 
-/** Number of shots currently in the Step 09 shot list. */
+/** Number of shots currently in the Step 10 storyboard. */
 export const shotListLengthAtom = selectAtom(shotListAtom, (shots) => shots.length)
+
+/** Structural row count (`1` or `2`) of the Step 10 storyboard grid; drives group height without rebuilding on edits. */
+export const shotListRowCountAtom = selectAtom(shotListAtom, (shots) =>
+  shots.length > SHOT_LIST_GRID_COLS ? 2 : 1
+)
 
 /** Lifecycle of the Shot List Planner's draft for the active thread. */
 export type ShotListStatus = "drafting" | "error" | "idle"

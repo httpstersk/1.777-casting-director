@@ -182,17 +182,17 @@ export const STEP_HINTS: Readonly<Record<CanvasStepId, StepHintContent>> = {
     title: "Selects",
   },
   shotList: {
-    canvasCaption: "Auto-drafted storyboard · edit shots or skip via Director brief",
+    canvasCaption: "Storyboard grid · drag panels to reorder or drop stills onto frames",
     code: "10",
     requirement: "Core",
     shortcut: "0",
     stepId: "shotList",
     summary:
-      "Drafts a timed shot-by-shot storyboard from your pinned stills, with editable action, dialogue, camera notes, and duration per shot.",
+      "Drafts a timed 4-column storyboard grid from your pinned stills, with drag-and-drop shot reordering, still assignment, and editable action, camera, dialogue, and duration per panel.",
     tips: [
-      "Hand-edited shots are protected and will never be overwritten when you click Redraft.",
-      "Click any segment in the top runtime bar to jump straight to that shot.",
-      "Writing a freeform brief in 11—Director automatically skips the shot list (your shots stay saved if you clear the brief).",
+      "Drag any panel's header to reorder shots across the grid, or drag stills from the top filmstrip onto any panel.",
+      "Hand-edited panels are protected and will never be overwritten when you click Redraft.",
+      "Writing a freeform brief in 11—Director automatically skips the storyboard (your shots stay saved if you clear the brief).",
     ],
     title: "Shot List",
   },

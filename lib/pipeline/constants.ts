@@ -1025,6 +1025,9 @@ export const SHOT_MIN_DURATION_SECONDS = 3
 /** Most shots a shot list may hold: one per selectable still. */
 export const SHOT_LIST_MAX_SHOTS = 8
 
+/** Columns in the canvas Storyboard grid (4-up, holding up to 8 shots in 2 rows). */
+export const SHOT_LIST_GRID_COLS = 4
+
 /** Fewest shots the planner drafts. */
 export const SHOT_LIST_MIN_SHOTS = 3
 
