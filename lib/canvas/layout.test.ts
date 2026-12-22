@@ -11,6 +11,7 @@ import {
   computeVideoSheetsGroupHeight,
   FRAME_TILE_HEIGHT,
   getCanvasFitPadding,
+  SCENE_INPUT_HEIGHT,
   SELECT_ROW_HEIGHT,
   SHOT_LIST_WIDTH,
   STEP_GROUP_SPECS,
@@ -274,6 +275,12 @@ describe("buildCanvasGraph", () => {
     )
     expect(SELECT_ROW_HEIGHT).toBeGreaterThan(180)
     expect(FRAME_TILE_HEIGHT).toBeGreaterThan(160)
+  })
+
+  test("reserves room in Step 06 Scene for Mood Board Style blend, Director notes, Scene Digest toggle, and brief textarea", () => {
+    const fixedControlsHeight = 225 + 36 + 36 + 178 + 36 + 50
+    expect(SCENE_INPUT_HEIGHT - fixedControlsHeight).toBeGreaterThanOrEqual(120)
+    expect(computeStepGroupHeight("scene")).toBeGreaterThan(SCENE_INPUT_HEIGHT)
   })
 
   test("sizes Step 10 Storyboard to a 3-module grid and expands height cleanly from 1 row to 2 rows", () => {

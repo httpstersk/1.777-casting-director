@@ -1,10 +1,12 @@
 import type { MediaProviderAdapter } from "./adapter"
+import { kreaAdapter } from "./krea"
 import { pikaAdapter } from "./pika"
 import type { RemoteProviderId } from "./provider-ids"
 import { replicateAdapter } from "./replicate"
 import { sunraAdapter } from "./sunra"
 
 const ADAPTERS: Readonly<Record<RemoteProviderId, MediaProviderAdapter>> = {
+  krea: kreaAdapter,
   pika: pikaAdapter,
   replicate: replicateAdapter,
   sunra: sunraAdapter,

@@ -145,7 +145,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
 
   return (
     <InputNode.Root onSubmit={handleSubmit}>
-      <div className="space-y-2" role="status">
+      <div className="shrink-0 space-y-2" role="status">
         <div className="flex gap-1.5">
           {chips.map((chip) => (
             <span
@@ -214,7 +214,7 @@ export const DirectorInputNode = memo(function DirectorInputNode() {
         </div>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="shrink-0 space-y-2.5">
         {error && <InputNode.Error>{error}</InputNode.Error>}
 
         <StepAction

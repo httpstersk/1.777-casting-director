@@ -1,5 +1,11 @@
 /** Media generation providers the studio can route image, video, and audio work to. */
-export const MEDIA_PROVIDER_IDS = ["fal", "replicate", "pika", "sunra"] as const
+export const MEDIA_PROVIDER_IDS = [
+  "fal",
+  "replicate",
+  "pika",
+  "sunra",
+  "krea",
+] as const
 
 /** Identifier of one media generation provider. */
 export type MediaProviderId = (typeof MEDIA_PROVIDER_IDS)[number]
@@ -45,6 +51,19 @@ export const MEDIA_PROVIDERS: Readonly<Record<MediaProviderId, MediaProviderInfo
       label: "fal",
       mediaHosts: ["fal.ai", "fal.media"],
       storedKeyField: "falApiKey",
+    },
+    krea: {
+      billingUrl: "https://www.krea.ai/app/api/billing",
+      description:
+        "All image and video models, voice design, Kling draft upscale, and 3D previz meshes. No voice cleanup.",
+      envVars: ["KREA_API_KEY", "KREA_API_TOKEN"],
+      homeUrl: "https://www.krea.ai",
+      keyLabel: "API key",
+      keysUrl: "https://www.krea.ai/app/api/keys",
+      label: "Krea AI",
+      mediaHosts: ["krea.ai"],
+      modelUrl: (endpointId) => `https://www.krea.ai/app/api/models/${endpointId}`,
+      storedKeyField: "kreaApiKey",
     },
     pika: {
       billingUrl: "https://dev.pika.art",

@@ -1,11 +1,12 @@
 import type { ImageModelId, VideoModelId } from "../constants"
-import type { MediaProviderAdapter } from "./adapter"
+import type { MediaProviderAdapter, RunModelOptions } from "./adapter"
 import {
+  assertSafeProviderId,
   type DownloadedMedia,
   downloadOutput,
   extensionForMediaType,
-  parseDataUri,
-  readErrorMessage,
+  prepareUploadedInput,
+  requestJson,
 } from "./http"
 import { pollJob } from "./job"
 import { requireProviderApiKey } from "./provider-credentials"
@@ -48,18 +49,19 @@ export async function uploadToSunra(options: {
   fileName?: string
 }): Promise<string> {
   const { abortSignal, bytes, contentType } = options
-  const init = await fetch(`${SUNRA_ORIGIN}/v1/storage/upload/initiate`, {
-    body: JSON.stringify({
-      content_type: contentType,
-      file_name: options.fileName ?? `input.${extensionForMediaType(contentType)}`,
-    }),
-    headers: { ...authHeaders(), "Content-Type": "application/json" },
-    method: "POST",
-    signal: abortSignal,
-  })
-  if (!init.ok) throw new Error(await readErrorMessage(init, "Sunra"))
-
-  const ticket = (await init.json()) as { file_url?: string; upload_url?: string }
+  const ticket = await requestJson<{ file_url?: string; upload_url?: string }>(
+    `${SUNRA_ORIGIN}/v1/storage/upload/initiate`,
+    {
+      body: JSON.stringify({
+        content_type: contentType,
+        file_name: options.fileName ?? `input.${extensionForMediaType(contentType)}`,
+      }),
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      method: "POST",
+      providerLabel: "Sunra",
+      signal: abortSignal,
+    }
+  )
   if (!ticket.upload_url || !ticket.file_url) {
     throw new Error("Sunra returned no upload URL.")
   }
@@ -81,14 +83,7 @@ export async function uploadToSunra(options: {
 /**
  * Sunra caps queue bodies at 100 KiB, so every data URI is uploaded; URLs pass through.
  */
-export async function prepareSunraInput(
-  value: string,
-  abortSignal?: AbortSignal
-): Promise<string> {
-  const parsed = parseDataUri(value)
-  if (!parsed) return value
-  return uploadToSunra({ abortSignal, bytes: parsed.bytes, contentType: parsed.mediaType })
-}
+export const prepareSunraInput = prepareUploadedInput(uploadToSunra)
 
 /** Result of a finished Sunra request. */
 export interface SunraRun extends DownloadedMedia {
@@ -105,7 +100,7 @@ export interface RunSunraModelOptions {
   /** Sunra model path, e.g. `bytedance/seedance-2.6/reference-to-video`. */
   endpointId: string
   input: Record<string, unknown>
-  kind: "audio" | "image" | "video"
+  kind: RunModelOptions["kind"]
   pollIntervalMs?: number
   timeoutMs: number
 }
@@ -123,22 +118,23 @@ function readOutputUrl(result: SunraResult, kind: RunSunraModelOptions["kind"]) 
  */
 export async function runSunraModel(options: RunSunraModelOptions): Promise<SunraRun> {
   const { abortSignal, endpointId, input, kind, timeoutMs } = options
-  if (!ENDPOINT_ID.test(endpointId)) {
-    throw new Error(`Invalid Sunra model "${endpointId}".`)
-  }
+  assertSafeProviderId(endpointId, ENDPOINT_ID, `Invalid Sunra model "${endpointId}".`)
 
-  const submit = await fetch(`${SUNRA_ORIGIN}/v1/queue/${endpointId}`, {
-    body: JSON.stringify(input),
-    headers: { ...authHeaders(), "Content-Type": "application/json" },
-    method: "POST",
-    signal: abortSignal,
-  })
-  if (!submit.ok) throw new Error(await readErrorMessage(submit, "Sunra"))
-
-  const { request_id: id } = (await submit.json()) as { request_id?: string }
-  if (!id || !REQUEST_ID.test(id)) {
-    throw new Error("Sunra did not return a request id.")
-  }
+  const submitted = await requestJson<{ request_id?: string }>(
+    `${SUNRA_ORIGIN}/v1/queue/${endpointId}`,
+    {
+      body: JSON.stringify(input),
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      method: "POST",
+      providerLabel: "Sunra",
+      signal: abortSignal,
+    }
+  )
+  const id = assertSafeProviderId(
+    submitted.request_id,
+    REQUEST_ID,
+    "Sunra did not return a request id."
+  )
   const requestUrl = `${SUNRA_ORIGIN}/v1/queue/requests/${id}`
 
   await pollJob<SunraStatus>({
@@ -148,14 +144,12 @@ export async function runSunraModel(options: RunSunraModelOptions): Promise<Sunr
         () => undefined
       )
     },
-    fetchNext: async () => {
-      const poll = await fetch(`${requestUrl}/status`, {
+    fetchNext: () =>
+      requestJson<SunraStatus>(`${requestUrl}/status`, {
         headers: authHeaders(),
+        providerLabel: "Sunra",
         signal: abortSignal,
-      })
-      if (!poll.ok) throw new Error(await readErrorMessage(poll, "Sunra"))
-      return (await poll.json()) as SunraStatus
-    },
+      }),
     initial: { status: "IN_QUEUE" },
     label: "Sunra",
     pollIntervalMs: options.pollIntervalMs,
@@ -168,12 +162,11 @@ export async function runSunraModel(options: RunSunraModelOptions): Promise<Sunr
     timeoutMs,
   })
 
-  const resultResponse = await fetch(requestUrl, {
+  const result = await requestJson<SunraResult>(requestUrl, {
     headers: authHeaders(),
+    providerLabel: "Sunra",
     signal: abortSignal,
   })
-  if (!resultResponse.ok) throw new Error(await readErrorMessage(resultResponse, "Sunra"))
-  const result = (await resultResponse.json()) as SunraResult
 
   const outputUrl = readOutputUrl(result, kind)
   if (!outputUrl) throw new Error("Sunra returned no output.")

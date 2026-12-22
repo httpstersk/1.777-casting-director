@@ -55,6 +55,22 @@ describe("provider gating atoms", () => {
     expect(store.get(effectiveVideoModelAtom)).toBe("muse-video-2")
   })
 
+  test("Krea AI keeps all models, voice design, draft upscale, and 3D previz meshes, disabling voice cleanup only", () => {
+    const store = storeFor("krea")
+    store.set(previzHighFidelityAtom, true)
+    expect(store.get(providerCapabilitiesAtom)).toEqual({
+      draftUpscale: true,
+      previzMesh: true,
+      voiceCleanup: false,
+      voiceDesign: true,
+    })
+    expect(store.get(effectivePrevizHighFidelityAtom)).toBe(true)
+    store.set(imageModelAtom, "seedream")
+    store.set(videoModelAtom, "muse-video-2")
+    expect(store.get(effectiveImageModelAtom)).toBe("seedream")
+    expect(store.get(effectiveVideoModelAtom)).toBe("muse-video-2")
+  })
+
   test("an unavailable stored model is replaced only while the provider lacks it", () => {
     const store = storeFor("replicate")
     store.set(imageModelAtom, "seedream")

@@ -106,3 +106,50 @@ export async function readErrorMessage(
     `${providerLabel} request failed (${response.status}).`
   )
 }
+
+/** Validates a provider endpoint path or job identifier before interpolating it into a URL. */
+export function assertSafeProviderId(
+  value: string | undefined,
+  pattern: RegExp,
+  errorMessage: string
+): string {
+  if (!value || !pattern.test(value)) {
+    throw new Error(errorMessage)
+  }
+  return value
+}
+
+/** Fetches JSON from a provider API, surfacing structured provider error messages on failure. */
+export async function requestJson<T>(
+  url: string,
+  options: RequestInit & { providerLabel: string }
+): Promise<T> {
+  const { providerLabel, ...init } = options
+  const response = await fetch(url, init)
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, providerLabel))
+  }
+  return (await response.json()) as T
+}
+
+/**
+ * Turns a provider's upload function into a `prepareInput` helper: `data:` URIs
+ * are decoded and uploaded, while external URLs pass through unchanged.
+ */
+export function prepareUploadedInput(
+  upload: (options: {
+    abortSignal?: AbortSignal
+    bytes: Uint8Array
+    contentType: string
+  }) => Promise<string>
+): (value: string, abortSignal?: AbortSignal) => Promise<string> {
+  return async (value, abortSignal) => {
+    const parsed = parseDataUri(value)
+    if (!parsed) return value
+    return upload({
+      abortSignal,
+      bytes: parsed.bytes,
+      contentType: parsed.mediaType,
+    })
+  }
+}

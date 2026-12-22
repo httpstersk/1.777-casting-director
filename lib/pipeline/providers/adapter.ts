@@ -1,6 +1,11 @@
 import type { ImageModelId, VideoModelId } from "../constants"
 import type { DownloadedMedia } from "./http"
-import type { ProviderImageRequest, ProviderVideoRequest } from "./requests"
+import type {
+  ProviderAudioRequest,
+  ProviderImageRequest,
+  ProviderMeshRequest,
+  ProviderVideoRequest,
+} from "./requests"
 
 type Input = Record<string, unknown>
 
@@ -18,7 +23,7 @@ export interface RunModelOptions {
   abortSignal?: AbortSignal
   endpointId: string
   input: Input
-  kind: "audio" | "image" | "video"
+  kind: "3d" | "audio" | "image" | "video"
   pollIntervalMs?: number
   timeoutMs: number
 }
@@ -36,9 +41,13 @@ export interface UploadOptions {
  * writing one adapter and registering it; no caller branches on provider ids.
  */
 export interface MediaProviderAdapter {
+  /** Body for voice design (`Seed Audio 1.5`). Falls back to fal's schema when omitted. */
+  buildAudioInput?(request: ProviderAudioRequest): Input
   /** Body that completes a draft. Absent when the provider has no draft upscale. */
   buildDraftCompletionInput?(draftId: string): Input
   buildImageInput(model: ImageModelId, request: ProviderImageRequest): Input
+  /** Body for 3D previz mesh generation. Absent when the provider has no `previzMesh`. */
+  buildMeshInput?(request: ProviderMeshRequest): Input
   buildVideoInput(model: VideoModelId, request: ProviderVideoRequest): Input
   /** Turns a `data:` URI into something the provider's models can read; other values pass through. */
   prepareInput(value: string, abortSignal?: AbortSignal): Promise<string>

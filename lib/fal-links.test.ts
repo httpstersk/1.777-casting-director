@@ -6,6 +6,7 @@ import {
   FAL_KEYS_URL,
   resolveStepFalModel,
 } from "./fal-links"
+import { resolveStepProviderModel } from "./provider-links"
 
 describe("fal.ai attribution links and step models", () => {
   test("builds canonical fal.ai model URLs", () => {
@@ -108,5 +109,18 @@ describe("fal.ai attribution links and step models", () => {
     expect(resolveStepFalModel("props", "seedream")).toBeNull()
     expect(resolveStepFalModel("selects", "seedream")).toBeNull()
     expect(resolveStepFalModel("shotList", "seedream")).toBeNull()
+  })
+
+  test("resolves Krea AI model links including 3D previz meshes", () => {
+    expect(resolveStepProviderModel("krea", "previz", "nano-banana-3")).toEqual({
+      endpointId: "3d/tencent/hunyuan3d-3.1-pro",
+      label: "Hunyuan3D v3",
+      note: "Optional 3D meshes",
+      url: "https://www.krea.ai/app/api/models/3d/tencent/hunyuan3d-3.1-pro",
+    })
+    expect(resolveStepProviderModel("krea", "casting", "seedream")?.url).toBe(
+      "https://www.krea.ai/app/api/models/image/bytedance/seedream-5-5"
+    )
+    expect(resolveStepProviderModel("sunra", "previz", "nano-banana-3")).toBeNull()
   })
 })

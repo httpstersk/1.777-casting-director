@@ -61,8 +61,12 @@ export async function synthesizeSeedAudioVoice(
   if (provider !== "fal") {
     const generated = await generateProviderAudio({
       abortSignal,
-      input: payload,
       provider,
+      request: {
+        outputFormat: "mp3",
+        prompt: prompt.trim(),
+        sampleRate: 44100,
+      },
       timeoutMs: SEED_AUDIO_POLL_TIMEOUT_MS,
     })
     return normalizeAndPersistVoiceBytes({

@@ -1,11 +1,12 @@
 import type { ImageModelId, VideoModelId } from "../constants"
 import type { MediaProviderAdapter } from "./adapter"
 import {
+  assertSafeProviderId,
   type DownloadedMedia,
   downloadOutput,
   extensionForMediaType,
   parseDataUri,
-  readErrorMessage,
+  requestJson,
 } from "./http"
 import { pollJob } from "./job"
 import { requireProviderApiKey } from "./provider-credentials"
@@ -49,16 +50,16 @@ export async function uploadToReplicate(options: {
     new Blob([new Uint8Array(bytes)], { type: contentType }),
     options.fileName ?? `input.${extensionForMediaType(contentType)}`
   )
-  const response = await fetch(`${REPLICATE_ORIGIN}/v1/files`, {
-    body: form,
-    headers: authHeaders(),
-    method: "POST",
-    signal: abortSignal,
-  })
-  if (!response.ok) {
-    throw new Error(await readErrorMessage(response, "Replicate"))
-  }
-  const file = (await response.json()) as { urls?: { get?: string } }
+  const file = await requestJson<{ urls?: { get?: string } }>(
+    `${REPLICATE_ORIGIN}/v1/files`,
+    {
+      body: form,
+      headers: authHeaders(),
+      method: "POST",
+      providerLabel: "Replicate",
+      signal: abortSignal,
+    }
+  )
   const url = file.urls?.get
   if (!url || new URL(url).origin !== REPLICATE_ORIGIN) {
     throw new Error("Replicate returned an unexpected file URL.")
@@ -128,39 +129,33 @@ export async function runReplicateModel(
   options: RunReplicateModelOptions
 ): Promise<ReplicateRun> {
   const { abortSignal, endpointId, input, timeoutMs } = options
-  if (!MODEL_PATH.test(endpointId)) {
-    throw new Error(`Invalid Replicate model "${endpointId}".`)
-  }
+  assertSafeProviderId(endpointId, MODEL_PATH, `Invalid Replicate model "${endpointId}".`)
 
-  const headers = { ...authHeaders(), "Content-Type": "application/json" }
-  const submit = await fetch(
+  const submitted = await requestJson<ReplicatePrediction>(
     `${REPLICATE_ORIGIN}/v1/models/${endpointId}/predictions`,
     {
       body: JSON.stringify({ input }),
-      headers,
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
       method: "POST",
+      providerLabel: "Replicate",
       signal: abortSignal,
     }
   )
-  if (!submit.ok) throw new Error(await readErrorMessage(submit, "Replicate"))
-
-  const submitted = (await submit.json()) as ReplicatePrediction
-  const id = submitted.id
-  if (!id || !/^[\w-]+$/.test(id)) {
-    throw new Error("Replicate did not return a prediction id.")
-  }
+  const id = assertSafeProviderId(
+    submitted.id,
+    /^[\w-]+$/,
+    "Replicate did not return a prediction id."
+  )
 
   const prediction = await pollJob<ReplicatePrediction>({
     abortSignal,
     cancel: () => cancelPrediction(id),
-    fetchNext: async () => {
-      const poll = await fetch(`${REPLICATE_ORIGIN}/v1/predictions/${id}`, {
+    fetchNext: () =>
+      requestJson<ReplicatePrediction>(`${REPLICATE_ORIGIN}/v1/predictions/${id}`, {
         headers: authHeaders(),
+        providerLabel: "Replicate",
         signal: abortSignal,
-      })
-      if (!poll.ok) throw new Error(await readErrorMessage(poll, "Replicate"))
-      return (await poll.json()) as ReplicatePrediction
-    },
+      }),
     initial: submitted,
     label: "Replicate",
     pollIntervalMs: options.pollIntervalMs,

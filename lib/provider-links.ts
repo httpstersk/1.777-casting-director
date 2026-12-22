@@ -7,6 +7,7 @@ import {
   type VideoModelId,
 } from "@/lib/pipeline/constants"
 import {
+  getCapabilityEndpoint,
   getImageModelEndpoint,
   getVideoModelEndpoint,
 } from "@/lib/pipeline/providers/availability"
@@ -62,7 +63,7 @@ export function resolveStepProviderModel(
     stepId === "casting" || stepId === "sheets"
       ? resolveImageEndpoint(provider, imageModel)
       : stepId === "previz"
-        ? undefined
+        ? getCapabilityEndpoint(provider, "previzMesh")
         : resolveVideoEndpoint(provider, videoModel)
   if (!endpointId) return null
   return {

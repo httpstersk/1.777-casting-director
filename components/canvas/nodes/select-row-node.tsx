@@ -188,7 +188,7 @@ export const SelectRowNode = memo(function SelectRowNode({ data }: NodeProps) {
         >
           {frames.map((frame, frameIndex) => (
             <div
-              className="shrink-0 snap-start"
+              className="h-full shrink-0 snap-start"
               key={frame.imageUrl}
               style={{ width: FRAME_TILE_WIDTH }}
             >

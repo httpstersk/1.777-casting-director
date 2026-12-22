@@ -15,7 +15,10 @@ import {
   downloadFalMedia,
   runFalQueueJob,
 } from "./fal-client"
+import { getActiveMediaProvider } from "./providers/context"
 import { assertCapability } from "./providers/guard"
+import { generateProviderMesh } from "./providers/media"
+import { MEDIA_PROVIDERS } from "./providers/provider-ids"
 import { persistGeneratedMedia, resolveMediaToDataUri } from "./media-storage"
 import { buildPrevizFrontImagePrompt } from "./prompts"
 import { generateReferenceImage } from "./tools"
@@ -86,6 +89,16 @@ function readGlbUrl(result: FalImageTo3dResultPayload): string | undefined {
   )
 }
 
+function assertGlbBytes(
+  bytes: Uint8Array,
+  providerLabel: string
+): Uint8Array {
+  if (!GLB_MAGIC.every((byte, index) => bytes[index] === byte)) {
+    throw new Error(`${providerLabel} returned a file that is not a GLB model.`)
+  }
+  return bytes
+}
+
 /** Downloads a GLB with a hard size cap and checks it really is binary glTF. */
 async function downloadGlb(
   url: string,
@@ -96,10 +109,7 @@ async function downloadGlb(
     downloader: downloadFalMedia,
     url,
   })
-  if (!GLB_MAGIC.every((byte, index) => bytes[index] === byte)) {
-    throw new Error("fal.ai returned a file that is not a GLB model.")
-  }
-  return bytes
+  return assertGlbBytes(bytes, "fal.ai")
 }
 
 /**
@@ -131,6 +141,32 @@ export async function buildPrevizModel(
           threadId,
         })
       : sourceDataUri
+
+  const provider = getActiveMediaProvider()
+  if (provider !== "fal") {
+    const generated = await generateProviderMesh({
+      abortSignal,
+      pollIntervalMs: BURST_VIDEO_POLL_INTERVAL_MS,
+      provider,
+      request: {
+        enablePbr: false,
+        faceCount: PREVIZ_MODEL_FACE_COUNT,
+        inputImage,
+      },
+      timeoutMs: PREVIZ_MODEL_POLL_TIMEOUT_MS,
+    })
+    const bytes = assertGlbBytes(generated.bytes, MEDIA_PROVIDERS[provider].label)
+    const modelUrl = await persistGeneratedMedia({
+      bytes,
+      category: MediaCategory.Previz,
+      extension: "glb",
+      mediaType: "model/gltf-binary",
+      prefix: `previz-${kind}-${label}`,
+      requestPayload: generated.requestPayload,
+      threadId,
+    })
+    return { modelUrl }
+  }
 
   const payload = {
     enable_pbr: false,

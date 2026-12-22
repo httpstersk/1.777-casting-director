@@ -349,56 +349,75 @@ export const SceneInputNode = memo(function SceneInputNode() {
         )}
       </InputNode.Dropzone>
 
-      {/* Mood Board Visual Style Blend Bar (shown when 2+ scene images are uploaded) */}
-      {isMoodBoard && (
-        <section
-          className={cn(
-            "studio-tile shrink-0",
-            isAnalyzingStyle && "generating-border"
-          )}
-        >
-          <div className="flex h-9 items-center gap-2 pr-1.5 pl-3">
-            <button
-              aria-controls={styleOpen ? styleFieldId : undefined}
-              aria-expanded={styleOpen}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full text-left focus-ring"
-              onClick={() => setStyleOpen((open) => !open)}
-              type="button"
-            >
-              <VividnessIcon
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground"
-              />
-              <span className="shrink-0 text-xs font-medium text-foreground">
-                Style blend
-              </span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                {sceneStyleBlend ||
-                  (isAnalyzingStyle ? "" : "Blended visual world")}
-              </span>
-              <ExpandIcon
-                aria-hidden="true"
-                className={cn(
-                  "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
-                  styleOpen && "rotate-180"
-                )}
-              />
-            </button>
-
-            {isAnalyzingStyle && (
-              <span
-                className="flex items-center gap-1.5 pr-1.5 text-xs text-foreground"
-                role="status"
-              >
-                <Spinner size="xs" />
-                <span className="text-shimmer">Analysing…</span>
-              </span>
+      {/* Style blend drawer, dramatic brief, and optional Director notes share the middle band so expanding drawers never crushes or overflows the brief input. */}
+      <div
+        className={cn(
+          "-m-1 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-y-contain p-1",
+          (styleOpen || directorNotesOpen) && "nowheel"
+        )}
+      >
+        {/* Mood Board Visual Style Blend Bar (shown when 2+ scene images are uploaded) */}
+        {isMoodBoard && (
+          <section
+            className={cn(
+              "studio-tile shrink-0",
+              isAnalyzingStyle && "generating-border"
             )}
-            {hasStyleError && (
-              <span className="flex items-center gap-1.5">
-                <span className="text-xs text-destructive" role="alert">
-                  Read failed
+          >
+            <div className="flex h-9 items-center gap-2 pr-1.5 pl-3">
+              <button
+                aria-controls={styleOpen ? styleFieldId : undefined}
+                aria-expanded={styleOpen}
+                className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full text-left focus-ring"
+                onClick={() => setStyleOpen((open) => !open)}
+                type="button"
+              >
+                <VividnessIcon
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                />
+                <span className="shrink-0 text-xs font-medium text-foreground">
+                  Style blend
                 </span>
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                  {sceneStyleBlend ||
+                    (isAnalyzingStyle ? "" : "Blended visual world")}
+                </span>
+                <ExpandIcon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+                    styleOpen && "rotate-180"
+                  )}
+                />
+              </button>
+
+              {isAnalyzingStyle && (
+                <span
+                  className="flex items-center gap-1.5 pr-1.5 text-xs text-foreground"
+                  role="status"
+                >
+                  <Spinner size="xs" />
+                  <span className="text-shimmer">Analysing…</span>
+                </span>
+              )}
+              {hasStyleError && (
+                <span className="flex items-center gap-1.5">
+                  <span className="text-xs text-destructive" role="alert">
+                    Read failed
+                  </span>
+                  <StepAction
+                    disabled={isLoading}
+                    icon={<RegenerateIcon aria-hidden="true" />}
+                    onClick={() => void reanalyzeSceneStill()}
+                    size="compact"
+                    variant="raised"
+                  >
+                    Try again
+                  </StepAction>
+                </span>
+              )}
+              {!isAnalyzingStyle && !hasStyleError && (
                 <StepAction
                   disabled={isLoading}
                   icon={<RegenerateIcon aria-hidden="true" />}
@@ -406,139 +425,131 @@ export const SceneInputNode = memo(function SceneInputNode() {
                   size="compact"
                   variant="raised"
                 >
-                  Try again
+                  Re-analyse
                 </StepAction>
-              </span>
-            )}
-            {!isAnalyzingStyle && !hasStyleError && (
-              <StepAction
-                disabled={isLoading}
-                icon={<RegenerateIcon aria-hidden="true" />}
-                onClick={() => void reanalyzeSceneStill()}
-                size="compact"
-                variant="raised"
-              >
-                Re-analyse
-              </StepAction>
-            )}
-          </div>
-
-          {styleOpen && (
-            <div className="space-y-1.5 px-1.5 pb-1.5">
-              {sceneStyleRoles.length > 0 && (
-                <div className="flex flex-wrap gap-1 px-1">
-                  {sceneStyleRoles.map((item) => (
-                    <span
-                      className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums"
-                      key={item.imageIndex}
-                      title={item.contribution}
-                    >
-                      #{item.imageIndex} {item.role}
-                    </span>
-                  ))}
-                </div>
               )}
-              <label className="sr-only" htmlFor={styleFieldId}>
-                Blended mood board visual style (editable)
-              </label>
-              <Textarea
-                className="nowheel max-h-24 min-h-14"
-                disabled={isLoading}
-                id={styleFieldId}
-                maxLength={SCENE_STYLE_BLEND_MAX_LENGTH}
-                onChange={(event) => setSceneStyleBlend(event.target.value)}
-                placeholder="Blended visual style: architecture, textures, lighting, atmosphere, and color palette…"
-                rows={3}
-                value={sceneStyleBlend}
-              />
             </div>
-          )}
-        </section>
-      )}
 
-      {/* Dramatic Brief / Verbatim Screenplay Textarea */}
-      <div className="flex min-h-0 flex-1 flex-col">
-        <label className="sr-only" htmlFor="canvas-scene-brief">
-          {isSceneDigestEnabled
-            ? "Full screenplay scene to summarize visually (sluglines, action, dialogue)"
-            : isMoodBoard
-              ? "Scene setting, character action, wardrobe changes, or how to blend the mood board (optional)"
-              : "Action, wardrobe or look changes, blocking, or other brief (optional)"}
-        </label>
-        <Textarea
-          className="nowheel min-h-0 flex-1"
-          disabled={isLoading}
-          id="canvas-scene-brief"
-          maxLength={SCENE_BRIEF_MAX_LENGTH}
-          onChange={(event) => setSceneBrief(event.target.value)}
-          placeholder={
-            isSceneDigestEnabled
-              ? "Paste the full screenplay scene (sluglines, action, dialogue) to summarize visually…"
-              : isMoodBoard
-                ? "Action, setting details, wardrobe overrides, or mood board notes (optional)…"
-                : "Action, wardrobe/look changes, blocking, or other notes (optional)…"
-          }
-          value={sceneBrief}
-        />
-      </div>
-
-      {/* Optional Director Notes (look note, up to 600 chars) for Burst G Scene Digest */}
-      {isSceneDigestEnabled && (
-        <section className="studio-tile shrink-0">
-          <div className="flex h-9 items-center gap-2 pr-2.5 pl-3">
-            <button
-              aria-controls={directorNotesOpen ? directorNotesFieldId : undefined}
-              aria-expanded={directorNotesOpen}
-              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full text-left focus-ring"
-              onClick={() => setDirectorNotesOpen((open) => !open)}
-              type="button"
-            >
-              <SceneDigestIcon
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground"
-              />
-              <span className="shrink-0 text-xs font-medium text-foreground">
-                Director notes
-              </span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                {sceneDirectorNotes.trim() || "Optional look note"}
-              </span>
-              <ExpandIcon
-                aria-hidden="true"
-                className={cn(
-                  "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
-                  directorNotesOpen && "rotate-180"
+            {styleOpen && (
+              <div className="space-y-1.5 px-1.5 pb-1.5">
+                {sceneStyleRoles.length > 0 && (
+                  <div className="flex flex-wrap gap-1 px-1">
+                    {sceneStyleRoles.map((item) => (
+                      <span
+                        className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums"
+                        key={item.imageIndex}
+                        title={item.contribution}
+                      >
+                        #{item.imageIndex} {item.role}
+                      </span>
+                    ))}
+                  </div>
                 )}
-              />
-            </button>
-          </div>
+                <label className="sr-only" htmlFor={styleFieldId}>
+                  Blended mood board visual style (editable)
+                </label>
+                <Textarea
+                  className="nowheel max-h-24 min-h-14"
+                  disabled={isLoading}
+                  id={styleFieldId}
+                  maxLength={SCENE_STYLE_BLEND_MAX_LENGTH}
+                  onChange={(event) => setSceneStyleBlend(event.target.value)}
+                  placeholder="Blended visual style: architecture, textures, lighting, atmosphere, and color palette…"
+                  rows={3}
+                  value={sceneStyleBlend}
+                />
+              </div>
+            )}
+          </section>
+        )}
 
-          {directorNotesOpen && (
-            <div className="px-1.5 pb-1.5">
-              <label className="sr-only" htmlFor={directorNotesFieldId}>
-                Director notes (optional look note, up to {SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH} characters)
-              </label>
-              <Textarea
-                className="nowheel max-h-20 min-h-12"
-                disabled={isLoading}
-                id={directorNotesFieldId}
-                maxLength={SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH}
-                onChange={(event) =>
-                  setSceneDirectorNotes(
-                    event.target.value.slice(
-                      0,
-                      SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH
-                    )
-                  )
+        {/* Dramatic Brief / Verbatim Screenplay Textarea */}
+        <div className="flex min-h-24 flex-1 flex-col">
+          <label className="sr-only" htmlFor="canvas-scene-brief">
+            {isSceneDigestEnabled
+              ? "Full screenplay scene to summarize visually (sluglines, action, dialogue)"
+              : isMoodBoard
+                ? "Scene setting, character action, wardrobe changes, or how to blend the mood board (optional)"
+                : "Action, wardrobe or look changes, blocking, or other brief (optional)"}
+          </label>
+          <Textarea
+            className="nowheel min-h-0 flex-1"
+            disabled={isLoading}
+            id="canvas-scene-brief"
+            maxLength={SCENE_BRIEF_MAX_LENGTH}
+            onChange={(event) => setSceneBrief(event.target.value)}
+            placeholder={
+              isSceneDigestEnabled
+                ? "Paste the full screenplay scene (sluglines, action, dialogue) to summarize visually…"
+                : isMoodBoard
+                  ? "Action, setting details, wardrobe overrides, or mood board notes (optional)…"
+                  : "Action, wardrobe/look changes, blocking, or other notes (optional)…"
+            }
+            value={sceneBrief}
+          />
+        </div>
+
+        {/* Optional Director Notes (look note, up to 600 chars) for Burst G Scene Digest */}
+        {isSceneDigestEnabled && (
+          <section className="studio-tile shrink-0">
+            <div className="flex h-9 items-center gap-2 pr-2.5 pl-3">
+              <button
+                aria-controls={
+                  directorNotesOpen ? directorNotesFieldId : undefined
                 }
-                placeholder="Optional look note, lens feel, color or lighting emphasis (max 600 chars)…"
-                rows={2}
-                value={sceneDirectorNotes}
-              />
+                aria-expanded={directorNotesOpen}
+                className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full text-left focus-ring"
+                onClick={() => setDirectorNotesOpen((open) => !open)}
+                type="button"
+              >
+                <SceneDigestIcon
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                />
+                <span className="shrink-0 text-xs font-medium text-foreground">
+                  Director notes
+                </span>
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                  {sceneDirectorNotes.trim() || "Optional look note"}
+                </span>
+                <ExpandIcon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
+                    directorNotesOpen && "rotate-180"
+                  )}
+                />
+              </button>
             </div>
-          )}
-        </section>
-      )}
+
+            {directorNotesOpen && (
+              <div className="px-1.5 pb-1.5">
+                <label className="sr-only" htmlFor={directorNotesFieldId}>
+                  Director notes (optional look note, up to{" "}
+                  {SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH} characters)
+                </label>
+                <Textarea
+                  className="nowheel max-h-20 min-h-12"
+                  disabled={isLoading}
+                  id={directorNotesFieldId}
+                  maxLength={SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH}
+                  onChange={(event) =>
+                    setSceneDirectorNotes(
+                      event.target.value.slice(
+                        0,
+                        SCENE_DIGEST_DIRECTOR_NOTES_MAX_LENGTH
+                      )
+                    )
+                  }
+                  placeholder="Optional look note, lens feel, color or lighting emphasis (max 600 chars)…"
+                  rows={2}
+                  value={sceneDirectorNotes}
+                />
+              </div>
+            )}
+          </section>
+        )}
+      </div>
 
       {/* Burst Method Selection Switches (A–F 5s grammars + G 30s Scene Digest) */}
       <div

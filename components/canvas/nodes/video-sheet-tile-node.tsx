@@ -354,7 +354,7 @@ export const VideoSheetTileNode = memo(function VideoSheetTileNode({
             Signature moves &amp; demeanor
           </label>
           <Textarea
-            className="min-h-10 px-2.5 py-1 text-xs leading-4"
+            className="nowheel min-h-10 px-2.5 py-1 text-xs leading-4"
             id={notesInputId}
             maxLength={PERFORMANCE_NOTES_MAX_LENGTH}
             onChange={(event) =>

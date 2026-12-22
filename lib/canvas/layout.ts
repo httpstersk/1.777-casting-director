@@ -110,8 +110,16 @@ export const SHEET_TILE_HEIGHT = MODULE_HEIGHT
 export const VIDEO_SHEET_TILE_WIDTH = MODULE_WIDTH
 export const VIDEO_SHEET_TILE_HEIGHT = TALL_MODULE_HEIGHT
 
+/**
+ * Extra vertical room for the Scene panel's Scene Digest toggle row (`44px`)
+ * plus the collapsible Mood Board Style blend (`36px + gap`) and Director
+ * notes (`36px + gap`) drawers so the brief textarea keeps its full height
+ * even when both drawers are present.
+ */
+const SCENE_EXTRA_CONTROLS_HEIGHT = 44 + 2 * (36 + TILE_GAP)
 export const SCENE_INPUT_WIDTH = MODULE_WIDTH
-export const SCENE_INPUT_HEIGHT = TALL_MODULE_HEIGHT
+export const SCENE_INPUT_HEIGHT =
+  TALL_MODULE_HEIGHT + SCENE_EXTRA_CONTROLS_HEIGHT
 
 /** Prop sheets and the trailing "Add props" tile all fill one module. */
 export const PROP_TILE_WIDTH = MODULE_WIDTH

@@ -17,8 +17,11 @@ import {
 import { getProviderAdapter } from "./registry"
 import { resolveProviderApiKey } from "./provider-credentials"
 import {
+  buildDefaultSeedAudioInput,
   mapMediaInputs,
+  type ProviderAudioRequest,
   type ProviderImageRequest,
+  type ProviderMeshRequest,
   type ProviderVideoRequest,
 } from "./requests"
 
@@ -223,8 +226,8 @@ export async function completeProviderDraft(options: {
 /** Generates a voice audition clip (Seed Audio 1.5) on a provider that offers voice design. */
 export async function generateProviderAudio(options: {
   abortSignal?: AbortSignal
-  input: Record<string, unknown>
   provider: MediaProviderId
+  request: ProviderAudioRequest
   timeoutMs: number
 }): Promise<ProviderMediaResult> {
   const { adapter, endpointId } = resolveCapability(
@@ -232,12 +235,48 @@ export async function generateProviderAudio(options: {
     "voiceDesign",
     "Voice design"
   )
+  const input = adapter.buildAudioInput
+    ? adapter.buildAudioInput(options.request)
+    : buildDefaultSeedAudioInput(options.request)
   return toResult(
     await adapter.run({
       abortSignal: options.abortSignal,
       endpointId,
-      input: options.input,
+      input,
       kind: "audio",
+      timeoutMs: options.timeoutMs,
+    })
+  )
+}
+
+/** Builds a 3D previz GLB mesh on a remote provider that offers `previzMesh`. */
+export async function generateProviderMesh(options: {
+  abortSignal?: AbortSignal
+  pollIntervalMs?: number
+  provider: MediaProviderId
+  request: ProviderMeshRequest
+  timeoutMs: number
+}): Promise<ProviderMediaResult> {
+  const { adapter, endpointId } = resolveCapability(
+    options.provider,
+    "previzMesh",
+    "3D mesh generation"
+  )
+  if (!adapter.buildMeshInput || options.provider === DEFAULT_MEDIA_PROVIDER) {
+    throw unavailable(options.provider, "3D mesh generation")
+  }
+  const remoteProvider = options.provider
+  const input = await mapMediaInputs(
+    adapter.buildMeshInput(options.request),
+    (value) => hostInput(remoteProvider, value, options.abortSignal)
+  )
+  return toResult(
+    await adapter.run({
+      abortSignal: options.abortSignal,
+      endpointId,
+      input,
+      kind: "3d",
+      pollIntervalMs: options.pollIntervalMs,
       timeoutMs: options.timeoutMs,
     })
   )

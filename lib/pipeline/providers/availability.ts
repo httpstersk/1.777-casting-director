@@ -39,6 +39,24 @@ const SEED_AUDIO = "bytedance/seed-audio-1.5/text-to-audio"
  * (`endpointId`) and its capabilities in {@link FAL_CAPABILITIES}.
  */
 const CATALOGS: Readonly<Record<RemoteProviderId, ProviderCatalog>> = {
+  krea: {
+    capabilities: {
+      draftUpscale: "video/kling/kling-4-5-preview",
+      previzMesh: "3d/tencent/hunyuan3d-3.1-pro",
+      voiceDesign: "audio/bytedance/seed-audio-1.5",
+    },
+    image: {
+      "nano-banana-3": "image/google/nano-banana-3",
+      seedream: "image/bytedance/seedream-5-5",
+      sunburst: "image/openai/gpt-image-2.6-sunburst",
+    },
+    video: {
+      "happy-wan": "video/alibaba/happywan",
+      "kling-4.5": "video/kling/kling-4-5-preview",
+      "muse-video-2": "video/meta/muse-video-2",
+      "seedance-2.6": "video/bytedance/seedance-2-6",
+    },
+  },
   pika: {
     capabilities: {
       draftUpscale: "kling/kling-4.5-preview/draft-to-video",

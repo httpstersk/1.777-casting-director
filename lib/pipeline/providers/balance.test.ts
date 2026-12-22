@@ -101,12 +101,14 @@ describe("fetching balances", () => {
         process.env.PIKA_API_KEY = "pika-key"
         process.env.REPLICATE_API_TOKEN = "r8-key"
         process.env.SUNRA_API_KEY = "sunra-key"
+        process.env.KREA_API_KEY = "krea-key"
         const all = await fetchAllProviderBalances()
 
         expect(all.fal).toMatchObject({ amount: 9, kind: "amount" })
         expect(all.pika).toMatchObject({ amount: 2, kind: "amount" })
         expect(all.sunra).toMatchObject({ amount: 5.25, kind: "amount" })
         expect(all.replicate).toEqual({ kind: "unsupported" })
+        expect(all.krea).toEqual({ kind: "unsupported" })
         expect(JSON.stringify(all)).not.toContain("secret")
 
         expect(calls).toHaveLength(3)

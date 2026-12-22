@@ -1,10 +1,11 @@
 import type { ImageModelId, VideoModelId } from "../constants"
-import type { MediaProviderAdapter } from "./adapter"
+import type { MediaProviderAdapter, RunModelOptions } from "./adapter"
 import {
+  assertSafeProviderId,
   type DownloadedMedia,
   downloadOutput,
-  parseDataUri,
-  readErrorMessage,
+  prepareUploadedInput,
+  requestJson,
 } from "./http"
 import { pollJob } from "./job"
 import { requireProviderApiKey } from "./provider-credentials"
@@ -43,20 +44,18 @@ export async function uploadToPika(options: {
   contentType: string
 }): Promise<string> {
   const { abortSignal, bytes, contentType } = options
-  const init = await fetch(`${PIKA_ORIGIN}/v1/media/uploads`, {
-    body: JSON.stringify({ content_type: contentType, size_bytes: bytes.byteLength }),
-    headers: { ...authHeaders(), "Content-Type": "application/json" },
-    method: "POST",
-    signal: abortSignal,
-  })
-  if (!init.ok) throw new Error(await readErrorMessage(init, "Pika API"))
-
-  const ticket = (await init.json()) as {
+  const ticket = await requestJson<{
     headers?: Record<string, string>
     method?: string
     upload_url?: string
     url?: string
-  }
+  }>(`${PIKA_ORIGIN}/v1/media/uploads`, {
+    body: JSON.stringify({ content_type: contentType, size_bytes: bytes.byteLength }),
+    headers: { ...authHeaders(), "Content-Type": "application/json" },
+    method: "POST",
+    providerLabel: "Pika API",
+    signal: abortSignal,
+  })
   if (!ticket.url) throw new Error("Pika API returned no upload URL.")
   if (!ticket.upload_url) return ticket.url // Legacy response: already hosted.
   if (new URL(ticket.upload_url).protocol !== "https:") {
@@ -76,18 +75,7 @@ export async function uploadToPika(options: {
 }
 
 /** Pika models read hosted URLs only, so data URIs are uploaded; URLs pass through. */
-export async function preparePikaInput(
-  value: string,
-  abortSignal?: AbortSignal
-): Promise<string> {
-  const parsed = parseDataUri(value)
-  if (!parsed) return value
-  return uploadToPika({
-    abortSignal,
-    bytes: parsed.bytes,
-    contentType: parsed.mediaType,
-  })
-}
+export const preparePikaInput = prepareUploadedInput(uploadToPika)
 
 /** Result of a finished Pika job. */
 export interface PikaRun extends DownloadedMedia {
@@ -103,7 +91,7 @@ export interface RunPikaModelOptions {
   /** Pika `api_id`, e.g. `bytedance/seedance-2.6/reference-to-video`. */
   endpointId: string
   input: Record<string, unknown>
-  kind: "audio" | "image" | "video"
+  kind: RunModelOptions["kind"]
   pollIntervalMs?: number
   timeoutMs: number
 }
@@ -117,23 +105,20 @@ function readOutputUrl(job: PikaJob, kind: RunPikaModelOptions["kind"]) {
 /** Submits a Pika job, polls it to a terminal state, cancels on abort, and downloads the output. */
 export async function runPikaModel(options: RunPikaModelOptions): Promise<PikaRun> {
   const { abortSignal, endpointId, input, kind, timeoutMs } = options
-  if (!API_ID.test(endpointId)) {
-    throw new Error(`Invalid Pika API model "${endpointId}".`)
-  }
+  assertSafeProviderId(endpointId, API_ID, `Invalid Pika API model "${endpointId}".`)
 
-  const submit = await fetch(`${PIKA_ORIGIN}/v1/media/${endpointId}`, {
+  const submitted = await requestJson<PikaJob>(`${PIKA_ORIGIN}/v1/media/${endpointId}`, {
     body: JSON.stringify(input),
     headers: { ...authHeaders(), "Content-Type": "application/json" },
     method: "POST",
+    providerLabel: "Pika API",
     signal: abortSignal,
   })
-  if (!submit.ok) throw new Error(await readErrorMessage(submit, "Pika API"))
-
-  const submitted = (await submit.json()) as PikaJob
-  const id = submitted.id
-  if (!id || !/^[\w-]+$/.test(id)) {
-    throw new Error("Pika API did not return a job id.")
-  }
+  const id = assertSafeProviderId(
+    submitted.id,
+    /^[\w-]+$/,
+    "Pika API did not return a job id."
+  )
 
   const job = await pollJob<PikaJob>({
     abortSignal,
@@ -143,14 +128,12 @@ export async function runPikaModel(options: RunPikaModelOptions): Promise<PikaRu
         method: "POST",
       }).catch(() => undefined)
     },
-    fetchNext: async () => {
-      const poll = await fetch(`${PIKA_ORIGIN}/v1/media/jobs/${id}`, {
+    fetchNext: () =>
+      requestJson<PikaJob>(`${PIKA_ORIGIN}/v1/media/jobs/${id}`, {
         headers: authHeaders(),
+        providerLabel: "Pika API",
         signal: abortSignal,
-      })
-      if (!poll.ok) throw new Error(await readErrorMessage(poll, "Pika API"))
-      return (await poll.json()) as PikaJob
-    },
+      }),
     initial: submitted,
     label: "Pika API",
     pollIntervalMs: options.pollIntervalMs,

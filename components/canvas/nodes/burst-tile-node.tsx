@@ -339,7 +339,10 @@ function SceneDigestFeatureBody({
 
   return (
     <>
-      <div className="shrink-0" style={{ width: BURST_FEATURE_MEDIA_WIDTH }}>
+      <div
+        className="flex h-full shrink-0 flex-col"
+        style={{ width: BURST_FEATURE_MEDIA_WIDTH }}
+      >
         <TileNode.Media>
           {status === "ready" && burst?.videoUrl ? (
             <>
@@ -408,24 +411,30 @@ function SceneDigestFeatureBody({
 
         <dl className="canvas-detail space-y-1.5 text-xs">
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Length</dt>
+            <dt className="shrink-0 text-muted-foreground">Length</dt>
             <dd className="tabular-nums">{SCENE_DIGEST_META_LABEL}</dd>
           </div>
           {resolutionLabel && (
             <div className="flex justify-between gap-2">
-              <dt className="text-muted-foreground">Resolution</dt>
+              <dt className="shrink-0 text-muted-foreground">Resolution</dt>
               <dd className="tabular-nums">{resolutionLabel}</dd>
             </div>
           )}
           <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Status</dt>
+            <dt className="shrink-0 text-muted-foreground">Status</dt>
             <dd
               className={cn(
                 "min-w-0 truncate",
                 (isBusy || isUpscaling) && "text-shimmer"
               )}
               role={hasUpscaleError ? "alert" : undefined}
-              title={hasUpscaleError ? burst?.upscaleError : undefined}
+              title={
+                hasUpscaleError
+                  ? burst?.upscaleError
+                  : status === "directing"
+                    ? prePlanMessage
+                    : undefined
+              }
             >
               {isUpscaling ? (
                 <>

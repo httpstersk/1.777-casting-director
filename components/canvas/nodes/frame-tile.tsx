@@ -13,6 +13,7 @@ import {
   getDirectorFrameOrderAtom,
   isStoryboardDisabledAtom,
 } from "@/lib/atoms"
+import { formatStepLabel } from "@/lib/canvas/layout"
 import { AddIcon } from "@/lib/icons"
 import { MAX_DIRECTOR_FRAMES } from "@/lib/pipeline/constants"
 import type { BurstFrameSelect, BurstId } from "@/lib/pipeline/types"
@@ -46,8 +47,8 @@ export const FrameTile = memo(function FrameTile({
   const directorOrder = useAtomValue(getDirectorFrameOrderAtom(frame.imageUrl))
   const isDirectorAtCap = useAtomValue(directorIsAtCapAtom)
   const target = useAtomValue(isStoryboardDisabledAtom)
-    ? "Director stills (10)"
-    : "Shot List (09)"
+    ? formatStepLabel("director")
+    : formatStepLabel("shotList")
 
   const timestampLabel = `${frame.timestampSeconds.toFixed(2)}s`
   const title = `Burst ${burstId} · Select ${frameIndex + 1}`
